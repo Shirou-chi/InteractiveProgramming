@@ -23,4 +23,15 @@ class ScreensTest extends TestCase
             $this->get('/' . ltrim($route->uri(), '/'))->assertOk();
         }
     }
+
+    public function test_admin_sub_page_highlights_its_parent_link(): void
+    {
+        $this->withoutVite();
+
+        // /admin/users/detail has no sidebar link of its own, so "Users" (bi-people) must be the active one
+        $html = $this->get('/admin/users/detail')->getContent();
+
+        $this->assertMatchesRegularExpression('/admin-nav-link active"\s+aria-current="page"\s*>\s*<i class="bi bi-people"/', $html);
+        $this->assertSame(1, substr_count($html, 'aria-current="page"'));
+    }
 }

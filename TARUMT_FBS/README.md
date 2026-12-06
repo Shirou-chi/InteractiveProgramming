@@ -20,7 +20,7 @@ php artisan serve
 
 Then open http://localhost:8000/screens. That page lists every screen with its ID and owner.
 
-`.env.example` already uses files for sessions and cache, so you don't need MySQL to run the frontend.
+`.env.example` has the team MySQL settings (`DB_CONNECTION=mysql`, database `tarumt_fbs`, user `root`, empty password). The frontend pages don't need a running database yet: sessions and cache use files.
 
 ### No PHP on your laptop? Use Docker
 
@@ -51,14 +51,14 @@ Other shared files:
 
 - `resources/views/layouts/`: `member` (icon rail with Home, Facilities, Bookings, Matches and Payments, bottom nav on phones; there is no Events tab, event requests start on a facility page and their status sits under Bookings), `admin` (sidebar, offcanvas under 992px), `guest` (split login pages).
 - `resources/scss/theme.scss`: the whole theme. Figma colours as Sass variables, Bootstrap overrides, then short custom classes for what Bootstrap can't do (ticket, slot grid, rail, chips, dropdown, card stack, money rows). Module-only CSS sits at the end in a `// ===== M<n> ... =====` block.
-- `resources/js/app.js`: Bootstrap JS + the countdown chip. Page-only JS goes in a small `@push('scripts')` block.
+- `resources/js/app.js`: Bootstrap JS, the countdown chip, the `<x-dropdown>` picker and the slot picker (put `data-slot-grid` on the box around a slot grid). Page-only JS goes in a small `@push('scripts')` block.
 - `routes/web.php`: one `Route::view()` per screen. Route name = view name.
 
 Every file starts with a header comment naming the module, owner and screen ID.
 
 ### Components (`resources/views/components/`)
 
-- `<x-status-badge type="confirmed" label="optional" />`: type is a booking status (`confirmed`, `pending`, `checked-in`, `no-show`, `cancelled`, `on-hold`), a payment status (`paid`, `partly-paid`, `unpaid`, `refunded`, `failed`), a role (`student`, `staff`, `alumni`, `public`) or a mode (`unit-based`, `shared`, `peak`).
+- `<x-status-badge type="confirmed" label="optional" />`: type is a booking status (`confirmed`, `pending`, `checked-in`, `no-show`, `cancelled`, `on-hold`), a payment status (`paid`, `partly-paid`, `unpaid`, `refunded`, `failed`), a role (`student`, `staff`, `alumni`, `public`), a mode (`unit-based`, `shared`, `peak`), or a plain colour with your own label (`success`, `warning`, `danger`, `info`, `neutral`). Use it instead of writing `<span class="pill ...">` by hand.
 - `<x-slot-cell state="free" time="19:00" label="optional" />`: state is `free`, `selected`, `booked`, `closed`, `unreleased` or `shared`.
 - `<x-ticket facility venue start end court check-in-by code status />`, plus optional `players`, `paid`, `date` and `layout="vertical"` (big QR block, used on 3.07 and the phone My Bookings).
 - `<x-dropdown label="Month" name="month" :options="$months" selected="..." id="..." />`: use it instead of a native `<select>` (a Bootstrap dropdown with a hidden input that carries the value).
@@ -97,7 +97,7 @@ The member layout shows Aisyah Rahman's avatar by default. A page can switch it 
 
 ## Next: backend
 
-- Switch to MySQL: set `DB_CONNECTION=mysql` and the `DB_*` values in `.env`, then write migrations.
+- Start MySQL and create the `tarumt_fbs` database (the `DB_*` values in `.env.example` already point at it), then write migrations.
 - Replace each `Route::view()` with a controller action that loads real data and passes it to the same view. The `@php` dummy arrays at the top of each view show what data the view needs.
 - Add Eloquent models (User, Facility, Unit, Booking, Payment, and so on) and real login.
 - Web services between modules: every request carries `requestID` and `timeStamp`, every response returns `status` and `timeStamp`.
