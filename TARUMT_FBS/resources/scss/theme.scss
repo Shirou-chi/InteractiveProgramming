@@ -556,3 +556,30 @@ a.index-row:hover .index-row-title { color: $lime; }
 .photo-tile:hover { color: #FFFFFF; border-color: $border-strong; }
 .photo-tile-num { font-family: $headings-font-family; font-size: 4rem; font-weight: 700; line-height: 1; letter-spacing: -0.04em; }
 .photo-tile-placeholder { background-color: #2A1D45; } // no photo yet (Karaoke): purple tint
+
+// ===== M1 Member & Access (Pee Yong Qin) =====
+// Filter chips (1.03, 1.04, 1.06): <input class="btn-check"> + <label class="btn btn-sm m1-chip">. Outline pill, lime when picked.
+.m1-chip {
+    --bs-btn-color: #{$ink}; --bs-btn-border-color: #{$border-strong};
+    --bs-btn-hover-color: #{$ink}; --bs-btn-hover-border-color: #{$ink};
+    --bs-btn-active-bg: #{$lime}; --bs-btn-active-color: #{$on-lime}; --bs-btn-active-border-color: #{$lime};
+    --bs-btn-padding-x: .75rem; --bs-btn-padding-y: .3125rem; --bs-btn-font-weight: 500;
+    border-radius: 50rem;
+}
+// Admin search box next to the chips (1.04, 1.06)
+.m1-search { max-width: 27rem; }
+// 1.01 big profile avatar (colour from .pill-alumni)
+.m1-avatar-xl { width: 6rem; height: 6rem; font-size: 1.125rem; }
+// 1.01 Alumni ID card: teal card + darker "if pending / if rejected" column (below on phones, right from 768px)
+.m1-alumni-card { overflow: hidden; border: 1px solid $role-alumni; border-radius: 1.25rem; background: $role-alumni-soft; }
+.m1-alumni-states { background: $bg; border-top: 1px solid $role-alumni; }
+@include media-breakpoint-up(md) { .m1-alumni-states { border-top: 0; border-left: 1px solid $role-alumni; } }
+// 1.02 the big red "days left" number
+.m1-ban-num { font-family: $headings-font-family; font-size: 10rem; font-weight: 700; line-height: .8; letter-spacing: -0.05em; }
+// 1.02 dashed "Add a photo" box (a label around a hidden file input); lime ring when the input has focus
+.m1-dropzone { border: 1px dashed $border-strong; border-radius: .75rem; cursor: pointer; }
+.m1-dropzone:focus-within { outline: 2px solid $lime; }
+// 1.03 time column in the notification list
+.m1-time { flex-shrink: 0; min-width: 2.5rem; }
+@include media-breakpoint-up(md) { .m1-time { min-width: 3.5rem; } }
+
