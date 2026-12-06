@@ -575,6 +575,23 @@ a.index-row:hover .index-row-title { color: $lime; }
 .m2-mark-late     { --bs-btn-active-bg: #{$warning-soft}; --bs-btn-active-color: #{$warning}; --bs-btn-active-border-color: #{$warning}; }
 .m2-mark-damaged  { --bs-btn-active-bg: #{$danger-soft};  --bs-btn-active-color: #{$danger};  --bs-btn-active-border-color: #{$danger}; }
 
+// ===== M3 Booking & Queue (Low Jwen Siong) =====
+// Radio buttons that turn lime when picked (3.02 length, 3.12 spare places): <input class="btn-check"> + <label class="btn btn-secondary m3-pick">
+.m3-pick { --bs-btn-active-bg: #{$lime}; --bs-btn-active-color: #{$on-lime}; --bs-btn-active-border-color: #{$lime}; }
+// Slot grids (3.01, 3.02): cells keep this width, so on phones the grid scrolls inside its .table-responsive wrapper
+.m3-grid .slot { min-width: 5.5rem; }
+.m3-grid .slot-time { white-space: nowrap; } // keep "19:00 ✓" on one line
+// Legend square: a tiny slot cell, e.g. <span class="slot slot-free m3-swatch">
+.m3-swatch { display: inline-block; width: .875rem; min-height: 0; height: .875rem; padding: 0; border-radius: .25rem; }
+// 3.06 booking card: date block on the left with a dashed tear line
+.m3-date { flex-shrink: 0; width: 7.5rem; padding: 1.5rem 1.25rem; border-right: 1px dashed $border-strong; }
+// 3.11 empty player place next to the avatars
+.m3-avatar-empty { background: transparent; border: 1px dashed $border-strong; }
+// 3.02 price block: dashed tear line above it
+.m3-tear { border-top: 1px dashed $border-strong; }
+// 3.03 thin session fill bar
+.m3-bar { height: .25rem; }
+
 // ===== M1 Member & Access (Pee Yong Qin) =====
 // Filter chips (1.03, 1.04, 1.06): <input class="btn-check"> + <label class="btn btn-sm m1-chip">. Outline pill, lime when picked.
 .m1-chip {
