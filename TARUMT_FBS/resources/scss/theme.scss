@@ -1,0 +1,551 @@
+// Module: Shared | Owner: whole team | Night Court v2 theme (Figma tokens -> Bootstrap 5.3)
+//
+// How this file works:
+//   1. Figma colour tokens as Sass variables.
+//   2. Bootstrap variable overrides (must come BEFORE the Bootstrap import).
+//   3. Import Bootstrap.
+//   4. Short custom classes for the few things Bootstrap can't do.
+// The layouts set data-bs-theme="dark" on <html>, so the "-dark" variables below are the ones in use.
+// Muted text: use Bootstrap's .text-body-secondary (not .text-secondary, which is the surface-2 grey).
+
+// ---------- 1. Figma tokens ----------
+$bg:            #0B0D10; // page
+$surface:       #15181D; // cards
+$surface-2:     #1D2127; // raised, secondary buttons
+$sidebar-bg:    #08090B; // rail, sidebar, offcanvas
+$border:        #262B33; // dividers
+$border-strong: #5E6774; // input edges
+$ink:           #F3F5F7; // text
+$muted:         #A9B0BA; // secondary text
+$subtle:        #8A93A0; // hints
+$lime:          #C8F031; // the one action per screen, selected, focus
+$lime-hover:    #D7F75E;
+$lime-soft:     #2A3312; // selected tint
+$on-lime:       #0B0D10; // text on lime
+$brand-red:     #E11D48; // TAR UMT logo mark only
+
+$success-soft:  #0F2A1C;
+$warning-soft:  #33240B;
+$danger-soft:   #3A1416;
+$info-soft:     #142039;
+
+$role-student: #7AA2FF;  $role-student-soft: #142039;
+$role-staff:   #C4A1FF;  $role-staff-soft:   #261B3D;
+$role-alumni:  #4FD8C8;  $role-alumni-soft:  #0E2B29;
+$role-public:  #A9B0BA;  $role-public-soft:  #23272E;
+
+// ---------- 2. Bootstrap overrides ----------
+// Theme colours
+$primary:   $lime;
+$secondary: $surface-2;
+$success:   #4ADE80;
+$warning:   #FFB547;
+$danger:    #FF6B6B;
+$info:      #7AA2FF;
+$light:     $ink;
+$dark:      $sidebar-bg;
+$color-contrast-dark:  $on-lime; // dark text on lime / status colours
+$color-contrast-light: $ink;
+
+// Dark mode body, text and borders
+$body-bg-dark:                  $bg;
+$body-color-dark:               $ink;
+$body-emphasis-color-dark:      #FFFFFF;
+$body-secondary-color-dark:     $muted;
+$body-secondary-bg-dark:        $surface-2;
+$body-tertiary-color-dark:      $subtle;
+$body-tertiary-bg-dark:         $surface;
+$border-color-dark:             $border;
+$border-color-translucent-dark: $border;
+$headings-color-dark:           $ink;
+$link-color-dark:               $lime;
+$link-hover-color-dark:         $lime-hover;
+
+// Dark mode "subtle" colours, used by alerts and .bg-*-subtle (tinted well + coloured border)
+$primary-text-emphasis-dark:   $lime;    $primary-bg-subtle-dark:   $lime-soft;    $primary-border-subtle-dark:   $lime;
+$secondary-text-emphasis-dark: $muted;   $secondary-bg-subtle-dark: $surface-2;    $secondary-border-subtle-dark: $border;
+$success-text-emphasis-dark:   $success; $success-bg-subtle-dark:   $success-soft; $success-border-subtle-dark:   $success;
+$warning-text-emphasis-dark:   $warning; $warning-bg-subtle-dark:   $warning-soft; $warning-border-subtle-dark:   $warning;
+$danger-text-emphasis-dark:    $danger;  $danger-bg-subtle-dark:    $danger-soft;  $danger-border-subtle-dark:    $danger;
+$info-text-emphasis-dark:      $info;    $info-bg-subtle-dark:      $info-soft;    $info-border-subtle-dark:      $info;
+$form-valid-color-dark:        $success; $form-valid-border-color-dark:   $success;
+$form-invalid-color-dark:      $danger;  $form-invalid-border-color-dark: $danger;
+
+// Fonts: Geist for UI, Space Grotesk for headings and numbers, Geist Mono for codes and times
+$font-family-sans-serif: 'Geist', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+$font-family-monospace:  'Geist Mono', SFMono-Regular, Menlo, Consolas, monospace;
+$headings-font-family:   'Space Grotesk', $font-family-sans-serif;
+$headings-font-weight:   700;
+$headings-line-height:   1.15;
+$h1-font-size: 2.25rem;  // 36
+$h2-font-size: 1.625rem; // 26
+$h3-font-size: 1.25rem;  // 20
+$h4-font-size: 1rem;     // 16
+$h5-font-size: .875rem;
+$h6-font-size: .75rem;
+$display-font-family: $headings-font-family;
+$display-font-weight: 700;
+$display-line-height: 1;
+$display-font-sizes: (1: 5.5rem, 2: 4rem, 3: 3.25rem, 4: 2.75rem, 5: 2.25rem, 6: 2rem);
+
+// Radius: cards 20, inputs/buttons 10-12, pills full
+$border-radius:     .75rem;
+$border-radius-sm:  .375rem;
+$border-radius-lg:  1.25rem;
+$border-radius-xl:  1.25rem;
+$border-radius-xxl: 1.5rem;
+$box-shadow:        0 8px 24px -12px rgba(0, 0, 0, .35);
+
+// Focus: 2 px lime ring
+$focus-ring-width:   2px;
+$focus-ring-opacity: 1;
+$focus-ring-color:   $lime;
+$component-active-bg:    $lime;
+$component-active-color: $on-lime;
+
+// Buttons
+$btn-font-weight:       600;
+$btn-font-size:         .875rem;
+$btn-padding-y:         .6875rem;
+$btn-padding-x:         1.125rem;
+$btn-border-radius:     .625rem;
+$btn-border-radius-sm:  .5rem;
+$btn-border-radius-lg:  .75rem;
+
+// Inputs: 46 px tall, darker than the card (page bg), strong border
+$input-padding-y:           .625rem;
+$input-padding-x:           .875rem;
+$input-bg:                  $bg;
+$input-border-color:        $border-strong;
+$input-focus-bg:            $bg;
+$input-focus-border-color:  $lime;
+$input-placeholder-color:   $subtle;
+$input-disabled-bg:         $surface-2;
+$form-label-font-weight:    500;
+$form-text-color:           $muted;
+$form-text-font-size:       .75rem;
+$form-check-input-bg:       $bg;
+$form-check-input-border:   1px solid $border-strong;
+
+// Cards, modals, offcanvas, tables, dropdowns, toasts, alerts, badges
+$card-bg:                     $surface;
+$card-border-color:           $border;
+$card-border-radius:          1.25rem;
+$card-cap-bg:                 transparent;
+$card-spacer-y:               1.5rem;
+$card-spacer-x:               1.5rem;
+$modal-content-bg:            $surface;
+$modal-content-border-color:  $border;
+$modal-content-border-radius: 1.25rem;
+$modal-backdrop-opacity:      .7;
+$offcanvas-bg-color:          $sidebar-bg;
+$offcanvas-border-color:      $border;
+$table-bg:                    transparent;
+$table-color:                 $ink;
+$table-border-color:          $border;
+$table-cell-padding-y:        .875rem;
+$table-th-font-weight:        500;
+$dropdown-bg:                 $surface-2;
+$dropdown-border-color:       $border;
+$dropdown-link-hover-bg:      $surface;
+$toast-background-color:      $surface-2;
+$toast-border-color:          $border;
+$toast-header-background-color: $surface-2;
+$alert-border-radius:         .75rem;
+$badge-font-weight:           500;
+$badge-border-radius:         50rem;
+$hr-border-color:             $border;
+$hr-opacity:                  1;
+$progress-bg:                 $surface-2;
+
+// ---------- 3. Bootstrap ----------
+@import 'bootstrap/scss/bootstrap';
+
+// ---------- 4. Custom classes ----------
+
+// Type helpers: Space Grotesk outside h1-h6, tight tracking on big type, mono overline label
+.font-heading { font-family: $headings-font-family; }
+h1, .h1, .display-1, .display-2, .display-3, .display-4, .display-5, .display-6 { letter-spacing: -0.03em; }
+h2, .h2, h3, .h3 { letter-spacing: -0.02em; }
+.overline {
+    font-family: $font-family-monospace;
+    font-size: .6875rem;
+    line-height: 1rem;
+    font-weight: 500;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+    color: $muted;
+}
+.text-staff { color: $role-staff !important; }   // role colours for big numbers on photo tiles
+.text-alumni { color: $role-alumni !important; }
+
+// Brand mark: the red "T" square next to "TAR UMT"
+.brand-mark {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 2rem;
+    height: 2rem;
+    border-radius: .5rem;
+    background: $brand-red;
+    color: #FFFFFF;
+    font-family: $headings-font-family;
+    font-weight: 700;
+}
+
+// Small round dot (uses the text colour, e.g. <span class="dot text-success">)
+.dot {
+    display: inline-block;
+    flex-shrink: 0;
+    width: .5rem;
+    height: .5rem;
+    border-radius: 50%;
+    background: currentColor;
+}
+
+// Avatar circle with initials
+.avatar {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 2.25rem;
+    height: 2.25rem;
+    border-radius: 50%;
+    background: $lime-soft;
+    color: $lime;
+    font-size: .75rem;
+    font-weight: 600;
+}
+
+// Secondary button: surface-2 with a 1 px border (DS "Buttons")
+.btn-secondary {
+    --bs-btn-color: #{$ink};
+    --bs-btn-border-color: #{$border};
+    --bs-btn-hover-color: #{$ink};
+    --bs-btn-hover-bg: #{$border};
+    --bs-btn-hover-border-color: #{$border-strong};
+}
+
+// Soft lime glow behind hero areas (landing, home)
+.glow { background: radial-gradient(ellipse 60% 50% at 75% 0%, rgba($lime, .12), transparent 70%); }
+
+// ---- Member shell: icon rail (76 px) + bottom nav under 768 px ----
+.app-rail {
+    position: fixed;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 1030;
+    width: 76px;
+    flex-direction: column;
+    align-items: center;
+    gap: .25rem;
+    padding: 1rem 0;
+    background: $sidebar-bg;
+    border-right: 1px solid $border;
+}
+.rail-link {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: .25rem;
+    width: 100%;
+    padding: .375rem 0;
+    color: $muted;
+    font-size: .75rem;
+    text-decoration: none;
+}
+.rail-link .bi {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    border-radius: .75rem;
+    font-size: 1.25rem;
+}
+.rail-link:hover { color: $ink; }
+.rail-link:hover .bi { background: $surface-2; }
+.rail-link.active { color: $ink; }
+.rail-link.active .bi { background: $lime; color: $on-lime; } // active item = the lime square
+
+.app-main { min-height: 100vh; padding-bottom: 5.5rem; } // room for the bottom nav
+@include media-breakpoint-up(md) {
+    .app-main { margin-left: 76px; padding-bottom: 0; }
+}
+
+.bottom-nav {
+    position: fixed;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 1030;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: .5rem;
+    padding: .5rem .75rem;
+    background: $sidebar-bg;
+    border-top: 1px solid $border;
+}
+.bottom-nav .rail-link { border-radius: .75rem; }
+.bottom-nav .rail-link .bi { width: auto; height: 1.75rem; }
+.bottom-nav .rail-link.active { background: $lime-soft; }
+.bottom-nav .rail-link.active .bi { background: none; color: $lime; }
+
+// ---- Status strip: 52 px top bar with date, campus and the 21:30 countdown ----
+.status-strip {
+    min-height: 52px;
+    padding: .5rem 1rem;
+    border-bottom: 1px solid $border;
+    color: $muted;
+    font-family: $font-family-monospace;
+    font-size: .8125rem;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+}
+@include media-breakpoint-up(md) {
+    .status-strip { padding: .5rem 3rem; }
+}
+.countdown-chip {
+    padding: .25rem .625rem;
+    border-radius: .5rem;
+    background: $lime-soft;
+    color: $lime;
+    font-family: $font-family-monospace;
+    font-size: .875rem;
+    font-weight: 500;
+}
+.strip-search { width: 15rem; text-transform: none; }
+
+// ---- Admin shell: 256 px sidebar (offcanvas under 992 px, see layouts/admin) ----
+@include media-breakpoint-up(lg) {
+    .admin-sidebar {
+        position: fixed;
+        top: 0;
+        bottom: 0;
+        left: 0;
+        width: 256px;
+        overflow-y: auto;
+        background: $sidebar-bg;
+        border-right: 1px solid $border;
+    }
+    .admin-main { margin-left: 256px; }
+}
+.admin-nav-link {
+    display: flex;
+    align-items: center;
+    gap: .75rem;
+    padding: .5rem .75rem;
+    border: 1px solid transparent;
+    border-radius: .625rem;
+    color: $ink;
+    font-size: .9375rem;
+    text-decoration: none;
+}
+.admin-nav-link .bi { color: $muted; font-size: 1.125rem; }
+.admin-nav-link:hover { background: $surface; }
+.admin-nav-link.active { background: $surface-2; border-color: $border; }
+.admin-nav-link.active .bi { color: $lime; }
+.admin-nav-link.active::after { content: ""; width: .375rem; height: .375rem; margin-left: auto; border-radius: 50%; background: $lime; }
+
+// ---- Guest (auth) split layout ----
+.auth-aside {
+    background: radial-gradient(ellipse 80% 55% at 40% 70%, rgba($lime, .14), transparent 70%), $sidebar-bg;
+    border-right: 1px solid $border;
+}
+.auth-form { max-width: 27.5rem; }
+.step-num {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.5rem;
+    height: 1.5rem;
+    border: 1px solid $border-strong;
+    border-radius: 50%;
+    font-size: .75rem;
+}
+.step-num.active { background: $lime; border-color: $lime; color: $on-lime; } // current or done step
+.step-line { width: 2rem; height: 1px; background: $border-strong; }
+.step-line.active { background: $lime; }
+.otp-input {
+    width: 3.5rem;
+    height: 4.5rem;
+    padding: 0;
+    text-align: center;
+    font-family: $headings-font-family;
+    font-size: 2rem;
+    font-weight: 500;
+}
+
+// ---- Section heading: lime "01", short line, mono overline ----
+.section-heading { display: flex; align-items: center; gap: .75rem; margin-bottom: 1rem; }
+.section-heading-num { color: $lime; font-family: $font-family-monospace; font-size: .875rem; font-weight: 500; }
+.section-heading-line { width: 1.5rem; height: 1px; background: $border-strong; }
+
+// ---- Scoreboard numbers: big numerals on hairlines, not stat cards ----
+.score-num {
+    font-family: $headings-font-family;
+    font-size: 3rem;
+    font-weight: 700;
+    line-height: 1;
+    letter-spacing: -0.04em;
+}
+.score-row { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 1.25rem 0; border-bottom: 1px solid $border; }
+// Score columns: stacked on phones, side by side from 768 px
+.score-cols { display: grid; border-top: 1px solid $border; border-bottom: 1px solid $border; }
+.score-cols > * { padding: 1.25rem 0; }
+.score-cols > * + * { border-top: 1px solid $border; }
+@include media-breakpoint-up(md) {
+    .score-cols { grid-auto-columns: 1fr; grid-auto-flow: column; }
+    .score-cols > * + * { padding-left: 1.5rem; border-top: 0; border-left: 1px solid $border; }
+}
+
+// ---- Ticket: booking pass with a lime QR stub and two notches ----
+// Phones: stub is a lime bar under the ticket. From 768 px: stub sits on the right.
+.ticket {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    background: $surface;
+    border: 1px solid $border;
+    border-radius: 1.25rem;
+}
+.ticket-body { flex: 1; padding: 1.5rem; }
+.ticket-time {
+    font-family: $headings-font-family;
+    font-size: clamp(3.5rem, 8vw, 6rem);
+    font-weight: 700;
+    line-height: 1;
+    letter-spacing: -0.05em;
+}
+.ticket-stub {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .75rem;
+    padding: 1rem 1.25rem;
+    background: $lime;
+    color: $on-lime;
+    font-weight: 500;
+}
+.ticket-qr { padding: .5rem; border-radius: .75rem; background: #FFFFFF; color: #000000; font-size: 7rem; line-height: 1; }
+@include media-breakpoint-up(md) {
+    .ticket { position: relative; flex-direction: row; overflow: visible; }
+    .ticket-body { padding: 1.75rem 2rem; }
+    .ticket-stub {
+        position: relative;
+        flex-direction: column;
+        justify-content: center;
+        width: 15rem;
+        border-left: 2px dashed $bg;
+        border-radius: 0 1.25rem 1.25rem 0;
+    }
+    // the two notches where the stub tears off
+    .ticket-stub::before,
+    .ticket-stub::after {
+        content: "";
+        position: absolute;
+        left: -.75rem;
+        width: 1.5rem;
+        height: 1.5rem;
+        border-radius: 50%;
+        background: $bg;
+    }
+    .ticket-stub::before { top: -.75rem; }
+    .ticket-stub::after { bottom: -.75rem; }
+}
+
+// ---- Slot cells (availability grid) ----
+.slot {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    width: 100%;
+    min-height: 3.75rem;
+    padding: .625rem .75rem;
+    border: 1px solid $border;
+    border-radius: .75rem;
+    background: $surface-2;
+    color: $ink;
+    font-size: .75rem;
+    line-height: 1.35;
+    text-align: left;
+}
+.slot-time { font-family: $font-family-monospace; font-size: .875rem; font-weight: 500; }
+.slot-free .slot-label { color: $success; }
+.slot-free:hover { border-color: $border-strong; }
+.slot-selected { background: $lime; border-color: $lime; color: $on-lime; }  // the only lime cell on a grid
+.slot-booked { background: $bg; color: $subtle; }
+.slot-closed { background: $warning-soft; border-color: $warning; color: $warning; } // closed with a reason
+.slot-unreleased { background: transparent; border-style: dashed; border-color: $border-strong; color: $subtle; }
+.slot-shared .slot-label { color: $warning; }
+
+// ---- Pills: soft tinted badge, optional dot (.pill-dot). Status and role tags. ----
+.pill {
+    display: inline-flex;
+    align-items: center;
+    gap: .375rem;
+    padding: .125rem .5rem;
+    border-radius: 50rem;
+    font-size: .75rem;
+    font-weight: 500;
+    line-height: 1.25rem;
+    white-space: nowrap;
+}
+.pill-dot::before { content: ""; width: .375rem; height: .375rem; border-radius: 50%; background: currentColor; }
+.pill-success { background: $success-soft;      color: $success; }
+.pill-warning { background: $warning-soft;      color: $warning; }
+.pill-danger  { background: $danger-soft;       color: $danger; }
+.pill-info    { background: $info-soft;         color: $info; }
+.pill-primary { background: $lime-soft;         color: $lime; }
+.pill-neutral { background: $surface-2;         color: $muted; }
+.pill-student { background: $role-student-soft; color: $role-student; }
+.pill-staff   { background: $role-staff-soft;   color: $role-staff; }
+.pill-alumni  { background: $role-alumni-soft;  color: $role-alumni; }
+.pill-public  { background: $role-public-soft;  color: $role-public; }
+
+// ---- Index rows: big typographic list rows with a mono ID (instead of card grids) ----
+.index-row {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    padding: 1.25rem 0;
+    border-bottom: 1px solid $border;
+    color: $ink;
+    text-decoration: none;
+}
+.index-row-id { min-width: 1.5rem; color: $muted; font-family: $font-family-monospace; font-size: .875rem; }
+.index-row-title { flex: 1; font-family: $headings-font-family; font-size: 1.625rem; font-weight: 500; letter-spacing: -0.02em; }
+a.index-row:hover .index-row-title { color: $lime; }
+
+// ---- Photo tiles: facility photo with dark gradient, mono overline, big number, name ----
+// Set the photo with style="background-image: url(...)" on the tile.
+.photo-tile {
+    position: relative;
+    isolation: isolate;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    min-height: 16rem;
+    padding: 1.25rem;
+    overflow: hidden;
+    border: 1px solid $border;
+    border-radius: 1.25rem;
+    background-color: $surface-2;
+    background-position: center;
+    background-size: cover;
+    color: #FFFFFF;
+    text-decoration: none;
+}
+.photo-tile::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: linear-gradient(180deg, rgba($bg, .6) 0%, rgba($bg, .1) 40%, rgba($bg, .85) 100%);
+}
+.photo-tile:hover { color: #FFFFFF; border-color: $border-strong; }
+.photo-tile-num { font-family: $headings-font-family; font-size: 4rem; font-weight: 700; line-height: 1; letter-spacing: -0.04em; }
+.photo-tile-placeholder { background-color: #2A1D45; } // no photo yet (Karaoke): purple tint
