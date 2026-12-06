@@ -557,6 +557,24 @@ a.index-row:hover .index-row-title { color: $lime; }
 .photo-tile-num { font-family: $headings-font-family; font-size: 4rem; font-weight: 700; line-height: 1; letter-spacing: -0.04em; }
 .photo-tile-placeholder { background-color: #2A1D45; } // no photo yet (Karaoke): purple tint
 
+// ===== M2 Facility & Schedule (Ching Yong Le) =====
+// Dashed edge: Karaoke placeholder, "Add photo" box, closed schedule bands (Bootstrap has no dashed border utility)
+.m2-dashed { border: 1px dashed $border-strong !important; }
+// Photo sizes: browse thumbnail, detail gallery (big + small), uploaded-file box
+.m2-thumb { flex-shrink: 0; width: 5.5rem; height: 3.75rem; object-fit: cover; }
+.m2-photo-lg { width: 100%; height: 12rem; object-fit: cover; }
+.m2-photo-sm { width: 100%; height: 9rem; object-fit: cover; }
+@include media-breakpoint-up(md) { .m2-photo-lg { height: 18.75rem; } }
+.m2-file { width: 10rem; height: 6.5rem; }
+// Wide grids (schedule bands, pricing matrix) keep this width and scroll inside .table-responsive on phones
+.m2-wide { min-width: 40rem; }
+// Equipment quantity stepper (- 2 +)
+.m2-qty { width: 7rem; }
+// 2.10 return marking (Returned / Late / Damaged radio buttons): soft tint on the picked one
+.m2-mark-returned { --bs-btn-active-bg: #{$success-soft}; --bs-btn-active-color: #{$success}; --bs-btn-active-border-color: #{$success}; }
+.m2-mark-late     { --bs-btn-active-bg: #{$warning-soft}; --bs-btn-active-color: #{$warning}; --bs-btn-active-border-color: #{$warning}; }
+.m2-mark-damaged  { --bs-btn-active-bg: #{$danger-soft};  --bs-btn-active-color: #{$danger};  --bs-btn-active-border-color: #{$danger}; }
+
 // ===== M1 Member & Access (Pee Yong Qin) =====
 // Filter chips (1.03, 1.04, 1.06): <input class="btn-check"> + <label class="btn btn-sm m1-chip">. Outline pill, lime when picked.
 .m1-chip {
