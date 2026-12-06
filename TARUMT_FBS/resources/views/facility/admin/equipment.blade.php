@@ -5,13 +5,6 @@
 
 @php
     // Dummy data: Sports Complex counter. mark = what the admin picked (returned | late | damaged | null)
-    $counts = [
-        ['value' => 23, 'label' => 'out now', 'colour' => ''],
-        ['value' => 2, 'label' => 'late today', 'colour' => 'text-warning'],
-        ['value' => 3, 'label' => 'damaged this month', 'colour' => 'text-danger'],
-        ['value' => 2, 'label' => 'grip tapes left', 'colour' => 'text-warning'],
-    ];
-
     $dueBack = [
         ['initials' => 'AR', 'name' => 'Aisyah Rahman', 'items' => '2 × Yonex racket', 'due' => '20:15', 'late' => false, 'mark' => 'returned'],
         ['initials' => 'LW', 'name' => 'Lim Wei Jie', 'items' => '1 × Shuttle tube', 'due' => '20:15', 'late' => false, 'mark' => null],
@@ -31,64 +24,68 @@
 @endphp
 
 @section('content')
-    <x-page-header number="01" overline="Equipment · Sports Complex counter" title="23 items out right now.">
-        <p class="fs-5 text-body-secondary w-100 mb-0">Late or damaged returns create a penalty on the member's profile.</p>
+    {{-- Page header: full width. Today's counts sit in the lead line instead of a scoreboard. --}}
+    <header class="d-flex flex-wrap align-items-end justify-content-between gap-3 mb-4 mb-md-5">
+        <div>
+            <h1 class="mb-2">Equipment: Sports Complex counter</h1>
+            <p class="text-body-secondary mb-0">23 items out now · 2 late today · 3 damaged this month. Late or damaged returns add a penalty to the member's profile.</p>
+        </div>
         <button type="button" class="btn btn-secondary">Add item</button>
-    </x-page-header>
+    </header>
 
-    {{-- Scoreboard --}}
-    <div class="score-cols mb-5">
-        @foreach ($counts as $count)
-            <div>
-                <div class="score-num {{ $count['colour'] }}">{{ $count['value'] }}</div>
-                <div class="small mt-2">{{ $count['label'] }}</div>
-            </div>
-        @endforeach
-    </div>
-
-    <div class="row gx-4 gx-md-5 gy-5">
-        {{-- 02 Due back today: mark each return --}}
-        <section class="col-xl-8" aria-label="Due back today">
-            <x-section-heading number="02" overline="Due back today" class="mb-0" />
-            <form method="get" action="{{ route('facility.admin.equipment') }}">
-                @foreach ($dueBack as $row)
-                    <div class="d-flex flex-wrap align-items-center gap-3 py-4 border-bottom">
-                        <span class="avatar">{{ $row['initials'] }}</span>
-                        <div class="flex-grow-1">
-                            <div class="fw-medium">{{ $row['name'] }}</div>
-                            <small class="text-body-secondary">{{ $row['items'] }}</small>
+    <div class="row g-4 g-xl-5">
+        {{-- Left: mark today's returns (the main task). Right: stock. Both cards are h-100, so they end on one line. --}}
+        <div class="col-xl-8">
+            <form class="card h-100" method="get" action="{{ route('facility.admin.equipment') }}" aria-labelledby="due-title">
+                <div class="card-body">
+                    <h2 id="due-title" class="h3 mb-2">Due back today</h2>
+                    @foreach ($dueBack as $row)
+                        <div class="d-flex flex-wrap align-items-center gap-3 py-3 border-bottom">
+                            <span class="avatar">{{ $row['initials'] }}</span>
+                            <div class="flex-grow-1">
+                                <p class="fw-medium mb-0">{{ $row['name'] }}</p>
+                                <p class="small text-body-secondary mb-0">{{ $row['items'] }}</p>
+                            </div>
+                            <span class="small {{ $row['late'] ? 'text-warning' : 'text-body-secondary' }}">Due <span class="font-monospace">{{ $row['due'] }}</span></span>
+                            <div class="btn-group btn-group-sm" role="group" aria-label="Return for {{ $row['name'] }}">
+                                @foreach ($marks as $key => $label)
+                                    <input type="radio" class="btn-check" name="mark[{{ $loop->parent->index }}]" value="{{ $key }}"
+                                           id="mark-{{ $loop->parent->index }}-{{ $key }}" autocomplete="off" @checked($row['mark'] === $key)>
+                                    <label class="btn btn-secondary m2-mark-{{ $key }}" for="mark-{{ $loop->parent->index }}-{{ $key }}">{{ $label }}</label>
+                                @endforeach
+                            </div>
                         </div>
-                        <span class="font-monospace fs-5 {{ $row['late'] ? 'text-warning' : '' }}">DUE {{ $row['due'] }}</span>
-                        <div class="btn-group btn-group-sm" role="group" aria-label="Return for {{ $row['name'] }}">
-                            @foreach ($marks as $key => $label)
-                                <input type="radio" class="btn-check" name="mark[{{ $loop->parent->index }}]" value="{{ $key }}"
-                                       id="mark-{{ $loop->parent->index }}-{{ $key }}" autocomplete="off" @checked($row['mark'] === $key)>
-                                <label class="btn btn-secondary m2-mark-{{ $key }}" for="mark-{{ $loop->parent->index }}-{{ $key }}">{{ $label }}</label>
-                            @endforeach
+                    @endforeach
+
+                    {{-- Result of marking Kevin Lau's ball as damaged --}}
+                    <div class="alert alert-danger d-flex gap-3 mt-4 mb-0" role="status">
+                        <i class="bi bi-slash-circle fs-5" aria-hidden="true"></i>
+                        <div>
+                            <p class="fw-semibold mb-0">Kevin Lau · futsal ball damaged</p>
+                            <p class="text-body mb-0">RM25.00 repair fee and a 7-day rental ban go to his profile. He can appeal.</p>
                         </div>
                     </div>
-                @endforeach
+                </div>
+                <div class="card-footer px-4 py-3">
+                    <button type="submit" class="btn btn-primary">Save returns</button>
+                </div>
             </form>
+        </div>
 
-            {{-- Result of marking Kevin Lau's ball as damaged --}}
-            <div class="alert alert-danger d-flex gap-3 mt-4 mb-0" role="status">
-                <i class="bi bi-slash-circle fs-5" aria-hidden="true"></i>
-                <div>
-                    <div class="fw-semibold">Kevin Lau · futsal ball damaged</div>
-                    <div class="text-body">RM25.00 repair fee and a 7-day rental ban go to his profile. He can appeal.</div>
+        <div class="col-xl-4">
+            <section class="card h-100" aria-labelledby="stock-title">
+                <div class="card-body">
+                    <h2 id="stock-title" class="h3 mb-2">Stock</h2>
+                    {{-- name | free / total, right-aligned so the numbers line up --}}
+                    @foreach ($stock as $item)
+                        <div class="money-row py-3 {{ $loop->last ? '' : 'border-bottom' }}">
+                            <span>{{ $item['name'] }}</span>
+                            <span class="money-row-amount {{ $item['low'] ? 'text-warning' : '' }}">{{ $item['free'] }} / {{ $item['total'] }}</span>
+                        </div>
+                    @endforeach
                 </div>
-            </div>
-        </section>
-
-        {{-- 03 Stock --}}
-        <section class="col-xl-4" aria-label="Stock">
-            <x-section-heading number="03" overline="Stock" class="mb-0" />
-            @foreach ($stock as $item)
-                <div class="d-flex justify-content-between gap-3 py-4 border-bottom">
-                    <span>{{ $item['name'] }}</span>
-                    <span class="font-monospace {{ $item['low'] ? 'text-warning' : '' }}">{{ $item['free'] }} / {{ $item['total'] }}</span>
-                </div>
-            @endforeach
-        </section>
+                <div class="card-footer small text-body-secondary px-4 py-3">Free now / total stock</div>
+            </section>
+        </div>
     </div>
 @endsection

@@ -23,10 +23,14 @@
 @endphp
 
 @section('content')
-    <x-page-header number="01" overline="Book · Step 2 of 3" title="Extras" class="mb-4" />
+    {{-- Page header: which booking this is for, then the booking steps --}}
+    <header class="mb-4">
+        <h1 class="mb-2">Extras</h1>
+        <p class="text-body-secondary mb-0">Badminton Court 3 · Mon 30 Nov · 19:00-21:00. Rent gear from the Sports Complex counter and pay for it with the court.</p>
+    </header>
 
     {{-- Booking steps: Pick a slot (done) > Extras (now) > Pay --}}
-    <ol class="list-unstyled d-flex flex-wrap align-items-center gap-2 gap-md-3 mb-5" aria-label="Booking steps">
+    <ol class="list-unstyled d-flex flex-wrap align-items-center gap-2 gap-md-3 mb-4 mb-md-5" aria-label="Booking steps">
         <li class="d-flex align-items-center gap-2 text-body-secondary">
             <span class="step-num active"><i class="bi bi-check-lg" aria-hidden="true"></i></span>Pick a slot
         </li>
@@ -36,74 +40,65 @@
         <li class="d-flex align-items-center gap-2 text-body-secondary"><span class="step-num">3</span>Pay</li>
     </ol>
 
-    {{-- Behind the modal (and after closing it): what this step is for + a button to open the picker again --}}
-    <p class="font-monospace text-uppercase text-body-secondary mb-2">Badminton Court 3 · Mon 30 Nov · 19:00-21:00</p>
-    <p class="text-body-secondary col-lg-7 mb-4">Rent rackets, shuttles or grip tape from the Sports Complex counter. You pay for them with the court on the next step.</p>
-    <div class="d-flex flex-wrap gap-2">
-        <button type="button" class="btn btn-secondary" data-bs-toggle="modal" data-bs-target="#equipment-modal">
-            <i class="bi bi-box-seam me-1" aria-hidden="true"></i> Add equipment
-        </button>
-        <a href="{{ route('payment.checkout') }}" class="btn btn-link fw-semibold text-decoration-none">Skip to payment</a>
-    </div>
-
-    {{-- Equipment picker: opens on page load (Figma 2.04 shows it open) --}}
-    <div class="modal fade" id="equipment-modal" tabindex="-1" aria-labelledby="equipment-title" aria-hidden="true">
-        <div class="modal-dialog modal-dialog-centered">
-            <form class="modal-content" method="get" action="{{ route('payment.checkout') }}">
-                <div class="modal-header px-4">
-                    <h2 class="modal-title h3 fw-medium" id="equipment-title">Add equipment</h2>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-                </div>
-                <div class="modal-body px-4">
-                    <p class="font-monospace text-uppercase text-body-secondary mb-2">Badminton Court 3 · Mon 30 Nov · 19:00-21:00</p>
-
-                    @foreach ($items as $item)
-                        <div class="d-flex align-items-center gap-3 py-3 border-bottom" data-item data-price="{{ $item['price'] }}" data-max="{{ $item['left'] }}">
-                            <span class="d-inline-flex align-items-center justify-content-center flex-shrink-0 rounded-3 border bg-body-secondary p-2" aria-hidden="true">
-                                <i class="bi bi-box fs-5"></i>
-                            </span>
-                            <div class="flex-grow-1">
-                                <div id="item-{{ $loop->index }}">{{ $item['name'] }}</div>
-                                <small class="{{ $item['left'] <= 2 ? 'text-warning' : 'text-body-secondary' }}">
-                                    RM{{ number_format($item['price'], 2) }} ·
-                                    @if ($item['left'] <= 2)
-                                        only {{ $item['left'] }} left
-                                    @elseif ($item['total'])
-                                        {{ $item['left'] }} of {{ $item['total'] }} left
-                                    @else
-                                        {{ $item['left'] }} left
-                                    @endif
-                                </small>
+    {{-- The picker is on the page itself (no pop-up): items left, total + the one main button right.
+         Both cards are h-100, so they share a top and bottom edge from 992px. --}}
+    <form method="get" action="{{ route('payment.checkout') }}">
+        <div class="row g-4 g-xl-5">
+            <div class="col-lg-7">
+                <section class="card h-100" aria-labelledby="items-title">
+                    <div class="card-body">
+                        <h2 id="items-title" class="h3 mb-2">Rent at the counter</h2>
+                        @foreach ($items as $item)
+                            {{-- name + stock | price (right-aligned column) | quantity stepper --}}
+                            <div class="money-row money-row-3 py-3 {{ $loop->last ? '' : 'border-bottom' }}" data-item data-price="{{ $item['price'] }}" data-max="{{ $item['left'] }}">
+                                <div>
+                                    <span id="item-{{ $loop->index }}" class="d-block">{{ $item['name'] }}</span>
+                                    <small class="{{ $item['left'] <= 2 ? 'text-warning' : 'text-body-secondary' }}">
+                                        @if ($item['left'] <= 2)
+                                            Only {{ $item['left'] }} left
+                                        @elseif ($item['total'])
+                                            {{ $item['left'] }} of {{ $item['total'] }} left
+                                        @else
+                                            {{ $item['left'] }} left
+                                        @endif
+                                    </small>
+                                </div>
+                                <span class="money-row-amount">RM{{ number_format($item['price'], 2) }}</span>
+                                {{-- Quantity stepper --}}
+                                <div class="input-group input-group-sm m2-qty" role="group" aria-labelledby="item-{{ $loop->index }}">
+                                    <button type="button" class="btn btn-secondary" data-step="-1" aria-label="One less">−</button>
+                                    <input type="text" class="form-control text-center font-monospace" name="qty[]" value="{{ $item['qty'] }}" inputmode="numeric" aria-label="Quantity" readonly>
+                                    <button type="button" class="btn btn-secondary" data-step="1" aria-label="One more">+</button>
+                                </div>
                             </div>
-                            {{-- Quantity stepper --}}
-                            <div class="input-group input-group-sm m2-qty flex-shrink-0" role="group" aria-labelledby="item-{{ $loop->index }}">
-                                <button type="button" class="btn btn-secondary" data-step="-1" aria-label="One less">−</button>
-                                <input type="text" class="form-control text-center font-monospace" name="qty[]" value="{{ $item['qty'] }}" inputmode="numeric" aria-label="Quantity" readonly>
-                                <button type="button" class="btn btn-secondary" data-step="1" aria-label="One more">+</button>
-                            </div>
-                        </div>
-                    @endforeach
-
-                    <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 pt-4">
-                        <small class="text-body-secondary col-6">Return by 21:15. Late or damaged returns add a fee.</small>
-                        <span class="font-heading fs-1 fw-bold" id="equipment-total">RM{{ number_format($total, 2) }}</span>
+                        @endforeach
                     </div>
-                </div>
-                <div class="modal-footer bg-body-secondary px-4">
-                    <a href="{{ route('payment.checkout') }}" class="btn btn-secondary">Skip</a>
-                    <button type="submit" class="btn btn-primary" id="equipment-add">Add {{ $count }} items</button>
-                </div>
-            </form>
+                </section>
+            </div>
+
+            <div class="col-lg-5">
+                <section class="card h-100" aria-labelledby="total-title">
+                    <div class="card-body">
+                        <h2 id="total-title" class="h3 mb-3">Equipment total</h2>
+                        <div class="money-row">
+                            <span>Added to your court booking</span>
+                            <span class="money-row-amount fs-3" id="equipment-total">RM{{ number_format($total, 2) }}</span>
+                        </div>
+                        <p class="small text-body-secondary mt-3 mb-0">Return by 21:15. Late or damaged returns add a fee to your profile.</p>
+                    </div>
+                    <div class="card-footer d-flex flex-wrap gap-2 px-4 py-3">
+                        <button type="submit" class="btn btn-primary" id="equipment-add">Add {{ $count }} items</button>
+                        <a href="{{ route('payment.checkout') }}" class="btn btn-secondary">Skip</a>
+                    </div>
+                </section>
+            </div>
         </div>
-    </div>
+    </form>
 @endsection
 
 @push('scripts')
     <script>
         document.addEventListener('DOMContentLoaded', function () {
-            // Open the picker as soon as the page loads (it's this step's main task)
-            new bootstrap.Modal(document.getElementById('equipment-modal')).show();
-
             // +/- buttons: change the quantity (0 to stock left), then update the total and the button text
             document.querySelectorAll('[data-step]').forEach(function (button) {
                 button.addEventListener('click', function () {

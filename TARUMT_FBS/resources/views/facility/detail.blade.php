@@ -35,13 +35,16 @@
 @endphp
 
 @section('content')
-    {{-- Page header: name, the key facts in one line, and the one main action --}}
+    {{-- Page header: name, the key facts in one line, and the one main action (event request is the second choice) --}}
     <header class="d-flex flex-wrap align-items-end justify-content-between gap-3 mb-4">
         <div>
             <h1 class="mb-2">Badminton Hall</h1>
             <p class="text-body-secondary mb-0">Sports Complex, Ground Floor · 5 courts · 1-2 hours per booking · 2-8 players</p>
         </div>
-        <a href="{{ route('booking.grid') }}" class="btn btn-primary">See times and book</a>
+        <div class="d-flex flex-wrap gap-2">
+            <a href="{{ route('booking.event-request') }}" class="btn btn-secondary">Request for an event</a>
+            <a href="{{ route('booking.grid') }}" class="btn btn-primary">See times and book</a>
+        </div>
     </header>
 
     {{-- Photo gallery: one big photo, two small ones from 768px --}}

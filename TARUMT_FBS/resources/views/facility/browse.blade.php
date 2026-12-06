@@ -6,63 +6,46 @@
 @section('user-name', 'Daniel Wong')
 
 @php
-    // Dummy data: venue > floor > facility, as on GateTic (see UIUX/SCREENS.md). Prices are for Daniel Wong (Alumni).
-    // action: 'book' = See times, 'request' = whole-venue request only, anything else = "can't book" note
+    // Dummy data: venue > facility, as on GateTic (see UIUX/SCREENS.md). Prices are for Daniel Wong (Alumni).
+    // price = what you pay (null = no online price). note = floor and size.
+    // action: 'book' = See times, 'event' = events only (Request for an event), anything else = who can book it instead.
     $venues = [
         [
-            'name' => 'Sports Complex', 'meta' => '5 facilities · 3 floors',
-            'floors' => [
-                'Ground Floor' => [
-                    ['id' => '06', 'name' => 'Badminton Hall', 'photo' => 'badminton1.jpg', 'mode' => 'unit-based', 'roles' => ['student', 'staff', 'alumni', 'public'], 'price' => 'RM15.00/h for you · 5 courts · 1-2 h', 'action' => 'book'],
-                    ['id' => '29', 'name' => 'Squash', 'photo' => 'squash.jpg', 'mode' => 'unit-based', 'roles' => ['student', 'staff', 'alumni', 'public'], 'price' => 'RM10.00/h for you · 3 courts', 'action' => 'book'],
-                ],
-                '1st Floor' => [
-                    ['id' => '07', 'name' => 'Gymnasium', 'photo' => 'gym2.jpg', 'mode' => 'shared', 'roles' => ['student', 'staff', 'alumni'], 'price' => 'Free for you · 20 spots per session', 'action' => 'book'],
-                ],
-                'Roof Top' => [
-                    ['id' => '08', 'name' => 'Tennis', 'photo' => 'tennis1.jpg', 'mode' => 'unit-based', 'roles' => ['student', 'staff', 'alumni', 'public'], 'price' => 'RM20.00/h for you · 3 courts', 'action' => 'book'],
-                    ['id' => '09', 'name' => 'Pickleball', 'photo' => 'pickleball-sportcomplex1.jpg', 'mode' => 'unit-based', 'roles' => ['student', 'staff', 'alumni'], 'price' => 'RM20.00/h for you · 4 courts', 'action' => 'book'],
-                ],
+            'name' => 'Sports Complex', 'meta' => '5 facilities',
+            'facilities' => [
+                ['name' => 'Badminton Hall', 'photo' => 'badminton1.jpg', 'note' => 'Ground Floor · 5 courts · 1-2 h', 'price' => 'RM15.00 / h', 'action' => 'book'],
+                ['name' => 'Squash', 'photo' => 'squash.jpg', 'note' => 'Ground Floor · 3 courts', 'price' => 'RM10.00 / h', 'action' => 'book'],
+                ['name' => 'Gymnasium', 'photo' => 'gym2.jpg', 'note' => '1st Floor · 20 spots per session', 'price' => 'Free', 'action' => 'book'],
+                ['name' => 'Tennis', 'photo' => 'tennis1.jpg', 'note' => 'Roof Top · 3 courts', 'price' => 'RM20.00 / h', 'action' => 'book'],
+                ['name' => 'Pickleball', 'photo' => 'pickleball-sportcomplex1.jpg', 'note' => 'Roof Top · 4 courts', 'price' => 'RM20.00 / h', 'action' => 'book'],
             ],
         ],
         [
-            'name' => 'Skyfield Arena', 'meta' => '5 facilities · 2 floors',
-            'floors' => [
-                '6th Floor' => [
-                    ['id' => '04', 'name' => 'Futsal', 'photo' => 'futsal1.jpg', 'mode' => 'unit-based', 'roles' => ['student', 'staff', 'alumni', 'public'], 'price' => 'RM125.00 per 2-h block on weekends', 'action' => 'book'],
-                    ['id' => '05', 'name' => 'Pickleball', 'photo' => 'pickleball1.jpg', 'mode' => 'unit-based', 'roles' => ['student', 'staff', 'alumni', 'public'], 'price' => 'RM20.00/h for you · 4 courts', 'action' => 'book'],
-                    ['id' => '27', 'name' => 'Track', 'photo' => 'track1.jpg', 'mode' => 'shared', 'roles' => ['staff', 'alumni', 'public'], 'price' => 'Free for you · open track session', 'action' => 'book'],
-                    ['id' => '20', 'name' => 'Football', 'photo' => 'football1.jpg', 'mode' => 'unit-based', 'roles' => [], 'price' => 'Whole-venue only · quote on request', 'action' => 'request'],
-                ],
-                '1st Floor' => [
-                    ['id' => '03', 'name' => 'Gymnasium', 'photo' => 'gym-arenaskyfield1.jpg', 'mode' => 'shared', 'roles' => ['student', 'staff'], 'price' => 'Students and Staff only', 'action' => "Alumni can't book this gym. Try Sports Complex or Club House."],
-                ],
+            'name' => 'Skyfield Arena', 'meta' => '5 facilities',
+            'facilities' => [
+                ['name' => 'Futsal', 'photo' => 'futsal1.jpg', 'note' => '6th Floor · 2-hour blocks', 'price' => 'RM125.00 / 2 h', 'action' => 'book'],
+                ['name' => 'Pickleball', 'photo' => 'pickleball1.jpg', 'note' => '6th Floor · 4 courts', 'price' => 'RM20.00 / h', 'action' => 'book'],
+                ['name' => 'Track', 'photo' => 'track1.jpg', 'note' => '6th Floor · open track session', 'price' => 'Free', 'action' => 'book'],
+                ['name' => 'Football Field', 'photo' => 'football1.jpg', 'note' => '6th Floor · whole field, quote on request', 'price' => null, 'action' => 'event'],
+                ['name' => 'Gymnasium', 'photo' => 'gym-arenaskyfield1.jpg', 'note' => '1st Floor · shared sessions', 'price' => null, 'action' => 'Students and Staff only'],
             ],
         ],
         [
-            'name' => 'Club House', 'meta' => '6 facilities · 2 floors',
-            'floors' => [
-                'Ground Floor' => [
-                    ['id' => '11', 'name' => 'Swimming Pool', 'photo' => 'swimming2.jpg', 'mode' => 'shared', 'roles' => ['student', 'staff', 'alumni'], 'price' => 'RM5.00 per session for you', 'action' => 'book'],
-                    ['id' => '12', 'name' => 'Squash', 'photo' => 'squash1.jpg', 'mode' => 'unit-based', 'roles' => ['student', 'staff', 'alumni'], 'price' => 'RM10.00/h for you · 2 courts', 'action' => 'book'],
-                    ['id' => '26', 'name' => 'Snooker', 'photo' => 'snooker1.jpg', 'mode' => 'unit-based', 'roles' => ['student', 'staff'], 'price' => 'Students and Staff only', 'action' => "Alumni can't book this. Students and Staff can."],
-                    ['id' => '13', 'name' => 'Martial Art Foyer', 'photo' => 'martialartfoyer1.jpg', 'mode' => 'shared', 'roles' => ['student', 'staff'], 'price' => 'Club training first', 'action' => 'Students and Staff only.'],
-                ],
-                'Ground & 1st Floor' => [
-                    ['id' => '10', 'name' => 'Gymnasium', 'photo' => 'gym1.jpg', 'mode' => 'shared', 'roles' => ['student', 'staff', 'alumni'], 'price' => 'Free for you · shared sessions', 'action' => 'book'],
-                ],
-                '1st Floor' => [
-                    ['id' => '25', 'name' => 'Karaoke Room', 'photo' => null, 'mode' => 'unit-based', 'roles' => ['student', 'staff'], 'price' => 'Free for Students and Staff', 'action' => "Alumni can't book this room. Students and Staff can."],
-                ],
+            'name' => 'Club House', 'meta' => '6 facilities',
+            'facilities' => [
+                ['name' => 'Swimming Pool', 'photo' => 'swimming2.jpg', 'note' => 'Ground Floor · shared sessions', 'price' => 'RM5.00 / session', 'action' => 'book'],
+                ['name' => 'Squash', 'photo' => 'squash1.jpg', 'note' => 'Ground Floor · 2 courts', 'price' => 'RM10.00 / h', 'action' => 'book'],
+                ['name' => 'Snooker', 'photo' => 'snooker1.jpg', 'note' => 'Ground Floor', 'price' => null, 'action' => 'Students and Staff only'],
+                ['name' => 'Martial Art Foyer', 'photo' => 'martialartfoyer1.jpg', 'note' => 'Ground Floor · club training first', 'price' => null, 'action' => 'Students and Staff only'],
+                ['name' => 'Gymnasium', 'photo' => 'gym1.jpg', 'note' => 'Ground & 1st Floor · shared sessions', 'price' => 'Free', 'action' => 'book'],
+                ['name' => 'Karaoke Room', 'photo' => null, 'note' => '1st Floor', 'price' => null, 'action' => 'Students and Staff only'],
             ],
         ],
         [
             'name' => 'Outdoor Facilities', 'meta' => '2 facilities',
-            'floors' => [
-                'Ground Floor' => [
-                    ['id' => '02', 'name' => 'Basketball 3x3', 'photo' => 'basketball3x31.jpg', 'mode' => 'unit-based', 'roles' => ['student', 'staff', 'alumni', 'public'], 'price' => 'RM100.00 per 2-h block for you', 'action' => 'book'],
-                    ['id' => '01', 'name' => 'Basketball', 'photo' => 'basketballfull1.jpg', 'mode' => 'unit-based', 'roles' => [], 'price' => 'Whole-venue only · quote on request', 'action' => 'request'],
-                ],
+            'facilities' => [
+                ['name' => 'Basketball 3x3', 'photo' => 'basketball3x31.jpg', 'note' => 'Ground Floor · 2-hour blocks', 'price' => 'RM100.00 / 2 h', 'action' => 'book'],
+                ['name' => 'Basketball full court', 'photo' => 'basketballfull1.jpg', 'note' => 'Ground Floor · whole court, quote on request', 'price' => null, 'action' => 'event'],
             ],
         ],
     ];
@@ -71,79 +54,81 @@
 @endphp
 
 @section('content')
-    <x-page-header number="01" overline="Facilities" title="18 facilities, 4 venues.">
-        <p class="text-body-secondary mb-0 col-lg-7">Venue › floor › facility, as on GateTic. Prices are for your role (Alumni). Rooms you can't book say who can.</p>
-    </x-page-header>
+    {{-- Page header: what this page is. The search below is its one main action. --}}
+    <header class="mb-4">
+        <h1 class="mb-2">Facilities</h1>
+        <p class="text-body-secondary mb-0">18 facilities in 4 venues. Prices are for you (Alumni), before SST and the platform fee.</p>
+    </header>
 
-    {{-- Filters (prototype: buttons don't filter yet) --}}
+    {{-- Search + venue chips (prototype: the chips don't filter yet) --}}
     <form class="mb-5" role="search" action="{{ route('facility.browse') }}">
-        <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
-            <div class="position-relative col-12 col-md-4 col-xl-3">
+        <div class="d-flex gap-2 mb-3">
+            <div class="position-relative flex-grow-1">
                 <label for="facility-search" class="visually-hidden">Search facilities</label>
                 <i class="bi bi-search position-absolute top-50 translate-middle-y ms-3 text-body-secondary" aria-hidden="true"></i>
-                <input id="facility-search" type="search" name="q" class="form-control form-control-sm ps-5" placeholder="Badminton, gym, pool...">
+                <input id="facility-search" type="search" name="q" class="form-control ps-5" placeholder="Badminton, gym, pool...">
             </div>
+            <button type="submit" class="btn btn-primary">Search</button>
+        </div>
+        <div class="d-flex flex-wrap align-items-center gap-2">
             @foreach ($filters as $filter)
                 <button type="button" class="btn btn-sm chip {{ $loop->first ? 'active' : '' }}"
-                        @if ($loop->first) aria-pressed="true" @endif>{{ $filter }}</button>
+                        aria-pressed="{{ $loop->first ? 'true' : 'false' }}">{{ $filter }}</button>
             @endforeach
-            <button type="button" class="btn btn-sm chip"><i class="bi bi-grid me-1" aria-hidden="true"></i>Unit-Based</button>
-            <button type="button" class="btn btn-sm chip"><i class="bi bi-people me-1" aria-hidden="true"></i>Shared</button>
-        </div>
-        <div class="form-check form-switch">
-            <input class="form-check-input" type="checkbox" role="switch" id="only-mine" name="mine">
-            <label class="form-check-label small" for="only-mine">Only what I can book</label>
+            <div class="form-check form-switch mb-0 ms-sm-2">
+                <input class="form-check-input" type="checkbox" role="switch" id="only-mine" name="mine">
+                <label class="form-check-label small" for="only-mine">Only what I can book</label>
+            </div>
         </div>
     </form>
 
+    {{-- One card per venue. Each row: photo | name + floor | your price | action.
+         Price and action use the same Bootstrap columns on every row, so they line up down the list. --}}
     @foreach ($venues as $venue)
         <section class="mb-5" aria-labelledby="venue-{{ $loop->index }}">
-            <div class="d-flex flex-wrap align-items-end justify-content-between gap-2 pb-2 mb-3 border-bottom border-secondary-subtle">
-                <h2 id="venue-{{ $loop->index }}" class="display-4 mb-0">{{ $venue['name'] }}</h2>
-                <span class="overline">{{ $venue['meta'] }}</span>
+            <div class="d-flex flex-wrap align-items-baseline justify-content-between gap-2 mb-3">
+                <h2 id="venue-{{ $loop->index }}" class="h3 mb-0">{{ $venue['name'] }}</h2>
+                <span class="small text-body-secondary">{{ $venue['meta'] }}</span>
             </div>
 
-            @foreach ($venue['floors'] as $floor => $facilities)
-                <h3 class="overline text-primary mt-4 mb-1">{{ $floor }}</h3>
-
-                @foreach ($facilities as $facility)
-                    <div class="row align-items-center gx-3 gy-2 py-3 border-bottom">
-                        <div class="col-auto font-monospace small text-body-secondary">{{ $facility['id'] }}</div>
-                        <div class="col-auto">
-                            @if ($facility['photo'])
-                                <img src="{{ asset('images/facilities/' . $facility['photo']) }}" alt="{{ $facility['name'] }}, {{ $venue['name'] }}"
-                                     class="m2-thumb rounded-2" width="88" height="60" loading="lazy">
-                            @else
-                                {{-- Karaoke has no photo yet --}}
-                                <div class="m2-thumb rounded-2 photo-tile-placeholder m2-dashed" role="img" aria-label="No photo yet"></div>
-                            @endif
-                        </div>
-                        <div class="col col-lg-3">
-                            <h4 class="h2 fw-medium mb-1">{{ $facility['name'] }}</h4>
-                            <x-status-badge :type="$facility['mode']" />
-                        </div>
-                        <div class="col-12 col-lg-3 d-flex flex-wrap gap-1">
-                            @forelse ($facility['roles'] as $role)
-                                <x-status-badge :type="$role" />
-                            @empty
-                                <span class="small text-body-secondary">No online booking</span>
-                            @endforelse
-                        </div>
-                        <div class="col-12 col-lg-3 small">{{ $facility['price'] }}</div>
-                        <div class="col-12 col-lg text-lg-end">
-                            @if ($facility['action'] === 'book')
-                                <a href="{{ $facility['id'] === '06' ? route('facility.detail') : route('booking.grid') }}" class="btn btn-sm btn-secondary">See times</a>
-                            @elseif ($facility['action'] === 'request')
-                                <a href="{{ route('booking.event-request') }}" class="btn btn-sm btn-link text-decoration-none fw-semibold">Request venue</a>
-                            @else
-                                <span class="d-inline-flex gap-2 small text-body-secondary text-start">
-                                    <i class="bi bi-lock" aria-hidden="true"></i>{{ $facility['action'] }}
-                                </span>
-                            @endif
-                        </div>
-                    </div>
-                @endforeach
-            @endforeach
+            <div class="card">
+                <ul class="list-unstyled mb-0 px-3 px-md-4">
+                    @foreach ($venue['facilities'] as $facility)
+                        <li class="row g-3 align-items-center py-3 {{ $loop->last ? '' : 'border-bottom' }}">
+                            <div class="col-auto">
+                                @if ($facility['photo'])
+                                    <img src="{{ asset('images/facilities/' . $facility['photo']) }}" alt="{{ $facility['name'] }}, {{ $venue['name'] }}"
+                                         class="m2-thumb rounded-2" width="88" height="60" loading="lazy">
+                                @else
+                                    {{-- Karaoke has no photo yet --}}
+                                    <div class="m2-thumb rounded-2 photo-tile-placeholder m2-dashed" role="img" aria-label="No photo yet"></div>
+                                @endif
+                            </div>
+                            <div class="col">
+                                <h3 class="h4 mb-1">{{ $facility['name'] }}</h3>
+                                <p class="small text-body-secondary mb-0">{{ $facility['note'] }}</p>
+                            </div>
+                            {{-- Phones: price and action share a line under the name. From 768px: their own columns. --}}
+                            <div class="col-6 col-md-3 col-xl-2 text-md-end">
+                                @if ($facility['price'])
+                                    <span class="money-row-amount">{{ $facility['price'] }}</span>
+                                @elseif ($facility['action'] === 'event')
+                                    <span class="pill pill-info">Events only</span>
+                                @endif
+                            </div>
+                            <div class="col-6 col-md-4 col-xl-3 text-end">
+                                @if ($facility['action'] === 'book')
+                                    <a href="{{ $facility['name'] === 'Badminton Hall' ? route('facility.detail') : route('booking.grid') }}" class="btn btn-sm btn-secondary">See times</a>
+                                @elseif ($facility['action'] === 'event')
+                                    <a href="{{ route('booking.event-request') }}" class="btn btn-sm btn-secondary">Request for an event</a>
+                                @else
+                                    <span class="small text-body-secondary"><i class="bi bi-lock me-1" aria-hidden="true"></i>{{ $facility['action'] }}</span>
+                                @endif
+                            </div>
+                        </li>
+                    @endforeach
+                </ul>
+            </div>
         </section>
     @endforeach
 @endsection
