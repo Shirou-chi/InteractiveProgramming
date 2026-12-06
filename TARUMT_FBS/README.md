@@ -1,3 +1,108 @@
+# TAR UMT Facility Booking (frontend)
+
+The screens for our BMIT3173 facility booking system, built from the Figma "Night Court v2" design.
+
+Right now this is **frontend only**. Every page is plain Blade + Bootstrap 5.3 with dummy data written as PHP arrays at the top of each view. There's no database, login, controllers or API yet, so buttons and forms only move you to the next screen.
+
+## Run it
+
+You need PHP 8.3+, Composer and Node 22+.
+
+```bash
+cd TARUMT_FBS
+composer install
+cp .env.example .env
+php artisan key:generate
+npm install
+npm run build        # or keep `npm run dev` running in a second terminal while you edit
+php artisan serve
+```
+
+Then open http://localhost:8000/screens. That page lists every screen with its ID and owner.
+
+`.env.example` already uses files for sessions and cache, so you don't need MySQL to run the frontend.
+
+### No PHP on your laptop? Use Docker
+
+Run these from the folder that contains `TARUMT_FBS/`:
+
+```bash
+docker run --rm -v "$PWD/TARUMT_FBS":/app -w /app composer:2 composer install
+docker run --rm -v "$PWD/TARUMT_FBS":/app -w /app php:8.3-cli sh -c "cp -n .env.example .env; php artisan key:generate"
+docker run --rm -v "$PWD/TARUMT_FBS":/app -w /app node:22 sh -c "npm install && npm run build"
+docker run --rm -p 8000:8000 -v "$PWD/TARUMT_FBS":/app -w /app php:8.3-cli php artisan serve --host=0.0.0.0 --port=8000
+```
+
+Run the tests the same way: `docker run --rm -v "$PWD/TARUMT_FBS":/app -w /app php:8.3-cli php artisan test`. `ScreensTest` checks that every route returns 200.
+
+## Where things are
+
+Views are split into one folder per module, so each person mostly works in their own folder:
+
+| Folder (`resources/views/`) | Module | Owner |
+| --- | --- | --- |
+| `shared/` | Landing, login, register, home, screens index (S.01-S.08) | whole team |
+| `member/` | M1 Member & Access (admin screens in `member/admin/`) | Pee Yong Qin |
+| `facility/` | M2 Facility & Schedule (`facility/admin/`) | Ching Yong Le |
+| `booking/` | M3 Booking & Queue (`booking/admin/`) | Low Jwen Siong |
+| `payment/` | M4 Payment & Reporting (`payment/admin/`) | Koh Kai Minn |
+
+Other shared files:
+
+- `resources/views/layouts/`: `member` (icon rail, bottom nav on phones), `admin` (sidebar, offcanvas under 992px), `guest` (split login pages).
+- `resources/scss/theme.scss`: the whole theme. Figma colours as Sass variables, Bootstrap overrides, then short custom classes for what Bootstrap can't do (ticket, slot grid, rail, chips, scoreboard numbers). Module-only CSS sits at the end in a `// ===== M<n> ... =====` block.
+- `resources/js/app.js`: Bootstrap JS + the countdown chip. Page-only JS goes in a small `@push('scripts')` block.
+- `routes/web.php`: one `Route::view()` per screen. Route name = view name.
+
+Every file starts with a header comment naming the module, owner and screen ID.
+
+### Components (`resources/views/components/`)
+
+- `<x-page-header number="01" overline="My bookings" title="3 coming up.">` optional buttons `</x-page-header>`
+- `<x-section-heading number="02" overline="Change of plans" />`
+- `<x-status-badge type="confirmed" label="optional" />`: type is a booking status (`confirmed`, `pending`, `checked-in`, `no-show`, `cancelled`, `on-hold`), a payment status (`paid`, `partly-paid`, `unpaid`, `refunded`, `failed`), a role (`student`, `staff`, `alumni`, `public`) or a mode (`unit-based`, `shared`, `peak`).
+- `<x-slot-cell state="free" time="19:00" label="optional" />`: state is `free`, `selected`, `booked`, `closed`, `unreleased` or `shared`.
+- `<x-ticket facility venue start end court check-in-by code status />`, plus optional `players`, `paid`, `date` and `layout="vertical"` (big QR block, used on 3.07 and the phone My Bookings).
+- `<x-empty-state icon="inbox" title="..." text="..." action-text="..." action-href="..." />`: icon is a Bootstrap Icons name without `bi-`.
+
+The member layout shows Aisyah Rahman's avatar by default. A page can switch it with `@section('user-initials', 'DW')` and `@section('user-name', 'Daniel Wong')`.
+
+## Add a screen
+
+1. Add a route in `routes/web.php`, for example `Route::view('/bookings/history', 'booking.history')->name('booking.history');`
+2. Create `resources/views/booking/history.blade.php`:
+
+```blade
+{{-- Module: M3 Booking & Queue | Owner: Low Jwen Siong | Screen 3.15 Booking history --}}
+@extends('layouts.member')
+
+@section('title', 'Booking history')
+
+@php
+    // Dummy data until the backend exists
+    $bookings = [['Badminton Court 2', 'Mon 23 Nov', '19:00']];
+@endphp
+
+@section('content')
+    <x-page-header number="01" overline="Bookings" title="Booking history" />
+@endsection
+```
+
+3. Add a line for it in the `$modules` list at the top of `shared/screens.blade.php`. `ScreensTest` picks up new `Route::view()` routes by itself.
+4. Use Bootstrap classes first. Only add CSS to `theme.scss` when Bootstrap can't do it, and no inline `style=""` except background image URLs.
+
+## Next: backend
+
+- Switch to MySQL: set `DB_CONNECTION=mysql` and the `DB_*` values in `.env`, then write migrations.
+- Replace each `Route::view()` with a controller action that loads real data and passes it to the same view. The `@php` dummy arrays at the top of each view show what data the view needs.
+- Add Eloquent models (User, Facility, Unit, Booking, Payment, and so on) and real login.
+- Web services between modules: every request carries `requestID` and `timeStamp`, every response returns `status` and `timeStamp`.
+- Look for `TODO backend` comments in the views (QR images, CSV export, form posts with `@csrf`).
+
+---
+
+The rest of this file is Laravel's default README.
+
 <p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
 
 <p align="center">
