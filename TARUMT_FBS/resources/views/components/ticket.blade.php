@@ -22,7 +22,7 @@
     <article {{ $attributes->merge(['class' => 'ticket ticket-vertical']) }} aria-label="Booking {{ $code }}: {{ $facility }}, {{ $start }} to {{ $end }}">
         <div class="ticket-body">
             <div class="d-flex flex-wrap align-items-center gap-3 mb-2">
-                <span class="font-monospace text-uppercase text-body-secondary small me-auto">{{ $facility }} · {{ $venue }}</span>
+                <span class="text-body-secondary small me-auto">{{ $facility }} · {{ $venue }}</span>
                 <x-status-badge :type="$status" class="d-none d-md-inline-flex" />
             </div>
             <div class="d-flex flex-wrap align-items-end column-gap-3 mb-2">
@@ -43,7 +43,7 @@
     <article {{ $attributes->merge(['class' => 'ticket']) }} aria-label="Booking {{ $code }}: {{ $facility }}, {{ $start }} to {{ $end }}">
         <div class="ticket-body">
             <div class="d-flex flex-wrap align-items-center gap-3 mb-3">
-                <span class="font-monospace text-uppercase text-body-secondary small">{{ $facility }} · {{ $venue }}</span>
+                <span class="text-body-secondary small">{{ $facility }} · {{ $venue }}</span>
                 <x-status-badge :type="$status" class="d-none d-md-inline-flex" />
             </div>
 
@@ -52,7 +52,7 @@
                 <span class="fs-2 text-body-secondary pb-2"><i class="bi bi-arrow-right" aria-hidden="true"></i> {{ $end }}</span>
             </div>
 
-            <dl class="d-flex flex-wrap gap-4 gap-md-5 mb-0">
+            <dl class="d-flex flex-wrap row-gap-3 column-gap-4 column-gap-xl-5 mb-0">
                 <div>
                     <dt class="overline fw-medium">Court</dt>
                     <dd class="fs-3 mb-0">{{ $court }}</dd>

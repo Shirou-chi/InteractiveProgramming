@@ -170,13 +170,12 @@ $progress-bg:                 $surface-2;
 .font-heading { font-family: $headings-font-family; }
 h1, .h1, .display-1, .display-2, .display-3, .display-4, .display-5, .display-6 { letter-spacing: -0.03em; }
 h2, .h2, h3, .h3 { letter-spacing: -0.02em; }
+// Small label above a value or a table column. Simplify pass (6 Dec): 13 px Geist in sentence case,
+// not 11 px all-caps mono, so it's easy to read. Keep mono for codes, times and money only.
 .overline {
-    font-family: $font-family-monospace;
-    font-size: .6875rem;
-    line-height: 1rem;
+    font-size: .8125rem;
+    line-height: 1.25rem;
     font-weight: 500;
-    letter-spacing: .08em;
-    text-transform: uppercase;
     color: $muted;
 }
 .text-staff { color: $role-staff !important; }   // role colours for big numbers on photo tiles
@@ -390,6 +389,7 @@ h2, .h2, h3, .h3 { letter-spacing: -0.02em; }
 .section-heading { display: flex; align-items: center; gap: .75rem; margin-bottom: 1rem; }
 .section-heading-num { color: $lime; font-family: $font-family-monospace; font-size: .875rem; font-weight: 500; }
 .section-heading-line { width: 1.5rem; height: 1px; background: $border-strong; }
+.section-heading .overline { font-size: .875rem; } // the section name reads as a label, 14 px
 
 // ---- Scoreboard numbers: big numerals on hairlines, not stat cards ----
 .score-num {
@@ -583,6 +583,54 @@ a.index-row:hover .index-row-title { color: $lime; }
 .photo-tile:hover { color: #FFFFFF; border-color: $border-strong; }
 .photo-tile-num { font-family: $headings-font-family; font-size: 4rem; font-weight: 700; line-height: 1; letter-spacing: -0.04em; }
 .photo-tile-placeholder { background-color: #2A1D45; } // no photo yet (Karaoke): purple tint
+
+// ---- Money rows: label | amount | badge on a fixed grid, so amounts line up down the list ----
+// <div class="money-row"><span>SST 6%</span><span class="money-row-amount">RM50.94</span></div>
+// Add .money-row-3 for a third column (badge or "14 left"): under 768 px it drops below the label.
+.money-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 1rem; row-gap: .25rem; }
+.money-row-amount { font-family: $font-family-monospace; font-weight: 500; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.money-row-3 > :nth-child(3) { grid-column: 1; justify-self: start; }
+@include media-breakpoint-up(md) {
+    .money-row-3 { grid-template-columns: minmax(0, 1fr) 7rem 8.5rem; } // fixed widths = same columns on every row
+    .money-row-3 > :nth-child(3) { grid-column: auto; justify-self: end; }
+}
+
+// ---- Dropdown picker (<x-dropdown>): replaces the native <select>, same look on every page ----
+// Button looks like a form input (46 px, page bg, strong border, chevron). Menu = surface panel.
+.form-dropdown-toggle {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .5rem;
+    width: 100%;
+    min-height: 46px;
+    padding: $input-padding-y $input-padding-x;
+    border: 1px solid $border-strong;
+    border-radius: $border-radius;
+    background: $bg;
+    color: $ink;
+    text-align: left;
+}
+.form-dropdown-toggle .bi-chevron-down { color: $muted; transition: transform .15s; }
+.form-dropdown-toggle[aria-expanded="true"] .bi-chevron-down { transform: rotate(180deg); }
+.form-dropdown-toggle:focus-visible,
+.form-dropdown-toggle[aria-expanded="true"] { outline: 0; border-color: $lime; box-shadow: 0 0 0 2px $lime; } // lime focus ring
+.form-dropdown-menu {
+    --bs-dropdown-bg: #{$surface};
+    --bs-dropdown-border-color: #{$border};
+    --bs-dropdown-border-radius: #{$border-radius};
+    --bs-dropdown-padding-x: .375rem;
+    --bs-dropdown-link-color: #{$ink};
+    --bs-dropdown-link-hover-color: #{$ink};
+    --bs-dropdown-link-hover-bg: #{$surface-2};
+    --bs-dropdown-link-active-color: #{$lime};      // selected = lime text, no lime fill
+    --bs-dropdown-link-active-bg: transparent;
+}
+.form-dropdown-menu .dropdown-item { display: flex; align-items: center; justify-content: space-between; padding: .5rem .75rem; border-radius: .5rem; }
+.form-dropdown-menu .dropdown-item:focus-visible { outline: 2px solid $lime; outline-offset: -2px; background: $surface-2; }
+.form-dropdown-menu .dropdown-item .bi-check-lg { visibility: hidden; }
+.form-dropdown-menu .dropdown-item.active .bi-check-lg { visibility: visible; }
+@media (prefers-reduced-motion: reduce) { .form-dropdown-toggle .bi-chevron-down { transition: none; } }
 
 // ===== M2 Facility & Schedule (Ching Yong Le) =====
 // Dashed edge: Karaoke placeholder, "Add photo" box, closed schedule bands (Bootstrap has no dashed border utility)

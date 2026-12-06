@@ -16,21 +16,16 @@
         ['role' => 'Guest of Staff / Alumni', 'weekday' => 'RM15.00', 'peak' => 'RM15.00', 'weekend' => 'RM25.00'],
     ];
 
-    // Rules are built from the facility settings, so they match what the system enforces
+    // Rules are built from the facility settings, so they match what the system enforces.
+    // The first 3 are shown; the rest sit behind "More rules".
     $rules = [
         ['icon' => 'bi-clock', 'text' => 'Open 09:00-21:00. Peak 19:00-21:00 on weekdays.'],
         ['icon' => 'bi-calendar', 'text' => 'Book up to 7 days ahead. New days open at 21:30.'],
+        ['icon' => 'bi-arrow-counterclockwise', 'text' => 'Cancel before 17:00 on the day for a full refund.'],
         ['icon' => 'bi-activity', 'text' => '1 or 2 hours, one booking per person per day.'],
         ['icon' => 'bi-people', 'text' => '2 to 8 players. Staff may bring spouse, children and students; Alumni spouse and children.'],
         ['icon' => 'bi-qr-code-scan', 'text' => 'Check in at the Sports Complex counter. After 15 minutes the court is released.'],
         ['icon' => 'bi-slash-circle', 'text' => 'No-show: 3-day ban for Students. You can appeal once.'],
-        ['icon' => 'bi-arrow-counterclockwise', 'text' => 'Cancel before 17:00 on the day for a full refund.'],
-    ];
-
-    $glance = [
-        ['number' => '5', 'label' => 'courts', 'sub' => 'Courts 1-5'],
-        ['number' => '1-2', 'label' => 'hours', 'sub' => 'per booking'],
-        ['number' => '2-8', 'label' => 'players', 'sub' => 'per court'],
     ];
 
     $rentals = [
@@ -40,27 +35,17 @@
 @endphp
 
 @section('content')
-    {{-- 01 Title, tags and actions --}}
-    <header class="d-flex flex-wrap align-items-end justify-content-between gap-3 mb-4 mb-md-5">
+    {{-- Page header: name, the key facts in one line, and the one main action --}}
+    <header class="d-flex flex-wrap align-items-end justify-content-between gap-3 mb-4">
         <div>
-            <x-section-heading number="01" overline="Sports Complex · Ground Floor" />
-            <h1 class="display-1 mb-3">Badminton Hall</h1>
-            <div class="d-flex flex-wrap gap-2">
-                <x-status-badge type="unit-based" />
-                <x-status-badge type="student" />
-                <x-status-badge type="staff" />
-                <x-status-badge type="alumni" />
-                <x-status-badge type="public" />
-            </div>
+            <h1 class="mb-2">Badminton Hall</h1>
+            <p class="text-body-secondary mb-0">Sports Complex, Ground Floor · 5 courts · 1-2 hours per booking · 2-8 players</p>
         </div>
-        <div class="d-flex flex-wrap align-items-center gap-2">
-            <a href="{{ route('facility.report-damage') }}" class="btn btn-link text-decoration-none">Report damage</a>
-            <a href="{{ route('booking.grid') }}" class="btn btn-primary">See times and book</a>
-        </div>
+        <a href="{{ route('booking.grid') }}" class="btn btn-primary">See times and book</a>
     </header>
 
     {{-- Photo gallery: one big photo, two small ones from 768px --}}
-    <div class="row g-2 g-md-3 mb-5">
+    <div class="row g-2 g-md-3 mb-4 mb-md-5">
         <div class="col-md-8">
             <img src="{{ asset('images/facilities/badminton1.jpg') }}" alt="Badminton Hall courts with nets set up" class="m2-photo-lg rounded-4">
         </div>
@@ -70,92 +55,109 @@
         </div>
     </div>
 
-    <div class="row gx-4 gx-md-5 gy-5">
-        <div class="col-lg-8">
-            {{-- 02 What you pay --}}
-            <section aria-label="What you pay" class="mb-5">
-                <x-section-heading number="02" overline="What you pay" />
-                <p class="small text-body-secondary mb-3">Before SST 6% and the RM2.00 platform fee. Checkout shows the full total first.</p>
-                <div class="table-responsive">
-                    <table class="table align-middle text-nowrap mb-0">
-                        <thead>
-                            <tr class="overline">
-                                <th scope="col">Role</th>
-                                <th scope="col">Weekday</th>
-                                <th scope="col">Peak 19-21</th>
-                                <th scope="col">Weekend</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @foreach ($prices as $row)
-                                @php $cell = ! empty($row['mine']) ? 'bg-primary-subtle text-primary' : ''; @endphp
-                                <tr>
-                                    <th scope="row" class="fw-normal {{ $cell }}">
-                                        @if (in_array($row['role'], ['student', 'staff', 'alumni', 'public']))
-                                            <x-status-badge :type="$row['role']" />
-                                        @else
-                                            <span class="text-body">{{ $row['role'] }}</span>
-                                        @endif
-                                    </th>
-                                    @foreach (['weekday', 'peak', 'weekend'] as $band)
-                                        <td class="font-monospace {{ $cell }} {{ $row[$band] === 'Not open' ? 'text-body-secondary' : '' }}">{{ $row[$band] }}</td>
+    <div class="row g-4 g-xl-5">
+        {{-- Left: price, then rules --}}
+        <div class="col-lg-7 d-flex flex-column gap-4">
+            <section class="card" aria-labelledby="price-title">
+                <div class="card-body">
+                    <h2 id="price-title" class="h3 mb-3">Your price</h2>
+                    <div class="money-row">
+                        <span>Alumni, any day</span>
+                        <span class="money-row-amount fs-3">RM15.00 <span class="fs-6 text-body-secondary">/ hour</span></span>
+                    </div>
+                    <p class="small text-body-secondary mt-2 mb-3">Before SST 6% and the RM2.00 platform fee. Checkout shows the full total first.</p>
+
+                    <button class="btn btn-link p-0 text-body text-decoration-underline" type="button"
+                            data-bs-toggle="collapse" data-bs-target="#all-prices" aria-expanded="false" aria-controls="all-prices">
+                        All prices
+                    </button>
+                    <div id="all-prices" class="collapse">
+                        <div class="table-responsive mt-3">
+                            <table class="table align-middle text-nowrap mb-0">
+                                <thead>
+                                    <tr class="overline">
+                                        <th scope="col">Role</th>
+                                        <th scope="col" class="text-end">Weekday</th>
+                                        <th scope="col" class="text-end">Peak 19-21</th>
+                                        <th scope="col" class="text-end">Weekend</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach ($prices as $row)
+                                        @php $cell = ! empty($row['mine']) ? 'bg-primary-subtle' : ''; @endphp
+                                        <tr>
+                                            <th scope="row" class="fw-normal {{ $cell }}">
+                                                @if (in_array($row['role'], ['student', 'staff', 'alumni', 'public']))
+                                                    <x-status-badge :type="$row['role']" />
+                                                @else
+                                                    {{ $row['role'] }}
+                                                @endif
+                                            </th>
+                                            @foreach (['weekday', 'peak', 'weekend'] as $band)
+                                                <td class="text-end {{ $cell }} {{ $row[$band] === 'Not open' ? 'text-body-secondary' : 'font-monospace' }}">{{ $row[$band] }}</td>
+                                            @endforeach
+                                        </tr>
                                     @endforeach
-                                </tr>
-                            @endforeach
-                        </tbody>
-                    </table>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
                 </div>
             </section>
 
-            {{-- 03 Rules --}}
-            <section aria-label="Rules">
-                <x-section-heading number="03" overline="Rules" />
-                <p class="small text-body-secondary mb-2">Generated from this facility's settings, so they match what the system enforces.</p>
-                <ol class="list-unstyled mb-0">
-                    @foreach ($rules as $rule)
-                        <li class="d-flex align-items-start gap-3 py-4 border-bottom">
-                            <span class="font-monospace small text-body-secondary pt-1">{{ sprintf('%02d', $loop->iteration) }}</span>
-                            <i class="bi {{ $rule['icon'] }} fs-5 text-body-secondary" aria-hidden="true"></i>
-                            <span class="fs-5">{{ $rule['text'] }}</span>
-                        </li>
-                    @endforeach
-                </ol>
+            <section class="card" aria-labelledby="rules-title">
+                <div class="card-body">
+                    <h2 id="rules-title" class="h3 mb-2">Rules</h2>
+                    <ul class="list-unstyled mb-0">
+                        @foreach (array_slice($rules, 0, 3) as $rule)
+                            <li class="d-flex align-items-start gap-3 py-2">
+                                <i class="bi {{ $rule['icon'] }} text-body-secondary" aria-hidden="true"></i>
+                                <span>{{ $rule['text'] }}</span>
+                            </li>
+                        @endforeach
+                    </ul>
+                    <ul id="more-rules" class="collapse list-unstyled mb-0">
+                        @foreach (array_slice($rules, 3) as $rule)
+                            <li class="d-flex align-items-start gap-3 py-2">
+                                <i class="bi {{ $rule['icon'] }} text-body-secondary" aria-hidden="true"></i>
+                                <span>{{ $rule['text'] }}</span>
+                            </li>
+                        @endforeach
+                    </ul>
+                    <button class="btn btn-link p-0 mt-2 text-body text-decoration-underline" type="button"
+                            data-bs-toggle="collapse" data-bs-target="#more-rules" aria-expanded="false" aria-controls="more-rules">
+                        More rules ({{ count($rules) - 3 }})
+                    </button>
+                </div>
             </section>
         </div>
 
-        <aside class="col-lg-4">
-            {{-- 04 At a glance --}}
-            <section aria-label="At a glance" class="mb-4">
-                <x-section-heading number="04" overline="At a glance" />
-                @foreach ($glance as $item)
-                    <div class="score-row">
-                        <span class="score-num">{{ $item['number'] }}</span>
-                        <span class="text-end">
-                            <span class="d-block">{{ $item['label'] }}</span>
-                            <small class="text-body-secondary">{{ $item['sub'] }}</small>
-                        </span>
-                    </div>
-                @endforeach
-            </section>
-
-            <div class="alert alert-warning d-flex gap-3 mb-4">
+        {{-- Right: closures, then equipment to rent --}}
+        <div class="col-lg-5 d-flex flex-column gap-4">
+            <div class="alert alert-warning d-flex gap-3 mb-0">
                 <i class="bi bi-exclamation-triangle fs-5" aria-hidden="true"></i>
                 <div>
-                    <div class="fw-semibold">Court 3 closed Sat 28 Nov</div>
-                    <div class="text-body">CoQ Badminton class, 17:30-19:30.</div>
+                    <p class="fw-semibold mb-0">Court 3 closed Sat 28 Nov</p>
+                    <p class="text-body mb-0">CoQ Badminton class, 17:30-19:30.</p>
                 </div>
             </div>
 
-            {{-- 05 Rent --}}
-            <section aria-label="Rent">
-                <x-section-heading number="05" overline="Rent" />
-                @foreach ($rentals as $item)
-                    <div class="d-flex justify-content-between gap-3 py-4 border-bottom">
-                        <span>{{ $item['name'] }}</span>
-                        <span class="font-monospace text-body-secondary text-uppercase">{{ $item['price'] }} · {{ $item['left'] }} left</span>
-                    </div>
-                @endforeach
+            <section class="card" aria-labelledby="rent-title">
+                <div class="card-body">
+                    <h2 id="rent-title" class="h3 mb-2">Rent at the counter</h2>
+                    @foreach ($rentals as $item)
+                        <div class="money-row money-row-3 py-3 {{ $loop->last ? '' : 'border-bottom' }}">
+                            <span>{{ $item['name'] }}</span>
+                            <span class="money-row-amount">{{ $item['price'] }}</span>
+                            <span class="small text-body-secondary">{{ $item['left'] }} left</span>
+                        </div>
+                    @endforeach
+                </div>
             </section>
-        </aside>
+
+            <p class="small text-body-secondary mb-0">
+                Something broken? <a href="{{ route('facility.report-damage') }}" class="text-body">Report damage</a>
+            </p>
+        </div>
     </div>
 @endsection

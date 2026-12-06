@@ -1,4 +1,4 @@
-// Module: Shared | Owner: whole team | Main JS entry: Bootstrap + icons + status strip countdown
+// Module: Shared | Owner: whole team | Main JS entry: Bootstrap + icons + status strip countdown + <x-dropdown> picker
 import 'bootstrap-icons/font/bootstrap-icons.css';
 import * as bootstrap from 'bootstrap';
 
@@ -25,4 +25,27 @@ document.querySelectorAll('[data-countdown]').forEach((chip) => {
 
     tick();
     setInterval(tick, 1000);
+});
+
+// Dropdown picker (<x-dropdown>): Bootstrap opens and closes the menu and handles the arrow keys.
+// When an item is picked we: show its text on the button, put its value in the hidden input,
+// move the selected mark (lime text + check) to it, and put focus back on the button.
+document.querySelectorAll('.form-dropdown').forEach((dropdown) => {
+    const button = dropdown.querySelector('.form-dropdown-toggle');
+    const input = dropdown.querySelector('input[type="hidden"]');
+    const items = dropdown.querySelectorAll('.dropdown-item');
+
+    items.forEach((item) => {
+        item.addEventListener('click', () => {
+            items.forEach((other) => {
+                other.classList.remove('active');
+                other.setAttribute('aria-current', 'false');
+            });
+            item.classList.add('active');
+            item.setAttribute('aria-current', 'true');
+            button.querySelector('.form-dropdown-text').textContent = item.textContent.trim();
+            input.value = item.dataset.value;
+            button.focus();
+        });
+    });
 });

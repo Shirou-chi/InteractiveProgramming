@@ -5,97 +5,103 @@
 
 @php
     // Dummy data: Aisyah Rahman's approved event request (Football Field, club rate)
-    // Steps: 'current' = the one to pay now (lime number, amber due line)
+    // Two payments. 'current' = the one to pay now (it gets the Pay button).
     $steps = [
-        [
-            'num' => '01', 'title' => '50% reservation deposit', 'due' => 'Due Mon 7 Dec · 14 days after approval',
-            'text' => 'Pay this to keep the date. If it\'s late, the request is cancelled.',
-            'amount' => 'RM450.00', 'pill' => 'warning', 'pillText' => 'Due in 14 days', 'current' => true,
-        ],
-        [
-            'num' => '02', 'title' => 'Balance', 'due' => 'Due Sat 12 Dec · 7 days before',
-            'text' => 'We remind you 3 days and 1 day before each deadline.',
-            'amount' => 'RM450.00', 'pill' => 'neutral', 'pillText' => 'Not yet due', 'current' => false,
-        ],
-        [
-            'num' => '03', 'title' => 'Event day', 'due' => 'Sat 19 Dec · Check in by 07:45',
-            'text' => null,
-            'amount' => 'RM0.00', 'pill' => 'neutral', 'pillText' => 'Upcoming', 'current' => false,
-        ],
+        ['title' => 'Deposit (50%)', 'due' => 'Due Mon 7 Dec', 'amount' => 'RM450.00', 'pill' => 'warning', 'pillText' => 'Due in 14 days', 'current' => true],
+        ['title' => 'Balance', 'due' => 'Due Sat 12 Dec, 7 days before the event', 'amount' => 'RM450.00', 'pill' => 'neutral', 'pillText' => 'Not yet due', 'current' => false],
     ];
 
     $summary = [
-        ['label' => 'Football Field · club rate', 'amount' => 'RM849.06', 'colour' => ''],
-        ['label' => 'SST 6%', 'amount' => 'RM50.94', 'colour' => ''],
-        ['label' => 'Platform fee', 'amount' => 'WAIVED', 'colour' => 'text-success'],
+        ['label' => 'Football Field · club rate', 'amount' => 'RM849.06'],
+        ['label' => 'SST 6%', 'amount' => 'RM50.94'],
+        ['label' => 'Platform fee', 'amount' => 'RM0.00', 'note' => 'Waived'],
     ];
 @endphp
 
 @section('content')
-    <div class="row gx-4 gx-md-5 gy-5">
-        {{-- Left: the three payment steps --}}
-        <section class="col-lg-7 col-xl-8" aria-labelledby="event-title">
-            <x-section-heading number="01" overline="EV-2611-0042 · Approved Mon 23 Nov" />
-            <h1 id="event-title" class="display-3 mb-2">Futsal Cup 2026</h1>
-            <p class="text-body-secondary mb-4 mb-md-5">Football Field · Sat 19 Dec, 08:00-18:00</p>
+    {{-- Page header: the event, then the columns start --}}
+    <header class="mb-4 mb-md-5">
+        <h1 class="mb-2">Pay for Futsal Cup 2026</h1>
+        <p class="text-body-secondary mb-0">Football Field · Sat 19 Dec, 08:00-18:00 · request approved Mon 23 Nov</p>
+    </header>
 
-            <ol class="list-unstyled mb-0">
-                @foreach ($steps as $step)
-                    <li class="py-4 border-bottom"><div class="row gx-3 gy-2">
-                        <div class="col-auto">
-                            <span class="avatar font-monospace {{ $step['current'] ? 'bg-primary text-dark' : 'bg-body-secondary text-body-secondary' }}">{{ $step['num'] }}</span>
-                        </div>
-                        <div class="col">
-                            <h2 class="h3 fw-medium mb-1">{{ $step['title'] }}</h2>
-                            <p class="font-monospace text-uppercase small mb-2 {{ $step['current'] ? 'text-warning' : 'text-body-secondary' }}">{{ $step['due'] }}</p>
-                            @if ($step['text'])
-                                <p class="small text-body-secondary mb-0">{{ $step['text'] }}</p>
-                            @endif
+    <div class="row g-4 g-xl-5">
+        {{-- Left: what to pay and when --}}
+        <div class="col-lg-7">
+            <section class="card" aria-labelledby="plan-title">
+                <div class="card-body">
+                    <h2 id="plan-title" class="h3 mb-3">Payment plan</h2>
+                    @foreach ($steps as $step)
+                        <div class="py-3 {{ $loop->last ? '' : 'border-bottom' }}">
+                            {{-- label | amount | status: fixed columns so both amounts line up --}}
+                            <div class="money-row money-row-3">
+                                <div>
+                                    <p class="fw-semibold mb-0">{{ $step['title'] }}</p>
+                                    <p class="small mb-0 {{ $step['current'] ? 'text-warning' : 'text-body-secondary' }}">{{ $step['due'] }}</p>
+                                </div>
+                                <span class="money-row-amount fs-5">{{ $step['amount'] }}</span>
+                                <span class="pill pill-dot pill-{{ $step['pill'] }}">{{ $step['pillText'] }}</span>
+                            </div>
                             @if ($step['current'])
-                                <div class="d-flex flex-wrap gap-2 mt-3">
-                                    <a href="{{ route('payment.gateway') }}" class="btn btn-primary">Pay deposit {{ $step['amount'] }}</a>
+                                <p class="small text-body-secondary mt-2 mb-3">Pay by then to keep the date. If it's late, the request is cancelled.</p>
+                                <div class="d-flex flex-wrap gap-2">
+                                    <a href="{{ route('payment.gateway') }}" class="btn btn-primary">Pay deposit RM450.00</a>
                                     <a href="{{ route('payment.split-pick') }}" class="btn btn-secondary">Split with committee</a>
                                 </div>
                             @endif
                         </div>
-                        {{-- Amount + status: under the text on phones, on the right from 768px --}}
-                        <div class="col-12 col-md-auto d-flex flex-md-column flex-xl-row align-items-center align-items-md-end align-items-xl-start gap-2 ps-5 ps-md-2">
-                            <span class="display-6">{{ $step['amount'] }}</span>
-                            <span class="pill pill-dot pill-{{ $step['pill'] }} mt-xl-2">{{ $step['pillText'] }}</span>
+                    @endforeach
+
+                    {{-- Extras behind a collapse so the plan stays short --}}
+                    <button class="btn btn-link p-0 mt-2 text-body text-decoration-underline" type="button"
+                            data-bs-toggle="collapse" data-bs-target="#plan-more" aria-expanded="false" aria-controls="plan-more">
+                        More details
+                    </button>
+                    <ul id="plan-more" class="collapse small text-body-secondary mt-3 mb-0 ps-3">
+                        <li>Request <span class="font-monospace">EV-2611-0042</span>, approved Mon 23 Nov.</li>
+                        <li>We remind you 3 days and 1 day before each deadline.</li>
+                        <li>On the day: check in by <span class="font-monospace">07:45</span>. Nothing more to pay.</li>
+                    </ul>
+                </div>
+            </section>
+        </div>
+
+        {{-- Right: the price breakdown --}}
+        <div class="col-lg-5">
+            <section class="card" aria-labelledby="summary-title">
+                <div class="card-body">
+                    <h2 id="summary-title" class="h3 mb-3">Summary</h2>
+                    <dl class="mb-0">
+                        @foreach ($summary as $line)
+                            <div class="money-row py-2">
+                                <dt class="fw-normal text-body-secondary">
+                                    {{ $line['label'] }}
+                                    @if (! empty($line['note']))
+                                        <span class="pill pill-success ms-1">{{ $line['note'] }}</span>
+                                    @endif
+                                </dt>
+                                <dd class="money-row-amount mb-0">{{ $line['amount'] }}</dd>
+                            </div>
+                        @endforeach
+                        <div class="money-row py-2 border-top mt-2">
+                            <dt class="fw-normal">Event total</dt>
+                            <dd class="money-row-amount mb-0">RM900.00</dd>
                         </div>
-                    </div></li>
-                @endforeach
-            </ol>
-        </section>
-
-        {{-- Right: summary --}}
-        <aside class="col-lg-5 col-xl-4" aria-label="Summary">
-            <x-section-heading number="02" overline="Summary" />
-            <dl class="mb-4">
-                @foreach ($summary as $line)
-                    <div class="d-flex justify-content-between gap-3 py-3 border-bottom small">
-                        <dt class="fw-normal text-body-secondary">{{ $line['label'] }}</dt>
-                        <dd class="font-monospace fw-medium mb-0 {{ $line['colour'] }}">{{ $line['amount'] }}</dd>
-                    </div>
-                @endforeach
-                <div class="d-flex justify-content-between align-items-center gap-3 py-3 border-bottom">
-                    <dt class="fw-normal text-body-secondary small">Event total</dt>
-                    <dd class="display-6 mb-0">RM900.00</dd>
+                        <div class="money-row py-2">
+                            <dt class="fw-normal text-body-secondary">Paid so far</dt>
+                            <dd class="money-row-amount mb-0">RM0.00</dd>
+                        </div>
+                        <div class="money-row pt-3 mt-2 border-top">
+                            <dt class="fw-semibold">Left to pay</dt>
+                            <dd class="money-row-amount fs-3 mb-0">RM900.00</dd>
+                        </div>
+                    </dl>
                 </div>
-                {{-- flex-row-reverse: label on the right, big number on the left --}}
-                <div class="d-flex flex-row-reverse justify-content-between align-items-center gap-3 py-3 border-bottom">
-                    <dt class="fw-normal text-end"><span class="d-block">left to pay</span><small class="text-body-secondary">RM0.00 paid</small></dt>
-                    <dd class="display-6 mb-0">RM900.00</dd>
+                <div class="card-footer small text-body-secondary d-flex gap-2 px-4 py-3">
+                    <i class="bi bi-info-circle" aria-hidden="true"></i>
+                    <span>Cancel by Sat 5 Dec to get half the deposit back. After that the deposit is kept.</span>
                 </div>
-            </dl>
-
-            <div class="alert alert-warning d-flex gap-3 mb-0">
-                <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
-                <div>
-                    <p class="fw-medium mb-1">Cancel by Sat 5 Dec for 50% back</p>
-                    <p class="text-body mb-0">After that the deposit is kept.</p>
-                </div>
-            </div>
-        </aside>
+            </section>
+        </div>
     </div>
 @endsection

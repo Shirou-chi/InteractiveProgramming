@@ -13,59 +13,62 @@
     ];
 
     $changes = [
-        ['icon' => 'bi-arrow-left-right', 'colour' => 'text-primary', 'title' => 'Reschedule', 'text' => 'Once, until 17:00 today.'],
-        ['icon' => 'bi-x-lg', 'colour' => 'text-danger', 'title' => 'Cancel', 'text' => 'Free booking, so nothing to refund. Releases the court to others.'],
+        ['icon' => 'bi-arrow-left-right', 'title' => 'Reschedule', 'text' => 'Once, until 17:00 today.', 'route' => 'booking.cancel-reschedule'],
+        ['icon' => 'bi-x-lg', 'title' => 'Cancel', 'text' => 'Free booking, so nothing to refund. Releases the court to others.', 'route' => 'booking.cancel-reschedule'],
+        ['icon' => 'bi-tools', 'title' => 'Report damage', 'text' => 'Broken net, light or floor on your court.', 'route' => 'facility.report-damage'],
     ];
 @endphp
 
 @section('content')
-    <div class="row gx-4 gx-md-5 gy-5">
-        {{-- Left: the pass with the big QR block --}}
-        <div class="col-lg-5 col-xxl-4">
+    {{-- Page header: what this is and what to do with it --}}
+    <header class="mb-4 mb-md-5">
+        <h1 class="mb-2">Your ticket: Badminton Court 02</h1>
+        <p class="text-body-secondary mb-0">Show the QR code at the Sports Complex counter. Turn your screen brightness up.</p>
+    </header>
+
+    <div class="row g-4 g-xl-5">
+        {{-- Left: the pass with the big QR block (fills the column) --}}
+        <div class="col-lg-5">
             <x-ticket layout="vertical" facility="Badminton" venue="Sports Complex GF" start="19:00" end="20:00" court="02"
                       date="Mon 23 Nov 2026" check-in-by="19:15" code="BK-2611-04830" status="confirmed" />
         </div>
 
-        {{-- Right: details, then 02 Change of plans --}}
-        <div class="col-lg-7 col-xxl-8">
-            <x-section-heading number="01" overline="Your ticket" />
-            <h1 class="display-2 mb-3">Court 02.</h1>
-            <p class="fs-5 text-body-secondary col-xl-9 mb-4">Turn your screen brightness up. Staff scan this at the Sports Complex counter.</p>
-
-            {{-- Booking details --}}
-            <dl class="score-cols mb-4">
-                @foreach ($details as $detail)
-                    <div>
-                        <dt class="overline">{{ $detail[0] }}</dt>
-                        <dd class="mb-0">{{ $detail[1] }}</dd>
+        {{-- Right: booking details, then changes. Both are cards so they line up with the ticket's top edge. --}}
+        <div class="col-lg-7 d-flex flex-column gap-4">
+            <section class="card" aria-labelledby="details-title">
+                <div class="card-body">
+                    <h2 id="details-title" class="h3 mb-3">Booking details</h2>
+                    <dl class="row g-0 mb-0">
+                        @foreach ($details as $detail)
+                            <dt class="col-5 col-sm-4 fw-normal text-body-secondary py-2 border-bottom">{{ $detail[0] }}</dt>
+                            <dd class="col-7 col-sm-8 mb-0 py-2 border-bottom">{{ $detail[1] }}</dd>
+                        @endforeach
+                        <dt class="col-5 col-sm-4 fw-normal text-body-secondary pt-2">Check in by</dt>
+                        <dd class="col-7 col-sm-8 mb-0 pt-2">
+                            <span class="font-monospace fw-medium text-warning">19:15</span>
+                            <span class="d-block small text-body-secondary">If you're not scanned by then, the court goes to the next person and Students get a 3-day ban.</span>
+                        </dd>
+                    </dl>
+                    <div class="d-flex flex-wrap gap-2 mt-4">
+                        <a href="#" class="btn btn-secondary"><i class="bi bi-calendar-plus me-2" aria-hidden="true"></i>Add to calendar</a>
+                        <a href="#" class="btn btn-secondary"><i class="bi bi-file-earmark-text me-2" aria-hidden="true"></i>PDF receipt</a>
                     </div>
-                @endforeach
-            </dl>
-            <div class="d-flex flex-wrap gap-2 mb-5">
-                <a href="#" class="btn btn-secondary">Add to calendar</a>
-                <a href="#" class="btn btn-secondary">PDF receipt</a>
-                <a href="{{ route('facility.report-damage') }}" class="btn btn-link fw-semibold text-decoration-none">Report damage</a>
-            </div>
+                </div>
+            </section>
 
-            <section aria-label="Change of plans">
-                <x-section-heading number="02" overline="Change of plans" />
-                @foreach ($changes as $change)
-                    <a href="{{ route('booking.cancel-reschedule') }}" class="d-flex align-items-center gap-3 py-3 border-bottom text-body text-decoration-none">
-                        <i class="bi {{ $change['icon'] }} {{ $change['colour'] }} fs-5" aria-hidden="true"></i>
-                        <span class="flex-grow-1">
-                            <span class="d-block">{{ $change['title'] }}</span>
-                            <small class="text-body-secondary">{{ $change['text'] }}</small>
-                        </span>
-                        <i class="bi bi-arrow-right text-body-secondary" aria-hidden="true"></i>
-                    </a>
-                @endforeach
-
-                <div class="alert alert-warning d-flex gap-3 mt-4 mb-0">
-                    <i class="bi bi-exclamation-triangle fs-5" aria-hidden="true"></i>
-                    <div class="text-body">
-                        <div class="fw-medium text-warning">Not scanned by 19:15?</div>
-                        The court goes to the next person and Students get a 3-day ban.
-                    </div>
+            <section class="card" aria-labelledby="changes-title">
+                <div class="card-body pb-2">
+                    <h2 id="changes-title" class="h3 mb-2">Need to change something?</h2>
+                    @foreach ($changes as $change)
+                        <a href="{{ route($change['route']) }}" class="d-flex align-items-center gap-3 py-3 text-body text-decoration-none {{ $loop->last ? '' : 'border-bottom' }}">
+                            <i class="bi {{ $change['icon'] }} fs-5 text-body-secondary" aria-hidden="true"></i>
+                            <span class="flex-grow-1">
+                                <span class="d-block fw-medium">{{ $change['title'] }}</span>
+                                <small class="text-body-secondary">{{ $change['text'] }}</small>
+                            </span>
+                            <i class="bi bi-chevron-right text-body-secondary" aria-hidden="true"></i>
+                        </a>
+                    @endforeach
                 </div>
             </section>
         </div>
