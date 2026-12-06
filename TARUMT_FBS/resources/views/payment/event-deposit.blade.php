@@ -26,9 +26,10 @@
     </header>
 
     <div class="row g-4 g-xl-5">
-        {{-- Left: what to pay and when --}}
+        {{-- Left: what to pay and when, plus the deposit refund rule in the footer.
+             Both cards are h-100, so they share a top and bottom edge from 992 px. --}}
         <div class="col-lg-7">
-            <section class="card" aria-labelledby="plan-title">
+            <section class="card h-100" aria-labelledby="plan-title">
                 <div class="card-body">
                     <h2 id="plan-title" class="h3 mb-3">Payment plan</h2>
                     @foreach ($steps as $step)
@@ -63,15 +64,19 @@
                         <li>On the day: check in by <span class="font-monospace">07:45</span>. Nothing more to pay.</li>
                     </ul>
                 </div>
+                <div class="card-footer small text-body-secondary d-flex gap-2 px-4 py-3">
+                    <i class="bi bi-info-circle" aria-hidden="true"></i>
+                    <span>Cancel by Sat 5 Dec to get half the deposit back. After that the deposit is kept.</span>
+                </div>
             </section>
         </div>
 
-        {{-- Right: the price breakdown --}}
+        {{-- Right: the price breakdown. If this card is stretched, "Left to pay" sits on the bottom edge (mt-auto). --}}
         <div class="col-lg-5">
-            <section class="card" aria-labelledby="summary-title">
-                <div class="card-body">
+            <section class="card h-100" aria-labelledby="summary-title">
+                <div class="card-body d-flex flex-column">
                     <h2 id="summary-title" class="h3 mb-3">Summary</h2>
-                    <dl class="mb-0">
+                    <dl class="mb-0 flex-grow-1 d-flex flex-column">
                         @foreach ($summary as $line)
                             <div class="money-row py-2">
                                 <dt class="fw-normal text-body-secondary">
@@ -87,19 +92,15 @@
                             <dt class="fw-normal">Event total</dt>
                             <dd class="money-row-amount mb-0">RM900.00</dd>
                         </div>
-                        <div class="money-row py-2">
+                        <div class="money-row py-2 mb-2">
                             <dt class="fw-normal text-body-secondary">Paid so far</dt>
                             <dd class="money-row-amount mb-0">RM0.00</dd>
                         </div>
-                        <div class="money-row pt-3 mt-2 border-top">
+                        <div class="money-row pt-3 mt-auto border-top">
                             <dt class="fw-semibold">Left to pay</dt>
                             <dd class="money-row-amount fs-3 mb-0">RM900.00</dd>
                         </div>
                     </dl>
-                </div>
-                <div class="card-footer small text-body-secondary d-flex gap-2 px-4 py-3">
-                    <i class="bi bi-info-circle" aria-hidden="true"></i>
-                    <span>Cancel by Sat 5 Dec to get half the deposit back. After that the deposit is kept.</span>
                 </div>
             </section>
         </div>

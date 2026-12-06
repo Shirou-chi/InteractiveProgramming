@@ -480,6 +480,12 @@ h2, .h2, h3, .h3 { letter-spacing: -0.02em; }
 .ticket-vertical .ticket-stub::after { content: none; } // no side notches
 .ticket-vertical .ticket-time { font-size: clamp(3.5rem, 7vw, 5.5rem); } // a bit smaller so "-> 20:00" fits beside it
 .ticket-vertical .ticket-qr { font-size: 9rem; }
+// When a ticket is stretched to match the column next to it (class="flex-grow-1" or h-100), the extra height
+// goes where it looks intended: horizontal = the body spreads (facility on top, details at the bottom),
+// vertical = the lime QR block grows and keeps the QR centred. Unstretched tickets look the same as before.
+.ticket-body { display: flex; flex-direction: column; justify-content: space-between; }
+.ticket-vertical .ticket-body { flex: none; }
+.ticket-vertical .ticket-stub { flex: 1; }
 
 // ---- Slot cells (availability grid) ----
 .slot {
@@ -595,6 +601,15 @@ a.index-row:hover .index-row-title { color: $lime; }
     .money-row-3 > :nth-child(3) { grid-column: auto; justify-self: end; }
 }
 
+// ---- Card stack: a column of cards that ends on the same line as the column next to it ----
+// <div class="col-lg-7 card-stack"> <section class="card">...</section> <section class="card">...</section> </div>
+// A .row already makes its columns the same height. This spaces the cards like gap-4 and lets the LAST card
+// grow into the leftover height, so both columns share one bottom edge. Put .card-stack on every column
+// in the row (the taller one simply doesn't grow). Phones (1 column): no leftover, cards keep their size.
+// Inside a growing card, keep content at the top and put actions in a .card-footer (it sits at the bottom).
+.card-stack { display: flex; flex-direction: column; gap: $spacer * 1.5; }
+.card-stack > :last-child { flex-grow: 1; }
+
 // ---- Dropdown picker (<x-dropdown>): replaces the native <select>, same look on every page ----
 // Button looks like a form input (46 px, page bg, strong border, chevron). Menu = surface panel.
 .form-dropdown-toggle {
@@ -639,7 +654,8 @@ a.index-row:hover .index-row-title { color: $lime; }
 .m2-thumb { flex-shrink: 0; width: 5.5rem; height: 3.75rem; object-fit: cover; }
 .m2-photo-lg { width: 100%; height: 12rem; object-fit: cover; }
 .m2-photo-sm { width: 100%; height: 9rem; object-fit: cover; }
-@include media-breakpoint-up(md) { .m2-photo-lg { height: 18.75rem; } }
+// From 768 px: two small photos + the 1rem gap between them = the big photo's height, so the gallery ends on one line.
+@include media-breakpoint-up(md) { .m2-photo-lg { height: 18.75rem; } .m2-photo-sm { height: calc((18.75rem - 1rem) / 2); } }
 .m2-file { width: 10rem; height: 6.5rem; }
 // Wide grids (schedule bands, pricing matrix) keep this width and scroll inside .table-responsive on phones
 .m2-wide { min-width: 40rem; }

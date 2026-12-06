@@ -17,7 +17,7 @@
     ];
 
     // Rules are built from the facility settings, so they match what the system enforces.
-    // The first 3 are shown; the rest sit behind "More rules".
+    // The first 5 are shown (they fill the Rules card next to Price + Rent); the rest sit behind "More rules".
     $rules = [
         ['icon' => 'bi-clock', 'text' => 'Open 09:00-21:00. Peak 19:00-21:00 on weekdays.'],
         ['icon' => 'bi-calendar', 'text' => 'Book up to 7 days ahead. New days open at 21:30.'],
@@ -56,8 +56,9 @@
     </div>
 
     <div class="row g-4 g-xl-5">
-        {{-- Left: price, then rules --}}
-        <div class="col-lg-7 d-flex flex-column gap-4">
+        {{-- Left: what it costs (your price, then gear to rent). Right: what to know first (closures, then rules).
+             card-stack on both columns: the last card in the shorter column grows, so both end on one line. --}}
+        <div class="col-lg-7 card-stack">
             <section class="card" aria-labelledby="price-title">
                 <div class="card-body">
                     <h2 id="price-title" class="h3 mb-3">Your price</h2>
@@ -105,43 +106,6 @@
                 </div>
             </section>
 
-            <section class="card" aria-labelledby="rules-title">
-                <div class="card-body">
-                    <h2 id="rules-title" class="h3 mb-2">Rules</h2>
-                    <ul class="list-unstyled mb-0">
-                        @foreach (array_slice($rules, 0, 3) as $rule)
-                            <li class="d-flex align-items-start gap-3 py-2">
-                                <i class="bi {{ $rule['icon'] }} text-body-secondary" aria-hidden="true"></i>
-                                <span>{{ $rule['text'] }}</span>
-                            </li>
-                        @endforeach
-                    </ul>
-                    <ul id="more-rules" class="collapse list-unstyled mb-0">
-                        @foreach (array_slice($rules, 3) as $rule)
-                            <li class="d-flex align-items-start gap-3 py-2">
-                                <i class="bi {{ $rule['icon'] }} text-body-secondary" aria-hidden="true"></i>
-                                <span>{{ $rule['text'] }}</span>
-                            </li>
-                        @endforeach
-                    </ul>
-                    <button class="btn btn-link p-0 mt-2 text-body text-decoration-underline" type="button"
-                            data-bs-toggle="collapse" data-bs-target="#more-rules" aria-expanded="false" aria-controls="more-rules">
-                        More rules ({{ count($rules) - 3 }})
-                    </button>
-                </div>
-            </section>
-        </div>
-
-        {{-- Right: closures, then equipment to rent --}}
-        <div class="col-lg-5 d-flex flex-column gap-4">
-            <div class="alert alert-warning d-flex gap-3 mb-0">
-                <i class="bi bi-exclamation-triangle fs-5" aria-hidden="true"></i>
-                <div>
-                    <p class="fw-semibold mb-0">Court 3 closed Sat 28 Nov</p>
-                    <p class="text-body mb-0">CoQ Badminton class, 17:30-19:30.</p>
-                </div>
-            </div>
-
             <section class="card" aria-labelledby="rent-title">
                 <div class="card-body">
                     <h2 id="rent-title" class="h3 mb-2">Rent at the counter</h2>
@@ -153,11 +117,46 @@
                         </div>
                     @endforeach
                 </div>
+                <div class="card-footer small text-body-secondary px-4 py-3">
+                    Something broken? <a href="{{ route('facility.report-damage') }}" class="text-body">Report damage</a>
+                </div>
             </section>
+        </div>
 
-            <p class="small text-body-secondary mb-0">
-                Something broken? <a href="{{ route('facility.report-damage') }}" class="text-body">Report damage</a>
-            </p>
+        <div class="col-lg-5 card-stack">
+            <div class="alert alert-warning d-flex gap-3 mb-0">
+                <i class="bi bi-exclamation-triangle fs-5" aria-hidden="true"></i>
+                <div>
+                    <p class="fw-semibold mb-0">Court 3 closed Sat 28 Nov</p>
+                    <p class="text-body mb-0">CoQ Badminton class, 17:30-19:30.</p>
+                </div>
+            </div>
+
+            <section class="card" aria-labelledby="rules-title">
+                <div class="card-body">
+                    <h2 id="rules-title" class="h3 mb-2">Rules</h2>
+                    <ul class="list-unstyled mb-0">
+                        @foreach (array_slice($rules, 0, 5) as $rule)
+                            <li class="d-flex align-items-start gap-3 py-2">
+                                <i class="bi {{ $rule['icon'] }} text-body-secondary" aria-hidden="true"></i>
+                                <span>{{ $rule['text'] }}</span>
+                            </li>
+                        @endforeach
+                    </ul>
+                    <ul id="more-rules" class="collapse list-unstyled mb-0">
+                        @foreach (array_slice($rules, 5) as $rule)
+                            <li class="d-flex align-items-start gap-3 py-2">
+                                <i class="bi {{ $rule['icon'] }} text-body-secondary" aria-hidden="true"></i>
+                                <span>{{ $rule['text'] }}</span>
+                            </li>
+                        @endforeach
+                    </ul>
+                    <button class="btn btn-link p-0 mt-2 text-body text-decoration-underline" type="button"
+                            data-bs-toggle="collapse" data-bs-target="#more-rules" aria-expanded="false" aria-controls="more-rules">
+                        More rules ({{ count($rules) - 5 }})
+                    </button>
+                </div>
+            </section>
         </div>
     </div>
 @endsection

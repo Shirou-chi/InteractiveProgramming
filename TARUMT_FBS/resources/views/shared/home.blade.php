@@ -32,11 +32,11 @@
     </header>
 
     <div class="row g-4 g-xl-5">
-        {{-- Left: next booking --}}
-        <section class="col-lg-7" aria-labelledby="next-up">
+        {{-- Left: next booking. The ticket grows so its bottom (plus the buttons) meets the right column's bottom. --}}
+        <section class="col-lg-7 d-flex flex-column" aria-labelledby="next-up">
             <h2 id="next-up" class="h3 mb-3">Next up</h2>
             <x-ticket facility="Badminton Hall" venue="Sports Complex GF" start="19:00" end="20:00" court="02"
-                      players="4" check-in-by="19:15" paid="Free" code="BK-2611-04830" status="confirmed" />
+                      players="4" check-in-by="19:15" paid="Free" code="BK-2611-04830" status="confirmed" class="flex-grow-1" />
             <div class="d-flex flex-wrap gap-2 mt-3">
                 <a href="{{ route('booking.ticket') }}" class="btn btn-secondary">Open ticket</a>
                 <a href="{{ route('booking.cancel-reschedule') }}" class="btn btn-secondary">Reschedule or cancel</a>
@@ -44,7 +44,7 @@
         </section>
 
         {{-- Right: one thing to do, then what's free tonight --}}
-        <div class="col-lg-5 d-flex flex-column gap-4">
+        <div class="col-lg-5 card-stack">
             <section aria-labelledby="to-do">
                 <h2 id="to-do" class="h3 mb-3">To do</h2>
                 <div class="card">
@@ -59,9 +59,9 @@
                 </div>
             </section>
 
-            <section aria-labelledby="tonight">
+            <section class="d-flex flex-column" aria-labelledby="tonight">
                 <h2 id="tonight" class="h3 mb-3">Tonight</h2>
-                <div class="card">
+                <div class="card flex-grow-1">
                     <ul class="list-group list-group-flush">
                         @foreach ($tonight as $row)
                             <li class="list-group-item bg-transparent money-row py-3 px-4">
