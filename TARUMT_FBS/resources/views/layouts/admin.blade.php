@@ -39,9 +39,12 @@
 <body>
     <a class="visually-hidden-focusable btn btn-primary position-absolute m-2" href="#main">Skip to content</a>
 
-    {{-- Sidebar: fixed on 992px and up, a slide-in offcanvas below (Bootstrap .offcanvas-lg) --}}
+    {{-- From 992px the sidebar column and the main area sit side by side (d-lg-flex). The column is as tall as the
+         page, so its dark background reaches the bottom; the links inside stay on screen (sticky).
+         Under 992px the sidebar is a slide-in offcanvas (Bootstrap .offcanvas-lg). --}}
+    <div class="d-lg-flex">
     <aside class="admin-sidebar">
-        <div class="offcanvas-lg offcanvas-start h-100" tabindex="-1" id="adminNav" aria-labelledby="adminNavLabel">
+        <div class="offcanvas-lg offcanvas-start" tabindex="-1" id="adminNav" aria-labelledby="adminNavLabel">
             <div class="offcanvas-body d-flex flex-column h-100 p-3">
                 <div class="d-flex align-items-center mb-3 px-1">
                     <a href="{{ route('admin-home') }}" class="d-flex align-items-center gap-2 text-body text-decoration-none">
@@ -104,6 +107,7 @@
         <main id="main" class="px-3 px-md-5 py-4 py-md-5">
             @yield('content')
         </main>
+    </div>
     </div>
 
     @stack('scripts')

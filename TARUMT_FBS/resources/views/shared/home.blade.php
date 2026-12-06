@@ -32,15 +32,15 @@
     </header>
 
     <div class="row g-4 g-xl-5">
-        {{-- Left: next booking. The ticket grows so its bottom (plus the buttons) meets the right column's bottom. --}}
+        {{-- Left: next booking. The ticket grows so its bottom meets the right column's bottom; its buttons sit
+             inside the ticket, so the ticket box itself lines up with the card next to it. --}}
         <section class="col-lg-7 d-flex flex-column" aria-labelledby="next-up">
             <h2 id="next-up" class="h3 mb-3">Next up</h2>
             <x-ticket facility="Badminton Hall" venue="Sports Complex GF" start="19:00" end="20:00" court="02"
-                      players="4" check-in-by="19:15" paid="Free" code="BK-2611-04830" status="confirmed" class="flex-grow-1" />
-            <div class="d-flex flex-wrap gap-2 mt-3">
+                      players="4" check-in-by="19:15" paid="Free" code="BK-2611-04830" status="confirmed" class="flex-grow-1">
                 <a href="{{ route('booking.ticket') }}" class="btn btn-secondary">Open ticket</a>
                 <a href="{{ route('booking.cancel-reschedule') }}" class="btn btn-secondary">Reschedule or cancel</a>
-            </div>
+            </x-ticket>
         </section>
 
         {{-- Right: one thing to do, then what's free tonight --}}

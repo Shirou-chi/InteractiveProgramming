@@ -3,7 +3,9 @@
                    players="4" check-in-by="19:15" paid="Free" code="BK-2611-04830" status="confirmed" />
      layout="horizontal" (default): stub on the right; on phones the stub becomes a lime "Show QR" bar under the ticket.
      layout="vertical" (3.07, 3.06m): time on top, big QR block below, at every width. Optional date="Mon 23 Nov 2026".
-     status = any <x-status-badge> type. --}}
+     status = any <x-status-badge> type.
+     Horizontal layout only: buttons put between <x-ticket ...> and </x-ticket> show at the bottom of the ticket body,
+     so the ticket box (not a button row under it) lines up with the card next to it. --}}
 @props([
     'layout' => 'horizontal',
     'facility',
@@ -74,6 +76,10 @@
                     </div>
                 @endif
             </dl>
+
+            @if ($slot->isNotEmpty())
+                <div class="d-flex flex-wrap gap-2 mt-4">{{ $slot }}</div>
+            @endif
         </div>
 
         <div class="ticket-stub">

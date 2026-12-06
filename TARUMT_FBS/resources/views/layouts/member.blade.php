@@ -1,20 +1,20 @@
 {{-- Module: Shared | Owner: whole team | Screen S.07 Member shell: icon rail + status strip, bottom nav under 768px --}}
 {{-- Use: @extends('layouts.member') + @section('title', '...') + @section('content') ... @endsection. Page JS: @push('scripts') --}}
 @php
-    // Rail items: route name, icon, label, URL patterns that make the item active
+    // Rail items: route name, icon, label, URL patterns that make the item active.
+    // No Events tab: event requests start from a facility page, and their status lives under Bookings (/events*).
     $railLinks = [
         ['home', 'bi-house', 'Home', ['home']],
         ['facility.browse', 'bi-grid', 'Facilities', ['facilities*', 'book/*']],
-        ['booking.my-bookings', 'bi-ticket-perforated', 'Bookings', ['bookings*']],
+        ['booking.my-bookings', 'bi-ticket-perforated', 'Bookings', ['bookings*', 'events*']],
         ['booking.open-match', 'bi-people', 'Matches', ['matches*']],
-        ['booking.event-status', 'bi-calendar-event', 'Events', ['events*']],
         ['payment.history', 'bi-credit-card', 'Payments', ['payments*', 'checkout*', 'split*']],
     ];
 
     // Bottom nav on phones (S.02m): Home, Bookings, Alerts, Profile
     $bottomLinks = [
         ['home', 'bi-house', 'Home', ['home']],
-        ['booking.my-bookings', 'bi-ticket-perforated', 'Bookings', ['bookings*']],
+        ['booking.my-bookings', 'bi-ticket-perforated', 'Bookings', ['bookings*', 'events*']],
         ['member.notifications', 'bi-bell', 'Alerts', ['notifications']],
         ['member.profile', 'bi-person', 'Profile', ['profile', 'penalties']],
     ];
@@ -30,8 +30,12 @@
 <body>
     <a class="visually-hidden-focusable btn btn-primary position-absolute m-2" href="#main">Skip to content</a>
 
+    {{-- From 768px the rail column and the main area sit side by side (d-md-flex). The rail column is as tall as
+         the page, so its dark background reaches the bottom; the icons inside stay on screen (sticky). --}}
+    <div class="d-md-flex">
     {{-- Icon rail (768px and up) --}}
-    <nav class="app-rail d-none d-md-flex" aria-label="Main">
+    <div class="app-rail-col d-none d-md-block">
+    <nav class="app-rail" aria-label="Main">
         <a href="{{ route('home') }}" class="brand-mark mb-4" aria-label="TAR UMT Facility Booking home">T</a>
         @foreach ($railLinks as $link)
             <a href="{{ route($link[0]) }}" class="rail-link {{ request()->is(...$link[3]) ? 'active' : '' }}"
@@ -47,6 +51,7 @@
         {{-- Signed-in member: Aisyah Rahman by default. A page can change it with @section('user-initials', 'DW') + @section('user-name', 'Daniel Wong') --}}
         <a href="{{ route('member.profile') }}" class="avatar mt-2" aria-label="Profile: @yield('user-name', 'Aisyah Rahman')">@yield('user-initials', 'AR')</a>
     </nav>
+    </div>
 
     <div class="app-main">
         {{-- Status strip (768px and up) --}}
@@ -79,6 +84,7 @@
         <main id="main" class="px-3 px-md-5 py-4 py-md-5">
             @yield('content')
         </main>
+    </div>
     </div>
 
     {{-- Bottom nav (under 768px) --}}

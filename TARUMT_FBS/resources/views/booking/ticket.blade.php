@@ -27,15 +27,11 @@
     </header>
 
     <div class="row g-4 g-xl-5">
-        {{-- Left: the pass with the big QR block, then what you can do with it (same pattern as home).
-             The ticket grows so the buttons end on the same line as the right column. --}}
-        <div class="col-lg-5 d-flex flex-column gap-3">
+        {{-- Left: the pass with the big QR block. h-100 makes the ticket box end on the same line as the right column
+             (its calendar/PDF buttons live in the Booking details card footer). --}}
+        <div class="col-lg-5">
             <x-ticket layout="vertical" facility="Badminton" venue="Sports Complex GF" start="19:00" end="20:00" court="02"
-                      date="Mon 23 Nov 2026" check-in-by="19:15" code="BK-2611-04830" status="confirmed" class="flex-grow-1" />
-            <div class="d-flex flex-wrap gap-2">
-                <a href="#" class="btn btn-secondary"><i class="bi bi-calendar-plus me-2" aria-hidden="true"></i>Add to calendar</a>
-                <a href="#" class="btn btn-secondary"><i class="bi bi-file-earmark-text me-2" aria-hidden="true"></i>PDF receipt</a>
-            </div>
+                      date="Mon 23 Nov 2026" check-in-by="19:15" code="BK-2611-04830" status="confirmed" class="h-100" />
         </div>
 
         {{-- Right: booking details, then changes. Cards line up with the ticket's top edge; card-stack makes the
@@ -55,6 +51,10 @@
                             <span class="d-block small text-body-secondary">If you're not scanned by then, the court goes to the next person and Students get a 3-day ban.</span>
                         </dd>
                     </dl>
+                </div>
+                <div class="card-footer d-flex flex-wrap gap-2">
+                    <a href="#" class="btn btn-secondary"><i class="bi bi-calendar-plus me-2" aria-hidden="true"></i>Add to calendar</a>
+                    <a href="#" class="btn btn-secondary"><i class="bi bi-file-earmark-text me-2" aria-hidden="true"></i>PDF receipt</a>
                 </div>
             </section>
 
