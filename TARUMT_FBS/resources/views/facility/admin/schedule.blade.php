@@ -28,10 +28,29 @@
 
     $facilities = ['Badminton Hall', 'Pickleball', 'Futsal Court', 'Gymnasium', 'Swimming Pool'];
 
+    // Peak and non-peak bands, the same data as the week preview, one row per band
+    $bands = [
+        ['days' => 'Mon-Fri', 'start' => '09:00', 'end' => '19:00', 'peak' => false],
+        ['days' => 'Mon-Fri', 'start' => '19:00', 'end' => '21:00', 'peak' => true],
+        ['days' => 'Sat', 'start' => '09:00', 'end' => '12:00', 'peak' => false],
+        ['days' => 'Sat', 'start' => '15:00', 'end' => '19:00', 'peak' => true],
+        ['days' => 'Sun', 'start' => '15:00', 'end' => '17:00', 'peak' => false],
+        ['days' => 'Sun', 'start' => '17:00', 'end' => '19:00', 'peak' => true],
+    ];
+
+    // Public holidays coming up. rule = what the facility does that day.
+    $holidays = [
+        ['date' => 'Fri 25 Dec', 'name' => 'Christmas Day', 'rule' => 'Closed', 'tone' => 'neutral'],
+        ['date' => 'Fri 1 Jan', 'name' => "New Year's Day", 'rule' => 'Weekend rates', 'tone' => 'warning'],
+    ];
+    $holidayRules = ['Closed', 'Weekend rates', 'Normal hours'];
+
+    // Gym: a Shared facility, so members book one spot in a fixed session
     $sessions = [
-        ['id' => 'S1', 'time' => '15:00-17:00', 'spots' => 20],
-        ['id' => 'S2', 'time' => '17:00-19:00', 'spots' => 20],
-        ['id' => 'S3', 'time' => '19:00-21:00', 'spots' => 20],
+        ['start' => '07:00', 'end' => '09:00', 'spots' => 20],
+        ['start' => '15:00', 'end' => '17:00', 'spots' => 20],
+        ['start' => '17:00', 'end' => '19:00', 'spots' => 20],
+        ['start' => '19:00', 'end' => '21:00', 'spots' => 20],
     ];
 @endphp
 
@@ -56,42 +75,111 @@
         @endforeach
     </div>
 
-    {{-- Week grid: scrolls sideways inside its own box on small screens, never the page --}}
-    <section class="card mb-4 mb-xl-5" aria-labelledby="week-title">
-        <div class="card-body">
-            <h2 id="week-title" class="h3 mb-3">Week</h2>
-            <form id="schedule-form" method="get" action="{{ route('facility.admin.schedule') }}" class="table-responsive">
-                <div class="m2-wide">
-                    <div class="d-flex align-items-center gap-3 mb-2" aria-hidden="true">
-                        <span class="col-2"></span>
-                        <div class="row gx-1 flex-grow-1">
-                            @for ($hour = 9; $hour < 21; $hour++)
-                                <span class="col-1 small text-body-secondary font-monospace text-nowrap">{{ sprintf('%02d:00', $hour) }}</span>
-                            @endfor
-                        </div>
-                    </div>
+    {{-- The fields "Save schedule" sends live in several cards, so they point at this empty form with form="schedule-form" --}}
+    <form id="schedule-form" method="get" action="{{ route('facility.admin.schedule') }}"></form>
 
-                    @foreach ($days as $day => $bands)
-                        <div class="d-flex align-items-center gap-3 py-1 {{ $loop->last ? '' : 'border-bottom' }}">
-                            <span class="col-2 fw-medium">{{ $day }}</span>
-                            <div class="row gx-1 flex-grow-1">
+    {{-- Left: hours (peak bands, public holidays). Right: booking window, gym sessions.
+         card-stack: the last card in the shorter column grows, so both columns end on one line. --}}
+    <div class="row g-4 g-xl-5">
+        <div class="col-xl-7 card-stack">
+            {{-- Peak bands: one row per band, then the "Add band" form --}}
+            <section class="card" aria-labelledby="bands-title">
+                <div class="card-body">
+                    <h2 id="bands-title" class="h3 mb-2">Peak bands</h2>
+                    {{-- A table keeps the days, times and band columns lined up --}}
+                    <div class="table-responsive position-relative">
+                        <table class="table align-middle text-nowrap mb-0">
+                            <thead>
+                                <tr class="overline">
+                                    <th scope="col">Days</th>
+                                    <th scope="col">Start</th>
+                                    <th scope="col">End</th>
+                                    <th scope="col" class="text-end">Band</th>
+                                </tr>
+                            </thead>
+                            <tbody>
                                 @foreach ($bands as $band)
-                                    <div class="col-{{ $band[1] }}">
-                                        <div class="rounded-1 small px-2 py-2 text-truncate {{ $bandClasses[$band[0]] }}">{{ $band[2] }}</div>
-                                    </div>
+                                    <tr>
+                                        <th scope="row" class="fw-medium">{{ $band['days'] }}</th>
+                                        <td class="font-monospace">{{ $band['start'] }}</td>
+                                        <td class="font-monospace">{{ $band['end'] }}</td>
+                                        <td class="text-end">
+                                            @if ($band['peak'])
+                                                <x-status-badge type="warning" label="Peak" />
+                                            @else
+                                                <x-status-badge type="neutral" label="Non-peak" />
+                                            @endif
+                                        </td>
+                                    </tr>
                                 @endforeach
-                            </div>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+                <div class="card-footer px-4 py-3">
+                    <h3 class="h4 mb-3">Add a band</h3>
+                    <form method="get" action="{{ route('facility.admin.schedule') }}" class="row g-3 align-items-end">
+                        <div class="col-md-6">
+                            <x-dropdown label="Days" name="band_days" id="band-days" :options="['Mon-Fri', 'Sat', 'Sun', 'Every day', 'Public holidays']" />
+                        </div>
+                        <div class="col-md-6">
+                            <x-dropdown label="Band" name="band_type" id="band-type" :options="['Peak', 'Non-peak', 'Closed']" />
+                        </div>
+                        <div class="col-6 col-md-4">
+                            <label for="band-start" class="form-label">Start</label>
+                            <input type="time" id="band-start" name="band_start" class="form-control" value="12:00">
+                        </div>
+                        <div class="col-6 col-md-4">
+                            <label for="band-end" class="form-label">End</label>
+                            <input type="time" id="band-end" name="band_end" class="form-control" value="15:00">
+                        </div>
+                        <div class="col-md-4 d-grid">
+                            <button type="submit" class="btn btn-secondary">Add band</button>
+                        </div>
+                    </form>
+                </div>
+            </section>
+
+            {{-- Public holidays: name + date | rule, then the "Add holiday" form --}}
+            <section class="card" aria-labelledby="holidays-title">
+                <div class="card-body">
+                    <h2 id="holidays-title" class="h3 mb-1">Public holidays</h2>
+                    <p class="small text-body-secondary mb-2">A holiday replaces that day's normal bands.</p>
+                    @foreach ($holidays as $holiday)
+                        <div class="money-row py-3 {{ $loop->last ? '' : 'border-bottom' }}">
+                            <span>
+                                <span class="d-block fw-medium">{{ $holiday['name'] }}</span>
+                                <span class="small font-monospace text-body-secondary">{{ $holiday['date'] }}</span>
+                            </span>
+                            <x-status-badge :type="$holiday['tone']" :label="$holiday['rule']" />
                         </div>
                     @endforeach
                 </div>
-            </form>
+                <div class="card-footer px-4 py-3">
+                    <h3 class="h4 mb-3">Add a holiday</h3>
+                    <form method="get" action="{{ route('facility.admin.schedule') }}" class="row g-3 align-items-end">
+                        <div class="col-md-6">
+                            <label for="holiday-name" class="form-label">Name</label>
+                            <input id="holiday-name" name="holiday_name" class="form-control" placeholder="e.g. Thaipusam" required>
+                        </div>
+                        <div class="col-md-6">
+                            <label for="holiday-date" class="form-label">Date</label>
+                            <input type="date" id="holiday-date" name="holiday_date" class="form-control" value="2027-02-01">
+                        </div>
+                        <div class="col-md-6">
+                            <x-dropdown label="Rule" name="holiday_rule" id="holiday-rule" :options="$holidayRules" />
+                        </div>
+                        <div class="col-md-6 d-grid">
+                            <button type="submit" class="btn btn-secondary">Add holiday</button>
+                        </div>
+                    </form>
+                </div>
+            </section>
         </div>
-    </section>
 
-    <div class="row g-4 g-xl-5">
-        {{-- Left: booking window. Right: gym sessions. Both cards are h-100, so they end on one line. --}}
-        <div class="col-xl-7">
-            <section class="card h-100" aria-labelledby="window-title">
+        <div class="col-xl-5 card-stack">
+            {{-- Booking window --}}
+            <section class="card" aria-labelledby="window-title">
                 <div class="card-body">
                     <h2 id="window-title" class="h3 mb-3">Booking window</h2>
                     <div class="row g-3">
@@ -111,20 +199,102 @@
                     </div>
                 </div>
             </section>
-        </div>
 
-        <div class="col-xl-5">
-            <section class="card h-100" aria-labelledby="sessions-title">
+            {{-- Gym sessions: each Edit button opens that session's fields under its row (Bootstrap collapse) --}}
+            <section class="card" aria-labelledby="sessions-title">
                 <div class="card-body">
-                    <h2 id="sessions-title" class="h3 mb-2">Shared sessions: Gym</h2>
+                    <h2 id="sessions-title" class="h3 mb-2">Gym sessions</h2>
                     @foreach ($sessions as $session)
-                        <div class="money-row py-3 {{ $loop->last ? '' : 'border-bottom' }}">
-                            <span>Session {{ substr($session['id'], 1) }} <span class="font-monospace text-body-secondary ms-2">{{ $session['time'] }}</span></span>
-                            <span class="money-row-amount">{{ $session['spots'] }} spots</span>
+                        @php $n = $loop->iteration; @endphp
+                        <div class="py-3 {{ $loop->last ? '' : 'border-bottom' }}">
+                            <div class="money-row money-row-3">
+                                <span>
+                                    <span class="d-block fw-medium">Session {{ $n }}</span>
+                                    <span class="small font-monospace text-body-secondary text-nowrap">{{ $session['start'] }}-{{ $session['end'] }}</span>
+                                </span>
+                                <span class="money-row-amount">{{ $session['spots'] }} spots</span>
+                                <button type="button" class="btn btn-secondary btn-sm" data-bs-toggle="collapse" data-bs-target="#session-{{ $n }}"
+                                        aria-expanded="false" aria-controls="session-{{ $n }}">Edit<span class="visually-hidden"> session {{ $n }}</span></button>
+                            </div>
+                            <div class="collapse" id="session-{{ $n }}">
+                                <div class="row g-2 pt-3">
+                                    <div class="col-6">
+                                        <label for="session-{{ $n }}-start" class="form-label small">Start</label>
+                                        <input type="time" id="session-{{ $n }}-start" name="sessions[{{ $n }}][start]" form="schedule-form" class="form-control" value="{{ $session['start'] }}">
+                                    </div>
+                                    <div class="col-6">
+                                        <label for="session-{{ $n }}-end" class="form-label small">End</label>
+                                        <input type="time" id="session-{{ $n }}-end" name="sessions[{{ $n }}][end]" form="schedule-form" class="form-control" value="{{ $session['end'] }}">
+                                    </div>
+                                    <div class="col-6">
+                                        <label for="session-{{ $n }}-spots" class="form-label small">Spots</label>
+                                        <input type="number" id="session-{{ $n }}-spots" name="sessions[{{ $n }}][spots]" form="schedule-form" class="form-control" value="{{ $session['spots'] }}" min="1">
+                                    </div>
+                                </div>
+                            </div>
                         </div>
                     @endforeach
+                </div>
+                <div class="card-footer px-4 py-3">
+                    <h3 class="h4 mb-3">Add a session</h3>
+                    <form method="get" action="{{ route('facility.admin.schedule') }}" class="row g-2 align-items-end">
+                        <div class="col-6">
+                            <label for="new-session-start" class="form-label small">Start</label>
+                            <input type="time" id="new-session-start" name="new_start" class="form-control" value="09:00">
+                        </div>
+                        <div class="col-6">
+                            <label for="new-session-end" class="form-label small">End</label>
+                            <input type="time" id="new-session-end" name="new_end" class="form-control" value="11:00">
+                        </div>
+                        <div class="col-6">
+                            <label for="new-session-spots" class="form-label small">Spots</label>
+                            <input type="number" id="new-session-spots" name="new_spots" class="form-control" value="20" min="1">
+                        </div>
+                        <div class="col-6 d-grid">
+                            <button type="submit" class="btn btn-secondary">Add session</button>
+                        </div>
+                    </form>
                 </div>
             </section>
         </div>
     </div>
+
+    {{-- Week preview: the bands above drawn as a week. Hidden until asked for, so the page stays short.
+         The grid scrolls sideways inside its own box on small screens, never the page. --}}
+    <section class="card mt-4 mt-xl-5" aria-labelledby="week-title">
+        <div class="card-body">
+            <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+                <h2 id="week-title" class="h3 mb-0">Week preview</h2>
+                <button type="button" class="btn btn-secondary btn-sm" data-bs-toggle="collapse" data-bs-target="#week-preview"
+                        aria-expanded="false" aria-controls="week-preview">Show week</button>
+            </div>
+            <div class="collapse" id="week-preview">
+                <div class="table-responsive pt-3">
+                    <div class="m2-wide">
+                        <div class="d-flex align-items-center gap-3 mb-2" aria-hidden="true">
+                            <span class="col-2"></span>
+                            <div class="row gx-1 flex-grow-1">
+                                @for ($hour = 9; $hour < 21; $hour++)
+                                    <span class="col-1 small text-body-secondary font-monospace text-nowrap">{{ sprintf('%02d:00', $hour) }}</span>
+                                @endfor
+                            </div>
+                        </div>
+
+                        @foreach ($days as $day => $dayBands)
+                            <div class="d-flex align-items-center gap-3 py-1 {{ $loop->last ? '' : 'border-bottom' }}">
+                                <span class="col-2 fw-medium">{{ $day }}</span>
+                                <div class="row gx-1 flex-grow-1">
+                                    @foreach ($dayBands as $band)
+                                        <div class="col-{{ $band[1] }}">
+                                            <div class="rounded-1 small px-2 py-2 text-truncate {{ $bandClasses[$band[0]] }}">{{ $band[2] }}</div>
+                                        </div>
+                                    @endforeach
+                                </div>
+                            </div>
+                        @endforeach
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
 @endsection

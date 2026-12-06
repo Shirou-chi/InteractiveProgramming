@@ -13,14 +13,17 @@
     ];
     $marks = ['returned' => 'Returned', 'late' => 'Late', 'damaged' => 'Damaged'];
 
-    // Stock: free now / total. low = show in amber
+    // Stock per item: which facility it's for, free now, total. low = show in amber. The total is editable.
     $stock = [
-        ['name' => 'Yonex racket', 'free' => 14, 'total' => 20, 'low' => false],
-        ['name' => 'Shuttle tube (6)', 'free' => 30, 'total' => 42, 'low' => false],
-        ['name' => 'Futsal ball', 'free' => 7, 'total' => 10, 'low' => false],
-        ['name' => 'Pickleball paddle', 'free' => 14, 'total' => 16, 'low' => false],
-        ['name' => 'Grip tape', 'free' => 2, 'total' => 2, 'low' => true],
+        ['name' => 'Yonex racket', 'facility' => 'Badminton Hall', 'free' => 14, 'total' => 20, 'low' => false],
+        ['name' => 'Shuttle tube (6)', 'facility' => 'Badminton Hall', 'free' => 30, 'total' => 42, 'low' => false],
+        ['name' => 'Futsal ball', 'facility' => 'Futsal Court', 'free' => 7, 'total' => 10, 'low' => false],
+        ['name' => 'Pickleball paddle', 'facility' => 'Pickleball', 'free' => 14, 'total' => 16, 'low' => false],
+        ['name' => 'Grip tape', 'facility' => 'Badminton Hall', 'free' => 2, 'total' => 2, 'low' => true],
     ];
+
+    // Facilities an item can belong to ("Add item" form)
+    $facilities = ['Badminton Hall', 'Squash', 'Gymnasium', 'Tennis', 'Pickleball', 'Futsal Court'];
 @endphp
 
 @section('content')
@@ -30,7 +33,7 @@
             <h1 class="mb-2">Equipment: Sports Complex counter</h1>
             <p class="text-body-secondary mb-0">23 items out now · 2 late today · 3 damaged this month. Late or damaged returns add a penalty to the member's profile.</p>
         </div>
-        <button type="button" class="btn btn-secondary">Add item</button>
+        <button type="button" class="btn btn-secondary" data-bs-toggle="modal" data-bs-target="#item-modal">Add item</button>
     </header>
 
     <div class="row g-4 g-xl-5">
@@ -73,19 +76,74 @@
         </div>
 
         <div class="col-xl-4">
-            <section class="card h-100" aria-labelledby="stock-title">
+            <form class="card h-100" method="get" action="{{ route('facility.admin.equipment') }}" aria-labelledby="stock-title">
                 <div class="card-body">
                     <h2 id="stock-title" class="h3 mb-2">Stock</h2>
-                    {{-- name | free / total, right-aligned so the numbers line up --}}
+                    {{-- name + facility + free now | total stock box, right-aligned so the boxes line up.
+                         The <label> wraps the text, so clicking the item name puts focus in its box. --}}
                     @foreach ($stock as $item)
                         <div class="money-row py-3 {{ $loop->last ? '' : 'border-bottom' }}">
-                            <span>{{ $item['name'] }}</span>
-                            <span class="money-row-amount {{ $item['low'] ? 'text-warning' : '' }}">{{ $item['free'] }} / {{ $item['total'] }}</span>
+                            <label for="stock-{{ $loop->index }}">
+                                <span class="d-block">{{ $item['name'] }}</span>
+                                <span class="small text-body-secondary">{{ $item['facility'] }} ·</span>
+                                <span class="small {{ $item['low'] ? 'text-warning' : 'text-body-secondary' }}">{{ $item['free'] }} free</span>
+                            </label>
+                            <input type="number" id="stock-{{ $loop->index }}" name="stock[{{ $loop->index }}]" class="form-control m2-qty text-end font-monospace"
+                                   value="{{ $item['total'] }}" min="0">
                         </div>
                     @endforeach
                 </div>
-                <div class="card-footer small text-body-secondary px-4 py-3">Free now / total stock</div>
-            </section>
+                <div class="card-footer d-flex flex-wrap align-items-center justify-content-between gap-2 px-4 py-3">
+                    <span class="small text-body-secondary">Free now · box = total stock</span>
+                    <button type="submit" class="btn btn-secondary btn-sm">Save stock</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    {{-- Add item modal (opened by the "Add item" button in the page header) --}}
+    <div class="modal fade" id="item-modal" tabindex="-1" aria-labelledby="item-modal-title" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            {{-- Prototype: saving reloads this page. Add method="post" and @csrf when the backend exists. --}}
+            <form class="modal-content" method="get" action="{{ route('facility.admin.equipment') }}">
+                <div class="modal-header px-4">
+                    <h2 class="modal-title fs-3" id="item-modal-title">Add item</h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body p-4">
+                    <div class="row g-3">
+                        <div class="col-12">
+                            <label for="item-name" class="form-label">Item name</label>
+                            <input id="item-name" name="name" class="form-control" placeholder="e.g. Exercise mat" required>
+                        </div>
+                        <div class="col-sm-6">
+                            <x-dropdown label="Facility" name="facility" id="item-facility" :options="$facilities" />
+                        </div>
+                        <div class="col-sm-6">
+                            <label for="item-stock" class="form-label">Stock count</label>
+                            <input type="number" id="item-stock" name="stock" class="form-control" value="10" min="0">
+                        </div>
+                        <div class="col-sm-6">
+                            <label for="item-price" class="form-label">Rental price per booking</label>
+                            <div class="input-group">
+                                <span class="input-group-text">RM</span>
+                                <input type="number" id="item-price" name="price" class="form-control" value="5.00" min="0" step="0.50">
+                            </div>
+                        </div>
+                        <div class="col-sm-6">
+                            <label for="item-late" class="form-label">Late fee</label>
+                            <div class="input-group">
+                                <span class="input-group-text">RM</span>
+                                <input type="number" id="item-late" name="late_fee" class="form-control" value="5.00" min="0" step="0.50">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer bg-body px-4 rounded-bottom-4">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Add item</button>
+                </div>
+            </form>
         </div>
     </div>
 @endsection
