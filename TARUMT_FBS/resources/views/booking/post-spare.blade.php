@@ -14,6 +14,18 @@
         <a href="{{ route('booking.open-match') }}" class="btn btn-link btn-sm fw-semibold text-decoration-none">Back to open matches</a>
     </x-page-header>
 
+    {{-- Behind the modal (and after closing it): the booking you're posting places for --}}
+    <div class="card col-lg-8 col-xl-6">
+        <div class="card-body d-flex flex-wrap align-items-center gap-3">
+            <div class="me-auto">
+                <p class="font-monospace small text-uppercase text-body-secondary mb-1">Wed 25 Nov · 18:00 · Limit 4</p>
+                <h2 class="h3 fw-medium mb-1">Pickleball Court 2</h2>
+                <small class="text-body-secondary">You + 2 friends · 1 place left before the limit</small>
+            </div>
+            <x-status-badge type="confirmed" />
+        </div>
+    </div>
+
     {{-- Post spare places modal (opens when the page loads, see script below) --}}
     <div class="modal fade" id="post-modal" tabindex="-1" aria-labelledby="post-title" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered">

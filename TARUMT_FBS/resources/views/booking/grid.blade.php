@@ -2,6 +2,8 @@
 @extends('layouts.member')
 
 @section('title', 'Badminton Hall')
+@section('user-initials', 'DW')
+@section('user-name', 'Daniel Wong')
 
 @php
     // Dummy data: Badminton Hall, Sports Complex GF, seen on Mon 23 Nov 18:40 by Daniel Wong (Alumni)
@@ -64,7 +66,7 @@
         </div>
         <nav class="d-none d-md-flex flex-wrap gap-2" aria-label="Other sports">
             @foreach ($sports as $sport)
-                <a href="{{ route('booking.grid') }}" class="btn btn-sm rounded-pill {{ $loop->first ? 'btn-primary' : 'btn-secondary' }}"
+                <a href="{{ route('booking.grid') }}" class="btn btn-sm chip {{ $loop->first ? 'active' : '' }}"
                    @if ($loop->first) aria-current="page" @endif>{{ $sport }}</a>
             @endforeach
         </nav>

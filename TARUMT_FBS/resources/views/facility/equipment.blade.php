@@ -2,6 +2,8 @@
 @extends('layouts.member')
 
 @section('title', 'Extras')
+@section('user-initials', 'DW')
+@section('user-name', 'Daniel Wong')
 
 @php
     // Dummy data: rentable items at the Sports Complex counter for Badminton Court 3, Mon 30 Nov 19:00-21:00
@@ -34,11 +36,17 @@
         <li class="d-flex align-items-center gap-2 text-body-secondary"><span class="step-num">3</span>Pay</li>
     </ol>
 
-    <button type="button" class="btn btn-secondary" data-bs-toggle="modal" data-bs-target="#equipment-modal">
-        <i class="bi bi-box-seam me-1" aria-hidden="true"></i> Add equipment
-    </button>
+    {{-- Behind the modal (and after closing it): what this step is for + a button to open the picker again --}}
+    <p class="font-monospace text-uppercase text-body-secondary mb-2">Badminton Court 3 · Mon 30 Nov · 19:00-21:00</p>
+    <p class="text-body-secondary col-lg-7 mb-4">Rent rackets, shuttles or grip tape from the Sports Complex counter. You pay for them with the court on the next step.</p>
+    <div class="d-flex flex-wrap gap-2">
+        <button type="button" class="btn btn-secondary" data-bs-toggle="modal" data-bs-target="#equipment-modal">
+            <i class="bi bi-box-seam me-1" aria-hidden="true"></i> Add equipment
+        </button>
+        <a href="{{ route('payment.checkout') }}" class="btn btn-link fw-semibold text-decoration-none">Skip to payment</a>
+    </div>
 
-    {{-- Equipment picker: opens on page load --}}
+    {{-- Equipment picker: opens on page load (Figma 2.04 shows it open) --}}
     <div class="modal fade" id="equipment-modal" tabindex="-1" aria-labelledby="equipment-title" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered">
             <form class="modal-content" method="get" action="{{ route('payment.checkout') }}">

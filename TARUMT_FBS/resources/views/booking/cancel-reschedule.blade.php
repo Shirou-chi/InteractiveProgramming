@@ -39,7 +39,7 @@
                     <p class="font-monospace small text-uppercase text-body-secondary mb-3">Now · Mon 23 Nov · 19:00</p>
                     <div class="d-flex flex-wrap gap-2 mb-3" aria-label="New day">
                         @foreach ($days as $day)
-                            <button type="button" class="btn btn-sm rounded-pill {{ $day === $pickedDay ? 'btn-primary' : 'btn-secondary' }}"
+                            <button type="button" class="btn btn-sm chip {{ $day === $pickedDay ? 'active' : '' }}"
                                     @if ($day === $pickedDay) aria-pressed="true" @endif>{{ $day }}</button>
                         @endforeach
                     </div>

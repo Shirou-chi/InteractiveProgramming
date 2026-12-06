@@ -56,8 +56,8 @@
             <p class="text-success mb-0">Revenue this month · +12% vs October</p>
         </div>
         <div class="d-flex flex-wrap gap-2">
-            <button type="button" class="btn btn-primary btn-sm rounded-pill">Nov 2026</button>
-            <button type="button" class="btn btn-secondary btn-sm rounded-pill">All venues</button>
+            <button type="button" class="btn btn-sm chip active">Nov 2026</button>
+            <button type="button" class="btn btn-sm chip">All venues</button>
             {{-- TODO backend: download every report as CSV --}}
             <a href="#" class="btn btn-primary btn-sm">Export all (CSV)</a>
         </div>

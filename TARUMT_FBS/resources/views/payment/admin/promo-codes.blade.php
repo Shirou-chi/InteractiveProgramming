@@ -34,7 +34,7 @@
 
             <div class="d-flex flex-wrap gap-2 mb-4" role="group" aria-label="Filter codes">
                 @foreach ($filters as $filter)
-                    <button type="button" class="btn btn-sm rounded-pill {{ $loop->first ? 'btn-primary' : 'btn-secondary' }}" aria-pressed="{{ $loop->first ? 'true' : 'false' }}">{{ $filter }}</button>
+                    <button type="button" class="btn btn-sm chip {{ $loop->first ? 'active' : '' }}" aria-pressed="{{ $loop->first ? 'true' : 'false' }}">{{ $filter }}</button>
                 @endforeach
             </div>
 

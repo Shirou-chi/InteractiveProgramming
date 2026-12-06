@@ -17,7 +17,7 @@
     {{-- Filter chips. Prototype: they don't filter yet. --}}
     <nav class="d-flex flex-wrap gap-2 mb-4" aria-label="Filter requests">
         @foreach ($filters as $filter)
-            <a href="{{ route('booking.event-status') }}" class="btn btn-sm rounded-pill {{ $loop->first ? 'btn-primary' : 'btn-secondary' }}"
+            <a href="{{ route('booking.event-status') }}" class="btn btn-sm chip {{ $loop->first ? 'active' : '' }}"
                @if ($loop->first) aria-current="page" @endif>{{ $filter }}</a>
         @endforeach
     </nav>

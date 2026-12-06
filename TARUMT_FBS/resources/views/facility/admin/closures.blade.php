@@ -23,8 +23,8 @@
             <x-page-header number="01" overline="Closures" title="Close it, say why.">
                 <p class="fs-5 text-body-secondary w-100 mb-0">Members see your reason on the grid instead of "Fully Booked". Booked members are refunded automatically.</p>
                 <div class="d-flex gap-2" role="group" aria-label="Show">
-                    <a href="{{ route('facility.admin.closures') }}" class="btn btn-sm btn-primary rounded-pill" aria-current="page">Upcoming · 4</a>
-                    <a href="{{ route('facility.admin.closures') }}" class="btn btn-sm btn-secondary rounded-pill">Past</a>
+                    <a href="{{ route('facility.admin.closures') }}" class="btn btn-sm chip active" aria-current="page">Upcoming · 4</a>
+                    <a href="{{ route('facility.admin.closures') }}" class="btn btn-sm chip">Past</a>
                 </div>
             </x-page-header>
 

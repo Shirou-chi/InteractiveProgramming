@@ -463,6 +463,23 @@ h2, .h2, h3, .h3 { letter-spacing: -0.02em; }
     .ticket-stub::before { top: -.75rem; }
     .ticket-stub::after { bottom: -.75rem; }
 }
+// Vertical ticket (<x-ticket layout="vertical">, 3.07 and 3.06m): time on top, big QR block below, at every width.
+// Comes after the block above so it wins over the side-by-side layout from 768 px.
+.ticket-vertical { flex-direction: column; overflow: hidden; }
+.ticket-vertical .ticket-stub {
+    flex-direction: column;
+    justify-content: center;
+    width: auto;
+    padding: 1.75rem 1.25rem;
+    border-left: 0;
+    border-top: 2px dashed $bg; // tear line
+    border-radius: 0;
+    text-align: center;
+}
+.ticket-vertical .ticket-stub::before,
+.ticket-vertical .ticket-stub::after { content: none; } // no side notches
+.ticket-vertical .ticket-time { font-size: clamp(3.5rem, 7vw, 5.5rem); } // a bit smaller so "-> 20:00" fits beside it
+.ticket-vertical .ticket-qr { font-size: 9rem; }
 
 // ---- Slot cells (availability grid) ----
 .slot {
@@ -512,6 +529,16 @@ h2, .h2, h3, .h3 { letter-spacing: -0.02em; }
 .pill-staff   { background: $role-staff-soft;   color: $role-staff; }
 .pill-alumni  { background: $role-alumni-soft;  color: $role-alumni; }
 .pill-public  { background: $role-public-soft;  color: $role-public; }
+
+// ---- Chips: filter and day pickers (DS "Inputs and selection"). Outline pill, lime when picked. ----
+// Link or button: <a class="btn btn-sm chip active">. Radio: <input class="btn-check"> + <label class="btn btn-sm chip">.
+.chip {
+    --bs-btn-color: #{$ink}; --bs-btn-border-color: #{$border-strong};
+    --bs-btn-hover-color: #{$ink}; --bs-btn-hover-border-color: #{$ink};
+    --bs-btn-active-bg: #{$lime}; --bs-btn-active-color: #{$on-lime}; --bs-btn-active-border-color: #{$lime};
+    --bs-btn-padding-x: .75rem; --bs-btn-padding-y: .3125rem; --bs-btn-font-weight: 500;
+    border-radius: 50rem;
+}
 
 // ---- Index rows: big typographic list rows with a mono ID (instead of card grids) ----
 .index-row {
@@ -593,14 +620,6 @@ a.index-row:hover .index-row-title { color: $lime; }
 .m3-bar { height: .25rem; }
 
 // ===== M1 Member & Access (Pee Yong Qin) =====
-// Filter chips (1.03, 1.04, 1.06): <input class="btn-check"> + <label class="btn btn-sm m1-chip">. Outline pill, lime when picked.
-.m1-chip {
-    --bs-btn-color: #{$ink}; --bs-btn-border-color: #{$border-strong};
-    --bs-btn-hover-color: #{$ink}; --bs-btn-hover-border-color: #{$ink};
-    --bs-btn-active-bg: #{$lime}; --bs-btn-active-color: #{$on-lime}; --bs-btn-active-border-color: #{$lime};
-    --bs-btn-padding-x: .75rem; --bs-btn-padding-y: .3125rem; --bs-btn-font-weight: 500;
-    border-radius: 50rem;
-}
 // Admin search box next to the chips (1.04, 1.06)
 .m1-search { max-width: 27rem; }
 // 1.01 big profile avatar (colour from .pill-alumni)
@@ -617,7 +636,6 @@ a.index-row:hover .index-row-title { color: $lime; }
 // 1.03 time column in the notification list
 .m1-time { flex-shrink: 0; min-width: 2.5rem; }
 @include media-breakpoint-up(md) { .m1-time { min-width: 3.5rem; } }
-
 
 // ===== M4 Payment & Reporting (Koh Kai Minn) =====
 // 4.01 dashed "tear line" above the price lines in the total card

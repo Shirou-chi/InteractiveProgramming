@@ -2,6 +2,8 @@
 @extends('layouts.member')
 
 @section('title', 'Report damage')
+@section('user-initials', 'DW')
+@section('user-name', 'Daniel Wong')
 
 @php
     // Dummy data: Daniel Wong reports a torn net on Badminton Court 3

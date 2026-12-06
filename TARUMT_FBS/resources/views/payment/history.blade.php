@@ -2,6 +2,8 @@
 @extends('layouts.member')
 
 @section('title', 'Payments')
+@section('user-initials', 'DW')
+@section('user-name', 'Daniel Wong')
 
 @php
     // Dummy data: Daniel Wong's payments this year
@@ -50,7 +52,7 @@
     {{-- Filter chips (visual only in the prototype) --}}
     <div class="d-flex flex-wrap gap-2 mb-5" role="group" aria-label="Filter payments">
         @foreach ($filters as $filter)
-            <button type="button" class="btn btn-sm rounded-pill {{ $loop->first ? 'btn-primary' : 'btn-secondary' }}" aria-pressed="{{ $loop->first ? 'true' : 'false' }}">{{ $filter }}</button>
+            <button type="button" class="btn btn-sm chip {{ $loop->first ? 'active' : '' }}" aria-pressed="{{ $loop->first ? 'true' : 'false' }}">{{ $filter }}</button>
         @endforeach
     </div>
 

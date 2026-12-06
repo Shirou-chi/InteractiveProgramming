@@ -35,7 +35,7 @@
     {{-- Filter chips. Prototype: they don't filter yet. --}}
     <nav class="d-flex flex-wrap gap-2 mb-4 mb-md-5" aria-label="Filter bookings">
         @foreach ($filters as $filter)
-            <a href="{{ route('booking.my-bookings') }}" class="btn btn-sm rounded-pill {{ $loop->first ? 'btn-primary' : 'btn-secondary' }} {{ $filter['phone'] ? '' : 'd-none d-md-inline-block' }}"
+            <a href="{{ route('booking.my-bookings') }}" class="btn btn-sm chip {{ $loop->first ? 'active' : '' }} {{ $filter['phone'] ? '' : 'd-none d-md-inline-block' }}"
                @if ($loop->first) aria-current="page" @endif>
                 <span class="d-md-none">{{ $filter['short'] }}</span><span class="d-none d-md-inline">{{ $filter['label'] }}</span>
             </a>
@@ -77,7 +77,7 @@
     {{-- Phone (3.06m): next booking as a ticket, the rest as short rows --}}
     <div class="d-md-none">
         @php $next = $bookings[0]; @endphp
-        <x-ticket facility="Badminton" venue="Sports Complex GF" start="19:00" end="20:00" court="02"
+        <x-ticket layout="vertical" facility="Badminton" venue="Sports Complex GF" start="19:00" end="20:00" court="02"
                   check-in-by="19:15" :code="$next['code']" status="confirmed" class="mb-4" />
 
         @foreach (array_slice($bookings, 1) as $booking)

@@ -2,6 +2,8 @@
 @extends('layouts.member')
 
 @section('title', 'Badminton Hall')
+@section('user-initials', 'DW')
+@section('user-name', 'Daniel Wong')
 
 @php
     // Dummy data: Badminton Hall (GateTic 06), Sports Complex Ground Floor. Viewer: Daniel Wong (Alumni).

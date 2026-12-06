@@ -62,7 +62,7 @@
         <div class="d-flex flex-wrap gap-2" role="group" aria-label="Filter members">
             @foreach ($filters as $filter)
                 <input type="radio" class="btn-check" name="filter" id="filter-{{ $filter['id'] }}" @checked($filter['id'] === 'pending')>
-                <label class="btn btn-sm m1-chip" for="filter-{{ $filter['id'] }}">{{ $filter['label'] }}</label>
+                <label class="btn btn-sm chip" for="filter-{{ $filter['id'] }}">{{ $filter['label'] }}</label>
             @endforeach
         </div>
     </div>

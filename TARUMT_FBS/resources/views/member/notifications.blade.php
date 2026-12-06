@@ -80,7 +80,7 @@
                 @foreach ($filters as $filter)
                     <div class="{{ $filter['phone'] ? '' : 'd-none d-md-block' }}">
                         <input type="radio" class="btn-check" name="filter" id="filter-{{ $filter['id'] }}" @checked($loop->first)>
-                        <label class="btn btn-sm m1-chip" for="filter-{{ $filter['id'] }}">
+                        <label class="btn btn-sm chip" for="filter-{{ $filter['id'] }}">
                             <span class="d-md-none">{{ $filter['short'] }}</span><span class="d-none d-md-inline">{{ $filter['label'] }}</span>
                         </label>
                     </div>
@@ -130,26 +130,33 @@
             @endforeach
         </section>
 
-        {{-- 02 Email me about (not shown on phones, see 1.03m) --}}
-        <section class="col-lg-4 d-none d-md-block" aria-label="Email preferences">
-            <x-section-heading number="02" overline="Email me about" />
-            <p class="small text-body-secondary mb-3">Everything shows here. Pick what also goes to your inbox.</p>
-            {{-- Prototype: saving only reloads the page. Add method="post", @csrf and name="" when the backend exists. --}}
-            <form action="{{ route('member.notifications') }}" method="get">
-                @foreach ($emailPrefs as $pref)
-                    <div class="d-flex align-items-center justify-content-between py-3 border-bottom">
-                        <label class="small" for="{{ $pref['id'] }}">{{ $pref['label'] }}</label>
-                        <div class="form-check form-switch mb-0">
-                            <input class="form-check-input fs-4" type="checkbox" role="switch" id="{{ $pref['id'] }}" @checked($pref['on'])>
+        {{-- 02 Email me about. Phones (1.03m): folded away behind an "Email preferences" button. 768px and up: always open. --}}
+        <section class="col-lg-4" aria-label="Email preferences">
+            <button class="btn btn-secondary w-100 d-md-none" type="button" data-bs-toggle="collapse" data-bs-target="#email-prefs" aria-expanded="false" aria-controls="email-prefs">
+                <i class="bi bi-envelope me-1" aria-hidden="true"></i> Email preferences
+            </button>
+            <div class="collapse d-md-block" id="email-prefs">
+                <div class="pt-4 pt-md-0">
+                    <x-section-heading number="02" overline="Email me about" />
+                    <p class="small text-body-secondary mb-3">Everything shows here. Pick what also goes to your inbox.</p>
+                    {{-- Prototype: saving only reloads the page. Add method="post", @csrf and name="" when the backend exists. --}}
+                    <form action="{{ route('member.notifications') }}" method="get">
+                        @foreach ($emailPrefs as $pref)
+                            <div class="d-flex align-items-center justify-content-between py-3 border-bottom">
+                                <label class="small" for="{{ $pref['id'] }}">{{ $pref['label'] }}</label>
+                                <div class="form-check form-switch mb-0">
+                                    <input class="form-check-input fs-4" type="checkbox" role="switch" id="{{ $pref['id'] }}" @checked($pref['on'])>
+                                </div>
+                            </div>
+                        @endforeach
+                        <div class="d-flex align-items-center justify-content-between py-3 border-bottom mb-3">
+                            <span class="small">Ban and appeal notices</span>
+                            <span class="font-monospace small text-uppercase text-body-secondary">Always on</span>
                         </div>
-                    </div>
-                @endforeach
-                <div class="d-flex align-items-center justify-content-between py-3 border-bottom mb-3">
-                    <span class="small">Ban and appeal notices</span>
-                    <span class="font-monospace small text-uppercase text-body-secondary">Always on</span>
+                        <button type="submit" class="btn btn-secondary w-100">Save preferences</button>
+                    </form>
                 </div>
-                <button type="submit" class="btn btn-secondary w-100">Save preferences</button>
-            </form>
+            </div>
         </section>
     </div>
 @endsection

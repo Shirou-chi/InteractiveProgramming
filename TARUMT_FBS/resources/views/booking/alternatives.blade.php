@@ -2,6 +2,8 @@
 @extends('layouts.member')
 
 @section('title', 'Slot taken')
+@section('user-initials', 'DW')
+@section('user-name', 'Daniel Wong')
 
 @php
     // Dummy data: Futsal Court 1, Sat 28 Nov 17:00 was booked by someone else for a group of 10

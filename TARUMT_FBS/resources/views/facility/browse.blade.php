@@ -2,6 +2,8 @@
 @extends('layouts.member')
 
 @section('title', 'Facilities')
+@section('user-initials', 'DW')
+@section('user-name', 'Daniel Wong')
 
 @php
     // Dummy data: venue > floor > facility, as on GateTic (see UIUX/SCREENS.md). Prices are for Daniel Wong (Alumni).
@@ -82,11 +84,11 @@
                 <input id="facility-search" type="search" name="q" class="form-control form-control-sm ps-5" placeholder="Badminton, gym, pool...">
             </div>
             @foreach ($filters as $filter)
-                <button type="button" class="btn btn-sm rounded-pill {{ $loop->first ? 'btn-primary' : 'btn-secondary' }}"
+                <button type="button" class="btn btn-sm chip {{ $loop->first ? 'active' : '' }}"
                         @if ($loop->first) aria-pressed="true" @endif>{{ $filter }}</button>
             @endforeach
-            <button type="button" class="btn btn-sm btn-secondary rounded-pill"><i class="bi bi-grid me-1" aria-hidden="true"></i>Unit-Based</button>
-            <button type="button" class="btn btn-sm btn-secondary rounded-pill"><i class="bi bi-people me-1" aria-hidden="true"></i>Shared</button>
+            <button type="button" class="btn btn-sm chip"><i class="bi bi-grid me-1" aria-hidden="true"></i>Unit-Based</button>
+            <button type="button" class="btn btn-sm chip"><i class="bi bi-people me-1" aria-hidden="true"></i>Shared</button>
         </div>
         <div class="form-check form-switch">
             <input class="form-check-input" type="checkbox" role="switch" id="only-mine" name="mine">

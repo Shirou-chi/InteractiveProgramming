@@ -2,6 +2,8 @@
 @extends('layouts.member')
 
 @section('title', 'Profile')
+@section('user-initials', 'DW')
+@section('user-name', 'Daniel Wong')
 
 @php
     // Dummy data (Daniel Wong, Alumni)

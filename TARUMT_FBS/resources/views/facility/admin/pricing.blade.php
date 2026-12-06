@@ -36,7 +36,7 @@
     {{-- Facility picker --}}
     <div class="d-flex flex-wrap gap-2 mb-4" role="group" aria-label="Facility">
         @foreach ($facilities as $facility)
-            <a href="{{ route('facility.admin.pricing') }}" class="btn btn-sm rounded-pill {{ $facility === 'Futsal Court' ? 'btn-primary' : 'btn-secondary' }}"
+            <a href="{{ route('facility.admin.pricing') }}" class="btn btn-sm chip {{ $facility === 'Futsal Court' ? 'active' : '' }}"
                @if ($facility === 'Futsal Court') aria-current="page" @endif>{{ $facility }}</a>
         @endforeach
     </div>

@@ -2,6 +2,8 @@
 @extends('layouts.member')
 
 @section('title', 'Checkout')
+@section('user-initials', 'DW')
+@section('user-name', 'Daniel Wong')
 
 @php
     // Dummy data: Daniel Wong (Alumni) books Badminton Court 3, Mon 30 Nov 19:00

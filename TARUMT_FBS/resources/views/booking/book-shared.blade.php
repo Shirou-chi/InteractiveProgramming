@@ -2,6 +2,8 @@
 @extends('layouts.member')
 
 @section('title', 'Gymnasium')
+@section('user-initials', 'DW')
+@section('user-name', 'Daniel Wong')
 
 @php
     // Dummy data: Daniel Wong (Alumni) books one Gymnasium spot, Tue 24 Nov. 20 spots per 2-hour session.
@@ -27,7 +29,7 @@
 
             <nav class="d-flex gap-2 overflow-x-auto pb-2 mb-4" aria-label="Day">
                 @foreach ($days as $day)
-                    <a href="{{ route('booking.book-shared') }}" class="btn btn-sm rounded-pill flex-shrink-0 {{ $day === $pickedDay ? 'btn-primary' : 'btn-secondary' }}"
+                    <a href="{{ route('booking.book-shared') }}" class="btn btn-sm chip flex-shrink-0 {{ $day === $pickedDay ? 'active' : '' }}"
                        @if ($day === $pickedDay) aria-current="date" @endif>{{ $day }}</a>
                 @endforeach
             </nav>

@@ -43,7 +43,7 @@
     <aside class="admin-sidebar">
         <div class="offcanvas-lg offcanvas-start h-100" tabindex="-1" id="adminNav" aria-labelledby="adminNavLabel">
             <div class="offcanvas-body d-flex flex-column h-100 p-3">
-                <div class="d-flex align-items-center mb-4 px-1">
+                <div class="d-flex align-items-center mb-3 px-1">
                     <a href="{{ route('admin-home') }}" class="d-flex align-items-center gap-2 text-body text-decoration-none">
                         <span class="brand-mark">T</span>
                         <span class="lh-sm" id="adminNavLabel"><strong class="d-block">TAR UMT</strong><small class="text-body-secondary">Facility Booking</small></span>
@@ -51,9 +51,10 @@
                     <button type="button" class="btn-close d-lg-none ms-auto" data-bs-dismiss="offcanvas" data-bs-target="#adminNav" aria-label="Close menu"></button>
                 </div>
 
-                <nav aria-label="Admin">
+                {{-- The links scroll on their own on short screens, so the signed-in card always stays visible --}}
+                <nav class="overflow-y-auto mb-3" aria-label="Admin">
                     @foreach ($adminNav as $group => $links)
-                        <p class="overline px-2 mt-3 mb-2">{{ $group }}</p>
+                        <p class="overline px-2 mt-2 mb-1">{{ $group }}</p>
                         @foreach ($links as $link)
                             <a href="{{ route($link[0]) }}" class="admin-nav-link {{ request()->routeIs($link[0]) ? 'active' : '' }}"
                                @if (request()->routeIs($link[0])) aria-current="page" @endif>
@@ -63,12 +64,12 @@
                     @endforeach
                 </nav>
 
-                {{-- Signed-in admin card --}}
+                {{-- Signed-in admin card: Nurul Huda by default. A page can change it with @section('admin-initials', ...) + @section('admin-name', ...) --}}
                 <div class="card mt-auto">
                     <div class="card-body d-flex align-items-center gap-2 p-3">
-                        <span class="avatar text-success bg-success-subtle">NH</span>
+                        <span class="avatar text-success bg-success-subtle">@yield('admin-initials', 'NH')</span>
                         <div class="lh-sm">
-                            <div class="fw-medium">Nurul Huda</div>
+                            <div class="fw-medium">@yield('admin-name', 'Nurul Huda')</div>
                             <small class="text-body-secondary">Sports Office admin</small>
                         </div>
                         <a href="{{ route('login') }}" class="ms-auto text-body-secondary" aria-label="Sign out"><i class="bi bi-box-arrow-right" aria-hidden="true"></i></a>

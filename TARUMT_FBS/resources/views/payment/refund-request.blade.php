@@ -2,6 +2,8 @@
 @extends('layouts.member')
 
 @section('title', 'Refund request')
+@section('user-initials', 'DW')
+@section('user-name', 'Daniel Wong')
 
 @php
     // Dummy data: Daniel Wong asks for a refund on Tennis Court 1 (cancelled after the 17:00 cut-off)

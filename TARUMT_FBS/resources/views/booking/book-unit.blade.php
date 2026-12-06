@@ -2,6 +2,8 @@
 @extends('layouts.member')
 
 @section('title', 'Pick a court')
+@section('user-initials', 'DW')
+@section('user-name', 'Daniel Wong')
 
 @php
     // Dummy data: Daniel Wong (Alumni) books Badminton Court 3, Tue 24 Nov 19:00-21:00 at RM15.00/h
@@ -46,7 +48,7 @@
         <section class="col-xl-7" aria-label="Courts on {{ $pickedDay }} Nov">
             <nav class="d-flex gap-2 overflow-x-auto pb-2 mb-3" aria-label="Day">
                 @foreach ($days as $day)
-                    <a href="{{ route('booking.book-unit') }}" class="btn btn-sm rounded-pill flex-shrink-0 {{ $day === $pickedDay ? 'btn-primary' : 'btn-secondary' }}"
+                    <a href="{{ route('booking.book-unit') }}" class="btn btn-sm chip flex-shrink-0 {{ $day === $pickedDay ? 'active' : '' }}"
                        @if ($day === $pickedDay) aria-current="date" @endif>{{ $day }}</a>
                 @endforeach
             </nav>

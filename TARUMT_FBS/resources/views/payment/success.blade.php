@@ -2,6 +2,8 @@
 @extends('layouts.member')
 
 @section('title', 'Paid')
+@section('user-initials', 'DW')
+@section('user-name', 'Daniel Wong')
 
 @php
     // Dummy data: Daniel Wong's receipt for Badminton Court 3 (from 4.01 / 4.02)

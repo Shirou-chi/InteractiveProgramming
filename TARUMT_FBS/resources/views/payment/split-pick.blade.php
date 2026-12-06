@@ -2,6 +2,8 @@
 @extends('layouts.member')
 
 @section('title', 'Split the bill')
+@section('user-initials', 'CM')
+@section('user-name', 'Chong Mei Ling')
 
 @php
     // Dummy data: Chong Mei Ling (Alumni) splits Badminton Court 1 (RM17.90).

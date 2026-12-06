@@ -44,7 +44,8 @@
             <i class="bi bi-bell" aria-hidden="true"></i>
             <span class="dot text-primary position-absolute top-0 end-0 me-3 mt-3"></span>
         </a>
-        <a href="{{ route('member.profile') }}" class="avatar mt-2" aria-label="Profile: Aisyah Rahman">AR</a>
+        {{-- Signed-in member: Aisyah Rahman by default. A page can change it with @section('user-initials', 'DW') + @section('user-name', 'Daniel Wong') --}}
+        <a href="{{ route('member.profile') }}" class="avatar mt-2" aria-label="Profile: @yield('user-name', 'Aisyah Rahman')">@yield('user-initials', 'AR')</a>
     </nav>
 
     <div class="app-main">
