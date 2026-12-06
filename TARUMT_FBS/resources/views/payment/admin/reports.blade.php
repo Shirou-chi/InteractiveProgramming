@@ -18,6 +18,11 @@
     $revenueDays = range(1, 23);
     $revenue = [520, 580, 760, 940, 960, 400, 430, 470, 540, 680, 820, 870, 420, 400, 500, 510, 720, 880, 960, 560, 520, 580, 640];
 
+    // Revenue per facility category (RM), whole month. Biggest first. Adds up to the Revenue number above (RM18,420).
+    // The chart in resources/js/reports.js reads these from data- attributes.
+    $categories = ['Sports' => 15240, 'Recreation' => 3180, 'Discussion Room' => 0];
+    $categoryTotal = array_sum($categories);
+
     // Peak hours: how full each hour is, 0 (quiet) to 4 (full). null = closed (grey).
     $hours = ['09', '10', '11', '12', '13', '14', '15', '16', '17', '18', '19', '20'];
     $peak = [
@@ -83,6 +88,41 @@
 
     {{-- Charts: 2 equal-height cards per row from 992 px, 1 on phones --}}
     <div class="row g-4 g-xl-5">
+        {{-- Revenue per category: bar chart on the left, same numbers as a table on the right. Full width, so the pairs below stay equal. --}}
+        <div class="col-12">
+            <section class="card h-100" aria-labelledby="category-title">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-center gap-3 mb-3">
+                        <h2 id="category-title" class="h3 mb-0">Revenue per category</h2>
+                        <a href="#" class="small text-body flex-shrink-0">Download CSV</a>
+                    </div>
+                    <div class="row g-4 align-items-center">
+                        <div class="col-md-6">
+                            <div class="ratio ratio-21x9">
+                                <canvas id="category-chart" role="img" aria-label="Bar chart of revenue per category: Sports RM15,240, Recreation RM3,180, Discussion Room RM0"
+                                        data-labels='@json(array_keys($categories))' data-values='@json(array_values($categories))'></canvas>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <dl class="mb-0">
+                                @foreach ($categories as $category => $amount)
+                                    <div class="money-row py-2 border-bottom">
+                                        <dt class="fw-normal">{{ $category }}</dt>
+                                        <dd class="money-row-amount mb-0">RM{{ number_format($amount, 2) }}</dd>
+                                    </div>
+                                @endforeach
+                                <div class="money-row pt-2">
+                                    <dt>Total</dt>
+                                    <dd class="money-row-amount mb-0">RM{{ number_format($categoryTotal, 2) }}</dd>
+                                </div>
+                            </dl>
+                        </div>
+                    </div>
+                </div>
+                <div class="card-footer small text-body-secondary px-4 py-3">Discussion Room is RM0.00 because no rooms are bookable yet.</div>
+            </section>
+        </div>
+
         {{-- Revenue per day (Chart.js line chart) --}}
         <div class="col-xl-7">
             <section class="card h-100" aria-labelledby="revenue-title">
