@@ -4,20 +4,30 @@
 @section('title', 'Facilities & units')
 
 @php
-    // Dummy data: the venue tree (KL Setapak) and the open facility, Badminton Hall
+    // Dummy data: the full venue tree for KL Setapak (venue > floor > facility => number of units),
+    // from the GateTic venue table in UIUX/SCREENS.md. 18 facilities, the same as the category counts below.
+    // Court counts match the browse page (2.01); facilities without a court count there are shown as 1 unit.
     $tree = [
-        ['venue' => 'Sports Complex', 'count' => 5, 'open' => true, 'floors' => [
-            ['floor' => 'Ground Floor', 'open' => true, 'facilities' => [
-                ['name' => 'Badminton Hall', 'units' => 5, 'active' => true],
-                ['name' => 'Squash', 'units' => 3, 'active' => false],
-            ]],
-            ['floor' => '1st Floor', 'open' => false, 'facilities' => []],
-            ['floor' => 'Roof Top', 'open' => false, 'facilities' => []],
-        ]],
-        ['venue' => 'Skyfield Arena', 'count' => 5, 'open' => false, 'floors' => []],
-        ['venue' => 'Club House', 'count' => 6, 'open' => false, 'floors' => []],
-        ['venue' => 'Outdoor Facilities', 'count' => 2, 'open' => false, 'floors' => []],
+        'Sports Complex' => [
+            'Ground Floor' => ['Badminton Hall' => 5, 'Squash' => 3],
+            '1st Floor' => ['Gymnasium' => 1],
+            'Roof Top' => ['Tennis' => 3, 'Pickleball' => 4],
+        ],
+        'Skyfield Arena' => [
+            '1st Floor' => ['Gymnasium' => 1],
+            '6th Floor' => ['Futsal' => 1, 'Pickleball' => 4, 'Track' => 1, 'Football Field' => 1],
+        ],
+        'Club House' => [
+            'Ground Floor' => ['Swimming Pool' => 1, 'Squash' => 2, 'Snooker' => 1, 'Martial Art Foyer' => 1],
+            'Ground & 1st Floor' => ['Gymnasium' => 1],
+            '1st Floor' => ['Karaoke Room' => 1],
+        ],
+        'Outdoor Facilities' => [
+            'Ground Floor' => ['Basketball 3x3' => 1, 'Basketball full court' => 1],
+        ],
     ];
+    // The facility open on the right (highlighted in the tree)
+    $selected = ['venue' => 'Sports Complex', 'floor' => 'Ground Floor', 'facility' => 'Badminton Hall'];
 
     $roles = ['Student', 'Staff', 'Alumni', 'Public', 'Guests'];
 
@@ -55,41 +65,46 @@
 
     <div class="row g-4 g-xl-5">
         {{-- Left: venue tree. Its card is h-100, so it ends on the same line as the right column. --}}
-        <div class="col-xl-4 col-xxl-3">
+        <div class="col-xl-4">
             <nav class="card h-100" aria-label="Venues and facilities">
                 <div class="card-body">
                     <h2 class="h3 mb-3">KL Setapak</h2>
+                    {{-- Every venue and floor is open, so the whole campus is visible at once --}}
                     <ul class="list-unstyled mb-0">
-                        @foreach ($tree as $venue)
+                        @foreach ($tree as $venue => $venueFloors)
+                            @php
+                                // How many facilities this venue has (all its floors added up)
+                                $venueCount = 0;
+                                foreach ($venueFloors as $facilities) {
+                                    $venueCount += count($facilities);
+                                }
+                            @endphp
                             <li>
-                                <a href="{{ route('facility.admin.facilities') }}" class="d-flex align-items-center gap-2 py-2 px-2 text-body text-decoration-none">
-                                    <i class="bi bi-chevron-{{ $venue['open'] ? 'down' : 'right' }} small text-body-secondary" aria-hidden="true"></i>
-                                    <span class="flex-grow-1">{{ $venue['venue'] }}</span>
-                                    <span class="small text-body-secondary">{{ $venue['count'] }}</span>
-                                </a>
-                                @if ($venue['open'])
-                                    <ul class="list-unstyled ps-3">
-                                        @foreach ($venue['floors'] as $floor)
-                                            <li>
-                                                <a href="{{ route('facility.admin.facilities') }}" class="d-flex align-items-center gap-2 py-2 px-2 text-body text-decoration-none">
-                                                    <i class="bi bi-chevron-{{ $floor['open'] ? 'down' : 'right' }} small text-body-secondary" aria-hidden="true"></i>{{ $floor['floor'] }}
-                                                </a>
-                                                <ul class="list-unstyled ps-3">
-                                                    @foreach ($floor['facilities'] as $facility)
-                                                        <li>
-                                                            <a href="{{ route('facility.admin.facilities') }}" class="d-flex align-items-center gap-2 py-2 px-2 text-body text-decoration-none rounded-2 border {{ $facility['active'] ? 'border-primary' : 'border-0' }}"
-                                                               @if ($facility['active']) aria-current="true" @endif>
-                                                                <i class="bi bi-grid {{ $facility['active'] ? 'text-primary' : 'text-body-secondary' }}" aria-hidden="true"></i>
-                                                                <span class="flex-grow-1">{{ $facility['name'] }}</span>
-                                                                <span class="small text-body-secondary">{{ $facility['units'] }}</span>
-                                                            </a>
-                                                        </li>
-                                                    @endforeach
-                                                </ul>
-                                            </li>
-                                        @endforeach
-                                    </ul>
-                                @endif
+                                <div class="d-flex align-items-center gap-2 py-1 px-2 fw-medium">
+                                    <i class="bi bi-building small text-body-secondary" aria-hidden="true"></i>
+                                    <span class="flex-grow-1">{{ $venue }}</span>
+                                    <span class="small text-body-secondary">{{ $venueCount }}</span>
+                                </div>
+                                <ul class="list-unstyled ps-3 mb-2">
+                                    @foreach ($venueFloors as $floor => $facilities)
+                                        <li>
+                                            <div class="pt-1 px-2 small text-body-secondary">{{ $floor }}</div>
+                                            <ul class="list-unstyled ps-2">
+                                                @foreach ($facilities as $name => $unitCount)
+                                                    @php $active = $venue === $selected['venue'] && $floor === $selected['floor'] && $name === $selected['facility']; @endphp
+                                                    <li>
+                                                        <a href="{{ route('facility.admin.facilities') }}" class="d-flex align-items-center gap-2 py-1 px-2 lh-sm text-body text-decoration-none rounded-2 border {{ $active ? 'border-primary' : 'border-0' }}"
+                                                           @if ($active) aria-current="true" @endif>
+                                                            <i class="bi bi-grid {{ $active ? 'text-primary' : 'text-body-secondary' }}" aria-hidden="true"></i>
+                                                            <span class="flex-grow-1">{{ $name }}</span>
+                                                            <span class="small text-body-secondary">{{ $unitCount }}<span class="visually-hidden"> units</span></span>
+                                                        </a>
+                                                    </li>
+                                                @endforeach
+                                            </ul>
+                                        </li>
+                                    @endforeach
+                                </ul>
                             </li>
                         @endforeach
                     </ul>
@@ -98,7 +113,7 @@
         </div>
 
         {{-- Right: the open facility's settings, then its units. card-stack: the last card grows if this column is shorter. --}}
-        <div class="col-xl-8 col-xxl-9 card-stack">
+        <div class="col-xl-8 card-stack">
             <form id="facility-form" class="card" method="get" action="{{ route('facility.admin.facilities') }}" aria-labelledby="facility-title">
                 <div class="card-body">
                     <h2 id="facility-title" class="h3 mb-1">Badminton Hall</h2>
