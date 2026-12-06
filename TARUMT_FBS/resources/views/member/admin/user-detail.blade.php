@@ -33,7 +33,7 @@
     <div class="row g-4 g-xl-5">
         {{-- Left: the Alumni ID check with the one main action. Right: account facts and the account actions.
              card-stack on both: the shorter card grows, so both cards share a top and bottom edge. --}}
-        <div class="col-lg-7 card-stack">
+        <div class="col-xl-7 card-stack">
             <section class="card" aria-labelledby="check-title">
                 <div class="card-body">
                     <h2 id="check-title" class="h3 mb-2">Alumni ID check</h2>
@@ -54,7 +54,7 @@
             </section>
         </div>
 
-        <div class="col-lg-5 card-stack">
+        <div class="col-xl-5 card-stack">
             <section class="card" aria-labelledby="account-title">
                 <div class="card-body">
                     <h2 id="account-title" class="h3 mb-2">Account</h2>

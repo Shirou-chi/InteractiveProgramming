@@ -24,7 +24,7 @@
 
     <div class="row g-4 g-xl-5">
         {{-- Left: scanner. card-stack on both columns = both end on one line (the scanner card grows). --}}
-        <div class="col-lg-5 card-stack">
+        <div class="col-xl-5 card-stack">
             <section class="card" aria-label="Scanner">
                 <div class="card-body d-flex flex-column justify-content-center text-center py-5">
                     {{-- TODO backend: show the camera feed inside this frame --}}
@@ -52,7 +52,7 @@
         </div>
 
         {{-- Right: last scan, a wrong-day scan, then today's list --}}
-        <div class="col-lg-7 card-stack">
+        <div class="col-xl-7 card-stack">
             {{-- Last scan: success well with the page's one main action --}}
             <div class="alert alert-success rounded-4 p-4 mb-0" role="status">
                 <div class="d-flex flex-wrap justify-content-between gap-2 small mb-3">

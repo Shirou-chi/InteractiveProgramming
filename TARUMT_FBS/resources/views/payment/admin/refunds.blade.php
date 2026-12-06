@@ -40,7 +40,7 @@
 
     <div class="row g-4 g-xl-5">
         {{-- Left: waiting list. Both cards are h-100, so they share a top and bottom edge from 992 px. --}}
-        <div class="col-lg-5">
+        <div class="col-xl-5">
             <section class="card h-100" aria-labelledby="waiting-title">
                 <div class="card-body">
                     <h2 id="waiting-title" class="h3 mb-3">Waiting</h2>
@@ -76,7 +76,7 @@
         </div>
 
         {{-- Right: the open request. Approve / Reject pinned in the card footer. --}}
-        <div class="col-lg-7">
+        <div class="col-xl-7">
             <section class="card h-100" aria-labelledby="request-title">
                 <div class="card-body">
                     <h2 id="request-title" class="h3 mb-3">RM55.00 to Daniel Wong</h2>

@@ -84,7 +84,7 @@
     {{-- Charts: 2 equal-height cards per row from 992 px, 1 on phones --}}
     <div class="row g-4 g-xl-5">
         {{-- Revenue per day (Chart.js line chart) --}}
-        <div class="col-lg-7">
+        <div class="col-xl-7">
             <section class="card h-100" aria-labelledby="revenue-title">
                 <div class="card-body">
                     <div class="d-flex justify-content-between align-items-center gap-3 mb-3">
@@ -100,7 +100,7 @@
         </div>
 
         {{-- Peak hours heatmap (plain HTML grid, brighter lime = fuller). Scrolls inside its own wrapper if too narrow. --}}
-        <div class="col-lg-5">
+        <div class="col-xl-5">
             <section class="card h-100" aria-labelledby="peak-title">
                 <div class="card-body">
                     <div class="d-flex justify-content-between align-items-center gap-3 mb-3">
@@ -127,7 +127,7 @@
         </div>
 
         {{-- Usage per facility: name | bar | hours (fixed-width right column so the numbers line up) --}}
-        <div class="col-lg-7">
+        <div class="col-xl-7">
             <section class="card h-100" aria-labelledby="usage-title">
                 <div class="card-body">
                     <div class="d-flex justify-content-between align-items-center gap-3 mb-2">
@@ -151,7 +151,7 @@
         </div>
 
         {{-- No-show rate per facility: name | rate (.money-row) --}}
-        <div class="col-lg-5">
+        <div class="col-xl-5">
             <section class="card h-100" aria-labelledby="noshow-title">
                 <div class="card-body">
                     <div class="d-flex justify-content-between align-items-center gap-3 mb-2">

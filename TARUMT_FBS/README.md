@@ -49,8 +49,8 @@ Views are split into one folder per module, so each person mostly works in their
 
 Other shared files:
 
-- `resources/views/layouts/`: `member` (icon rail, bottom nav on phones), `admin` (sidebar, offcanvas under 992px), `guest` (split login pages).
-- `resources/scss/theme.scss`: the whole theme. Figma colours as Sass variables, Bootstrap overrides, then short custom classes for what Bootstrap can't do (ticket, slot grid, rail, chips, scoreboard numbers). Module-only CSS sits at the end in a `// ===== M<n> ... =====` block.
+- `resources/views/layouts/`: `member` (icon rail with Home, Facilities, Bookings, Matches and Payments, bottom nav on phones; there is no Events tab, event requests start on a facility page and their status sits under Bookings), `admin` (sidebar, offcanvas under 992px), `guest` (split login pages).
+- `resources/scss/theme.scss`: the whole theme. Figma colours as Sass variables, Bootstrap overrides, then short custom classes for what Bootstrap can't do (ticket, slot grid, rail, chips, dropdown, card stack, money rows). Module-only CSS sits at the end in a `// ===== M<n> ... =====` block.
 - `resources/js/app.js`: Bootstrap JS + the countdown chip. Page-only JS goes in a small `@push('scripts')` block.
 - `routes/web.php`: one `Route::view()` per screen. Route name = view name.
 
@@ -58,12 +58,16 @@ Every file starts with a header comment naming the module, owner and screen ID.
 
 ### Components (`resources/views/components/`)
 
-- `<x-page-header number="01" overline="My bookings" title="3 coming up.">` optional buttons `</x-page-header>`
-- `<x-section-heading number="02" overline="Change of plans" />`
 - `<x-status-badge type="confirmed" label="optional" />`: type is a booking status (`confirmed`, `pending`, `checked-in`, `no-show`, `cancelled`, `on-hold`), a payment status (`paid`, `partly-paid`, `unpaid`, `refunded`, `failed`), a role (`student`, `staff`, `alumni`, `public`) or a mode (`unit-based`, `shared`, `peak`).
 - `<x-slot-cell state="free" time="19:00" label="optional" />`: state is `free`, `selected`, `booked`, `closed`, `unreleased` or `shared`.
 - `<x-ticket facility venue start end court check-in-by code status />`, plus optional `players`, `paid`, `date` and `layout="vertical"` (big QR block, used on 3.07 and the phone My Bookings).
-- `<x-empty-state icon="inbox" title="..." text="..." action-text="..." action-href="..." />`: icon is a Bootstrap Icons name without `bi-`.
+- `<x-dropdown label="Month" name="month" :options="$months" selected="..." id="..." />`: use it instead of a native `<select>` (a Bootstrap dropdown with a hidden input that carries the value).
+
+CSS helpers in `theme.scss` that the pages share:
+
+- `.card-stack`: a column of cards. Put it on a column next to another column and the last card grows, so both columns end on one line.
+- `.money-row` with `.money-row-amount` (and `.money-row-3` for a badge column): label on the left, amount right-aligned, so amounts line up down a list.
+- Side-by-side cards use `h-100`. Main two-column splits are `col-lg-*` on member pages and `col-xl-*` on admin pages (the sidebar takes 256px).
 
 The member layout shows Aisyah Rahman's avatar by default. A page can switch it with `@section('user-initials', 'DW')` and `@section('user-name', 'Daniel Wong')`.
 
@@ -84,7 +88,7 @@ The member layout shows Aisyah Rahman's avatar by default. A page can switch it 
 @endphp
 
 @section('content')
-    <x-page-header number="01" overline="Bookings" title="Booking history" />
+    <h1 class="mb-4">Booking history</h1>
 @endsection
 ```
 

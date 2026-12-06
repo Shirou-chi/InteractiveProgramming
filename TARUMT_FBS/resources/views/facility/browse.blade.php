@@ -8,14 +8,15 @@
 @php
     // Dummy data: venue > facility, as on GateTic (see UIUX/SCREENS.md). Prices are for Daniel Wong (Alumni).
     // price = what you pay (null = no online price). note = floor and size.
-    // action: 'book' = See times, 'event' = events only (Request for an event), anything else = who can book it instead.
+    // action: 'book' = See times, 'event' = events only (Request for an event), 'locked' = Alumni can't book it.
+    // tag: 'shared' = shared session (spots), 'restricted' = Students and Staff only. Plain courts get no tag.
     $venues = [
         [
             'name' => 'Sports Complex', 'meta' => '5 facilities',
             'facilities' => [
                 ['name' => 'Badminton Hall', 'photo' => 'badminton1.jpg', 'note' => 'Ground Floor · 5 courts · 1-2 h', 'price' => 'RM15.00 / h', 'action' => 'book'],
                 ['name' => 'Squash', 'photo' => 'squash.jpg', 'note' => 'Ground Floor · 3 courts', 'price' => 'RM10.00 / h', 'action' => 'book'],
-                ['name' => 'Gymnasium', 'photo' => 'gym2.jpg', 'note' => '1st Floor · 20 spots per session', 'price' => 'Free', 'action' => 'book'],
+                ['name' => 'Gymnasium', 'photo' => 'gym2.jpg', 'note' => '1st Floor · 20 spots per session', 'price' => 'Free', 'action' => 'book', 'tag' => 'shared'],
                 ['name' => 'Tennis', 'photo' => 'tennis1.jpg', 'note' => 'Roof Top · 3 courts', 'price' => 'RM20.00 / h', 'action' => 'book'],
                 ['name' => 'Pickleball', 'photo' => 'pickleball-sportcomplex1.jpg', 'note' => 'Roof Top · 4 courts', 'price' => 'RM20.00 / h', 'action' => 'book'],
             ],
@@ -25,20 +26,20 @@
             'facilities' => [
                 ['name' => 'Futsal', 'photo' => 'futsal1.jpg', 'note' => '6th Floor · 2-hour blocks', 'price' => 'RM125.00 / 2 h', 'action' => 'book'],
                 ['name' => 'Pickleball', 'photo' => 'pickleball1.jpg', 'note' => '6th Floor · 4 courts', 'price' => 'RM20.00 / h', 'action' => 'book'],
-                ['name' => 'Track', 'photo' => 'track1.jpg', 'note' => '6th Floor · open track session', 'price' => 'Free', 'action' => 'book'],
+                ['name' => 'Track', 'photo' => 'track1.jpg', 'note' => '6th Floor · open track session', 'price' => 'Free', 'action' => 'book', 'tag' => 'shared'],
                 ['name' => 'Football Field', 'photo' => 'football1.jpg', 'note' => '6th Floor · whole field, quote on request', 'price' => null, 'action' => 'event'],
-                ['name' => 'Gymnasium', 'photo' => 'gym-arenaskyfield1.jpg', 'note' => '1st Floor · shared sessions', 'price' => null, 'action' => 'Students and Staff only'],
+                ['name' => 'Gymnasium', 'photo' => 'gym-arenaskyfield1.jpg', 'note' => '1st Floor · shared sessions', 'price' => null, 'action' => 'locked', 'tag' => 'restricted'],
             ],
         ],
         [
             'name' => 'Club House', 'meta' => '6 facilities',
             'facilities' => [
-                ['name' => 'Swimming Pool', 'photo' => 'swimming2.jpg', 'note' => 'Ground Floor · shared sessions', 'price' => 'RM5.00 / session', 'action' => 'book'],
+                ['name' => 'Swimming Pool', 'photo' => 'swimming2.jpg', 'note' => 'Ground Floor · shared sessions', 'price' => 'RM5.00 / session', 'action' => 'book', 'tag' => 'shared'],
                 ['name' => 'Squash', 'photo' => 'squash1.jpg', 'note' => 'Ground Floor · 2 courts', 'price' => 'RM10.00 / h', 'action' => 'book'],
-                ['name' => 'Snooker', 'photo' => 'snooker1.jpg', 'note' => 'Ground Floor', 'price' => null, 'action' => 'Students and Staff only'],
-                ['name' => 'Martial Art Foyer', 'photo' => 'martialartfoyer1.jpg', 'note' => 'Ground Floor · club training first', 'price' => null, 'action' => 'Students and Staff only'],
-                ['name' => 'Gymnasium', 'photo' => 'gym1.jpg', 'note' => 'Ground & 1st Floor · shared sessions', 'price' => 'Free', 'action' => 'book'],
-                ['name' => 'Karaoke Room', 'photo' => null, 'note' => '1st Floor', 'price' => null, 'action' => 'Students and Staff only'],
+                ['name' => 'Snooker', 'photo' => 'snooker1.jpg', 'note' => 'Ground Floor', 'price' => null, 'action' => 'locked', 'tag' => 'restricted'],
+                ['name' => 'Martial Art Foyer', 'photo' => 'martialartfoyer1.jpg', 'note' => 'Ground Floor · club training first', 'price' => null, 'action' => 'locked', 'tag' => 'restricted'],
+                ['name' => 'Gymnasium', 'photo' => 'gym1.jpg', 'note' => 'Ground & 1st Floor · shared sessions', 'price' => 'Free', 'action' => 'book', 'tag' => 'shared'],
+                ['name' => 'Karaoke Room', 'photo' => null, 'note' => '1st Floor', 'price' => null, 'action' => 'locked', 'tag' => 'restricted'],
             ],
         ],
         [
@@ -105,7 +106,14 @@
                                 @endif
                             </div>
                             <div class="col">
-                                <h3 class="h4 mb-1">{{ $facility['name'] }}</h3>
+                                <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+                                    <h3 class="h4 mb-0">{{ $facility['name'] }}</h3>
+                                    @if (($facility['tag'] ?? null) === 'shared')
+                                        <x-status-badge type="shared" label="Shared session" />
+                                    @elseif (($facility['tag'] ?? null) === 'restricted')
+                                        <x-status-badge type="staff" label="Students & Staff only" />
+                                    @endif
+                                </div>
                                 <p class="small text-body-secondary mb-0">{{ $facility['note'] }}</p>
                             </div>
                             {{-- Phones: price and action share a line under the name. From 768px: their own columns. --}}
@@ -122,7 +130,7 @@
                                 @elseif ($facility['action'] === 'event')
                                     <a href="{{ route('booking.event-request') }}" class="btn btn-sm btn-secondary">Request for an event</a>
                                 @else
-                                    <span class="small text-body-secondary"><i class="bi bi-lock me-1" aria-hidden="true"></i>{{ $facility['action'] }}</span>
+                                    <span class="small text-body-secondary"><i class="bi bi-lock me-1" aria-hidden="true"></i>Alumni can't book</span>
                                 @endif
                             </div>
                         </li>

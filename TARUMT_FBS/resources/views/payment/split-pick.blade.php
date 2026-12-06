@@ -40,16 +40,17 @@
                     </div>
 
                     {{-- Search result --}}
-                    <div class="d-flex align-items-center gap-3 py-3 border-bottom">
+                    <div class="d-flex align-items-center gap-3 py-3">
                         <span class="avatar">{{ $searchResult['initials'] }}</span>
                         <span class="flex-grow-1 small text-break">{{ $searchResult['name'] }} · {{ $searchResult['sub'] }}</span>
                         <button type="button" id="add-player" class="btn btn-secondary btn-sm">Add</button>
                     </div>
 
-                    {{-- Each row: player | share. .money-row keeps every share in one right-aligned column. --}}
+                    {{-- Each row: player | share. .money-row keeps every share in one right-aligned column.
+                         Lines sit on top of rows, so the last row has no line above the card footer. --}}
                     <ul id="player-list" class="list-unstyled mb-0">
                         @foreach ($players as $player)
-                            <li class="money-row py-3 border-bottom">
+                            <li class="money-row py-3 border-top">
                                 <span class="d-flex align-items-center gap-3">
                                     <span class="avatar">{{ $player['initials'] }}</span>
                                     <span>
@@ -69,7 +70,7 @@
 
                 {{-- Row the "Add" button copies into the list --}}
                 <template id="new-player">
-                    <li class="money-row py-3 border-bottom">
+                    <li class="money-row py-3 border-top">
                         <span class="d-flex align-items-center gap-3">
                             <span class="avatar">{{ $searchResult['initials'] }}</span>
                             <span>

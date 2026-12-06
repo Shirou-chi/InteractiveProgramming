@@ -29,7 +29,7 @@
 
     <div class="row g-4 g-xl-5">
         {{-- Left: pending list. Both cards are h-100, so they share a top and bottom edge from 992px. --}}
-        <div class="col-lg-4">
+        <div class="col-xl-4">
             <section class="card h-100" aria-labelledby="pending-title">
                 <div class="card-body">
                     <h2 id="pending-title" class="h3 mb-3">Pending · 3</h2>
@@ -49,7 +49,7 @@
         </div>
 
         {{-- Right: the open request + decision form, with the one main action in the footer --}}
-        <div class="col-lg-8">
+        <div class="col-xl-8">
             {{-- Prototype: both buttons come back to this list --}}
             <form action="{{ route('booking.admin.event-approval') }}" method="get" class="card h-100" aria-labelledby="request-title">
                 <div class="card-body">

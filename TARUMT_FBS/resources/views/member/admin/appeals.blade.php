@@ -34,7 +34,7 @@
     <div class="row g-4 g-xl-5">
         {{-- Left: the waiting list. Right: the open appeal with the one main action.
              card-stack on both: the shorter card grows, so both cards share a top and bottom edge. --}}
-        <div class="col-lg-5 col-xl-4 card-stack">
+        <div class="col-xl-4 card-stack">
             <section class="card" aria-labelledby="waiting-title">
                 <div class="card-body">
                     <h2 id="waiting-title" class="h3 mb-3">Waiting</h2>
@@ -57,7 +57,7 @@
             </section>
         </div>
 
-        <div class="col-lg-7 col-xl-8 card-stack">
+        <div class="col-xl-8 card-stack">
             {{-- Prototype: both buttons reload the list. Add method="post", @csrf and name="" when the backend exists. --}}
             <form class="card" action="{{ route('member.admin.appeals') }}" method="get" aria-labelledby="appeal-name">
                 <div class="card-body">

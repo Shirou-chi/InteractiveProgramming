@@ -178,8 +178,6 @@ h2, .h2, h3, .h3 { letter-spacing: -0.02em; }
     font-weight: 500;
     color: $muted;
 }
-.text-staff { color: $role-staff !important; }   // role colours for big numbers on photo tiles
-.text-alumni { color: $role-alumni !important; }
 
 // Brand mark: the red "T" square next to "TAR UMT"
 .brand-mark {
@@ -327,7 +325,10 @@ h2, .h2, h3, .h3 { letter-spacing: -0.02em; }
     font-weight: 500;
     text-transform: none;
 }
-.strip-search { width: 15rem; font-family: $font-family-sans-serif; letter-spacing: normal; text-transform: none; }
+.strip-search { width: 11rem; font-family: $font-family-sans-serif; letter-spacing: normal; text-transform: none; }
+@include media-breakpoint-up(xl) {
+    .strip-search { width: 15rem; }
+}
 
 // ---- Admin shell: 256 px sidebar (offcanvas under 992 px, see layouts/admin) ----
 // Same idea as the member rail: the sidebar column is as tall as the page (dark background to the bottom),
@@ -389,13 +390,7 @@ h2, .h2, h3, .h3 { letter-spacing: -0.02em; }
     font-weight: 500;
 }
 
-// ---- Section heading: lime "01", short line, mono overline ----
-.section-heading { display: flex; align-items: center; gap: .75rem; margin-bottom: 1rem; }
-.section-heading-num { color: $lime; font-family: $font-family-monospace; font-size: .875rem; font-weight: 500; }
-.section-heading-line { width: 1.5rem; height: 1px; background: $border-strong; }
-.section-heading .overline { font-size: .875rem; } // the section name reads as a label, 14 px
-
-// ---- Scoreboard numbers: big numerals on hairlines, not stat cards ----
+// ---- Scoreboard numbers: big numerals on hairlines (sign-in side panel) ----
 .score-num {
     font-family: $headings-font-family;
     font-size: 3rem;
@@ -404,15 +399,6 @@ h2, .h2, h3, .h3 { letter-spacing: -0.02em; }
     letter-spacing: -0.04em;
 }
 .score-row { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 1.25rem 0; border-bottom: 1px solid $border; }
-// Score columns: stacked on phones, side by side from 768 px
-.score-cols { display: grid; border-top: 1px solid $border; border-bottom: 1px solid $border; }
-.score-cols > * { padding: 1.25rem 0; }
-.score-cols > * + * { border-top: 1px solid $border; }
-@include media-breakpoint-up(md) {
-    .score-cols { grid-auto-columns: 1fr; grid-auto-flow: column; }
-    .score-cols > * + * { padding-left: 1.5rem; border-top: 0; border-left: 1px solid $border; }
-}
-
 // ---- Ticket: booking pass with a lime QR stub and two notches ----
 // Phones: stub is a lime bar under the ticket. From 768 px: stub sits on the right.
 .ticket {
@@ -550,21 +536,10 @@ h2, .h2, h3, .h3 { letter-spacing: -0.02em; }
     border-radius: 50rem;
 }
 
-// ---- Index rows: big typographic list rows with a mono ID (instead of card grids) ----
-.index-row {
-    display: flex;
-    align-items: center;
-    gap: 1rem;
-    padding: 1.25rem 0;
-    border-bottom: 1px solid $border;
-    color: $ink;
-    text-decoration: none;
-}
+// Index number (01, 02...) in the landing list
 .index-row-id { min-width: 1.5rem; color: $muted; font-family: $font-family-monospace; font-size: .875rem; }
-.index-row-title { flex: 1; font-family: $headings-font-family; font-size: 1.625rem; font-weight: 500; letter-spacing: -0.02em; }
-a.index-row:hover .index-row-title { color: $lime; }
 
-// ---- Photo tiles: facility photo with dark gradient, mono overline, big number, name ----
+// ---- Photo tiles: facility photo with dark gradient, sport list and name ----
 // Set the photo with style="background-image: url(...)" on the tile.
 .photo-tile {
     position: relative;
@@ -591,7 +566,6 @@ a.index-row:hover .index-row-title { color: $lime; }
     background: linear-gradient(180deg, rgba($bg, .6) 0%, rgba($bg, .1) 40%, rgba($bg, .85) 100%);
 }
 .photo-tile:hover { color: #FFFFFF; border-color: $border-strong; }
-.photo-tile-num { font-family: $headings-font-family; font-size: 4rem; font-weight: 700; line-height: 1; letter-spacing: -0.04em; }
 .photo-tile-placeholder { background-color: #2A1D45; } // no photo yet (Karaoke): purple tint
 
 // ---- Money rows: label | amount | badge on a fixed grid, so amounts line up down the list ----
@@ -690,12 +664,8 @@ a.index-row:hover .index-row-title { color: $lime; }
 .m1-search { max-width: 27rem; }
 // 1.01 big profile avatar (colour from .pill-alumni)
 .m1-avatar-xl { width: 6rem; height: 6rem; font-size: 1.125rem; }
-// 1.01 Alumni ID card: teal card + darker "if pending / if rejected" column (below on phones, right from 768px)
+// 1.01 Alumni ID card: teal card
 .m1-alumni-card { overflow: hidden; border: 1px solid $role-alumni; border-radius: 1.25rem; background: $role-alumni-soft; }
-.m1-alumni-states { background: $bg; border-top: 1px solid $role-alumni; }
-@include media-breakpoint-up(md) { .m1-alumni-states { border-top: 0; border-left: 1px solid $role-alumni; } }
-// 1.02 the big red "days left" number
-.m1-ban-num { font-family: $headings-font-family; font-size: 10rem; font-weight: 700; line-height: .8; letter-spacing: -0.05em; }
 // 1.02 dashed "Add a photo" box (a label around a hidden file input); lime ring when the input has focus
 .m1-dropzone { border: 1px dashed $border-strong; border-radius: .75rem; cursor: pointer; }
 .m1-dropzone:focus-within { outline: 2px solid $lime; }

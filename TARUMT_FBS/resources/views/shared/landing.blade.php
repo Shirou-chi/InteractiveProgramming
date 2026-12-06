@@ -62,13 +62,15 @@
 
                 <div class="col-xl-6">
                     <div class="card shadow h-100">
-                        <div class="card-body">
+                        <div class="card-body d-flex flex-column">
                             <div class="d-flex align-items-center mb-3">
                                 <h2 class="h4 mb-0">Badminton Hall · today</h2>
                                 <x-status-badge type="confirmed" label="Live" class="ms-auto" />
                             </div>
+                            {{-- The court rows share the card's spare height (justify-content-around), so there is no empty gap above the footer --}}
+                            <div class="flex-grow-1 d-flex flex-column justify-content-around">
                             @foreach ($grid as $court => $slots)
-                                <div class="row g-2 align-items-center mb-2">
+                                <div class="row g-2 align-items-center py-2">
                                     <div class="col-12 col-sm-2 small text-body-secondary">{{ $court }}</div>
                                     @foreach ($slots as $slot)
                                         <div class="col">
@@ -77,6 +79,7 @@
                                     @endforeach
                                 </div>
                             @endforeach
+                            </div>
                         </div>
                         <div class="card-footer small text-body-secondary px-4 py-3">
                             <i class="bi bi-clock me-1" aria-hidden="true"></i> Book up to 7 days ahead. A new day opens every night at 21:30.

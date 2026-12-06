@@ -55,12 +55,13 @@
 
     <div class="app-main">
         {{-- Status strip (768px and up) --}}
-        <header class="status-strip d-none d-md-flex align-items-center gap-3">
+        <header class="status-strip d-none d-md-flex align-items-center gap-3 text-nowrap">
             <span class="text-body">{{ $now->format('D j M') }}</span>
             <span aria-hidden="true">·</span>
             <span class="text-body">{{ $now->format('H:i') }}</span>
-            <span aria-hidden="true">·</span>
-            <span class="text-body">KL Setapak</span>
+            {{-- Campus label only from 1200px, so the strip stays on one line at 992-1199px --}}
+            <span class="d-none d-xl-inline" aria-hidden="true">·</span>
+            <span class="text-body d-none d-xl-inline">KL Setapak</span>
 
             <span class="ms-auto d-none d-lg-inline">Next release · {{ $now->copy()->addDays(7)->format('D j M') }}</span>
             <span class="countdown-chip ms-auto ms-lg-0" data-countdown="21:30" aria-label="Time until next slot release">--:--:--</span>

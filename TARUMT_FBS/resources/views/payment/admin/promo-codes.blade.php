@@ -34,7 +34,7 @@
 
     <div class="row g-4 g-xl-5">
         {{-- Left: list of codes. Both cards are h-100, so they share a top and bottom edge from 992 px. --}}
-        <div class="col-lg-7">
+        <div class="col-xl-7">
             <section class="card h-100" aria-labelledby="codes-title">
                 <div class="card-body">
                     <h2 id="codes-title" class="h3 mb-3">All codes</h2>
@@ -86,7 +86,7 @@
         </div>
 
         {{-- Right: new code form with a live checkout preview. Create button pinned in the card footer. --}}
-        <div class="col-lg-5">
+        <div class="col-xl-5">
             {{-- Prototype: the form only reloads this screen --}}
             <form action="{{ route('payment.admin.promo-codes') }}" method="get" class="card h-100" aria-labelledby="new-title">
                 <div class="card-body">
@@ -115,13 +115,12 @@
                             </div>
                         @endforeach
                     </fieldset>
-                    {{-- Stacked at 992-1199 px, where the card is too narrow for two date boxes --}}
                     <div class="row g-3 mb-3">
-                        <div class="col-6 col-lg-12 col-xl-6">
+                        <div class="col-6">
                             <label for="starts" class="form-label">Starts</label>
                             <input type="text" id="starts" name="starts" class="form-control" value="1 Apr 2027">
                         </div>
-                        <div class="col-6 col-lg-12 col-xl-6">
+                        <div class="col-6">
                             <label for="ends" class="form-label">Ends</label>
                             <input type="text" id="ends" name="ends" class="form-control" value="14 Apr 2027">
                         </div>
