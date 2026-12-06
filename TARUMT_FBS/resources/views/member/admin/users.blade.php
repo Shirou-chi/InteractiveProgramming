@@ -1,11 +1,8 @@
-{{-- Module: M1 Member & Access | Owner: Pee Yong Qin | Screen 1.04 Users: search and manage --}}
 @extends('layouts.admin')
 
 @section('title', 'Users')
 
 @php
-    // Dummy data (Nurul Huda, Sports Office admin)
-    // Scoreboard above the table: number, label, text colour
     $scores = [
         ['number' => '7', 'label' => 'Alumni IDs to verify', 'colour' => 'text-warning'],
         ['number' => '23', 'label' => 'Active bans', 'colour' => 'text-danger'],
@@ -13,7 +10,6 @@
         ['number' => '+214', 'label' => 'New this month', 'colour' => 'text-primary'],
     ];
 
-    // The counts are on the scoreboard, so the chips only keep the one the admin acts on
     $filters = [
         ['id' => 'all', 'label' => 'All roles'],
         ['id' => 'pending', 'label' => 'Alumni ID pending · 7'],
@@ -21,7 +17,6 @@
         ['id' => 'suspended', 'label' => 'Suspended'],
     ];
 
-    // alumniId / status: [status-badge type, label] or null for "-"
     $users = [
         ['initials' => 'DW', 'name' => 'Daniel Wong Kah Leong', 'email' => 'daniel.wong88@gmail.com', 'role' => 'alumni',
          'alumniId' => ['pending', 'Pending · A20-11873'], 'status' => ['confirmed', 'Active'], 'last' => 'Sat 21 Nov', 'verify' => true],
@@ -39,7 +34,6 @@
 @endphp
 
 @section('content')
-    {{-- Page header: full width. The lime action (Verify ID) sits on the row that needs it. --}}
     <header class="d-flex flex-wrap align-items-end justify-content-between gap-3 mb-4 mb-md-5">
         <div>
             <h1 class="mb-2">Members</h1>
@@ -48,7 +42,6 @@
         <button type="button" class="btn btn-secondary">Export CSV</button>
     </header>
 
-    {{-- Scoreboard: one row of equal-height number cards (2 per row on phones, 4 from 768px) --}}
     <div class="row row-cols-2 row-cols-md-4 g-3 g-md-4 mb-4 mb-md-5">
         @foreach ($scores as $score)
             <div class="col">
@@ -62,7 +55,6 @@
         @endforeach
     </div>
 
-    {{-- Search + filter chips. Prototype: the search reloads the page, chips don't filter yet. --}}
     <div class="d-flex flex-wrap align-items-center gap-3 mb-4">
         <form class="position-relative flex-grow-1 m1-search" role="search" action="{{ route('member.admin.users') }}" method="get">
             <label for="user-search" class="visually-hidden">Search name, email or student ID</label>
@@ -77,7 +69,6 @@
         </div>
     </div>
 
-    {{-- Members table (scrolls sideways inside the card on phones) --}}
     <div class="card mb-4">
         <div class="table-responsive position-relative">
             <table class="table align-middle small mb-0">
@@ -139,7 +130,6 @@
         </div>
     </div>
 
-    {{-- Pagination --}}
     <nav class="d-flex align-items-center gap-2" aria-label="Members pages">
         <span class="small text-body-secondary me-auto">1-25 of 12,486</span>
         <button type="button" class="btn btn-secondary btn-sm" disabled>Previous</button>

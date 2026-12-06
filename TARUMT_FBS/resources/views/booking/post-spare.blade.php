@@ -1,25 +1,19 @@
-{{-- Module: M3 Booking & Queue | Owner: Low Jwen Siong | Screen 3.12 Post spare places --}}
 @extends('layouts.member')
 
 @section('title', 'Post spare places')
 
 @php
-    // Dummy data: Daniel Wong's free Pickleball Court 2 booking, Wed 25 Nov 18:00, limit 4 (he + 2 friends)
-    // Simplify pass: the form is shown on the page (it used to open in a modal on load).
     $levels = ['Beginner friendly', 'Intermediate', 'Advanced', 'Casual, any level'];
 @endphp
 
 @section('content')
-    {{-- Page header --}}
     <header class="mb-4 mb-md-5">
         <h1 class="mb-2">Post spare places</h1>
         <p class="text-body-secondary mb-0">Let other members join your court. They show up on Open matches.</p>
     </header>
 
     <div class="row g-4 g-xl-5">
-        {{-- Left: the form, with the one main action in its footer. Both cards are h-100 (same top and bottom). --}}
         <div class="col-lg-7">
-            {{-- Prototype: posting goes back to the open matches list --}}
             <form action="{{ route('booking.open-match') }}" method="get" class="card h-100" aria-labelledby="post-title">
                 <div class="card-body">
                     <h2 id="post-title" class="h3 mb-3">Places to share</h2>
@@ -57,7 +51,6 @@
             </form>
         </div>
 
-        {{-- Right: the booking you're posting places for --}}
         <div class="col-lg-5">
             <section class="card h-100" aria-labelledby="booking-title">
                 <div class="card-body">

@@ -1,12 +1,8 @@
-{{-- Module: M2 Facility & Schedule | Owner: Ching Yong Le | Screen 2.05 Facilities and units --}}
 @extends('layouts.admin')
 
 @section('title', 'Facilities & units')
 
 @php
-    // Dummy data: the full venue tree for KL Setapak (venue > floor > facility => number of units),
-    // from the GateTic venue table in UIUX/SCREENS.md. 18 facilities, the same as the category counts below.
-    // Court counts match the browse page (2.01); facilities without a court count there are shown as 1 unit.
     $tree = [
         'Sports Complex' => [
             'Ground Floor' => ['Badminton Hall' => 5, 'Squash' => 3],
@@ -26,24 +22,19 @@
             'Ground Floor' => ['Basketball 3x3' => 1, 'Basketball full court' => 1],
         ],
     ];
-    // The facility open on the right (highlighted in the tree)
     $selected = ['venue' => 'Sports Complex', 'floor' => 'Ground Floor', 'facility' => 'Badminton Hall'];
 
     $roles = ['Student', 'Staff', 'Alumni', 'Public', 'Guests'];
 
-    // Facility categories: every facility belongs to one. count = how many facilities use it.
-    // The counts add up to 18, the same as the venue tree above (5 + 5 + 6 + 2).
     $categories = [
         ['name' => 'Sports', 'about' => 'Courts, pools, gyms and the track', 'count' => 14],
         ['name' => 'Recreation', 'about' => 'Snooker, Karaoke, Martial Art Foyer and more', 'count' => 4],
         ['name' => 'Discussion Room', 'about' => 'Small rooms for group study', 'count' => 0],
     ];
 
-    // Choices for the "Add facility" form (venue and floor names from the GateTic venue table)
     $venues = ['Sports Complex', 'Skyfield Arena', 'Club House', 'Outdoor Facilities'];
     $floors = ['Ground Floor', '1st Floor', '6th Floor', 'Roof Top'];
 
-    // Unit status: bookable or blocked by an open damage report (2.09)
     $units = [
         ['name' => 'Court 1', 'blocked' => false, 'max' => 8],
         ['name' => 'Court 2', 'blocked' => false, 'max' => 8],
@@ -54,7 +45,6 @@
 @endphp
 
 @section('content')
-    {{-- Page header: full width, then the two columns start --}}
     <header class="d-flex flex-wrap align-items-end justify-content-between gap-3 mb-4 mb-md-5">
         <div>
             <h1 class="mb-2">Facilities and units</h1>
@@ -64,16 +54,13 @@
     </header>
 
     <div class="row g-4 g-xl-5">
-        {{-- Left: venue tree. Its card is h-100, so it ends on the same line as the right column. --}}
         <div class="col-xl-4">
             <nav class="card h-100" aria-label="Venues and facilities">
                 <div class="card-body">
                     <h2 class="h3 mb-3">KL Setapak</h2>
-                    {{-- Every venue and floor is open, so the whole campus is visible at once --}}
                     <ul class="list-unstyled mb-0">
                         @foreach ($tree as $venue => $venueFloors)
                             @php
-                                // How many facilities this venue has (all its floors added up)
                                 $venueCount = 0;
                                 foreach ($venueFloors as $facilities) {
                                     $venueCount += count($facilities);
@@ -112,7 +99,6 @@
             </nav>
         </div>
 
-        {{-- Right: the open facility's settings, then its units. card-stack: the last card grows if this column is shorter. --}}
         <div class="col-xl-8 card-stack">
             <form id="facility-form" class="card" method="get" action="{{ route('facility.admin.facilities') }}" aria-labelledby="facility-title">
                 <div class="card-body">
@@ -153,7 +139,6 @@
             <section class="card" aria-labelledby="units-title">
                 <div class="card-body">
                     <h2 id="units-title" class="h3 mb-2">Units <span class="text-body-secondary fw-normal">· {{ count($units) }}</span></h2>
-                    {{-- A table keeps the status and max columns lined up. relative: keeps the hidden link text inside the scroll box. --}}
                     <div class="table-responsive position-relative">
                         <table class="table align-middle text-nowrap mb-0">
                             <thead>
@@ -184,7 +169,6 @@
                     </div>
                 </div>
 
-                {{-- Add a unit: shows the duplicate-name error state --}}
                 <div class="card-footer px-4 py-3">
                     <h3 class="h4 mb-3">Add a unit</h3>
                     <form method="get" action="{{ route('facility.admin.facilities') }}" class="row g-3 align-items-start">
@@ -205,7 +189,6 @@
         </div>
     </div>
 
-    {{-- Categories: full width under the two columns. A table keeps the count and buttons lined up. --}}
     <section class="card mt-4 mt-xl-5" aria-labelledby="categories-title">
         <div class="card-body">
             <h2 id="categories-title" class="h3 mb-1">Categories <span class="text-body-secondary fw-normal">· {{ count($categories) }}</span></h2>
@@ -231,8 +214,6 @@
                                 </th>
                                 <td class="text-end font-monospace">{{ $category['count'] }}</td>
                                 <td>
-                                    {{-- Buttons stack on phones so the description keeps its width.
-                                         Both open one shared modal; data-name / data-about fill it in (script at the bottom). --}}
                                     <div class="d-flex flex-column flex-md-row justify-content-end gap-2">
                                         <button type="button" class="btn btn-secondary btn-sm" data-bs-toggle="modal" data-bs-target="#category-edit-modal"
                                                 data-name="{{ $category['name'] }}" data-about="{{ $category['about'] }}">Edit<span class="visually-hidden"> {{ $category['name'] }}</span></button>
@@ -247,7 +228,6 @@
             </div>
         </div>
 
-        {{-- Add a category: name + short description --}}
         <div class="card-footer px-4 py-3">
             <h3 class="h4 mb-3">Add a category</h3>
             <form method="get" action="{{ route('facility.admin.facilities') }}" class="row g-3 align-items-end">
@@ -266,10 +246,8 @@
         </div>
     </section>
 
-    {{-- Add facility modal (opened by the "Add facility" button in the page header) --}}
     <div class="modal fade" id="facility-modal" tabindex="-1" aria-labelledby="facility-modal-title" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered modal-lg">
-            {{-- Prototype: saving reloads this page. Add method="post" and @csrf when the backend exists. --}}
             <form class="modal-content" method="get" action="{{ route('facility.admin.facilities') }}">
                 <div class="modal-header px-4">
                     <h2 class="modal-title fs-3" id="facility-modal-title">Add facility</h2>
@@ -322,10 +300,8 @@
         </div>
     </div>
 
-    {{-- Edit category modal: one for all rows. The script below copies the clicked row's name and description in. --}}
     <div class="modal fade" id="category-edit-modal" tabindex="-1" aria-labelledby="category-edit-title" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered">
-            {{-- Prototype: saving reloads this page. Add method="post" and @csrf when the backend exists. --}}
             <form class="modal-content" method="get" action="{{ route('facility.admin.facilities') }}">
                 <div class="modal-header px-4">
                     <h2 class="modal-title fs-3" id="category-edit-title">Edit category</h2>
@@ -347,7 +323,6 @@
         </div>
     </div>
 
-    {{-- Delete category modal: one for all rows. The script below puts the clicked row's name in the question. --}}
     <div class="modal fade" id="category-delete-modal" tabindex="-1" aria-labelledby="category-delete-title" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered">
             <form class="modal-content" method="get" action="{{ route('facility.admin.facilities') }}">
@@ -369,8 +344,6 @@
 
 @push('scripts')
     <script>
-        // Category Edit / Delete: Bootstrap fires "show.bs.modal" with the clicked button as event.relatedTarget,
-        // so we read that row's data-name / data-about and fill the shared modal before it opens.
         document.getElementById('category-edit-modal').addEventListener('show.bs.modal', function (event) {
             document.getElementById('edit-category-name').value = event.relatedTarget.dataset.name;
             document.getElementById('edit-category-about').value = event.relatedTarget.dataset.about;

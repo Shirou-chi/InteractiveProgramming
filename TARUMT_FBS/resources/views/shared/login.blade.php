@@ -1,4 +1,3 @@
-{{-- Module: Shared | Owner: whole team | Screen S.03 Login --}}
 @extends('layouts.guest')
 
 @section('title', 'Sign in')
@@ -7,7 +6,6 @@
     <h1 class="mb-3">Welcome back.</h1>
     <p class="text-body-secondary mb-4">Students and Staff use their TAR UMT email. Alumni and Public guests use the email they registered with.</p>
 
-    {{-- Prototype: the form only moves to the next screen. Add method="post", @csrf and name="" when the backend exists. --}}
     <form action="{{ route('home') }}" method="get">
         <div class="mb-3">
             <label for="email" class="form-label">Email</label>

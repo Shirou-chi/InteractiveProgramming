@@ -1,28 +1,17 @@
-// Module: Shared | Owner: whole team | Night Court v2 theme (Figma tokens -> Bootstrap 5.3)
-//
-// How this file works:
-//   1. Figma colour tokens as Sass variables.
-//   2. Bootstrap variable overrides (must come BEFORE the Bootstrap import).
-//   3. Import Bootstrap.
-//   4. Short custom classes for the few things Bootstrap can't do.
-// The layouts set data-bs-theme="dark" on <html>, so the "-dark" variables below are the ones in use.
-// Muted text: use Bootstrap's .text-body-secondary (not .text-secondary, which is the surface-2 grey).
-
-// ---------- 1. Figma tokens ----------
-$bg:            #0B0D10; // page
-$surface:       #15181D; // cards
-$surface-2:     #1D2127; // raised, secondary buttons
-$sidebar-bg:    #08090B; // rail, sidebar, offcanvas
-$border:        #262B33; // dividers
-$border-strong: #5E6774; // input edges
-$ink:           #F3F5F7; // text
-$muted:         #A9B0BA; // secondary text
-$subtle:        #8A93A0; // hints
-$lime:          #C8F031; // the one action per screen, selected, focus
+$bg:            #0B0D10;
+$surface:       #15181D;
+$surface-2:     #1D2127;
+$sidebar-bg:    #08090B;
+$border:        #262B33;
+$border-strong: #5E6774;
+$ink:           #F3F5F7;
+$muted:         #A9B0BA;
+$subtle:        #8A93A0;
+$lime:          #C8F031;
 $lime-hover:    #D7F75E;
-$lime-soft:     #2A3312; // selected tint
-$on-lime:       #0B0D10; // text on lime
-$brand-red:     #E11D48; // TAR UMT logo mark only
+$lime-soft:     #2A3312;
+$on-lime:       #0B0D10;
+$brand-red:     #E11D48;
 
 $success-soft:  #0F2A1C;
 $warning-soft:  #33240B;
@@ -34,8 +23,6 @@ $role-staff:   #C4A1FF;  $role-staff-soft:   #261B3D;
 $role-alumni:  #4FD8C8;  $role-alumni-soft:  #0E2B29;
 $role-public:  #A9B0BA;  $role-public-soft:  #23272E;
 
-// ---------- 2. Bootstrap overrides ----------
-// Theme colours
 $primary:   $lime;
 $secondary: $surface-2;
 $success:   #4ADE80;
@@ -44,10 +31,9 @@ $danger:    #FF6B6B;
 $info:      #7AA2FF;
 $light:     $ink;
 $dark:      $sidebar-bg;
-$color-contrast-dark:  $on-lime; // dark text on lime / status colours
+$color-contrast-dark:  $on-lime;
 $color-contrast-light: $ink;
 
-// Dark mode body, text and borders
 $body-bg-dark:                  $bg;
 $body-color-dark:               $ink;
 $body-emphasis-color-dark:      #FFFFFF;
@@ -61,7 +47,6 @@ $headings-color-dark:           $ink;
 $link-color-dark:               $lime;
 $link-hover-color-dark:         $lime-hover;
 
-// Dark mode "subtle" colours, used by alerts and .bg-*-subtle (tinted well + coloured border)
 $primary-text-emphasis-dark:   $lime;    $primary-bg-subtle-dark:   $lime-soft;    $primary-border-subtle-dark:   $lime;
 $secondary-text-emphasis-dark: $muted;   $secondary-bg-subtle-dark: $surface-2;    $secondary-border-subtle-dark: $border;
 $success-text-emphasis-dark:   $success; $success-bg-subtle-dark:   $success-soft; $success-border-subtle-dark:   $success;
@@ -71,26 +56,23 @@ $info-text-emphasis-dark:      $info;    $info-bg-subtle-dark:      $info-soft; 
 $form-valid-color-dark:        $success; $form-valid-border-color-dark:   $success;
 $form-invalid-color-dark:      $danger;  $form-invalid-border-color-dark: $danger;
 
-// Fonts: Geist for UI, Space Grotesk for headings and numbers, Geist Mono for codes and times
 $font-family-sans-serif: 'Geist', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
 $font-family-monospace:  'Geist Mono', SFMono-Regular, Menlo, Consolas, monospace;
 $headings-font-family:   'Space Grotesk', $font-family-sans-serif;
 $headings-font-weight:   700;
 $headings-line-height:   1.15;
-$h1-font-size: 2.25rem;  // 36
-$h2-font-size: 1.625rem; // 26
-$h3-font-size: 1.25rem;  // 20
-$h4-font-size: 1rem;     // 16
+$h1-font-size: 2.25rem;
+$h2-font-size: 1.625rem;
+$h3-font-size: 1.25rem;
+$h4-font-size: 1rem;
 $h5-font-size: .875rem;
 $h6-font-size: .75rem;
-// .fs-1 ... .fs-6 utilities (px): 36, 26, 20, 18, 16, 14
 $font-sizes: (1: 2.25rem, 2: 1.625rem, 3: 1.25rem, 4: 1.125rem, 5: 1rem, 6: .875rem);
 $display-font-family: $headings-font-family;
 $display-font-weight: 700;
 $display-line-height: 1;
 $display-font-sizes: (1: 5.5rem, 2: 4rem, 3: 3.25rem, 4: 2.75rem, 5: 2.25rem, 6: 2rem);
 
-// Radius: cards 20, inputs/buttons 10-12, pills full
 $border-radius:     .75rem;
 $border-radius-sm:  .375rem;
 $border-radius-lg:  1.25rem;
@@ -98,14 +80,12 @@ $border-radius-xl:  1.25rem;
 $border-radius-xxl: 1.5rem;
 $box-shadow:        0 8px 24px -12px rgba(0, 0, 0, .35);
 
-// Focus: 2 px lime ring
 $focus-ring-width:   2px;
 $focus-ring-opacity: 1;
 $focus-ring-color:   $lime;
 $component-active-bg:    $lime;
 $component-active-color: $on-lime;
 
-// Buttons
 $btn-font-weight:       600;
 $btn-font-size:         .875rem;
 $btn-padding-y:         .6875rem;
@@ -114,7 +94,6 @@ $btn-border-radius:     .625rem;
 $btn-border-radius-sm:  .5rem;
 $btn-border-radius-lg:  .75rem;
 
-// Inputs: 46 px tall, darker than the card (page bg), strong border
 $input-padding-y:           .625rem;
 $input-padding-x:           .875rem;
 $input-bg:                  $bg;
@@ -129,9 +108,8 @@ $form-text-color:           $muted;
 $form-text-font-size:       .75rem;
 $form-check-input-bg:       $bg;
 $form-check-input-border:   1px solid $border-strong;
-$form-select-indicator-color-dark: $muted; // grey chevron on <x-dropdown> (it uses .form-select)
+$form-select-indicator-color-dark: $muted;
 
-// Cards, modals, offcanvas, tables, dropdowns, toasts, alerts, badges
 $card-bg:                     $surface;
 $card-border-color:           $border;
 $card-border-radius:          1.25rem;
@@ -162,17 +140,11 @@ $hr-border-color:             $border;
 $hr-opacity:                  1;
 $progress-bg:                 $surface-2;
 
-// ---------- 3. Bootstrap ----------
 @import 'bootstrap/scss/bootstrap';
 
-// ---------- 4. Custom classes ----------
-
-// Type helpers: Space Grotesk outside h1-h6, tight tracking on big type, mono overline label
 .font-heading { font-family: $headings-font-family; }
 h1, .h1, .display-1, .display-2, .display-3, .display-4, .display-5, .display-6 { letter-spacing: -0.03em; }
 h2, .h2, h3, .h3 { letter-spacing: -0.02em; }
-// Small label above a value or a table column. Simplify pass (6 Dec): 13 px Geist in sentence case,
-// not 11 px all-caps mono, so it's easy to read. Keep mono for codes, times and money only.
 .overline {
     font-size: .8125rem;
     line-height: 1.25rem;
@@ -180,7 +152,6 @@ h2, .h2, h3, .h3 { letter-spacing: -0.02em; }
     color: $muted;
 }
 
-// Brand mark: the red "T" square next to "TAR UMT"
 .brand-mark {
     display: inline-flex;
     align-items: center;
@@ -196,7 +167,6 @@ h2, .h2, h3, .h3 { letter-spacing: -0.02em; }
     text-decoration: none;
 }
 
-// Small round dot (uses the text colour, e.g. <span class="dot text-success">)
 .dot {
     display: inline-block;
     flex-shrink: 0;
@@ -206,7 +176,6 @@ h2, .h2, h3, .h3 { letter-spacing: -0.02em; }
     background: currentColor;
 }
 
-// Avatar circle with initials
 .avatar {
     display: inline-flex;
     align-items: center;
@@ -221,10 +190,8 @@ h2, .h2, h3, .h3 { letter-spacing: -0.02em; }
     font-weight: 600;
     text-decoration: none;
 }
-// Empty seat: same circle, dashed outline, no fill (open matches 3.11)
 .avatar-empty { background: transparent; border: 1px dashed $border-strong; }
 
-// Secondary button: surface-2 with a 1 px border (DS "Buttons")
 .btn-secondary {
     --bs-btn-color: #{$ink};
     --bs-btn-border-color: #{$border};
@@ -233,12 +200,8 @@ h2, .h2, h3, .h3 { letter-spacing: -0.02em; }
     --bs-btn-hover-border-color: #{$border-strong};
 }
 
-// Soft lime glow behind hero areas (landing, home)
 .glow { background: radial-gradient(ellipse 60% 50% at 75% 0%, rgba($lime, .12), transparent 70%); }
 
-// ---- Member shell: icon rail (76 px) + bottom nav under 768 px ----
-// .app-rail-col is a normal column next to .app-main, so it is as tall as the page and the dark background
-// reaches the bottom of long pages. The .app-rail inside sticks to the top and is one screen tall.
 .app-rail-col {
     flex-shrink: 0;
     width: 76px;
@@ -279,11 +242,11 @@ h2, .h2, h3, .h3 { letter-spacing: -0.02em; }
 .rail-link:hover { color: $ink; }
 .rail-link:hover .bi { background: $surface-2; }
 .rail-link.active { color: $ink; }
-.rail-link.active .bi { background: $lime; color: $on-lime; } // active item = the lime square
+.rail-link.active .bi { background: $lime; color: $on-lime; }
 
-.app-main { min-height: 100vh; padding-bottom: 5.5rem; } // room for the bottom nav
+.app-main { min-height: 100vh; padding-bottom: 5.5rem; }
 @include media-breakpoint-up(md) {
-    .app-main { flex-grow: 1; min-width: 0; padding-bottom: 0; } // min-width: 0 lets wide tables scroll instead of pushing the page
+    .app-main { flex-grow: 1; min-width: 0; padding-bottom: 0; }
 }
 
 .bottom-nav {
@@ -304,7 +267,6 @@ h2, .h2, h3, .h3 { letter-spacing: -0.02em; }
 .bottom-nav .rail-link.active { background: $lime-soft; }
 .bottom-nav .rail-link.active .bi { background: none; color: $lime; }
 
-// ---- Status strip: 52 px top bar with date, campus and the 21:30 countdown ----
 .status-strip {
     min-height: 52px;
     padding: .5rem 1rem;
@@ -333,9 +295,6 @@ h2, .h2, h3, .h3 { letter-spacing: -0.02em; }
     .strip-search { width: 15rem; }
 }
 
-// ---- Admin shell: 256 px sidebar (offcanvas under 992 px, see layouts/admin) ----
-// Same idea as the member rail: the sidebar column is as tall as the page (dark background to the bottom),
-// and the offcanvas inside sticks to the top and is one screen tall.
 @include media-breakpoint-up(lg) {
     .admin-sidebar {
         flex-shrink: 0;
@@ -363,7 +322,6 @@ h2, .h2, h3, .h3 { letter-spacing: -0.02em; }
 .admin-nav-link.active .bi { color: $lime; }
 .admin-nav-link.active::after { content: ""; width: .375rem; height: .375rem; margin-left: auto; border-radius: 50%; background: $lime; }
 
-// ---- Guest (auth) split layout ----
 .auth-aside {
     background: radial-gradient(ellipse 80% 55% at 40% 70%, rgba($lime, .14), transparent 70%), $sidebar-bg;
     border-right: 1px solid $border;
@@ -379,11 +337,11 @@ h2, .h2, h3, .h3 { letter-spacing: -0.02em; }
     border-radius: 50%;
     font-size: .75rem;
 }
-.step-num.active { background: $lime; border-color: $lime; color: $on-lime; } // current or done step
+.step-num.active { background: $lime; border-color: $lime; color: $on-lime; }
 .step-line { width: 2rem; height: 1px; background: $border-strong; }
 .step-line.active { background: $lime; }
 .otp-input {
-    flex: 1 1 0;     // shrink to fit 6 boxes on a 375 px phone
+    flex: 1 1 0;
     max-width: 3.5rem;
     height: 4.5rem;
     padding: 0;
@@ -393,7 +351,6 @@ h2, .h2, h3, .h3 { letter-spacing: -0.02em; }
     font-weight: 500;
 }
 
-// ---- Scoreboard numbers: big numerals on hairlines (sign-in side panel) ----
 .score-num {
     font-family: $headings-font-family;
     font-size: 3rem;
@@ -402,8 +359,6 @@ h2, .h2, h3, .h3 { letter-spacing: -0.02em; }
     letter-spacing: -0.04em;
 }
 .score-row { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 1.25rem 0; border-bottom: 1px solid $border; }
-// ---- Ticket: booking pass with a lime QR stub and two notches ----
-// Phones: stub is a lime bar under the ticket. From 768 px: stub sits on the right.
 .ticket {
     display: flex;
     flex-direction: column;
@@ -412,9 +367,6 @@ h2, .h2, h3, .h3 { letter-spacing: -0.02em; }
     border: 1px solid $border;
     border-radius: 1.25rem;
 }
-// When a ticket is stretched to match the column next to it (class="flex-grow-1" or h-100), the extra height
-// goes where it looks intended: horizontal = the body spreads (facility on top, details at the bottom),
-// vertical = the lime QR block grows and keeps the QR centred (see .ticket-vertical below).
 .ticket-body { display: flex; flex-direction: column; justify-content: space-between; flex: 1; padding: 1.5rem; }
 .ticket-time {
     font-family: $headings-font-family;
@@ -445,7 +397,6 @@ h2, .h2, h3, .h3 { letter-spacing: -0.02em; }
         border-left: 2px dashed $bg;
         border-radius: 0 1.25rem 1.25rem 0;
     }
-    // the two notches where the stub tears off
     .ticket-stub::before,
     .ticket-stub::after {
         content: "";
@@ -459,27 +410,24 @@ h2, .h2, h3, .h3 { letter-spacing: -0.02em; }
     .ticket-stub::before { top: -.75rem; }
     .ticket-stub::after { bottom: -.75rem; }
 }
-// Vertical ticket (<x-ticket layout="vertical">, 3.07 and 3.06m): time on top, big QR block below, at every width.
-// Comes after the block above so it wins over the side-by-side layout from 768 px.
 .ticket-vertical { flex-direction: column; overflow: hidden; }
 .ticket-vertical .ticket-body { flex: none; }
 .ticket-vertical .ticket-stub {
-    flex: 1; // grows when the ticket is stretched
+    flex: 1;
     flex-direction: column;
     justify-content: center;
     width: auto;
     padding: 1.75rem 1.25rem;
     border-left: 0;
-    border-top: 2px dashed $bg; // tear line
+    border-top: 2px dashed $bg;
     border-radius: 0;
     text-align: center;
 }
 .ticket-vertical .ticket-stub::before,
-.ticket-vertical .ticket-stub::after { content: none; } // no side notches
-.ticket-vertical .ticket-time { font-size: clamp(3.5rem, 7vw, 5.5rem); } // a bit smaller so "-> 20:00" fits beside it
+.ticket-vertical .ticket-stub::after { content: none; }
+.ticket-vertical .ticket-time { font-size: clamp(3.5rem, 7vw, 5.5rem); }
 .ticket-vertical .ticket-qr { font-size: 9rem; }
 
-// ---- Slot cells (availability grid) ----
 .slot {
     display: flex;
     flex-direction: column;
@@ -498,13 +446,12 @@ h2, .h2, h3, .h3 { letter-spacing: -0.02em; }
 .slot-time { font-family: $font-family-monospace; font-size: .875rem; font-weight: 500; }
 .slot-free .slot-label { color: $success; }
 .slot-free:hover { border-color: $border-strong; }
-.slot-selected { background: $lime; border-color: $lime; color: $on-lime; }  // the only lime cell on a grid
+.slot-selected { background: $lime; border-color: $lime; color: $on-lime; }
 .slot-booked { background: $bg; color: $subtle; }
-.slot-closed { background: $warning-soft; border-color: $warning; color: $warning; } // closed with a reason
+.slot-closed { background: $warning-soft; border-color: $warning; color: $warning; }
 .slot-unreleased { background: transparent; border-style: dashed; border-color: $border-strong; color: $subtle; }
 .slot-shared .slot-label { color: $warning; }
 
-// ---- Pills: soft tinted badge, optional dot (.pill-dot). Status and role tags. ----
 .pill {
     display: inline-flex;
     align-items: center;
@@ -528,8 +475,6 @@ h2, .h2, h3, .h3 { letter-spacing: -0.02em; }
 .pill-alumni  { background: $role-alumni-soft;  color: $role-alumni; }
 .pill-public  { background: $role-public-soft;  color: $role-public; }
 
-// ---- Chips: filter and day pickers (DS "Inputs and selection"). Outline pill, lime when picked. ----
-// Link or button: <a class="btn btn-sm chip active">. Radio: <input class="btn-check"> + <label class="btn btn-sm chip">.
 .chip {
     --bs-btn-color: #{$ink}; --bs-btn-border-color: #{$border-strong};
     --bs-btn-hover-color: #{$ink}; --bs-btn-hover-border-color: #{$ink};
@@ -538,11 +483,8 @@ h2, .h2, h3, .h3 { letter-spacing: -0.02em; }
     border-radius: 50rem;
 }
 
-// Index number (01, 02...) in the landing list
 .index-row-id { min-width: 1.5rem; color: $muted; font-family: $font-family-monospace; font-size: .875rem; }
 
-// ---- Photo tiles: facility photo with dark gradient, sport list and name ----
-// Set the photo with style="background-image: url(...)" on the tile.
 .photo-tile {
     position: relative;
     isolation: isolate;
@@ -568,31 +510,19 @@ h2, .h2, h3, .h3 { letter-spacing: -0.02em; }
     background: linear-gradient(180deg, rgba($bg, .6) 0%, rgba($bg, .1) 40%, rgba($bg, .85) 100%);
 }
 .photo-tile:hover { color: #FFFFFF; border-color: $border-strong; }
-.photo-tile-placeholder { background-color: #2A1D45; } // no photo yet (Karaoke): purple tint
+.photo-tile-placeholder { background-color: #2A1D45; }
 
-// ---- Money rows: label | amount | badge on a fixed grid, so amounts line up down the list ----
-// <div class="money-row"><span>SST 6%</span><span class="money-row-amount">RM50.94</span></div>
-// Add .money-row-3 for a third column (badge or "14 left"): under 768 px it drops below the label.
 .money-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 1rem; row-gap: .25rem; }
 .money-row-amount { font-family: $font-family-monospace; font-weight: 500; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .money-row-3 > :nth-child(3) { grid-column: 1; justify-self: start; }
 @include media-breakpoint-up(md) {
-    .money-row-3 { grid-template-columns: minmax(0, 1fr) 7rem 8.5rem; } // fixed widths = same columns on every row
+    .money-row-3 { grid-template-columns: minmax(0, 1fr) 7rem 8.5rem; }
     .money-row-3 > :nth-child(3) { grid-column: auto; justify-self: end; }
 }
 
-// ---- Card stack: a column of cards that ends on the same line as the column next to it ----
-// <div class="col-lg-7 card-stack"> <section class="card">...</section> <section class="card">...</section> </div>
-// A .row already makes its columns the same height. This spaces the cards like gap-4 and lets the LAST card
-// grow into the leftover height, so both columns share one bottom edge. Put .card-stack on every column
-// in the row (the taller one simply doesn't grow). Phones (1 column): no leftover, cards keep their size.
-// Inside a growing card, keep content at the top and put actions in a .card-footer (it sits at the bottom).
 .card-stack { display: flex; flex-direction: column; gap: $spacer * 1.5; }
 .card-stack > :last-child { flex-grow: 1; }
 
-// ---- Dropdown picker (<x-dropdown>): replaces the native <select>, same look on every page ----
-// The button is a Bootstrap .form-select, so it already looks like our inputs (46 px, page bg, strong border,
-// chevron, lime focus ring). Keep the lime ring while the menu is open too. Menu = surface panel.
 .form-dropdown-toggle[aria-expanded="true"] { border-color: $lime; box-shadow: 0 0 0 2px $lime; }
 .form-dropdown-menu {
     --bs-dropdown-bg: #{$surface};
@@ -602,7 +532,7 @@ h2, .h2, h3, .h3 { letter-spacing: -0.02em; }
     --bs-dropdown-link-color: #{$ink};
     --bs-dropdown-link-hover-color: #{$ink};
     --bs-dropdown-link-hover-bg: #{$surface-2};
-    --bs-dropdown-link-active-color: #{$lime};      // selected = lime text, no lime fill
+    --bs-dropdown-link-active-color: #{$lime};
     --bs-dropdown-link-active-bg: transparent;
 }
 .form-dropdown-menu .dropdown-item { display: flex; align-items: center; justify-content: space-between; padding: .5rem .75rem; border-radius: .5rem; }
@@ -610,47 +540,28 @@ h2, .h2, h3, .h3 { letter-spacing: -0.02em; }
 .form-dropdown-menu .dropdown-item .bi-check-lg { visibility: hidden; }
 .form-dropdown-menu .dropdown-item.active .bi-check-lg { visibility: visible; }
 
-// ---- Dropzone: dashed "Add photo" box (1.02, 2.03) ----
-// A <label class="dropzone"> wrapped around a visually-hidden file input; lime ring when the input has keyboard focus.
 .dropzone { border: 1px dashed $border-strong; border-radius: .75rem; cursor: pointer; }
 .dropzone:focus-within { outline: 2px solid $lime; }
 
-// ===== M2 Facility & Schedule (Ching Yong Le) =====
-// Dashed edge: Karaoke placeholder, closed schedule bands (Bootstrap has no dashed border utility)
 .m2-dashed { border: 1px dashed $border-strong !important; }
-// Photo sizes: browse thumbnail, detail gallery (big + small), uploaded-file and "Add photo" boxes
 .m2-thumb { flex-shrink: 0; width: 5.5rem; height: 3.75rem; object-fit: cover; }
 .m2-photo-lg { width: 100%; height: 12rem; object-fit: cover; }
 .m2-photo-sm { width: 100%; height: 9rem; object-fit: cover; }
-// From 768 px: two small photos + the 1rem gap between them = the big photo's height, so the gallery ends on one line.
 @include media-breakpoint-up(md) { .m2-photo-lg { height: 18.75rem; } .m2-photo-sm { height: calc((18.75rem - 1rem) / 2); } }
 .m2-file { width: 10rem; height: 6.5rem; }
-// Wide grids (schedule bands, pricing matrix) keep this width and scroll inside .table-responsive on phones
 .m2-wide { min-width: 40rem; }
-// Equipment quantity stepper (- 2 +)
 .m2-qty { width: 7rem; }
-// 2.10 return marking (Returned / Late / Damaged radio buttons): soft tint on the picked one
 .m2-mark-returned { --bs-btn-active-bg: #{$success-soft}; --bs-btn-active-color: #{$success}; --bs-btn-active-border-color: #{$success}; }
 .m2-mark-late     { --bs-btn-active-bg: #{$warning-soft}; --bs-btn-active-color: #{$warning}; --bs-btn-active-border-color: #{$warning}; }
 .m2-mark-damaged  { --bs-btn-active-bg: #{$danger-soft};  --bs-btn-active-color: #{$danger};  --bs-btn-active-border-color: #{$danger}; }
 
-// ===== M3 Booking & Queue (Low Jwen Siong) =====
-// Radio buttons that turn lime when picked (3.02 length, 3.12 spare places): <input class="btn-check"> + <label class="btn btn-secondary m3-pick">
 .m3-pick { --bs-btn-active-bg: #{$lime}; --bs-btn-active-color: #{$on-lime}; --bs-btn-active-border-color: #{$lime}; }
-// Slot grids (3.01, 3.02): cells keep this width, so on phones the grid scrolls inside its .table-responsive wrapper
 .m3-grid .slot { min-width: 5.5rem; }
-.m3-grid .slot-time { white-space: nowrap; } // keep "19:00 ✓" on one line
-// Legend square: a tiny slot cell, e.g. <span class="slot slot-free m3-swatch">
+.m3-grid .slot-time { white-space: nowrap; }
 .m3-swatch { display: inline-block; width: .875rem; min-height: 0; height: .875rem; padding: 0; border-radius: .25rem; }
-// 3.06 booking card: date block on the left with a dashed tear line
 .m3-date { flex-shrink: 0; width: 7.5rem; padding: 1.5rem 1.25rem; border-right: 1px dashed $border-strong; }
-// 3.06 booking card buttons: two fixed-width columns, so "Show QR" / "View split" line up from card to card
 .m3-actions { display: grid; grid-template-columns: repeat(2, 9.5rem); align-items: center; gap: .5rem; }
-// 3.03 thin session fill bar
 .m3-bar { height: .25rem; }
-// 3.11 open match row: time | match | players | price | Join.
-// Phones and tablets: time + match on top, players on their own line, price left + Join right at the bottom.
-// From 1200 px: one line with fixed column widths, so every row's time, court, players, price and Join line up.
 .m3-match { display: grid; grid-template-columns: 5.5rem minmax(0, 1fr); align-items: center; gap: 1rem; }
 .m3-match-players { grid-column: 1 / -1; }
 .m3-match > :last-child { justify-self: end; }
@@ -659,28 +570,16 @@ h2, .h2, h3, .h3 { letter-spacing: -0.02em; }
     .m3-match-players { grid-column: auto; }
 }
 
-// ===== M1 Member & Access (Pee Yong Qin) =====
-// Admin search box next to the chips (1.04, 1.06)
 .m1-search { max-width: 27rem; }
-// 1.02 the big red "days left" number in the page header (smaller on phones)
 .m1-ban-num { font-family: $headings-font-family; font-size: 4.5rem; font-weight: 700; line-height: .8; letter-spacing: -0.05em; }
 @include media-breakpoint-up(md) { .m1-ban-num { font-size: 6.5rem; } }
-// 1.01 big profile avatar (colour from .pill-alumni)
 .m1-avatar-xl { width: 6rem; height: 6rem; font-size: 1.125rem; }
-// 1.01 Alumni ID card: teal card
 .m1-alumni-card { overflow: hidden; border: 1px solid $role-alumni; border-radius: 1.25rem; background: $role-alumni-soft; }
-// 1.03 time column in the notification list
 .m1-time { flex-shrink: 0; min-width: 2.5rem; }
 @include media-breakpoint-up(md) { .m1-time { min-width: 3.5rem; } }
-// 1.01 profile photo: a picked photo fills the avatar circle (rail + profile header)
 .avatar img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
-// 1.01 "Upload photo" label wraps a hidden file input: lime ring when that input has keyboard focus
 .m1-file-btn:focus-within { outline: 2px solid $lime; outline-offset: 2px; }
 
-// ===== M4 Payment & Reporting (Koh Kai Minn) =====
-// 4.05 / 4.11 thin progress bars
 .m4-progress-thin { --bs-progress-height: .5rem; }
-// 4.11 peak-hours heatmap: day label + 12 hour cells per row (shade with .bg-primary + .bg-opacity-*)
-// min-width keeps the hour labels readable; on narrow cards it scrolls inside its .table-responsive wrapper.
 .m4-heatmap { display: grid; grid-template-columns: 2.5rem repeat(12, minmax(0, 1fr)); gap: .25rem; align-items: center; min-width: 20rem; }
 .m4-heatmap-cell { height: 1.5rem; border-radius: .25rem; }

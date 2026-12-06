@@ -1,10 +1,8 @@
-{{-- Module: M1 Member & Access | Owner: Pee Yong Qin | Screen 1.04b User detail: verify Alumni ID, change role, suspend --}}
 @extends('layouts.admin')
 
 @section('title', 'Daniel Wong')
 
 @php
-    // Dummy data (Daniel Wong, Alumni, waiting for a new Alumni ID check)
     $user = [
         'first' => 'Daniel',
         'name'  => 'Daniel Wong Kah Leong',
@@ -21,7 +19,6 @@
 @endphp
 
 @section('content')
-    {{-- Page header: back link, name and the key facts in one line --}}
     <header class="mb-4 mb-md-5">
         <a href="{{ route('member.admin.users') }}" class="d-inline-block small text-body-secondary mb-2">
             <i class="bi bi-arrow-left me-1" aria-hidden="true"></i>Users
@@ -31,8 +28,6 @@
     </header>
 
     <div class="row g-4 g-xl-5">
-        {{-- Left: the Alumni ID check with the one main action. Right: account facts and the account actions.
-             card-stack on both: the shorter card grows, so both cards share a top and bottom edge. --}}
         <div class="col-xl-7 card-stack">
             <section class="card" aria-labelledby="check-title">
                 <div class="card-body">
@@ -46,7 +41,6 @@
                         @endforeach
                     </dl>
                 </div>
-                {{-- Prototype: both buttons go back to the users list --}}
                 <form class="card-footer d-flex flex-wrap gap-2 px-4 py-3" action="{{ route('member.admin.users') }}" method="get">
                     <button type="submit" class="btn btn-primary">Approve Alumni ID</button>
                     <button type="submit" class="btn btn-secondary">Reject · ask to resubmit</button>
@@ -81,10 +75,8 @@
         </div>
     </div>
 
-    {{-- Change role modal --}}
     <div class="modal fade" id="role-modal" tabindex="-1" aria-labelledby="role-modal-title" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered">
-            {{-- Prototype: saving goes back to the users list. Add method="post", @csrf and name="" when the backend exists. --}}
             <form class="modal-content" action="{{ route('member.admin.users') }}" method="get">
                 <div class="modal-header px-4">
                     <h2 class="modal-title fs-3" id="role-modal-title">Change role · Daniel Wong</h2>
@@ -98,7 +90,6 @@
                         <input type="text" id="role-reason" class="form-control" value="Joined TAR UMT as lecturer, staff ID 20611" aria-describedby="role-reason-help" required>
                         <div id="role-reason-help" class="form-text">Required</div>
                     </div>
-                    {{-- Shown only when "Staff" is picked --}}
                     <div id="staff-warning">
                         <div class="alert alert-warning d-flex gap-3 mb-0">
                             <i class="bi bi-exclamation-triangle fs-5" aria-hidden="true"></i>
@@ -117,7 +108,6 @@
         </div>
     </div>
 
-    {{-- Suspend modal --}}
     <div class="modal fade" id="suspend-modal" tabindex="-1" aria-labelledby="suspend-modal-title" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered">
             <form class="modal-content" action="{{ route('member.admin.users') }}" method="get">
@@ -141,8 +131,6 @@
 
 @push('scripts')
     <script>
-        // Change role: update the button text and show the warning only for Staff
-        // (the role picker is the x-dropdown component: each item is a button with the role in data-value)
         document.querySelectorAll('#role-modal .dropdown-item').forEach(function (item) {
             item.addEventListener('click', function () {
                 var role = item.dataset.value;

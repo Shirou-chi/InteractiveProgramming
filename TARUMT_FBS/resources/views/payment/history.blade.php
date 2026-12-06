@@ -1,4 +1,3 @@
-{{-- Module: M4 Payment & Reporting | Owner: Koh Kai Minn | Screen 4.07 Payment history --}}
 @extends('layouts.member')
 
 @section('title', 'Payments')
@@ -6,10 +5,8 @@
 @section('user-name', 'Daniel Wong')
 
 @php
-    // Dummy data: Daniel Wong's payments this year
     $filters = ['All', 'Bookings', 'Split shares', 'Events', 'Refunds'];
 
-    // month => rows. 'badge' = <x-status-badge> type, 'badgeLabel' = optional custom text
     $months = [
         'November 2026' => [
             ['date' => '23 Nov', 'title' => 'Badminton Court 3', 'sub' => 'FPX · Maybank2u', 'badge' => 'paid', 'badgeLabel' => null, 'amount' => 'RM17.90', 'action' => 'Receipt', 'route' => 'payment.success'],
@@ -26,24 +23,20 @@
 @endphp
 
 @section('content')
-    {{-- Page header: title + one-line lead, CSV export on the right --}}
     <header class="d-flex flex-wrap align-items-end justify-content-between gap-3 mb-4 mb-md-5">
         <div>
             <h1 class="mb-2">Payments</h1>
             <p class="text-body-secondary mb-0">RM1,284.60 paid this year. Every payment, share and refund on your account.</p>
         </div>
-        {{-- TODO backend: download the list as a CSV file --}}
         <a href="#" class="btn btn-secondary">Export CSV</a>
     </header>
 
-    {{-- The one thing to do: the unpaid split share --}}
     <div class="alert alert-warning d-flex flex-wrap align-items-center gap-3 mb-4">
         <i class="bi bi-credit-card fs-5" aria-hidden="true"></i>
         <span class="flex-grow-1 text-body">Your RM4.48 share for Badminton Court 1 is due Tue 12:00.</span>
         <a href="{{ route('payment.split-status') }}" class="btn btn-primary">Pay RM4.48</a>
     </div>
 
-    {{-- Filter chips (radio buttons). Prototype: they don't filter the list yet. --}}
     <div class="d-flex flex-wrap gap-2 mb-4" role="group" aria-label="Filter payments">
         @foreach ($filters as $filter)
             <input type="radio" class="btn-check" name="filter" id="filter-{{ $loop->index }}" @checked($loop->first)>
@@ -51,7 +44,6 @@
         @endforeach
     </div>
 
-    {{-- One card per month. Each row: payment | amount | status (.money-row-3), so the amounts line up. --}}
     <div class="d-flex flex-column gap-4">
         @foreach ($months as $month => $rows)
             <section class="card" aria-labelledby="month-{{ $loop->index }}">

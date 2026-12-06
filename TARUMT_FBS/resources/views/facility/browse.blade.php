@@ -1,4 +1,3 @@
-{{-- Module: M2 Facility & Schedule | Owner: Ching Yong Le | Screen 2.01 Facility browse --}}
 @extends('layouts.member')
 
 @section('title', 'Facilities')
@@ -6,10 +5,6 @@
 @section('user-name', 'Daniel Wong')
 
 @php
-    // Dummy data: venue > floor > facility, as on GateTic (see UIUX/SCREENS.md). Prices are for Daniel Wong (Alumni).
-    // price = what you pay (null = no online price). note = size or session type.
-    // action: 'book' = See times, 'event' = events only (Request for an event), 'locked' = Alumni can't book it.
-    // tag: 'shared' = shared session (spots), 'restricted' = Students and Staff only. Plain courts get no tag.
     $venues = [
         [
             'name' => 'Sports Complex', 'meta' => '5 facilities · 3 floors',
@@ -73,13 +68,11 @@
 @endphp
 
 @section('content')
-    {{-- Page header: what this page is. The search below is its one main action. --}}
     <header class="mb-4 mb-md-5">
         <h1 class="mb-2">Facilities</h1>
         <p class="text-body-secondary mb-0">18 facilities in 4 venues. Prices are for you (Alumni), before SST and the platform fee.</p>
     </header>
 
-    {{-- Search + venue chips (radio buttons; prototype: they don't filter the list yet) --}}
     <form class="mb-5" role="search" action="{{ route('facility.browse') }}">
         <div class="d-flex gap-2 mb-3">
             <div class="position-relative flex-grow-1">
@@ -101,9 +94,6 @@
         </div>
     </form>
 
-    {{-- One card per venue, split into floors. Each floor starts with a lime label and a thin lime line.
-         Each row: photo | name + who can book | your price | action.
-         Price and action use the same Bootstrap columns on every row, so they line up down the list. --}}
     @foreach ($venues as $venue)
         <section class="mb-5" aria-labelledby="venue-{{ $loop->index }}">
             <div class="d-flex flex-wrap align-items-baseline justify-content-between gap-2 mb-3">
@@ -119,7 +109,6 @@
                     </h3>
                     <ul class="list-unstyled mb-0">
                         @foreach ($facilities as $facility)
-                            {{-- The line sits on the <li>, so it is exactly as wide as the floor line above --}}
                             <li class="py-3 {{ $loop->last ? '' : 'border-bottom' }}">
                                 <div class="row g-3 align-items-center">
                                     <div class="col-auto">
@@ -127,7 +116,6 @@
                                             <img src="{{ asset('images/facilities/' . $facility['photo']) }}" alt="{{ $facility['name'] }}, {{ $venue['name'] }}"
                                                  class="m2-thumb rounded-2" width="88" height="60" loading="lazy">
                                         @else
-                                            {{-- Karaoke has no photo yet --}}
                                             <div class="m2-thumb rounded-2 photo-tile-placeholder m2-dashed" role="img" aria-label="No photo yet"></div>
                                         @endif
                                     </div>
@@ -144,7 +132,6 @@
                                             <p class="small text-body-secondary mb-0">{{ $facility['note'] }}</p>
                                         @endif
                                     </div>
-                                    {{-- Phones: price and action share a line under the name. From 768px: their own columns. --}}
                                     <div class="col-6 col-md-3 col-xl-2 text-md-end">
                                         @if ($facility['price'])
                                             <span class="money-row-amount">{{ $facility['price'] }}</span>
@@ -155,7 +142,6 @@
                                     <div class="col-6 col-md-4 col-xl-3 text-end">
                                         @if ($facility['action'] === 'book')
                                             @php
-                                                // Shared sessions (gym, pool, track) book a spot; Badminton Hall has its own page; other courts open the grid
                                                 if (($facility['tag'] ?? null) === 'shared') {
                                                     $timesLink = route('booking.book-shared');
                                                 } elseif ($facility['name'] === 'Badminton Hall') {

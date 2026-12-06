@@ -1,10 +1,8 @@
-{{-- Module: M3 Booking & Queue | Owner: Low Jwen Siong | Screen 3.14 Event request approval --}}
 @extends('layouts.admin')
 
 @section('title', 'Event approvals')
 
 @php
-    // Dummy data: three pending event requests; the first one is open on the right
     $requests = [
         ['date' => 'Sat 12 Dec', 'name' => 'FOCS Badminton Club day', 'venue' => 'Badminton Hall'],
         ['date' => 'Sat 19 Dec', 'name' => 'Inter-faculty Futsal Cup', 'venue' => 'Football Field'],
@@ -21,21 +19,18 @@
 @endphp
 
 @section('content')
-    {{-- Page header --}}
     <header class="mb-4 mb-md-5">
         <h1 class="mb-2">Event requests</h1>
         <p class="text-body-secondary mb-0">3 waiting for a decision. Approving a request cancels and refunds the member bookings it clashes with.</p>
     </header>
 
     <div class="row g-4 g-xl-5">
-        {{-- Left: pending list. Both cards are h-100, so they share a top and bottom edge from 992px. --}}
         <div class="col-xl-4">
             <section class="card h-100" aria-labelledby="pending-title">
                 <div class="card-body">
                     <h2 id="pending-title" class="h3 mb-3">Pending · 3</h2>
                     <div class="list-group">
                         @foreach ($requests as $item)
-                            {{-- The open request gets a lime outline (selected state) --}}
                             <a href="{{ route('booking.admin.event-approval') }}"
                                class="list-group-item list-group-item-action bg-transparent py-3 {{ $loop->first ? 'border-primary' : '' }}"
                                @if ($loop->first) aria-current="true" @endif>
@@ -48,9 +43,7 @@
             </section>
         </div>
 
-        {{-- Right: the open request + decision form, with the one main action in the footer --}}
         <div class="col-xl-8">
-            {{-- Prototype: both buttons come back to this list --}}
             <form action="{{ route('booking.admin.event-approval') }}" method="get" class="card h-100" aria-labelledby="request-title">
                 <div class="card-body">
                     <p class="font-monospace small text-body-secondary mb-1">EV-2611-0051</p>

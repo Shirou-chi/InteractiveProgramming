@@ -1,11 +1,8 @@
-{{-- Module: Shared | Owner: whole team | Screen S.02 Member home (S.02m at 375px) --}}
 @extends('layouts.member')
 
 @section('title', 'Home')
 
 @php
-    // Dummy data (Aisyah Rahman, Student)
-    // Home shows what's next, what to do, what's free tonight, and the latest activity (full list on Notifications).
     $tonight = [
         ['label' => 'Free courts', 'sub' => 'after 19:00', 'number' => 14],
         ['label' => 'Gym spots', 'sub' => 'Session 2 · 17:00', 'number' => 12],
@@ -19,7 +16,6 @@
         ['photo' => 'swimming.jpg', 'name' => 'Swimming Pool', 'place' => 'Club House GF', 'text' => '9 spots at 19:00'],
     ];
 
-    // Latest activity: when | dot colour | what happened | detail line
     $activity = [
         ['when' => '18:38', 'dot' => 'text-primary', 'title' => 'Lim Wei Jie joined your open match', 'sub' => 'Pickleball Court 2 · Wed 18:00 · 3 of 4 players'],
         ['when' => '17:41', 'dot' => 'text-warning', 'title' => 'Pay your share · RM4.48', 'sub' => 'Badminton Court 1, split by Chong Mei Ling · due Tue 12:00'],
@@ -29,7 +25,6 @@
 @endphp
 
 @section('content')
-    {{-- Page header: greeting + the one main action --}}
     <header class="d-flex flex-wrap align-items-end justify-content-between gap-3 mb-4 mb-md-5">
         <div>
             <h1 class="mb-2">Good evening, Aisyah.</h1>
@@ -39,8 +34,6 @@
     </header>
 
     <div class="row g-4 g-xl-5">
-        {{-- Left: next booking. The ticket grows so its bottom meets the right column's bottom; its buttons sit
-             inside the ticket, so the ticket box itself lines up with the card next to it. --}}
         <section class="col-lg-7 d-flex flex-column" aria-labelledby="next-up">
             <h2 id="next-up" class="h3 mb-3">Next up</h2>
             <x-ticket facility="Badminton Hall" venue="Sports Complex GF" start="19:00" end="20:00" court="02"
@@ -50,7 +43,6 @@
             </x-ticket>
         </section>
 
-        {{-- Right: one thing to do, then what's free tonight --}}
         <div class="col-lg-5 card-stack">
             <section aria-labelledby="to-do">
                 <h2 id="to-do" class="h3 mb-3">To do</h2>
@@ -88,7 +80,6 @@
         </div>
     </div>
 
-    {{-- Book again: plain photo cards from 768px (the phone home stays short, S.02m) --}}
     <section class="d-none d-md-block mt-5" aria-labelledby="book-again">
         <h2 id="book-again" class="h3 mb-3">Book again</h2>
         <div class="row row-cols-2 row-cols-xl-4 g-4">
@@ -108,8 +99,6 @@
         </div>
     </section>
 
-    {{-- Activity: one full-width card from 768px (the phone home stays short, S.02m).
-         Each row: time | coloured dot | what happened + detail. The time column has a fixed width so every dot lines up. --}}
     <section class="d-none d-md-block mt-5" aria-labelledby="activity">
         <div class="d-flex align-items-baseline justify-content-between gap-3 mb-3">
             <h2 id="activity" class="h3 mb-0">Activity</h2>

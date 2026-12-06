@@ -1,7 +1,4 @@
-{{-- Module: Shared | Owner: whole team | Screens index: every screen grouped by module, with ID, title, owner and link --}}
-{{-- Mobile frames (S.02m, 1.03m, 3.01m, 3.06m, 4.01m) are the same pages at 375px, so they aren't listed separately. --}}
 @php
-    // Module => [owner, list of [screen ID, title, route name]]
     $modules = [
         'Shared' => ['Whole team', [
             ['S.01', 'Landing (signed out)', 'landing'],
@@ -78,8 +75,6 @@
             <p class="text-body-secondary mb-0">One link per Figma frame, grouped by module. Phone frames are the same pages at 375px.</p>
         </header>
 
-        {{-- One table with a heading row per module, so the ID / Screen / URL columns line up down the whole page.
-             The owner is in the module heading (same for every screen in it). URLs are hidden on phones. --}}
         <div class="table-responsive">
             <table class="table align-middle mb-0">
                 <thead>

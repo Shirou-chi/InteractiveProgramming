@@ -1,4 +1,3 @@
-{{-- Module: Shared | Owner: whole team | Screen S.06 Forgot password (send link + set new password) --}}
 @extends('layouts.guest')
 
 @section('title', 'Reset password')
@@ -6,9 +5,7 @@
 @section('aside-text', 'Reset links work once and expire after 30 minutes.')
 
 @section('content')
-    {{-- Prototype: forms only move to the next screen. Add method="post", @csrf and name="" when the backend exists. --}}
 
-    {{-- Step 1: ask for the link (the one main job of this page) --}}
     <h1 class="mb-3">Reset your password.</h1>
     <p class="text-body-secondary mb-4">Enter the email you sign in with and we send you a reset link.</p>
     <form action="{{ route('forgot-password') }}" method="get" class="mb-4">
@@ -26,7 +23,6 @@
         </div>
     </form>
 
-    {{-- Step 2: set the new password (the email link opens this). Folded away so the page shows one job at a time. --}}
     <button class="btn btn-link p-0 text-body text-decoration-underline" type="button"
             data-bs-toggle="collapse" data-bs-target="#new-password-form" aria-expanded="false" aria-controls="new-password-form">
         Opened the email link? Set a new password

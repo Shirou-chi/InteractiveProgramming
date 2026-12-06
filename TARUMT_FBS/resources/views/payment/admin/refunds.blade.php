@@ -1,17 +1,14 @@
-{{-- Module: M4 Payment & Reporting | Owner: Koh Kai Minn | Screen 4.10 Refunds --}}
 @extends('layouts.admin')
 
 @section('title', 'Refunds')
 
 @php
-    // Dummy data: this month's refund numbers (shown under "More details")
     $stats = [
         ['label' => 'Auto-refunded this month', 'value' => 'RM3,812.40'],
         ['label' => 'Approved requests', 'value' => 'RM466.00'],
         ['label' => 'Average time to refund', 'value' => '1.6 days'],
     ];
 
-    // Refund requests outside the automatic rules. The first one is open on the right.
     $waiting = [
         ['name' => 'Daniel Wong', 'what' => 'Tennis Court 1 · 28 Oct', 'amount' => 'RM55.00'],
         ['name' => 'Rajesh Kumar', 'what' => 'Futsal Court · 14 Nov', 'amount' => 'RM159.00'],
@@ -28,23 +25,19 @@
 @endphp
 
 @section('content')
-    {{-- Page header: title + one-line lead, CSV export on the right --}}
     <header class="d-flex flex-wrap align-items-end justify-content-between gap-3 mb-4 mb-md-5">
         <div>
             <h1 class="mb-2">Refunds</h1>
             <p class="text-body-secondary mb-0">4 requests waiting. Rule-based refunds run on their own; only requests outside the rules wait here.</p>
         </div>
-        {{-- TODO backend: download the list as a CSV file --}}
         <a href="#" class="btn btn-secondary">Export CSV</a>
     </header>
 
     <div class="row g-4 g-xl-5">
-        {{-- Left: waiting list. Both cards are h-100, so they share a top and bottom edge from 992 px. --}}
         <div class="col-xl-5">
             <section class="card h-100" aria-labelledby="waiting-title">
                 <div class="card-body">
                     <h2 id="waiting-title" class="h3 mb-3">Waiting</h2>
-                    {{-- Each row: who + what | amount (.money-row). The open one is marked lime (selected). --}}
                     <div class="list-group list-group-flush">
                         @foreach ($waiting as $request)
                             <a href="#" class="list-group-item list-group-item-action money-row text-body py-3 {{ $loop->first ? 'border border-primary rounded-3 bg-body-secondary' : 'bg-transparent' }}"
@@ -58,7 +51,6 @@
                         @endforeach
                     </div>
 
-                    {{-- Extras behind a collapse so the list stays short --}}
                     <button class="btn btn-link p-0 mt-3 text-body text-decoration-underline" type="button"
                             data-bs-toggle="collapse" data-bs-target="#refund-stats" aria-expanded="false" aria-controls="refund-stats">
                         More details
@@ -75,7 +67,6 @@
             </section>
         </div>
 
-        {{-- Right: the open request. Approve / Reject pinned in the card footer. --}}
         <div class="col-xl-7">
             <section class="card h-100" aria-labelledby="request-title">
                 <div class="card-body">

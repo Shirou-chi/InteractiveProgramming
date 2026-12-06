@@ -1,4 +1,3 @@
-{{-- Module: M2 Facility & Schedule | Owner: Ching Yong Le | Screen 2.02 Facility detail and rules --}}
 @extends('layouts.member')
 
 @section('title', 'Badminton Hall')
@@ -6,8 +5,6 @@
 @section('user-name', 'Daniel Wong')
 
 @php
-    // Dummy data: Badminton Hall (GateTic 06), Sports Complex Ground Floor. Viewer: Daniel Wong (Alumni).
-    // Prices per hour, before SST and the platform fee. 'mine' = the viewer's own role row (highlighted).
     $prices = [
         ['role' => 'student', 'weekday' => 'Free', 'peak' => 'Free', 'weekend' => 'Free'],
         ['role' => 'staff', 'weekday' => 'Free', 'peak' => 'Free', 'weekend' => 'Free'],
@@ -16,8 +13,6 @@
         ['role' => 'Guest of Staff / Alumni', 'weekday' => 'RM15.00', 'peak' => 'RM15.00', 'weekend' => 'RM25.00'],
     ];
 
-    // Rules are built from the facility settings, so they match what the system enforces.
-    // The first 5 are shown (they fill the Rules card next to Price + Rent); the rest sit behind "More rules".
     $rules = [
         ['icon' => 'bi-clock', 'text' => 'Open 09:00-21:00. Peak 19:00-21:00 on weekdays.'],
         ['icon' => 'bi-calendar', 'text' => 'Book up to 7 days ahead. New days open at 21:30.'],
@@ -35,7 +30,6 @@
 @endphp
 
 @section('content')
-    {{-- Page header: name, the key facts in one line, and the one main action (event request is the second choice) --}}
     <header class="d-flex flex-wrap align-items-end justify-content-between gap-3 mb-4 mb-md-5">
         <div>
             <h1 class="mb-2">Badminton Hall</h1>
@@ -47,7 +41,6 @@
         </div>
     </header>
 
-    {{-- Photo gallery: one big photo, two small ones from 768px --}}
     <div class="row g-2 g-md-3 mb-4 mb-md-5">
         <div class="col-md-8">
             <img src="{{ asset('images/facilities/badminton1.jpg') }}" alt="Badminton Hall courts with nets set up" class="m2-photo-lg rounded-4">
@@ -59,8 +52,6 @@
     </div>
 
     <div class="row g-4 g-xl-5">
-        {{-- Left: what it costs (your price, then gear to rent). Right: what to know first (closures, then rules).
-             card-stack on both columns: the last card in the shorter column grows, so both end on one line. --}}
         <div class="col-lg-7 card-stack">
             <section class="card" aria-labelledby="price-title">
                 <div class="card-body">

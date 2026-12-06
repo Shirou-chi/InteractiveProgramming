@@ -1,10 +1,8 @@
-{{-- Module: M2 Facility & Schedule | Owner: Ching Yong Le | Screen 2.09 Damage report queue --}}
 @extends('layouts.admin')
 
 @section('title', 'Damage reports')
 
 @php
-    // Dummy data: the queue. status = [pill colour, text]. DR-0412 is open on the right.
     $reports = [
         ['code' => 'DR-0412', 'unit' => 'Badminton · Court 3', 'what' => 'Net torn near left post', 'by' => 'Daniel Wong · 18 min', 'status' => ['danger', 'Blocking'], 'active' => true],
         ['code' => 'DR-0411', 'unit' => 'Squash · Court 2', 'what' => 'Wall light flickering', 'by' => 'Lim Wei Jie · 2 h', 'status' => ['warning', 'Open'], 'active' => false],
@@ -18,14 +16,12 @@
 @endphp
 
 @section('content')
-    {{-- Page header: full width. The counts sit in the lead line instead of a scoreboard. --}}
     <header class="mb-4 mb-md-5">
         <h1 class="mb-2">Damage reports</h1>
         <p class="text-body-secondary mb-0">2 new · 2 in progress · 3 resolved this week. Units with an open report can't be booked until you mark them resolved.</p>
     </header>
 
     <div class="row g-4 g-xl-5">
-        {{-- Left: the queue. Right: the open report. Both cards are h-100, so they end on one line. --}}
         <div class="col-xl-5">
             <section class="card h-100" aria-labelledby="queue-title">
                 <div class="card-body">
@@ -55,7 +51,6 @@
 
                     <div class="d-flex flex-wrap gap-3 mb-4">
                         @foreach ($photos as $photo)
-                            {{-- TODO backend: show the uploaded photo --}}
                             <a href="#" class="m2-file d-flex align-items-end gap-2 p-3 rounded-2 bg-body-secondary small text-body-secondary text-decoration-none">
                                 <i class="bi bi-file-earmark-text fs-5" aria-hidden="true"></i><span class="text-truncate">{{ $photo }}</span>
                             </a>

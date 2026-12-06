@@ -1,14 +1,8 @@
-// Module: Shared | Owner: whole team | Main JS entry: Bootstrap + icons + status strip countdown + <x-dropdown> picker + slot picker + profile photo
 import 'bootstrap-icons/font/bootstrap-icons.css';
 import * as bootstrap from 'bootstrap';
 
-// Make Bootstrap available to small page scripts, e.g. new bootstrap.Modal(...)
-// (wrap those scripts in document.addEventListener('DOMContentLoaded', ...)).
 window.bootstrap = bootstrap;
 
-// Countdown chip in the status strip: counts down to the next 21:30 slot release.
-// Any element with data-countdown="21:30" is updated every second as HH:MM:SS.
-// It uses the browser's own clock, so it assumes the browser is on Malaysia time (UTC+8), like the campus.
 document.querySelectorAll('[data-countdown]').forEach((chip) => {
     const [hour, minute] = chip.dataset.countdown.split(':').map(Number);
     const pad = (n) => String(n).padStart(2, '0');
@@ -18,7 +12,7 @@ document.querySelectorAll('[data-countdown]').forEach((chip) => {
         const target = new Date(now);
         target.setHours(hour, minute, 0, 0);
         if (target <= now) {
-            target.setDate(target.getDate() + 1); // already past today, so count to tomorrow
+            target.setDate(target.getDate() + 1);
         }
         const seconds = Math.floor((target - now) / 1000);
         chip.textContent = pad(Math.floor(seconds / 3600)) + ':' + pad(Math.floor(seconds / 60) % 60) + ':' + pad(seconds % 60);
@@ -28,9 +22,6 @@ document.querySelectorAll('[data-countdown]').forEach((chip) => {
     setInterval(tick, 1000);
 });
 
-// Dropdown picker (<x-dropdown>): Bootstrap opens and closes the menu and handles the arrow keys.
-// When an item is picked we: show its text on the button, put its value in the hidden input,
-// move the selected mark (lime text + check) to it, and put focus back on the button.
 document.querySelectorAll('.form-dropdown').forEach((dropdown) => {
     const button = dropdown.querySelector('.form-dropdown-toggle');
     const input = dropdown.querySelector('input[type="hidden"]');
@@ -51,10 +42,6 @@ document.querySelectorAll('.form-dropdown').forEach((dropdown) => {
     });
 });
 
-// Slot picker: put data-slot-grid on the box around a grid of <x-slot-cell> buttons.
-// Clicking a free (or shared) cell picks it: lime + check mark + aria-pressed. The old pick goes back to how it looked.
-// Optional: data-slot-grid="#summary" also copies the picked time and the cell's data-text into that summary card
-// (elements marked data-summary-time and data-summary-text).
 document.querySelectorAll('[data-slot-grid]').forEach((grid) => {
     grid.addEventListener('click', (event) => {
         const slot = event.target.closest('.slot');
@@ -64,12 +51,12 @@ document.querySelectorAll('[data-slot-grid]').forEach((grid) => {
 
         const old = grid.querySelector('.slot-selected');
         if (old) {
-            old.className = old.dataset.before || 'slot slot-free'; // a cell picked when the page loaded was free
+            old.className = old.dataset.before || 'slot slot-free';
             old.querySelector('.bi-check-lg').remove();
             old.removeAttribute('aria-pressed');
         }
 
-        slot.dataset.before = slot.className; // remember its look for when another cell is picked
+        slot.dataset.before = slot.className;
         slot.className = 'slot slot-selected';
         slot.querySelector('.slot-time').insertAdjacentHTML('beforeend', ' <i class="bi bi-check-lg" aria-hidden="true"></i>');
         slot.setAttribute('aria-pressed', 'true');
@@ -82,16 +69,10 @@ document.querySelectorAll('[data-slot-grid]').forEach((grid) => {
     });
 });
 
-// Profile photo (M1 1.01). Every avatar marked data-user-avatar="DW" (rail avatar + the big one on /profile)
-// shows that member's own photo if they picked one, else the initials in that attribute.
-// Each member's photo is saved under their own key ('profilePhoto:DW'), so DW's photo never shows on AR's avatar.
-// Prototype: the photo is kept in this browser only (localStorage). Backend: replace localStorage with a real
-// upload (save the file in storage/app/public, keep its path in user.photo_path) and print the <img> from Blade.
 function photoKey(initials) {
     return 'profilePhoto:' + initials;
 }
 
-// Show the photo (or the initials when photo is null) on every avatar of this one member
 function showUserPhoto(initials, photo) {
     document.querySelectorAll('[data-user-avatar="' + initials + '"]').forEach((avatar) => {
         if (photo) {
@@ -100,7 +81,7 @@ function showUserPhoto(initials, photo) {
             img.alt = '';
             avatar.replaceChildren(img);
         } else {
-            avatar.textContent = initials; // back to the initials
+            avatar.textContent = initials;
         }
     });
 }
@@ -112,12 +93,9 @@ document.querySelectorAll('[data-user-avatar]').forEach((avatar) => {
             showUserPhoto(avatar.dataset.userAvatar, savedPhoto);
         }
     } catch (error) {
-        // localStorage is blocked (e.g. some private windows): keep the initials
     }
 });
 
-// Upload / Remove on /profile: <input type="file" data-photo-input="DW">, <button data-photo-remove>, <p data-photo-error>
-// data-photo-input = the initials of the member whose profile this is (the photo is saved under their key).
 const photoInput = document.querySelector('[data-photo-input]');
 if (photoInput) {
     const photoError = document.querySelector('[data-photo-error]');
@@ -125,7 +103,7 @@ if (photoInput) {
 
     photoInput.addEventListener('change', () => {
         const file = photoInput.files[0];
-        photoInput.value = ''; // so picking the same file again still counts as a change
+        photoInput.value = '';
         if (!file) {
             return;
         }
@@ -139,8 +117,6 @@ if (photoInput) {
         }
         photoError.textContent = '';
 
-        // Read the file as a data URL (text). The file type comes from its name, so a renamed .txt still says PNG:
-        // load it into an Image first and only show + keep it if the browser can draw it.
         const reader = new FileReader();
         reader.addEventListener('load', () => {
             const test = new Image();
@@ -167,7 +143,6 @@ if (photoInput) {
         try {
             localStorage.removeItem(photoKey(user));
         } catch (error) {
-            // nothing was saved
         }
         photoError.textContent = '';
         showUserPhoto(user, null);

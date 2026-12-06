@@ -1,10 +1,8 @@
-{{-- Module: Shared | Owner: whole team | Screen S.04 Register: choose account type --}}
 @extends('layouts.guest')
 
 @section('title', 'Create account')
 
 @php
-    // Account types: value, title, role badges, description, email label, email hint
     $accountTypes = [
         ['tarumt', 'Student or staff', ['student', 'staff'], 'Use your @tarc.edu.my or @student.tarc.edu.my email. We send a 6-digit code.', 'TAR UMT email', 'Student emails end in @student.tarc.edu.my'],
         ['alumni', 'Alumni', ['alumni'], 'Any email, then your Alumni ID. The Sports Office checks it once.', 'Email', 'Any email you check often'],
@@ -17,7 +15,6 @@
 
     <h1 class="mb-4">Who are you?</h1>
 
-    {{-- Prototype: the form only moves to the next screen. Add method="post", @csrf and name="" when the backend exists. --}}
     <form action="{{ route('register-otp') }}" method="get">
         <fieldset class="mb-4">
             <legend class="visually-hidden">Account type</legend>
@@ -44,13 +41,11 @@
             <div id="email-help" class="form-text">Student emails end in @student.tarc.edu.my</div>
         </div>
 
-        {{-- Alumni only: hidden until "Alumni" is picked (small script at the bottom) --}}
         <div id="alumni-fields" class="mb-4" hidden>
             <label for="alumni-id" class="form-label">Alumni ID</label>
             <input type="text" id="alumni-id" class="form-control font-monospace" placeholder="A19-04432" aria-describedby="alumni-id-help">
             <div id="alumni-id-help" class="form-text">Format: A, your graduation year, then 5 digits, e.g. A19-04432</div>
 
-            {{-- The real file input is hidden; the dashed box is its label --}}
             <label class="dropzone d-flex align-items-center gap-2 px-3 py-2 mt-3 small text-body-secondary">
                 <input type="file" class="visually-hidden" accept="image/jpeg,image/png,application/pdf">
                 <i class="bi bi-upload" aria-hidden="true"></i> Graduation certificate (optional, JPG, PNG or PDF)
@@ -66,8 +61,6 @@
 
 @push('scripts')
     <script>
-        // When an account type is picked: show the Alumni ID box only for Alumni (the ID is required then),
-        // and change the email label + hint to match (TAR UMT email for students and staff, any email otherwise).
         function showAccountType(radio) {
             const isAlumni = radio.value === 'alumni';
             document.getElementById('alumni-fields').hidden = !isAlumni;
@@ -80,8 +73,6 @@
             radio.addEventListener('change', () => showAccountType(radio));
         });
 
-        // Also every time the page is shown: the browser can keep Alumni ticked after Back or a reload.
-        // pageshow runs after the browser has put the old choice back (and again when coming Back).
         window.addEventListener('pageshow', () => {
             showAccountType(document.querySelector('input[name="account_type"]:checked'));
         });

@@ -1,7 +1,5 @@
 <?php
 
-// Module: Shared | Owner: whole team | <x-dropdown> renders the picked value in the button, the hidden input and aria-current
-
 namespace Tests\Feature;
 
 use Tests\TestCase;

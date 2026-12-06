@@ -1,8 +1,4 @@
-{{-- Module: Shared | Owner: whole team | Screen S.07 Member shell: icon rail + status strip, bottom nav under 768px --}}
-{{-- Use: @extends('layouts.member') + @section('title', '...') + @section('content') ... @endsection. Page JS: @push('scripts') --}}
 @php
-    // Rail items. patterns = the URLs that light the item up ("*" means "anything after this").
-    // No Events tab: event requests start from a facility page, and their status lives under Bookings (/events*).
     $railLinks = [
         ['route' => 'home', 'icon' => 'bi-house', 'label' => 'Home', 'patterns' => ['home']],
         ['route' => 'facility.browse', 'icon' => 'bi-grid', 'label' => 'Facilities', 'patterns' => ['facilities*', 'book/*']],
@@ -11,7 +7,6 @@
         ['route' => 'payment.history', 'icon' => 'bi-credit-card', 'label' => 'Payments', 'patterns' => ['payments*', 'checkout*', 'split*']],
     ];
 
-    // Bottom nav on phones (S.02m): Home, Bookings, Alerts, Profile
     $bottomLinks = [
         ['route' => 'home', 'icon' => 'bi-house', 'label' => 'Home', 'patterns' => ['home']],
         ['route' => 'booking.my-bookings', 'icon' => 'bi-ticket-perforated', 'label' => 'Bookings', 'patterns' => ['bookings*', 'events*']],
@@ -19,7 +14,6 @@
         ['route' => 'member.profile', 'icon' => 'bi-person', 'label' => 'Profile', 'patterns' => ['profile', 'penalties']],
     ];
 
-    // Status strip clock (Malaysia time). New slots open every night at 21:30 for the day 7 days ahead.
     $now = now('Asia/Kuala_Lumpur');
 @endphp
 <!DOCTYPE html>
@@ -30,16 +24,12 @@
 <body>
     <a class="visually-hidden-focusable btn btn-primary position-absolute m-2" href="#main">Skip to content</a>
 
-    {{-- From 768px the rail column and the main area sit side by side (d-md-flex). The rail column is as tall as
-         the page, so its dark background reaches the bottom; the icons inside stay on screen (sticky). --}}
     <div class="d-md-flex">
-    {{-- Icon rail (768px and up) --}}
     <div class="app-rail-col d-none d-md-block">
     <nav class="app-rail" aria-label="Main">
         <a href="{{ route('home') }}" class="brand-mark mb-4" aria-label="TAR UMT Facility Booking home">T</a>
         @foreach ($railLinks as $link)
             @php
-                // Active when the current URL matches one of the link's patterns
                 $active = false;
                 foreach ($link['patterns'] as $pattern) {
                     if (request()->is($pattern)) {
@@ -57,9 +47,6 @@
             <i class="bi bi-bell" aria-hidden="true"></i>
             <span class="dot text-primary position-absolute top-0 end-0 me-3 mt-3"></span>
         </a>
-        {{-- Signed-in member: Aisyah Rahman by default. A page can change it with @section('user-initials', 'DW') + @section('user-name', 'Daniel Wong') --}}
-        {{-- Photo: a page can set @section('user-photo', '/images/...'), else the initials show.
-             data-user-avatar = the initials; app.js swaps in the photo the member picked on /profile. --}}
         <a href="{{ route('member.profile') }}" class="avatar mt-2" aria-label="Profile: @yield('user-name', 'Aisyah Rahman')" data-user-avatar="@yield('user-initials', 'AR')">
             @hasSection('user-photo')
                 <img src="@yield('user-photo')" alt="">
@@ -71,12 +58,10 @@
     </div>
 
     <div class="app-main">
-        {{-- Status strip (768px and up) --}}
         <header class="status-strip d-none d-md-flex align-items-center gap-3 text-nowrap">
             <span class="text-body">{{ $now->format('D j M') }}</span>
             <span aria-hidden="true">·</span>
             <span class="text-body">{{ $now->format('H:i') }}</span>
-            {{-- Campus label only from 1200px, so the strip stays on one line at 992-1199px --}}
             <span class="d-none d-xl-inline" aria-hidden="true">·</span>
             <span class="text-body d-none d-xl-inline">KL Setapak</span>
 
@@ -90,7 +75,6 @@
             </form>
         </header>
 
-        {{-- Phone top bar (under 768px) --}}
         <header class="d-flex d-md-none align-items-center gap-2 px-3 py-2 border-bottom">
             <a href="{{ route('home') }}" class="brand-mark" aria-label="TAR UMT Facility Booking home">T</a>
             <span class="h4 mb-0 ms-1">@yield('title', 'Home')</span>
@@ -105,11 +89,9 @@
     </div>
     </div>
 
-    {{-- Bottom nav (under 768px) --}}
     <nav class="bottom-nav d-md-none" aria-label="Main">
         @foreach ($bottomLinks as $link)
             @php
-                // Same check as the rail above
                 $active = false;
                 foreach ($link['patterns'] as $pattern) {
                     if (request()->is($pattern)) {

@@ -1,11 +1,8 @@
-{{-- Module: M3 Booking & Queue | Owner: Low Jwen Siong | Screen 3.10 Event request status --}}
 @extends('layouts.member')
 
 @section('title', 'Event requests')
 
 @php
-    // Dummy data: Aisyah Rahman's three event requests, one of each status.
-    // This page sits under Bookings (My bookings links here); new requests start from a facility page.
     $payments = [
         ['label' => 'Deposit (50%)', 'due' => 'Due Mon 7 Dec', 'amount' => 'RM450.00', 'pill' => 'warning', 'pillText' => 'Due in 14 days', 'now' => true],
         ['label' => 'Balance', 'due' => 'Due Sat 12 Dec', 'amount' => 'RM450.00', 'pill' => 'neutral', 'pillText' => 'Not yet due', 'now' => false],
@@ -13,7 +10,6 @@
 @endphp
 
 @section('content')
-    {{-- Page header --}}
     <header class="d-flex flex-wrap align-items-end justify-content-between gap-3 mb-4 mb-md-5">
         <div>
             <h1 class="mb-2">Event requests</h1>
@@ -23,7 +19,6 @@
     </header>
 
     <div class="row g-4 g-xl-5">
-        {{-- Left: the approved request with the page's one main action. h-100 = same bottom as the right column. --}}
         <div class="col-lg-7">
             <article class="card h-100" aria-labelledby="futsal-title">
                 <div class="card-body">
@@ -36,7 +31,6 @@
                     </div>
 
                     @foreach ($payments as $payment)
-                        {{-- label | amount | status: fixed columns so both amounts line up --}}
                         <div class="money-row money-row-3 py-3 border-top">
                             <div>
                                 <p class="fw-semibold mb-0">{{ $payment['label'] }}</p>
@@ -47,7 +41,6 @@
                         </div>
                     @endforeach
 
-                    {{-- Extras behind a collapse so the card stays short --}}
                     <button class="btn btn-link p-0 mt-2 text-body text-decoration-underline" type="button"
                             data-bs-toggle="collapse" data-bs-target="#futsal-more" aria-expanded="false" aria-controls="futsal-more">
                         More details
@@ -64,7 +57,6 @@
             </article>
         </div>
 
-        {{-- Right: pending and rejected. card-stack = the last card grows so both columns end on one line. --}}
         <div class="col-lg-5 card-stack">
             <article class="card" aria-labelledby="focs-title">
                 <div class="card-body">

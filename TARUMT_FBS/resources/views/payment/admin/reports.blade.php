@@ -1,10 +1,8 @@
-{{-- Module: M4 Payment & Reporting | Owner: Koh Kai Minn | Screen 4.11 Reports dashboard --}}
 @extends('layouts.admin')
 
 @section('title', 'Reports')
 
 @php
-    // Dummy data: November 2026, KL Setapak. Four key numbers, one row of equal cards.
     $stats = [
         ['label' => 'Revenue', 'number' => 'RM18,420', 'sub' => '+12% vs October', 'subColour' => 'text-success'],
         ['label' => 'Bookings', 'number' => '3,842', 'sub' => '+8% vs October', 'subColour' => 'text-success'],
@@ -14,18 +12,12 @@
     $months = ['Nov 2026', 'Oct 2026', 'Sep 2026'];
     $venues = ['All venues', 'Sports Complex', 'Skyfield Arena', 'Swimming Pool'];
 
-    // Revenue per day (RM), 1-23 Nov (the month so far). Adds up to RM18,420, the same as the Revenue card above.
-    // The chart in resources/js/reports.js reads these from data- attributes.
     $revenueDays = range(1, 23);
     $revenue = [680, 740, 920, 1100, 1200, 560, 590, 630, 700, 840, 980, 1030, 580, 560, 660, 670, 880, 1040, 1120, 720, 680, 740, 800];
 
-    // Revenue per facility category (RM), same days (1-23 Nov). Biggest first.
-    // Adds up to RM18,420 too: Revenue card = sum of the days = sum of the categories.
-    // The chart in resources/js/reports.js reads these from data- attributes.
     $categories = ['Sports' => 15240, 'Recreation' => 3180, 'Discussion Room' => 0];
     $categoryTotal = array_sum($categories);
 
-    // Peak hours: how full each hour is, 0 (quiet) to 4 (full). null = closed (grey).
     $hours = ['09', '10', '11', '12', '13', '14', '15', '16', '17', '18', '19', '20'];
     $peak = [
         'Mon' => [1, 1, 1, 1, 2, 2, 2, 3, 3, 3, 4, 4],
@@ -36,10 +28,8 @@
         'Sat' => [2, 2, 3, null, null, null, 3, 4, 4, 4, null, null],
         'Sun' => [null, null, null, null, null, null, 3, 3, 4, 4, null, null],
     ];
-    // Level => Bootstrap background opacity class on top of .bg-primary (lime)
     $shades = ['bg-opacity-10', 'bg-opacity-25', 'bg-opacity-50', 'bg-opacity-75', ''];
 
-    // Usage per facility: booked hours. Bar width = hours / busiest facility.
     $usage = [
         'Gymnasium' => 1820, 'Badminton Hall' => 1412, 'Swimming Pool' => 968, 'Pickleball' => 744,
         'Futsal Court' => 388, 'Squash' => 276, 'Tennis' => 190, 'Karaoke' => 122,
@@ -57,14 +47,12 @@
 @endphp
 
 @section('content')
-    {{-- Page header: title + one-line lead, then the filters and the one main action --}}
     <header class="mb-4 mb-md-5">
         <div class="d-flex flex-wrap align-items-end justify-content-between gap-3 mb-3">
             <div>
                 <h1 class="mb-2">Reports</h1>
                 <p class="text-body-secondary mb-0">Bookings, revenue and usage for one month at one campus.</p>
             </div>
-            {{-- TODO backend: download every report as CSV --}}
             <a href="#" class="btn btn-primary">Export all (CSV)</a>
         </div>
         <div class="row g-3">
@@ -73,7 +61,6 @@
         </div>
     </header>
 
-    {{-- Key numbers: 2 per row on phones, 4 in one row from 1200 px. h-100 = same height in each row. --}}
     <div class="row row-cols-2 row-cols-xl-4 g-3 g-md-4 mb-4 mb-xl-5">
         @foreach ($stats as $stat)
             <div class="col">
@@ -88,9 +75,7 @@
         @endforeach
     </div>
 
-    {{-- Charts: 2 equal-height cards per row from 992 px, 1 on phones --}}
     <div class="row g-4 g-xl-5">
-        {{-- Revenue per category: bar chart on the left, same numbers as a table on the right. Full width, so the pairs below stay equal. --}}
         <div class="col-12">
             <section class="card h-100" aria-labelledby="category-title">
                 <div class="card-body">
@@ -125,7 +110,6 @@
             </section>
         </div>
 
-        {{-- Revenue per day (Chart.js line chart) --}}
         <div class="col-xl-7">
             <section class="card h-100" aria-labelledby="revenue-title">
                 <div class="card-body">
@@ -141,7 +125,6 @@
             </section>
         </div>
 
-        {{-- Peak hours heatmap (plain HTML grid, brighter lime = fuller). Scrolls inside its own wrapper if too narrow. --}}
         <div class="col-xl-5">
             <section class="card h-100" aria-labelledby="peak-title">
                 <div class="card-body">
@@ -168,7 +151,6 @@
             </section>
         </div>
 
-        {{-- Usage per facility: name | bar | hours (fixed-width right column so the numbers line up) --}}
         <div class="col-xl-7">
             <section class="card h-100" aria-labelledby="usage-title">
                 <div class="card-body">
@@ -180,7 +162,6 @@
                         <div class="d-flex align-items-center gap-3 py-2 {{ $loop->last ? '' : 'border-bottom' }}">
                             <span class="col-5 col-sm-4">{{ $facility }}</span>
                             <span class="col">
-                                {{-- Bar width comes from the data, so it is set inline --}}
                                 <span class="progress m4-progress-thin" role="progressbar" aria-label="{{ $facility }} booked hours" aria-valuenow="{{ $bookedHours }}" aria-valuemin="0" aria-valuemax="{{ $maxHours }}">
                                     <span class="progress-bar {{ $loop->first ? '' : 'bg-light bg-opacity-25' }}" style="width: {{ round($bookedHours / $maxHours * 100) }}%"></span>
                                 </span>
@@ -192,7 +173,6 @@
             </section>
         </div>
 
-        {{-- No-show rate per facility: name | rate (.money-row) --}}
         <div class="col-xl-5">
             <section class="card h-100" aria-labelledby="noshow-title">
                 <div class="card-body">
@@ -216,6 +196,5 @@
 @endsection
 
 @push('scripts')
-    {{-- Chart.js is only loaded on this page --}}
     @vite('resources/js/reports.js')
 @endpush

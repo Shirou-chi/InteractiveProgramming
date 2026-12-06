@@ -1,11 +1,3 @@
-{{-- Module: Shared | Owner: whole team | Component: booking ticket with lime QR stub and notches (S.02, 3.06m, 3.07) --}}
-{{-- Use: <x-ticket facility="Badminton Hall" venue="Sports Complex GF" start="19:00" end="20:00" court="02"
-                   players="4" check-in-by="19:15" paid="Free" code="BK-2611-04830" status="confirmed" />
-     layout="horizontal" (default): stub on the right; on phones the stub becomes a lime "Show QR" bar under the ticket.
-     layout="vertical" (3.07, 3.06m): time on top, big QR block below, at every width. Optional date="Mon 23 Nov 2026".
-     status = any <x-status-badge> type.
-     Horizontal layout only: buttons put between <x-ticket ...> and </x-ticket> show at the bottom of the ticket body,
-     so the ticket box (not a button row under it) lines up with the card next to it. --}}
 @props([
     'layout' => 'horizontal',
     'facility',
@@ -35,7 +27,6 @@
         </div>
 
         <div class="ticket-stub">
-            {{-- TODO backend: swap the icon for a real QR image of the booking code. --}}
             <i class="bi bi-qr-code ticket-qr" role="img" aria-label="QR code for {{ $code }}"></i>
             <span class="font-monospace">{{ $code }}</span>
             <span>Check in by {{ $checkInBy }}</span>
@@ -83,11 +74,9 @@
         </div>
 
         <div class="ticket-stub">
-            {{-- Desktop: QR + code. TODO backend: swap the icon for a real QR image of the booking code. --}}
             <i class="bi bi-qr-code ticket-qr d-none d-md-block" role="img" aria-label="QR code for {{ $code }}"></i>
             <span class="d-none d-md-block small">Show at the counter</span>
             <span class="d-none d-md-block font-monospace small">{{ $code }}</span>
-            {{-- Phone: one lime bar --}}
             <span class="d-md-none">Show QR at the counter</span>
             <i class="bi bi-qr-code fs-4 d-md-none" aria-hidden="true"></i>
         </div>

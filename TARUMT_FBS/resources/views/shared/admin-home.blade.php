@@ -1,11 +1,8 @@
-{{-- Module: Shared | Owner: whole team | Screen S.08 Admin shell: Sports Office landing --}}
 @extends('layouts.admin')
 
 @section('title', 'Sports Office')
 
 @php
-    // Dummy open items for Nurul Huda (Sports Office admin). The header counts them, so there's no scoreboard.
-
     $openItems = [
         ['code' => 'AP-2611-0031', 'what' => 'No-show appeal · Aisyah Rahman', 'module' => 'Appeals', 'status' => 'pending', 'route' => 'member.admin.appeals'],
         ['code' => 'AP-2611-0029', 'what' => 'Late cancel appeal · Lim Wei Jie', 'module' => 'Appeals', 'status' => 'pending', 'route' => 'member.admin.appeals'],
@@ -18,13 +15,11 @@
 @endphp
 
 @section('content')
-    {{-- Page header: full width, then the one list --}}
     <header class="mb-4 mb-md-5">
         <h1 class="mb-2">Sports Office overview</h1>
         <p class="text-body-secondary mb-0">{{ count($openItems) }} items waiting on you today. Open an item to review it.</p>
     </header>
 
-    {{-- Open items (the table scrolls sideways inside the card on phones) --}}
     <section class="card" aria-labelledby="open-title">
         <div class="card-body pb-0">
             <h2 id="open-title" class="h3 mb-0">Open items</h2>

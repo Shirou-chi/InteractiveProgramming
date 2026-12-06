@@ -1,10 +1,8 @@
-{{-- Module: Shared | Owner: whole team | Screen S.05 Register: OTP verify (shown in its error state) --}}
 @extends('layouts.guest')
 
 @section('title', 'Verify email')
 
 @php
-    // Dummy: the user typed 4 of 6 digits and the last try was wrong
     $digits = ['4', '8', '2', '9', '', ''];
     $wrongCode = true;
     $triesLeft = 2;
@@ -16,7 +14,6 @@
     <h1 class="mb-3">Check your inbox.</h1>
     <p class="text-body-secondary mb-4">We sent a 6-digit code to aisyah.rahman@student.tarc.edu.my. It expires in 10 minutes.</p>
 
-    {{-- Prototype: the form only moves to the next screen. Add method="post", @csrf and name="" when the backend exists. --}}
     <form action="{{ route('home') }}" method="get">
         <fieldset class="mb-3">
             <legend class="visually-hidden">6-digit code</legend>

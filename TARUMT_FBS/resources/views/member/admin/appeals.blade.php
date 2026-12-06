@@ -1,10 +1,8 @@
-{{-- Module: M1 Member & Access | Owner: Pee Yong Qin | Screen 1.05 Appeal review --}}
 @extends('layouts.admin')
 
 @section('title', 'Appeals')
 
 @php
-    // Dummy data (Nurul Huda, Sports Office admin). The first appeal is open on the right.
     $waiting = [
         ['initials' => 'AR', 'name' => 'Aisyah Rahman', 'what' => 'No-show · Badminton Court 3', 'age' => '2 h'],
         ['initials' => 'TJ', 'name' => 'Tan Jia Wei', 'what' => 'Late return · 2 rackets', 'age' => '5 h'],
@@ -25,22 +23,18 @@
 @endphp
 
 @section('content')
-    {{-- Page header: full width, then the columns start --}}
     <header class="mb-4 mb-md-5">
         <h1 class="mb-2">Appeals</h1>
         <p class="text-body-secondary mb-0">{{ count($waiting) }} waiting, newest first. Open one, read the evidence, then approve or reject.</p>
     </header>
 
     <div class="row g-4 g-xl-5">
-        {{-- Left: the waiting list. Right: the open appeal with the one main action.
-             card-stack on both: the shorter card grows, so both cards share a top and bottom edge. --}}
         <div class="col-xl-4 card-stack">
             <section class="card" aria-labelledby="waiting-title">
                 <div class="card-body">
                     <h2 id="waiting-title" class="h3 mb-3">Waiting</h2>
                     <nav class="d-flex flex-column gap-1" aria-label="Appeals">
                         @foreach ($waiting as $item)
-                            {{-- The open appeal is the selected one: lime border --}}
                             <a href="{{ route('member.admin.appeals') }}"
                                class="d-flex align-items-center gap-3 p-3 text-body text-decoration-none rounded-4 {{ $loop->first ? 'border border-primary bg-body-secondary' : '' }}"
                                @if ($loop->first) aria-current="true" @endif>
@@ -58,7 +52,6 @@
         </div>
 
         <div class="col-xl-8 card-stack">
-            {{-- Prototype: both buttons reload the list. Add method="post", @csrf and name="" when the backend exists. --}}
             <form class="card" action="{{ route('member.admin.appeals') }}" method="get" aria-labelledby="appeal-name">
                 <div class="card-body">
                     <div class="d-flex flex-wrap align-items-center gap-3 mb-1">
@@ -78,13 +71,11 @@
                         </div>
                     </dl>
 
-                    {{-- What the member wrote --}}
                     <blockquote class="border-start border-3 ps-3 mb-4">
                         <p class="overline mb-1">Member's reason: "{{ $appeal['reason'] }}"</p>
                         <p class="mb-0">{{ $appeal['story'] }}</p>
                     </blockquote>
 
-                    {{-- Evidence from the counter --}}
                     <div class="alert alert-info d-flex gap-3 mb-4">
                         <i class="bi bi-info-circle fs-5" aria-hidden="true"></i>
                         <div>

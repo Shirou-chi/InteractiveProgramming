@@ -1,4 +1,3 @@
-{{-- Module: M4 Payment & Reporting | Owner: Koh Kai Minn | Screen 4.01 Checkout with full price breakdown (4.01m at 375px) --}}
 @extends('layouts.member')
 
 @section('title', 'Checkout')
@@ -6,9 +5,6 @@
 @section('user-name', 'Daniel Wong')
 
 @php
-    // Dummy data: Daniel Wong (Alumni) books Badminton Court 3, Mon 30 Nov 19:00
-    // Family ticked on 3.02 don't change a court's price, so there's no family line here. Add one, e.g.
-    // ['label' => 'Family guest · Ethan Wong (child)', 'amount' => ...], only when a facility charges per guest.
     $lines = [
         ['label' => 'Badminton Court 3 · 1 h · Alumni', 'amount' => 'RM15.00'],
         ['label' => 'Equipment', 'amount' => 'RM0.00'],
@@ -26,7 +22,6 @@
 @endphp
 
 @section('content')
-    {{-- Page header: what you're paying for, then the steps (pay is the current step) --}}
     <header class="mb-4 mb-md-5">
         <h1 class="mb-2">Check and pay</h1>
         <p class="text-body-secondary mb-3">Badminton Court 3 · Mon 30 Nov, 19:00-20:00 · peak hour · 4 players</p>
@@ -39,9 +34,7 @@
         </ol>
     </header>
 
-    {{-- Prototype: the form only moves to the gateway screen --}}
     <form action="{{ route('payment.gateway') }}" method="get" class="row g-4 g-xl-5">
-        {{-- Left: how to pay, then promo code and split. card-stack: the last card grows so both columns end on one line. --}}
         <div class="col-lg-7 card-stack">
             <section class="card" aria-labelledby="method-title">
                 <div class="card-body">
@@ -62,7 +55,6 @@
 
             <section class="card" aria-labelledby="promo-title">
                 <div class="card-body">
-                    {{-- Promo code (error state: SUKAN10 has ended) --}}
                     <h2 id="promo-title" class="h3 mb-3">Promo code</h2>
                     <label for="promo" class="form-label">Code</label>
                     <div class="d-flex gap-2 align-items-start mb-4">
@@ -73,7 +65,6 @@
                         <button type="button" class="btn btn-secondary">Apply</button>
                     </div>
 
-                    {{-- Split the bill --}}
                     <div class="form-check form-switch d-flex justify-content-between align-items-center gap-3 ps-0 pt-3 border-top">
                         <label class="form-check-label" for="split">
                             <span class="d-block fw-medium">Split the bill</span>
@@ -85,8 +76,6 @@
             </section>
         </div>
 
-        {{-- Right: the price breakdown (same Summary pattern as 4.06). The total sits on the bottom edge (mt-auto),
-             the Pay button is pinned in the card footer. On phones this card comes last, so Pay ends the page. --}}
         <div class="col-lg-5">
             <section class="card h-100" aria-labelledby="summary-title">
                 <div class="card-body d-flex flex-column">

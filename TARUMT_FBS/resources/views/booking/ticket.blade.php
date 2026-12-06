@@ -1,10 +1,8 @@
-{{-- Module: M3 Booking & Queue | Owner: Low Jwen Siong | Screen 3.07 QR ticket --}}
 @extends('layouts.member')
 
 @section('title', 'Your ticket')
 
 @php
-    // Dummy data: Aisyah Rahman's free Student booking, Badminton Court 02, Mon 23 Nov 2026 19:00-20:00
     $details = [
         ['Name', 'Aisyah Rahman'],
         ['Players', '4'],
@@ -20,22 +18,17 @@
 @endphp
 
 @section('content')
-    {{-- Page header: what this is and what to do with it --}}
     <header class="mb-4 mb-md-5">
         <h1 class="mb-2">Your ticket: Badminton Court 02</h1>
         <p class="text-body-secondary mb-0">Show the QR code at the Sports Complex counter. Turn your screen brightness up.</p>
     </header>
 
     <div class="row g-4 g-xl-5">
-        {{-- Left: the pass with the big QR block. h-100 makes the ticket box end on the same line as the right column
-             (its calendar/PDF buttons live in the Booking details card footer). --}}
         <div class="col-lg-5">
             <x-ticket layout="vertical" facility="Badminton" venue="Sports Complex GF" start="19:00" end="20:00" court="02"
                       date="Mon 23 Nov 2026" check-in-by="19:15" code="BK-2611-04830" status="confirmed" class="h-100" />
         </div>
 
-        {{-- Right: booking details, then changes. Cards line up with the ticket's top edge; card-stack makes the
-             last card grow if this column is the shorter one. --}}
         <div class="col-lg-7 card-stack">
             <section class="card" aria-labelledby="details-title">
                 <div class="card-body">

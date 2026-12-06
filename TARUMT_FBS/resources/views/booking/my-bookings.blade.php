@@ -1,13 +1,10 @@
-{{-- Module: M3 Booking & Queue | Owner: Low Jwen Siong | Screen 3.06 My Bookings (3.06m at 375px) --}}
 @extends('layouts.member')
 
 @section('title', 'My bookings')
 
 @php
-    // Dummy data: Aisyah Rahman's upcoming bookings
     $filters = ['Upcoming · 3', 'Past', 'Cancelled'];
 
-    // badges = list of [status-badge type, label]; actions = [main button, second link]
     $bookings = [
         ['day' => 'Mon', 'date' => 23, 'name' => 'Badminton Court 2', 'time' => '19:00', 'place' => 'Sports Complex GF',
          'code' => 'BK-2611-04830', 'badges' => [['confirmed', null]], 'sub' => '',
@@ -20,7 +17,6 @@
          'main' => ['Show QR', route('booking.ticket')], 'second' => ['Manage match', route('booking.open-match')]],
     ];
 
-    // Event requests (details on /events). amount = what's due next, link = the next step.
     $events = [
         ['name' => 'Futsal Cup 2026', 'sub' => 'Football Field · Sat 19 Dec · deposit due Mon 7 Dec', 'amount' => 'RM450.00',
          'badge' => ['confirmed', 'Approved'], 'link' => ['Pay deposit', route('payment.event-deposit')]],
@@ -30,7 +26,6 @@
 @endphp
 
 @section('content')
-    {{-- Page header + the one main action --}}
     <header class="d-flex flex-wrap align-items-end justify-content-between gap-3 mb-4 mb-md-5">
         <div>
             <h1 class="mb-2">My bookings</h1>
@@ -39,7 +34,6 @@
         <a href="{{ route('facility.browse') }}" class="btn btn-primary">Book a court</a>
     </header>
 
-    {{-- Filter chips. Prototype: they don't filter yet. --}}
     <nav class="d-flex flex-wrap gap-2 mb-4" aria-label="Filter bookings">
         @foreach ($filters as $filter)
             <a href="{{ route('booking.my-bookings') }}" class="btn btn-sm chip {{ $loop->first ? 'active' : '' }}"
@@ -47,7 +41,6 @@
         @endforeach
     </nav>
 
-    {{-- 768px and up: one card per booking, date block on the left, buttons on the right --}}
     <div class="d-none d-md-flex flex-column gap-4">
         @foreach ($bookings as $booking)
             <article class="card flex-row overflow-hidden">
@@ -70,7 +63,6 @@
                             <span class="font-monospace small text-body-secondary">{{ $booking['code'] }}</span>
                         </p>
                     </div>
-                    {{-- Two fixed-width button columns, so the buttons line up from card to card --}}
                     <div class="m3-actions">
                         <a href="{{ $booking['main'][1] }}" class="btn btn-secondary">{{ $booking['main'][0] }}</a>
                         <a href="{{ $booking['second'][1] }}" class="btn btn-link text-body fw-semibold text-decoration-none">{{ $booking['second'][0] }}</a>
@@ -80,7 +72,6 @@
         @endforeach
     </div>
 
-    {{-- Phone (3.06m): next booking as a ticket, the rest as short rows --}}
     <div class="d-md-none">
         @php $next = $bookings[0]; @endphp
         <x-ticket layout="vertical" facility="Badminton" venue="Sports Complex GF" start="19:00" end="20:00" court="02"
@@ -101,13 +92,11 @@
         @endforeach
     </div>
 
-    {{-- Event requests: short list here, full details on /events --}}
     <section class="mt-5" aria-labelledby="events-title">
         <h2 id="events-title" class="h3 mb-3">Event requests</h2>
         <div class="card">
             <div class="card-body py-2">
                 @foreach ($events as $event)
-                    {{-- name | amount due | status: fixed columns so they line up --}}
                     <div class="money-row money-row-3 py-3 {{ $loop->last ? '' : 'border-bottom' }}">
                         <div>
                             <p class="fw-semibold mb-0">{{ $event['name'] }}</p>

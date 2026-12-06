@@ -1,4 +1,3 @@
-{{-- Module: M1 Member & Access | Owner: Pee Yong Qin | Screen 1.01 Profile: Alumni ID and family --}}
 @extends('layouts.member')
 
 @section('title', 'Profile')
@@ -6,7 +5,6 @@
 @section('user-name', 'Daniel Wong')
 
 @php
-    // Dummy data (Daniel Wong, Alumni)
     $member = [
         'initials' => 'DW',
         'name'     => 'Daniel Wong Kah Leong',
@@ -27,14 +25,10 @@
         ['name' => 'Chloe Wong', 'relation' => 'Child · 6'],
     ];
 
-    // Active booking ban. Daniel is Active (no ban), so null and the banner is hidden.
-    // Backend: fill it when the member has a ban, e.g. $ban = ['ends' => 'Tue 24 Nov, 23:59'];
-    // (shows "Booking paused until Tue 24 Nov, 23:59 · View penalty", like 1.02 /penalties)
     $ban = null;
 @endphp
 
 @section('content')
-    {{-- Active penalty: a warning bar above everything, linking to the penalty page --}}
     @if ($ban)
         <div class="alert alert-warning d-flex flex-wrap align-items-center gap-2 mb-4" role="status">
             <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
@@ -44,10 +38,7 @@
         </div>
     @endif
 
-    {{-- Page header: who you are + your photo, then the one main action (saves the Details form below) --}}
     <header class="d-flex flex-wrap align-items-center gap-3 gap-md-4 mb-4 mb-md-5">
-        {{-- data-user-avatar = the initials. app.js swaps in the member's photo when they picked one.
-             data-photo-input on the file input below = whose photo an upload saves (same initials). --}}
         <span class="avatar pill-alumni m1-avatar-xl" aria-hidden="true" data-user-avatar="{{ $member['initials'] }}">{{ $member['initials'] }}</span>
         <div class="flex-grow-1">
             <div class="d-flex flex-wrap align-items-center gap-3 mb-2">
@@ -56,8 +47,6 @@
             </div>
             <p class="text-body-secondary mb-3">{{ $member['email'] }} · member since {{ $member['since'] }}</p>
 
-            {{-- Profile photo: the file input sits inside its button-styled label. app.js previews it, checks the size
-                 and type, and shows the error below. --}}
             <div class="d-flex flex-wrap align-items-center gap-2">
                 <label class="btn btn-secondary btn-sm m1-file-btn mb-0">
                     <input type="file" class="visually-hidden" accept="image/jpeg,image/png" aria-describedby="photo-hint photo-error" data-photo-input="{{ $member['initials'] }}">
@@ -72,8 +61,6 @@
     </header>
 
     <div class="row g-4 g-xl-5">
-        {{-- Left: your Alumni ID, then your details. Right: family members.
-             card-stack on both columns: the last card in the shorter column grows, so both end on one line. --}}
         <div class="col-lg-7 card-stack">
             <section class="card m1-alumni-card" aria-labelledby="alumni-title">
                 <div class="card-body">
@@ -84,7 +71,6 @@
                     <p class="font-monospace fs-2 mb-1">{{ $alumniId['code'] }}</p>
                     <p class="small mb-3">{{ $alumniId['course'] }} · {{ $alumniId['verified'] }}</p>
 
-                    {{-- Extras behind a collapse: what the card shows in its other two states --}}
                     <button class="btn btn-link p-0 text-body text-decoration-underline" type="button"
                             data-bs-toggle="collapse" data-bs-target="#alumni-more" aria-expanded="false" aria-controls="alumni-more">
                         More details
@@ -103,7 +89,6 @@
             <section class="card" aria-labelledby="details-title">
                 <div class="card-body">
                     <h2 id="details-title" class="h3 mb-3">Details</h2>
-                    {{-- Prototype: saving only reloads the page. Add method="post", @csrf and name="" when the backend exists. --}}
                     <form id="profile-form" action="{{ route('member.profile') }}" method="get" class="row g-3">
                         <div class="col-md-6">
                             <label for="full-name" class="form-label">Full name</label>
@@ -141,7 +126,6 @@
         </div>
     </div>
 
-    {{-- Add / edit family member --}}
     <div class="modal fade" id="family-modal" tabindex="-1" aria-labelledby="family-modal-title" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered">
             <form class="modal-content" action="{{ route('member.profile') }}" method="get">

@@ -1,9 +1,5 @@
-// Module: M4 Payment & Reporting | Owner: Koh Kai Minn | Screen 4.11 Reports dashboard: revenue charts (Chart.js)
-// Loaded only on payment/admin/reports.blade.php with @vite('resources/js/reports.js').
-// The numbers come from the page: <canvas data-labels="[...]" data-values="[...]"> (revenue per day and per category).
 import Chart from 'chart.js/auto';
 
-// Night Court theme colours (same as resources/scss/theme.scss)
 const lime = '#C8F031';
 const border = '#262B33';
 const muted = '#A9B0BA';
@@ -23,15 +19,15 @@ if (canvas) {
                 data: revenue,
                 borderColor: lime,
                 borderWidth: 2,
-                backgroundColor: 'rgba(200, 240, 49, 0.08)', // lime, very faint fill under the line
+                backgroundColor: 'rgba(200, 240, 49, 0.08)',
                 fill: true,
-                pointRadius: 0,        // no dots, just the line
+                pointRadius: 0,
                 pointHoverRadius: 4,
-                tension: 0,            // straight lines like the Figma frame
+                tension: 0,
             }],
         },
         options: {
-            maintainAspectRatio: false, // fill the .ratio box around the canvas
+            maintainAspectRatio: false,
             plugins: {
                 legend: { display: false },
                 tooltip: {
@@ -46,9 +42,8 @@ if (canvas) {
                         color: muted,
                         font: { family: 'Geist Mono' },
                         maxRotation: 0,
-                        autoSkip: false, // we pick the labels ourselves below
-                        align: 'inner',  // keep the first and last label inside the chart on phones
-                        // only label 1, 8, 15 and the last day so the axis stays readable
+                        autoSkip: false,
+                        align: 'inner',
                         callback: (value, index) => ([0, 7, 14, days.length - 1].includes(index) ? days[index] + ' Nov' : ''),
                     },
                 },
@@ -56,21 +51,19 @@ if (canvas) {
                     beginAtZero: true,
                     grid: { color: border },
                     border: { display: false },
-                    ticks: { display: false, maxTicksLimit: 4 }, // no numbers (the key numbers row has totals), 4 grid lines
+                    ticks: { display: false, maxTicksLimit: 4 },
                 },
             },
         },
     });
 }
 
-// ---- Revenue per category: horizontal bar chart ----
 const categoryCanvas = document.getElementById('category-chart');
 
 if (categoryCanvas) {
     const categories = JSON.parse(categoryCanvas.dataset.labels);
     const amounts = JSON.parse(categoryCanvas.dataset.values);
 
-    // Wait for the web fonts first. Chart.js measures the category names once, and a late font made "Discussion Room" wider than its space.
     document.fonts.ready.then(() => new Chart(categoryCanvas, {
         type: 'bar',
         data: {
@@ -78,15 +71,14 @@ if (categoryCanvas) {
             datasets: [{
                 label: 'Revenue (RM)',
                 data: amounts,
-                // the biggest category (first) is lime, the others a faint light grey
                 backgroundColor: amounts.map((amount, index) => (index === 0 ? lime : 'rgba(243, 245, 247, 0.25)')),
                 borderRadius: 4,
                 barThickness: 20,
             }],
         },
         options: {
-            indexAxis: 'y',             // bars go sideways
-            maintainAspectRatio: false, // fill the .ratio box around the canvas
+            indexAxis: 'y',
+            maintainAspectRatio: false,
             plugins: {
                 legend: { display: false },
                 tooltip: {
@@ -98,7 +90,7 @@ if (categoryCanvas) {
                     beginAtZero: true,
                     grid: { color: border },
                     border: { display: false },
-                    ticks: { display: false, maxTicksLimit: 4 }, // no numbers (the table next to the chart has them)
+                    ticks: { display: false, maxTicksLimit: 4 },
                 },
                 y: {
                     grid: { display: false },

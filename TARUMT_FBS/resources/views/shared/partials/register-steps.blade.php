@@ -1,4 +1,3 @@
-{{-- Module: Shared | Owner: whole team | Register progress steps (S.04, S.05). Use: @include('shared.partials.register-steps', ['step' => 2]) --}}
 @php
     $steps = [1 => 'Account type', 2 => 'Verify email', 3 => 'Your details'];
 @endphp

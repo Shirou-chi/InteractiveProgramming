@@ -1,10 +1,8 @@
-{{-- Module: M1 Member & Access | Owner: Pee Yong Qin | Screen 1.06 Audit log --}}
 @extends('layouts.admin')
 
 @section('title', 'Audit log')
 
 @php
-    // Dummy data. 'code' = true shows the record in mono (penalty and Alumni ID codes).
     $filters = [
         ['id' => 'all', 'label' => 'All actions'],
         ['id' => 'roles', 'label' => 'Roles'],
@@ -26,7 +24,6 @@
 @endphp
 
 @section('content')
-    {{-- Page header: full width. Read-only page, so the only action is the export. --}}
     <header class="d-flex flex-wrap align-items-end justify-content-between gap-3 mb-4 mb-md-5">
         <div>
             <h1 class="mb-2">Audit log</h1>
@@ -35,7 +32,6 @@
         <button type="button" class="btn btn-secondary">Export CSV</button>
     </header>
 
-    {{-- Search + filter chips. Prototype: the search reloads the page, chips don't filter yet. --}}
     <div class="d-flex flex-wrap align-items-center gap-3 mb-4">
         <form class="position-relative flex-grow-1 m1-search" role="search" action="{{ route('member.admin.audit-log') }}" method="get">
             <label for="log-search" class="visually-hidden">Search admin, member or record ID</label>
@@ -50,7 +46,6 @@
         </div>
     </div>
 
-    {{-- Log table (scrolls sideways inside the card on phones) --}}
     <div class="card">
         <div class="table-responsive">
             <table class="table align-middle small mb-0">

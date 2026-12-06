@@ -1,11 +1,8 @@
-{{-- Module: M1 Member & Access | Owner: Pee Yong Qin | Screen 1.03 Notifications and email preferences (1.03m at 375px) --}}
 @extends('layouts.member')
 
 @section('title', 'Notifications')
 
 @php
-    // Dummy data (Aisyah Rahman, Student)
-    // Filter chips: id, label. They wrap onto a second line on phones.
     $filters = [
         ['id' => 'all', 'label' => 'All · 12'],
         ['id' => 'unread', 'label' => 'Unread · 3'],
@@ -14,9 +11,6 @@
         ['id' => 'penalties', 'label' => 'Penalties'],
     ];
 
-    // Each notification: time, icon + colour, title, text (wraps on phones), unread?
-    // Optional: 'pay' (Pay button) or 'link' => [link text, route name].
-    // 8 show at first; the "Older" group stays folded behind the "Show older" button.
     $groups = [
         'Today' => [
             [
@@ -90,7 +84,6 @@
         ],
     ];
 
-    // Email preferences: id, label, on?
     $emailPrefs = [
         ['id' => 'pref-reminders', 'label' => 'Booking reminders', 'on' => true],
         ['id' => 'pref-events', 'label' => 'Event decisions', 'on' => true],
@@ -102,18 +95,15 @@
 @endphp
 
 @section('content')
-    {{-- Page header: full width, then the columns start --}}
     <header class="mb-4 mb-md-5">
         <h1 class="mb-2">Notifications</h1>
         <p class="text-body-secondary mb-0">Booking reminders, event decisions, open-match joins, split payments and ban notices.</p>
     </header>
 
     <div class="row g-4 g-xl-5">
-        {{-- Left: the list. Right: email preferences. card-stack on both: the shorter column's card grows to the same bottom. --}}
         <div class="col-lg-8 card-stack">
             <section class="card" aria-label="Notification list">
                 <div class="card-body">
-                    {{-- Filter chips (radio buttons). Prototype: they don't filter yet. --}}
                     <div class="d-flex flex-wrap gap-2 mb-2" role="group" aria-label="Filter notifications">
                         @foreach ($filters as $filter)
                             <input type="radio" class="btn-check" name="filter" id="filter-{{ $filter['id'] }}" @checked($loop->first)>
@@ -122,11 +112,9 @@
                     </div>
 
                     @foreach ($groups as $group => $items)
-                        {{-- The "Older" group starts folded; the "Show older" button under the list opens it --}}
                         <div @if ($group === 'Older') id="older-notifications" class="collapse" @endif>
                             <h2 class="overline mt-4 mb-1">{{ $group }}</h2>
                             @foreach ($items as $item)
-                                {{-- Phones: a payment request is a highlighted card with one big Pay button (1.03m) --}}
                                 @isset($item['pay'])
                                     <div class="d-md-none border border-warning rounded-4 bg-warning-subtle p-3 my-2">
                                         <div class="d-flex gap-3 mb-3">
@@ -140,7 +128,6 @@
                                     </div>
                                 @endisset
 
-                                {{-- time | icon (768px and up) | title and text --}}
                                 <div class="{{ isset($item['pay']) ? 'd-none d-md-flex' : 'd-flex' }} align-items-start gap-3 py-3 {{ $loop->last ? '' : 'border-bottom' }}">
                                     <span class="font-monospace small text-body-secondary m1-time pt-1">{{ $item['when'] }}</span>
                                     <span class="d-none d-md-inline-flex rounded-3 p-2 bg-{{ $item['colour'] }}-subtle text-{{ $item['colour'] }}" aria-hidden="true">
@@ -177,13 +164,11 @@
             </section>
         </div>
 
-        {{-- Phones (1.03m): folded away behind an "Email preferences" button. 768px and up: always open. --}}
         <div class="col-lg-4 card-stack">
             <button class="btn btn-secondary w-100 d-md-none" type="button" data-bs-toggle="collapse" data-bs-target="#email-prefs" aria-expanded="false" aria-controls="email-prefs">
                 <i class="bi bi-envelope me-1" aria-hidden="true"></i> Email preferences
             </button>
             <div class="collapse d-md-flex flex-column" id="email-prefs">
-                {{-- Prototype: saving only reloads the page. Add method="post", @csrf and name="" when the backend exists. --}}
                 <form class="card flex-grow-1" action="{{ route('member.notifications') }}" method="get" aria-labelledby="email-title">
                     <div class="card-body">
                         <h2 id="email-title" class="h3 mb-1">Email me about</h2>

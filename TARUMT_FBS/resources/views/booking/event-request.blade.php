@@ -1,11 +1,8 @@
-{{-- Module: M3 Booking & Queue | Owner: Low Jwen Siong | Screen 3.09 Event request form --}}
 @extends('layouts.member')
 
 @section('title', 'Event request')
 
 @php
-    // Dummy data: Aisyah Rahman asks for the Football Field on Sat 19 Dec 2026 for the futsal club
-    // Members reach this form from the "Request for an event" button on a facility page.
     $organisers = ['TAR UMT Futsal Club (FOCS)', 'FOCS Badminton Club', 'Chinese Society', 'Sports Office'];
     $venues = ['Football Field (Outdoor)', 'Badminton Hall · all 5 courts', 'Multipurpose Hall', 'Martial Art Foyer', 'Track'];
     $setups = ['Goals, 2 tents, PA system', 'Goals only', 'Tables and chairs', 'No setup'];
@@ -26,16 +23,13 @@
 @endphp
 
 @section('content')
-    {{-- Page header --}}
     <header class="mb-4 mb-md-5">
         <h1 class="mb-2">Request a venue for an event</h1>
         <p class="text-body-secondary mb-0">You can start a request from any facility page. The Sports Office replies here, usually within 3 working days.</p>
     </header>
 
     <div class="row g-4 g-xl-5">
-        {{-- Left: the form, with the one main action in its footer --}}
         <div class="col-lg-7">
-            {{-- Prototype: sending goes to the request status list --}}
             <form action="{{ route('booking.event-status') }}" method="get" class="card h-100" aria-labelledby="form-title">
                 <div class="card-body">
                     <h2 id="form-title" class="h3 mb-3">Your event</h2>
@@ -100,7 +94,6 @@
             </form>
         </div>
 
-        {{-- Right: price if approved, then what happens next. card-stack = the last card grows to the form's bottom. --}}
         <div class="col-lg-5 card-stack">
             <section class="card" aria-labelledby="price-title">
                 <div class="card-body">

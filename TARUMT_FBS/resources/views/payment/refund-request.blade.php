@@ -1,4 +1,3 @@
-{{-- Module: M4 Payment & Reporting | Owner: Koh Kai Minn | Screen 4.08 Refund request --}}
 @extends('layouts.member')
 
 @section('title', 'Refund request')
@@ -6,10 +5,8 @@
 @section('user-name', 'Daniel Wong')
 
 @php
-    // Dummy data: Daniel Wong asks for a refund on Tennis Court 1 (cancelled after the 17:00 cut-off)
     $reasons = ['Facility problem on the day', 'Cancelled after the cut-off', 'Paid twice', 'Something else'];
 
-    // Refund rules: text + tag pill. 'Ask' is amber because an admin has to decide.
     $rules = [
         ['tag' => 'Auto', 'text' => 'Cancel before 17:00 on the day', 'pill' => 'success'],
         ['tag' => 'Auto', 'text' => 'Admin closure, e.g. Tarcian Run', 'pill' => 'success'],
@@ -20,16 +17,13 @@
 @endphp
 
 @section('content')
-    {{-- Page header: what you're asking for --}}
     <header class="mb-4 mb-md-5">
         <h1 class="mb-2">Ask for RM55.00 back</h1>
         <p class="text-body-secondary mb-0">Tennis Court 1 · 28 Oct · receipt <span class="font-monospace">RC-2610-00544</span></p>
     </header>
 
     <div class="row g-4 g-xl-5">
-        {{-- Left: the request form. Both cards are h-100, so they share a top and bottom edge from 992 px. --}}
         <div class="col-lg-7">
-            {{-- Prototype: the form only moves back to the payment history --}}
             <form action="{{ route('payment.history') }}" method="get" class="card h-100" aria-labelledby="request-title">
                 <div class="card-body">
                     <h2 id="request-title" class="h3 mb-3">Your request</h2>
@@ -44,7 +38,6 @@
                         <textarea id="details" name="details" class="form-control" rows="4" required>Court 1 surface was wet from the morning rain and staff said play wasn't safe. We left at 09:20.</textarea>
                     </div>
 
-                    {{-- Where the money goes: label | amount (.money-row) --}}
                     <div class="form-check money-row ps-0 pt-3 border-top">
                         <span class="d-flex align-items-center gap-3">
                             <input class="form-check-input fs-4 m-0 flex-shrink-0" type="radio" name="refund_to" id="refund-original" value="original" checked>
@@ -63,7 +56,6 @@
             </form>
         </div>
 
-        {{-- Right: refund rules. Rule text left, tag in a right-hand column. --}}
         <div class="col-lg-5">
             <section class="card h-100" aria-labelledby="rules-title">
                 <div class="card-body">

@@ -1,15 +1,10 @@
-{{-- Module: Shared | Owner: whole team | Screen S.01 Landing (signed out) --}}
-{{-- Own full page (no rail, no split layout). Uses the shared <head> partial. --}}
 @php
-    // Live grid preview: court => list of [state, time, label]
     $grid = [
         'Court 1' => [['booked', '17:00', null], ['free', '18:00', null], ['selected', '19:00', null], ['free', '20:00', null]],
         'Court 2' => [['free', '17:00', null], ['booked', '18:00', null], ['booked', '19:00', null], ['free', '20:00', null]],
         'Court 3' => [['closed', '17:00', 'CoQ class'], ['closed', '18:00', 'CoQ class'], ['free', '19:00', null], ['free', '20:00', null]],
     ];
 
-    // Simplify pass: the old scoreboard facts (7 days ahead, 21:30 release, RM2 fee) now sit in the grid card footer
-    // and in the "What changes" list, so the hero shows one message and one main action.
     $changes = [
         ['id' => '01', 'title' => 'Closed? You see why', 'text' => '"Closed: Tarcian Run", not "Fully Booked", plus the nearest free time.'],
         ['id' => '02', 'title' => 'Price before you pick', 'text' => 'RM15.00 + RM0.90 SST + RM2.00 fee = RM17.90, shown on the grid.'],
@@ -30,7 +25,6 @@
     @include('layouts.partials.head')
 </head>
 <body>
-    {{-- Top nav --}}
     <header class="d-flex align-items-center gap-3 px-3 px-md-5 py-3 border-bottom">
         <a href="{{ route('landing') }}" class="d-flex align-items-center gap-2 text-body text-decoration-none me-auto">
             <span class="brand-mark">T</span>
@@ -45,8 +39,6 @@
     </header>
 
     <main id="main">
-        {{-- Hero: the message + the one main action (left), a live grid preview (right).
-             Both columns start on one line; the card is h-100 so it ends on the same line as the text. --}}
         <section class="glow px-3 px-md-5 pt-5 pb-5">
             <div class="row g-4 g-xl-5">
                 <div class="col-xl-6">
@@ -66,8 +58,6 @@
                                 <h2 class="h4 mb-0">Badminton Hall · today</h2>
                                 <x-status-badge type="confirmed" label="Live" class="ms-auto" />
                             </div>
-                            {{-- The court rows share the card's spare height (justify-content-around), so there is no empty gap above the footer.
-                                 Picture only: signed-out visitors can't book, so "inert" makes the cells unclickable and hides them from screen readers. --}}
                             <div class="flex-grow-1 d-flex flex-column justify-content-around" inert>
                             @foreach ($grid as $court => $slots)
                                 <div class="row g-2 align-items-center py-2">
@@ -89,7 +79,6 @@
             </div>
         </section>
 
-        {{-- What changes from GateTic --}}
         <section id="how" class="px-3 px-md-5 py-5" aria-labelledby="how-title">
             <h2 id="how-title" class="mb-3">What changes from GateTic</h2>
             @foreach ($changes as $change)
@@ -103,7 +92,6 @@
             @endforeach
         </section>
 
-        {{-- Four venues: photo tiles on a full-bleed band. h-100 so every tile in a row is the same height. --}}
         <section id="venues" class="px-3 px-md-5 py-5 border-top bg-dark" aria-labelledby="venues-title">
             <h2 id="venues-title" class="mb-4">Four venues</h2>
             <div class="row g-3">

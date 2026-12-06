@@ -1,11 +1,8 @@
-{{-- Module: M4 Payment & Reporting | Owner: Koh Kai Minn | Screen 4.06 Event payment: deposit and balance --}}
 @extends('layouts.member')
 
 @section('title', 'Event payment')
 
 @php
-    // Dummy data: Aisyah Rahman's approved event request (Football Field, club rate)
-    // Two payments. 'current' = the one to pay now (it gets the Pay button).
     $steps = [
         ['title' => 'Deposit (50%)', 'due' => 'Due Mon 7 Dec', 'amount' => 'RM450.00', 'pill' => 'warning', 'pillText' => 'Due in 14 days', 'current' => true],
         ['title' => 'Balance', 'due' => 'Due Sat 12 Dec, 7 days before the event', 'amount' => 'RM450.00', 'pill' => 'neutral', 'pillText' => 'Not yet due', 'current' => false],
@@ -19,22 +16,18 @@
 @endphp
 
 @section('content')
-    {{-- Page header: the event, then the columns start --}}
     <header class="mb-4 mb-md-5">
         <h1 class="mb-2">Pay for Futsal Cup 2026</h1>
         <p class="text-body-secondary mb-0">Football Field · Sat 19 Dec, 08:00-18:00 · request approved Mon 23 Nov</p>
     </header>
 
     <div class="row g-4 g-xl-5">
-        {{-- Left: what to pay and when, plus the deposit refund rule in the footer.
-             Both cards are h-100, so they share a top and bottom edge from 992 px. --}}
         <div class="col-lg-7">
             <section class="card h-100" aria-labelledby="plan-title">
                 <div class="card-body">
                     <h2 id="plan-title" class="h3 mb-3">Payment plan</h2>
                     @foreach ($steps as $step)
                         <div class="py-3 {{ $loop->last ? '' : 'border-bottom' }}">
-                            {{-- label | amount | status: fixed columns so both amounts line up --}}
                             <div class="money-row money-row-3">
                                 <div>
                                     <p class="fw-semibold mb-0">{{ $step['title'] }}</p>
@@ -53,7 +46,6 @@
                         </div>
                     @endforeach
 
-                    {{-- Extras behind a collapse so the plan stays short --}}
                     <button class="btn btn-link p-0 mt-2 text-body text-decoration-underline" type="button"
                             data-bs-toggle="collapse" data-bs-target="#plan-more" aria-expanded="false" aria-controls="plan-more">
                         More details
@@ -71,7 +63,6 @@
             </section>
         </div>
 
-        {{-- Right: the price breakdown. If this card is stretched, "Left to pay" sits on the bottom edge (mt-auto). --}}
         <div class="col-lg-5">
             <section class="card h-100" aria-labelledby="summary-title">
                 <div class="card-body d-flex flex-column">

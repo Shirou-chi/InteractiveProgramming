@@ -1,10 +1,8 @@
-{{-- Module: M2 Facility & Schedule | Owner: Ching Yong Le | Screen 2.08 Closures with reason --}}
 @extends('layouts.admin')
 
 @section('title', 'Closures')
 
 @php
-    // Dummy data: upcoming closures. refund = [pill colour, text]
     $closures = [
         ['when' => 'Sun 29 Nov · All day', 'what' => 'Futsal Court', 'reason' => 'Closed due to Tarcian Run', 'refund' => ['info', '6 refunded']],
         ['when' => 'Sun 29 Nov · 07:00-13:00', 'what' => 'All of Skyfield Arena', 'reason' => 'Tarcian Run 2026', 'refund' => ['info', '31 refunded']],
@@ -17,15 +15,12 @@
 @endphp
 
 @section('content')
-    {{-- Page header: full width, then the two columns start --}}
     <header class="mb-4 mb-md-5">
         <h1 class="mb-2">Closures</h1>
         <p class="text-body-secondary mb-0">Members see your reason on the grid instead of "Fully booked". Booked members are refunded automatically.</p>
     </header>
 
     <div class="row g-4 g-xl-5">
-        {{-- Left: what's already closed. Right: close something new (the page's main action).
-             Both cards are h-100, so they share a top and bottom edge from 1200px (the admin sidebar leaves too little room below that). --}}
         <div class="col-xl-7">
             <section class="card h-100" aria-labelledby="list-title">
                 <div class="card-body">
@@ -94,7 +89,6 @@
                         </div>
                     </div>
 
-                    {{-- Extra: how the reason looks on the members' slot grid --}}
                     <button class="btn btn-link p-0 text-body text-decoration-underline" type="button"
                             data-bs-toggle="collapse" data-bs-target="#grid-preview" aria-expanded="false" aria-controls="grid-preview">
                         Preview on the grid

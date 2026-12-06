@@ -12,7 +12,6 @@ class ExampleTest extends TestCase
      */
     public function test_the_application_returns_a_successful_response(): void
     {
-        // No Vite manifest needed, so the test passes on a fresh clone before `npm run build`
         $this->withoutVite();
 
         $response = $this->get('/');

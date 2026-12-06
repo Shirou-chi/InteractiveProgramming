@@ -1,5 +1,3 @@
-{{-- Module: Shared | Owner: whole team | Guest layout: split auth page (S.03-S.06). Left = brand + big line, right = the form --}}
-{{-- Use: @extends('layouts.guest'). Optional: @section('aside-title') and @section('aside-text') to change the left side. --}}
 <!DOCTYPE html>
 <html lang="en" data-bs-theme="dark">
 <head>
@@ -8,7 +6,6 @@
 <body>
     <div class="container-fluid">
         <div class="row min-vh-100">
-            {{-- Left: brand, big heading, scoreboard (992px and up) --}}
             <aside class="col-lg-6 auth-aside d-none d-lg-flex flex-column p-5">
                 <a href="{{ route('landing') }}" class="d-flex align-items-center gap-2 text-body text-decoration-none">
                     <span class="brand-mark">T</span>
@@ -32,7 +29,6 @@
                 </div>
             </aside>
 
-            {{-- Right: the form --}}
             <main id="main" class="col-lg-6 px-4 px-lg-5">
                 <a href="{{ route('landing') }}" class="d-flex d-lg-none align-items-center gap-2 text-body text-decoration-none pt-4">
                     <span class="brand-mark">T</span>

@@ -1,11 +1,8 @@
-{{-- Module: M2 Facility & Schedule | Owner: Ching Yong Le | Screen 2.07 Pricing matrix --}}
 @extends('layouts.admin')
 
 @section('title', 'Pricing')
 
 @php
-    // Dummy data: Futsal Court prices per 2-hour block (RM), per role and time band.
-    // Public weekend peak holds a wrong value (-15.00) to show the error state.
     $bands = ['weekday' => 'Weekday', 'weekday_peak' => 'Weekday peak', 'weekend' => 'Weekend', 'weekend_peak' => 'Weekend peak'];
     $prices = [
         ['role' => 'student', 'label' => 'Student', 'weekday' => '0.00', 'weekday_peak' => '0.00', 'weekend' => '100.00', 'weekend_peak' => '100.00'],
@@ -18,7 +15,6 @@
 
     $facilities = ['Badminton Hall', 'Futsal Court', 'Pickleball', 'Tennis', 'Swimming Pool'];
 
-    // Checkout preview for the cell being edited (Alumni, weekend): price + SST 6% + RM2.00 fee
     $preview = [
         ['label' => 'Futsal Court 1 · 2 h', 'amount' => 'RM125.00'],
         ['label' => 'SST 6%', 'amount' => 'RM7.50'],
@@ -27,7 +23,6 @@
 @endphp
 
 @section('content')
-    {{-- Page header: full width, one main action --}}
     <header class="d-flex flex-wrap align-items-end justify-content-between gap-3 mb-4 mb-md-5">
         <div>
             <h1 class="mb-2">Prices: Futsal Court</h1>
@@ -39,7 +34,6 @@
         </div>
     </header>
 
-    {{-- Facility picker --}}
     <div class="d-flex flex-wrap gap-2 mb-4 mb-md-5" role="group" aria-label="Facility">
         @foreach ($facilities as $facility)
             <a href="{{ route('facility.admin.pricing') }}" class="btn btn-sm chip {{ $facility === 'Futsal Court' ? 'active' : '' }}"
@@ -47,14 +41,11 @@
         @endforeach
     </div>
 
-    {{-- Matrix left, checkout preview right. Split at 1200px because the matrix needs the width;
-         below that the preview sits under it. Both cards are h-100. --}}
     <div class="row g-4 g-xl-5">
         <div class="col-xl-8">
             <form id="pricing-form" class="card h-100" method="get" action="{{ route('facility.admin.pricing') }}" aria-labelledby="matrix-title">
                 <div class="card-body">
                     <h2 id="matrix-title" class="h3 mb-3">Price per role (RM)</h2>
-                    {{-- Scrolls sideways inside its own box on small screens. relative: keeps the hidden labels inside it. --}}
                     <div class="table-responsive position-relative">
                         <table class="table align-middle m2-wide mb-3">
                             <thead>
@@ -78,7 +69,7 @@
                                         @foreach ($bands as $key => $label)
                                             @php
                                                 $invalid = (float) $row[$key] < 0;
-                                                $editing = $row['role'] === 'alumni' && $key === 'weekend'; // the cell the preview is for
+                                                $editing = $row['role'] === 'alumni' && $key === 'weekend';
                                             @endphp
                                             <td>
                                                 <label for="price-{{ $loop->parent->index }}-{{ $key }}" class="visually-hidden">{{ $row['label'] }}, {{ $label }} (RM)</label>
@@ -101,7 +92,6 @@
         </div>
 
         <div class="col-xl-4">
-            {{-- "Total" sits on the card's bottom edge when the card is stretched (mt-auto) --}}
             <section class="card h-100" aria-labelledby="preview-title">
                 <div class="card-body d-flex flex-column">
                     <h2 id="preview-title" class="h3 mb-1">Checkout preview</h2>

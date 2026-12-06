@@ -1,7 +1,5 @@
 <?php
 
-// Module: Shared | Owner: whole team | Every Route::view() screen must render (HTTP 200)
-
 namespace Tests\Feature;
 
 use Illuminate\Support\Facades\Route;
@@ -13,7 +11,6 @@ class ScreensTest extends TestCase
     {
         $this->withoutVite();
 
-        // Route::view() stores the view name in the route defaults
         $screens = collect(Route::getRoutes()->getRoutes())
             ->filter(fn ($route) => isset($route->defaults['view']));
 
@@ -28,7 +25,6 @@ class ScreensTest extends TestCase
     {
         $this->withoutVite();
 
-        // /admin/users/detail has no sidebar link of its own, so "Users" (bi-people) must be the active one
         $html = $this->get('/admin/users/detail')->getContent();
 
         $this->assertMatchesRegularExpression('/admin-nav-link active"\s+aria-current="page"\s*>\s*<i class="bi bi-people"/', $html);

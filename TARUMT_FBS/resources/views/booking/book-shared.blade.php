@@ -1,4 +1,3 @@
-{{-- Module: M3 Booking & Queue | Owner: Low Jwen Siong | Screen 3.03 Book shared session (spots left) --}}
 @extends('layouts.member')
 
 @section('title', 'Gymnasium')
@@ -6,11 +5,9 @@
 @section('user-name', 'Daniel Wong')
 
 @php
-    // Dummy data: Daniel Wong (Alumni) books one Gymnasium spot, Tue 24 Nov. 20 spots per 2-hour session.
     $days = ['Mon 23', 'Tue 24', 'Wed 25', 'Thu 26', 'Fri 27', 'Sat 28', 'Sun 29'];
     $pickedDay = 'Tue 24';
 
-    // left = spots left out of 20, bar = how full the session is (25, 50, 75 or 100: Bootstrap .w-* sizes)
     $sessions = [
         ['name' => 'Session 1', 'time' => '09:00-11:00', 'left' => 14, 'bar' => 25, 'note' => '', 'picked' => false],
         ['name' => 'Session 2', 'time' => '15:00-17:00', 'left' => 3, 'bar' => 75, 'note' => 'Your pick', 'picked' => true],
@@ -25,14 +22,12 @@
 @endphp
 
 @section('content')
-    {{-- Page header --}}
     <header class="mb-4 mb-md-5">
         <h1 class="mb-2">Gymnasium</h1>
         <p class="text-body-secondary mb-0">Sports Complex 1F. You book one spot in a 2-hour session (20 spots each).</p>
     </header>
 
     <div class="row g-4 g-xl-5">
-        {{-- Left: pick a session. Both cards are h-100, so they share a top and bottom edge from 992px. --}}
         <div class="col-lg-7">
             <section class="card h-100" aria-labelledby="sessions-title">
                 <div class="card-body">
@@ -45,9 +40,7 @@
                     </nav>
 
                     @foreach ($sessions as $session)
-                        {{-- The picked session gets a lime outline; the others are plain rows on a hairline --}}
                         <div class="{{ $session['picked'] ? 'border border-primary rounded-3 bg-body-secondary my-2' : ($loop->last ? '' : 'border-bottom') }} px-3 py-3">
-                            {{-- name and time | spots left: the numbers line up in one right-hand column --}}
                             <div class="money-row">
                                 <div>
                                     <p class="fw-semibold mb-0">{{ $session['name'] }}</p>
@@ -67,9 +60,7 @@
             </section>
         </div>
 
-        {{-- Right: your spot, price and the one main action --}}
         <div class="col-lg-5">
-            {{-- Prototype: free booking, so it goes straight to the ticket --}}
             <form action="{{ route('booking.ticket') }}" method="get" class="card h-100" aria-labelledby="spot-title">
                 <div class="card-body d-flex flex-column">
                     <h2 id="spot-title" class="h3 mb-1">Your spot</h2>
@@ -85,7 +76,6 @@
                         <label class="form-check-label" for="add-family">Add Grace Wong (spouse) · <span class="font-monospace">RM5.00</span></label>
                     </div>
 
-                    {{-- Price: label left, amount right in its own column. mt-auto keeps the total at the card bottom. --}}
                     <dl class="mb-0 mt-auto">
                         @foreach ($priceRows as $row)
                             <div class="money-row py-2">

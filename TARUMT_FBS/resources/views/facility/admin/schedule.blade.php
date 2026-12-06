@@ -1,12 +1,8 @@
-{{-- Module: M2 Facility & Schedule | Owner: Ching Yong Le | Screen 2.06 Schedule and peak bands --}}
 @extends('layouts.admin')
 
 @section('title', 'Schedule & peak')
 
 @php
-    // Dummy data: Badminton Hall opening hours, 09:00-21:00.
-    // Each band = [type, hours, label]. type: open (non-peak) | peak | closed.
-    // The hours of one day add up to 12, so each band is a Bootstrap col-N (1 column = 1 hour).
     $weekday = [['open', 10, 'Non-peak 09:00-19:00'], ['peak', 2, 'Peak 19-21']];
     $days = [
         'Mon' => $weekday,
@@ -16,11 +12,9 @@
         'Fri' => $weekday,
         'Sat' => [['open', 3, 'Non-peak 09-12'], ['closed', 3, 'Closed'], ['peak', 4, 'Peak 15:00-19:00'], ['closed', 2, 'Closed']],
         'Sun' => [['closed', 6, 'Closed 09:00-15:00'], ['open', 2, '15-17'], ['peak', 2, 'Peak 17-19'], ['closed', 2, 'Closed']],
-        // Holidays have no fixed bands: each one follows its own rule in "Public holidays" (Closed, Weekend rates or Normal hours)
         'Public hol.' => [['closed', 12, 'Set per holiday: Closed, Weekend rates or Normal hours']],
     ];
 
-    // Peak is amber (lime is kept for the main button and picked items)
     $bandClasses = [
         'open'   => 'bg-body-secondary border',
         'peak'   => 'bg-warning-subtle text-warning fw-medium',
@@ -29,7 +23,6 @@
 
     $facilities = ['Badminton Hall', 'Pickleball', 'Futsal Court', 'Gymnasium', 'Swimming Pool'];
 
-    // Peak and non-peak bands, the same data as the week preview, one row per band
     $bands = [
         ['days' => 'Mon-Fri', 'start' => '09:00', 'end' => '19:00', 'peak' => false],
         ['days' => 'Mon-Fri', 'start' => '19:00', 'end' => '21:00', 'peak' => true],
@@ -39,15 +32,12 @@
         ['days' => 'Sun', 'start' => '17:00', 'end' => '19:00', 'peak' => true],
     ];
 
-    // Public holidays coming up. rule = what the facility does that day.
     $holidays = [
         ['date' => 'Fri 25 Dec', 'name' => 'Christmas Day', 'rule' => 'Closed', 'tone' => 'neutral'],
         ['date' => 'Fri 1 Jan', 'name' => "New Year's Day", 'rule' => 'Weekend rates', 'tone' => 'warning'],
     ];
     $holidayRules = ['Closed', 'Weekend rates', 'Normal hours'];
 
-    // Gymnasium (Sports Complex 1F): a separate, Shared facility, so members book one spot in a fixed session.
-    // Shown in its own full-width section below, only because Shared facilities have sessions.
     $sessions = [
         ['start' => '07:00', 'end' => '09:00', 'spots' => 20],
         ['start' => '15:00', 'end' => '17:00', 'spots' => 20],
@@ -57,7 +47,6 @@
 @endphp
 
 @section('content')
-    {{-- Page header: full width, one main action --}}
     <header class="d-flex flex-wrap align-items-end justify-content-between gap-3 mb-4 mb-md-5">
         <div>
             <h1 class="mb-2">Schedule: Badminton Hall</h1>
@@ -69,7 +58,6 @@
         </div>
     </header>
 
-    {{-- Facility picker --}}
     <div class="d-flex flex-wrap gap-2 mb-4 mb-md-5" role="group" aria-label="Facility">
         @foreach ($facilities as $facility)
             <a href="{{ route('facility.admin.schedule') }}" class="btn btn-sm chip {{ $loop->first ? 'active' : '' }}"
@@ -77,18 +65,13 @@
         @endforeach
     </div>
 
-    {{-- The fields "Save schedule" sends live in several cards, so they point at this empty form with form="schedule-form" --}}
     <form id="schedule-form" method="get" action="{{ route('facility.admin.schedule') }}"></form>
 
-    {{-- Left: peak bands. Right: booking window, then public holidays.
-         card-stack: the last card in the shorter column grows, so both columns end on one line. --}}
     <div class="row g-4 g-xl-5">
         <div class="col-xl-7 card-stack">
-            {{-- Peak bands: one row per band, then the "Add band" form --}}
             <section class="card" aria-labelledby="bands-title">
                 <div class="card-body">
                     <h2 id="bands-title" class="h3 mb-2">Peak bands</h2>
-                    {{-- A table keeps the days, times and band columns lined up --}}
                     <div class="table-responsive position-relative">
                         <table class="table align-middle text-nowrap mb-0">
                             <thead>
@@ -144,7 +127,6 @@
         </div>
 
         <div class="col-xl-5 card-stack">
-            {{-- Booking window --}}
             <section class="card" aria-labelledby="window-title">
                 <div class="card-body">
                     <h2 id="window-title" class="h3 mb-3">Booking window</h2>
@@ -166,7 +148,6 @@
                 </div>
             </section>
 
-            {{-- Public holidays: name + date | rule, then the "Add holiday" form --}}
             <section class="card" aria-labelledby="holidays-title">
                 <div class="card-body">
                     <h2 id="holidays-title" class="h3 mb-1">Public holidays</h2>
@@ -204,9 +185,6 @@
         </div>
     </div>
 
-    {{-- Gymnasium sessions: a different facility from the Badminton Hall above (Shared, so it has sessions),
-         so it gets its own full-width card under the two columns: sessions on the left, "Add a session" on the right.
-         Each Edit button opens that session's fields under its row (Bootstrap collapse). --}}
     <section class="card mt-4 mt-xl-5" aria-labelledby="sessions-title">
         <div class="card-body">
             <h2 id="sessions-title" class="h3 mb-1">Gymnasium sessions (Sports Complex 1F)</h2>
@@ -269,8 +247,6 @@
         </div>
     </section>
 
-    {{-- Week preview: the bands above drawn as a week. Hidden until asked for, so the page stays short.
-         The grid scrolls sideways inside its own box on small screens, never the page. --}}
     <section class="card mt-4 mt-xl-5" aria-labelledby="week-title">
         <div class="card-body">
             <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">

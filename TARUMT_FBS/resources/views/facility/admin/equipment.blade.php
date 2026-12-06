@@ -1,10 +1,8 @@
-{{-- Module: M2 Facility & Schedule | Owner: Ching Yong Le | Screen 2.10 Equipment stock and returns --}}
 @extends('layouts.admin')
 
 @section('title', 'Equipment')
 
 @php
-    // Dummy data: Sports Complex counter. mark = what the admin picked (returned | late | damaged | null)
     $dueBack = [
         ['initials' => 'AR', 'name' => 'Aisyah Rahman', 'items' => '2 × Yonex racket', 'due' => '20:15', 'late' => false, 'mark' => 'returned'],
         ['initials' => 'LW', 'name' => 'Lim Wei Jie', 'items' => '1 × Shuttle tube', 'due' => '20:15', 'late' => false, 'mark' => null],
@@ -13,7 +11,6 @@
     ];
     $marks = ['returned' => 'Returned', 'late' => 'Late', 'damaged' => 'Damaged'];
 
-    // Stock per item: which facility it's for, free now, total. low = show in amber. The total is editable.
     $stock = [
         ['name' => 'Yonex racket', 'facility' => 'Badminton Hall', 'free' => 14, 'total' => 20, 'low' => false],
         ['name' => 'Shuttle tube (6)', 'facility' => 'Badminton Hall', 'free' => 30, 'total' => 42, 'low' => false],
@@ -22,12 +19,10 @@
         ['name' => 'Grip tape', 'facility' => 'Badminton Hall', 'free' => 2, 'total' => 2, 'low' => true],
     ];
 
-    // Facilities an item can belong to ("Add item" form)
     $facilities = ['Badminton Hall', 'Squash', 'Gymnasium', 'Tennis', 'Pickleball', 'Futsal Court'];
 @endphp
 
 @section('content')
-    {{-- Page header: full width. Today's counts sit in the lead line instead of a scoreboard. --}}
     <header class="d-flex flex-wrap align-items-end justify-content-between gap-3 mb-4 mb-md-5">
         <div>
             <h1 class="mb-2">Equipment: Sports Complex counter</h1>
@@ -37,7 +32,6 @@
     </header>
 
     <div class="row g-4 g-xl-5">
-        {{-- Left: mark today's returns (the main task). Right: stock. Both cards are h-100, so they end on one line. --}}
         <div class="col-xl-8">
             <form class="card h-100" method="get" action="{{ route('facility.admin.equipment') }}" aria-labelledby="due-title">
                 <div class="card-body">
@@ -60,7 +54,6 @@
                         </div>
                     @endforeach
 
-                    {{-- Result of marking Kevin Lau's ball as damaged --}}
                     <div class="alert alert-danger d-flex gap-3 mt-4 mb-0" role="status">
                         <i class="bi bi-slash-circle fs-5" aria-hidden="true"></i>
                         <div>
@@ -79,8 +72,6 @@
             <form class="card h-100" method="get" action="{{ route('facility.admin.equipment') }}" aria-labelledby="stock-title">
                 <div class="card-body">
                     <h2 id="stock-title" class="h3 mb-2">Stock</h2>
-                    {{-- name + facility + free now | total stock box, right-aligned so the boxes line up.
-                         The <label> wraps the text, so clicking the item name puts focus in its box. --}}
                     @foreach ($stock as $item)
                         <div class="money-row py-3 {{ $loop->last ? '' : 'border-bottom' }}">
                             <label for="stock-{{ $loop->index }}">
@@ -101,10 +92,8 @@
         </div>
     </div>
 
-    {{-- Add item modal (opened by the "Add item" button in the page header) --}}
     <div class="modal fade" id="item-modal" tabindex="-1" aria-labelledby="item-modal-title" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered">
-            {{-- Prototype: saving reloads this page. Add method="post" and @csrf when the backend exists. --}}
             <form class="modal-content" method="get" action="{{ route('facility.admin.equipment') }}">
                 <div class="modal-header px-4">
                     <h2 class="modal-title fs-3" id="item-modal-title">Add item</h2>

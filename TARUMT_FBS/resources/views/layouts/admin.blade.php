@@ -1,8 +1,4 @@
-{{-- Module: Shared | Owner: whole team | Screen S.08 Admin shell: labelled sidebar (offcanvas under 992px) + status strip --}}
-{{-- Use: @extends('layouts.admin') + @section('title', '...') + @section('content') ... @endsection. Page JS: @push('scripts') --}}
 @php
-    // Sidebar groups: heading => links. patterns = the URLs that light the link up,
-    // so a sub-page such as /admin/users/detail still highlights Users ("*" means "anything after this").
     $adminNav = [
         'Overview' => [
             ['route' => 'payment.admin.reports', 'icon' => 'bi-bar-chart', 'label' => 'Reports', 'patterns' => ['admin/reports*']],
@@ -40,9 +36,6 @@
 <body>
     <a class="visually-hidden-focusable btn btn-primary position-absolute m-2" href="#main">Skip to content</a>
 
-    {{-- From 992px the sidebar column and the main area sit side by side (d-lg-flex). The column is as tall as the
-         page, so its dark background reaches the bottom; the links inside stay on screen (sticky).
-         Under 992px the sidebar is a slide-in offcanvas (Bootstrap .offcanvas-lg). --}}
     <div class="d-lg-flex">
     <aside class="admin-sidebar">
         <div class="offcanvas-lg offcanvas-start" tabindex="-1" id="adminNav" aria-labelledby="adminNavLabel">
@@ -55,13 +48,11 @@
                     <button type="button" class="btn-close d-lg-none ms-auto" data-bs-dismiss="offcanvas" data-bs-target="#adminNav" aria-label="Close menu"></button>
                 </div>
 
-                {{-- The links scroll on their own on short screens, so the signed-in card always stays visible --}}
                 <nav class="overflow-y-auto mb-3" aria-label="Admin">
                     @foreach ($adminNav as $group => $links)
                         <p class="overline px-2 mt-2 mb-1">{{ $group }}</p>
                         @foreach ($links as $link)
                             @php
-                                // Active when the current URL matches one of the link's patterns
                                 $active = false;
                                 foreach ($link['patterns'] as $pattern) {
                                     if (request()->is($pattern)) {
@@ -77,7 +68,6 @@
                     @endforeach
                 </nav>
 
-                {{-- Signed-in admin card: Nurul Huda by default. A page can change it with @section('admin-initials', ...) + @section('admin-name', ...) --}}
                 <div class="card mt-auto">
                     <div class="card-body d-flex align-items-center gap-2 p-3">
                         <span class="avatar text-success bg-success-subtle">@yield('admin-initials', 'NH')</span>
@@ -93,7 +83,6 @@
     </aside>
 
     <div class="admin-main">
-        {{-- Status strip --}}
         <header class="status-strip d-flex align-items-center gap-3">
             <button class="btn btn-secondary btn-sm d-lg-none" type="button" data-bs-toggle="offcanvas" data-bs-target="#adminNav" aria-controls="adminNav" aria-label="Open menu">
                 <i class="bi bi-list" aria-hidden="true"></i>

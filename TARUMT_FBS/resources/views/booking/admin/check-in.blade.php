@@ -1,11 +1,8 @@
-{{-- Module: M3 Booking & Queue | Owner: Low Jwen Siong | Screen 3.13 QR check-in (staff) --}}
 @extends('layouts.admin')
 
 @section('title', 'QR check-in')
 
 @php
-    // Dummy data: Sports Complex counter on Mon 23 Nov, 18:52. Nurul Huda just scanned Aisyah Rahman.
-    // status = <x-status-badge> type, label = optional text
     $today = [
         ['time' => '18:00', 'name' => 'Lim Wei Jie', 'code' => 'BK-…04790', 'court' => 'Court 1', 'status' => 'checked-in', 'label' => null],
         ['time' => '18:00', 'name' => 'Siti Aminah', 'code' => 'BK-…04802', 'court' => 'Court 2', 'status' => 'no-show', 'label' => null],
@@ -16,18 +13,15 @@
 @endphp
 
 @section('content')
-    {{-- Page header --}}
     <header class="mb-4 mb-md-5">
         <h1 class="mb-2">QR check-in</h1>
         <p class="text-body-secondary mb-0">Sports Complex counter. Bookings not scanned 15 minutes after start become no-shows and the court is released.</p>
     </header>
 
     <div class="row g-4 g-xl-5">
-        {{-- Left: scanner. card-stack on both columns = both end on one line (the scanner card grows). --}}
         <div class="col-xl-5 card-stack">
             <section class="card" aria-label="Scanner">
                 <div class="card-body d-flex flex-column justify-content-center text-center py-5">
-                    {{-- TODO backend: show the camera feed inside this frame --}}
                     <div class="col-8 col-sm-6 mx-auto mb-4">
                         <div class="ratio ratio-1x1">
                             <div class="d-flex align-items-center justify-content-center border border-3 border-primary rounded-4">
@@ -51,9 +45,7 @@
             </section>
         </div>
 
-        {{-- Right: last scan, a wrong-day scan, then today's list --}}
         <div class="col-xl-7 card-stack">
-            {{-- Last scan: success well with the page's one main action --}}
             <div class="alert alert-success rounded-4 p-4 mb-0" role="status">
                 <div class="d-flex flex-wrap justify-content-between gap-2 small mb-3">
                     <span class="fw-medium">Checked in at <span class="font-monospace">18:52</span></span>
@@ -75,7 +67,6 @@
                 </div>
             </div>
 
-            {{-- Wrong-time scan --}}
             <div class="alert alert-danger d-flex gap-3 mb-0" role="alert">
                 <i class="bi bi-slash-circle fs-5" aria-hidden="true"></i>
                 <div class="text-body">
@@ -84,7 +75,6 @@
                 </div>
             </div>
 
-            {{-- Today's list: a table keeps time, member, court and status in straight columns --}}
             <section class="card" aria-labelledby="today-title">
                 <div class="card-body">
                     <h2 id="today-title" class="h3 mb-2">Today 18:00-20:00</h2>

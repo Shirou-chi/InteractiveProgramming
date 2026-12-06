@@ -1,6 +1,3 @@
-{{-- Module: Shared | Owner: whole team | Component: one slot in an availability grid (DS "Slot cells") --}}
-{{-- Use: <x-slot-cell state="free" time="19:00" />  <x-slot-cell state="closed" time="19:00" label="Closed: Tarcian Run" /> --}}
-{{-- state: free | selected | booked | closed | unreleased | shared. Only free, selected and shared can be clicked. --}}
 @props(['state' => 'free', 'time', 'label' => null])
 @php
     $defaultLabels = [
