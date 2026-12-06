@@ -1,4 +1,4 @@
-// Module: Shared | Owner: whole team | Main JS entry: Bootstrap + icons + status strip countdown + <x-dropdown> picker + slot picker
+// Module: Shared | Owner: whole team | Main JS entry: Bootstrap + icons + status strip countdown + <x-dropdown> picker + slot picker + profile photo
 import 'bootstrap-icons/font/bootstrap-icons.css';
 import * as bootstrap from 'bootstrap';
 
@@ -81,3 +81,76 @@ document.querySelectorAll('[data-slot-grid]').forEach((grid) => {
         }
     });
 });
+
+// Profile photo (M1 1.01). Every avatar marked data-user-avatar="DW" (rail avatar + the big one on /profile)
+// shows the member's own photo if they picked one, else the initials in that attribute.
+// Prototype: the photo is kept in this browser only (localStorage). Backend: replace localStorage with a real
+// upload (save the file in storage/app/public, keep its path in user.photo_path) and print the <img> from Blade.
+const photoKey = 'fbs-user-photo';
+
+function showUserPhoto(photo) {
+    document.querySelectorAll('[data-user-avatar]').forEach((avatar) => {
+        if (photo) {
+            const img = document.createElement('img');
+            img.src = photo;
+            img.alt = '';
+            avatar.replaceChildren(img);
+        } else {
+            avatar.textContent = avatar.dataset.userAvatar; // back to the initials
+        }
+    });
+}
+
+try {
+    const savedPhoto = localStorage.getItem(photoKey);
+    if (savedPhoto) {
+        showUserPhoto(savedPhoto);
+    }
+} catch (error) {
+    // localStorage is blocked (e.g. some private windows): keep the initials
+}
+
+// Upload / Remove on /profile: <input type="file" data-photo-input>, <button data-photo-remove>, <p data-photo-error>
+const photoInput = document.querySelector('[data-photo-input]');
+if (photoInput) {
+    const photoError = document.querySelector('[data-photo-error]');
+
+    photoInput.addEventListener('change', () => {
+        const file = photoInput.files[0];
+        photoInput.value = ''; // so picking the same file again still counts as a change
+        if (!file) {
+            return;
+        }
+        if (file.type !== 'image/jpeg' && file.type !== 'image/png') {
+            photoError.textContent = 'Pick a JPG or PNG photo.';
+            return;
+        }
+        if (file.size > 2 * 1024 * 1024) {
+            photoError.textContent = 'That photo is over 2 MB. Pick a smaller one.';
+            return;
+        }
+        photoError.textContent = '';
+
+        // Read the file as a data URL (text), show it straight away, then keep it for the other pages
+        const reader = new FileReader();
+        reader.addEventListener('load', () => {
+            showUserPhoto(reader.result);
+            try {
+                localStorage.setItem(photoKey, reader.result);
+            } catch (error) {
+                photoError.textContent = 'This browser could not keep the photo, so it only shows on this page.';
+            }
+        });
+        reader.readAsDataURL(file);
+    });
+
+    document.querySelector('[data-photo-remove]').addEventListener('click', () => {
+        try {
+            localStorage.removeItem(photoKey);
+        } catch (error) {
+            // nothing was saved
+        }
+        photoError.textContent = '';
+        showUserPhoto(null);
+    });
+}

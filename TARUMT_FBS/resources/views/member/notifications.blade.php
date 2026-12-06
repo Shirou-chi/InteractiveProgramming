@@ -15,6 +15,8 @@
     ];
 
     // Each notification: time, icon + colour, title, text (wraps on phones), unread?
+    // Optional: 'pay' (Pay button) or 'link' => [link text, route name].
+    // 8 show at first; the "Older" group stays folded behind the "Show older" button.
     $groups = [
         'Today' => [
             [
@@ -33,6 +35,12 @@
                 'title' => 'Badminton Court 2 in 2 hours',
                 'text' => 'Sports Complex GF · check in by 19:15',
             ],
+            [
+                'when' => '09:00', 'icon' => 'bi-hourglass-split', 'colour' => 'warning', 'unread' => false,
+                'title' => 'Event balance due Sat 12 Dec · RM450.00',
+                'text' => 'Inter-faculty Futsal Cup (Sat 19 Dec) · the other 50% is due 7 days before the event',
+                'link' => ['Pay balance', 'payment.event-deposit'],
+            ],
         ],
         'Earlier' => [
             [
@@ -41,9 +49,43 @@
                 'text' => 'Inter-faculty Futsal Cup · Sat 19 Dec · 50% deposit RM450.00 by Mon 7 Dec',
             ],
             [
+                'when' => 'Sat', 'icon' => 'bi-slash-circle', 'colour' => 'danger', 'unread' => false,
+                'title' => 'Booking paused until Tue 24 Nov, 23:59',
+                'text' => 'No-show at Badminton Court 3, Sat 21 Nov 19:00 · 3-day ban. You can appeal.',
+                'link' => ['View penalty', 'member.penalty'],
+            ],
+            [
                 'when' => 'Sat', 'icon' => 'bi-arrow-counterclockwise', 'colour' => 'info', 'unread' => false,
                 'title' => 'Refund sent · RM134.50',
                 'text' => 'Futsal Court 1 closed for Tarcian Run · Visa 4421',
+            ],
+            [
+                'when' => 'Sep', 'icon' => 'bi-chat-left-text', 'colour' => 'danger', 'unread' => false,
+                'title' => 'Appeal rejected · late racket return',
+                'text' => 'The racket came back 40 min late, so the penalty stays.',
+                'link' => ['View penalty', 'member.penalty'],
+            ],
+        ],
+        'Older' => [
+            [
+                'when' => 'Sep', 'icon' => 'bi-exclamation-circle', 'colour' => 'warning', 'unread' => false,
+                'title' => 'Late equipment return',
+                'text' => 'Badminton racket returned 40 min late · you can appeal',
+            ],
+            [
+                'when' => 'Aug', 'icon' => 'bi-calendar-x', 'colour' => 'danger', 'unread' => false,
+                'title' => 'Event request not approved',
+                'text' => 'Football Field · Sat 15 Aug · the field is closed for turf repair that week',
+            ],
+            [
+                'when' => 'Mar', 'icon' => 'bi-check-circle', 'colour' => 'success', 'unread' => false,
+                'title' => 'Appeal approved · ban lifted',
+                'text' => 'No-show at Gym Session 2 · the 3-day ban is off your record',
+            ],
+            [
+                'when' => 'Mar', 'icon' => 'bi-slash-circle', 'colour' => 'danger', 'unread' => false,
+                'title' => 'Booking paused for 3 days',
+                'text' => 'No-show at Gym Session 2 · you can appeal',
             ],
         ],
     ];
@@ -80,46 +122,57 @@
                     </div>
 
                     @foreach ($groups as $group => $items)
-                        <h2 class="overline mt-4 mb-1">{{ $group }}</h2>
-                        @foreach ($items as $item)
-                            {{-- Phones: a payment request is a highlighted card with one big Pay button (1.03m) --}}
-                            @isset($item['pay'])
-                                <div class="d-md-none border border-warning rounded-4 bg-warning-subtle p-3 my-2">
-                                    <div class="d-flex gap-3 mb-3">
-                                        <span class="font-monospace text-warning">{{ $item['when'] }}</span>
-                                        <div>
-                                            <div class="fw-medium">{{ $item['title'] }}</div>
-                                            <small class="text-body-secondary">{{ $item['text'] }}</small>
+                        {{-- The "Older" group starts folded; the "Show older" button under the list opens it --}}
+                        <div @if ($group === 'Older') id="older-notifications" class="collapse" @endif>
+                            <h2 class="overline mt-4 mb-1">{{ $group }}</h2>
+                            @foreach ($items as $item)
+                                {{-- Phones: a payment request is a highlighted card with one big Pay button (1.03m) --}}
+                                @isset($item['pay'])
+                                    <div class="d-md-none border border-warning rounded-4 bg-warning-subtle p-3 my-2">
+                                        <div class="d-flex gap-3 mb-3">
+                                            <span class="font-monospace text-warning">{{ $item['when'] }}</span>
+                                            <div>
+                                                <div class="fw-medium">{{ $item['title'] }}</div>
+                                                <small class="text-body-secondary">{{ $item['text'] }}</small>
+                                            </div>
                                         </div>
+                                        <a href="{{ route('payment.split-status') }}" class="btn btn-primary btn-sm w-100">Pay {{ $item['pay'] }}</a>
                                     </div>
-                                    <a href="{{ route('payment.split-status') }}" class="btn btn-primary btn-sm w-100">Pay {{ $item['pay'] }}</a>
-                                </div>
-                            @endisset
+                                @endisset
 
-                            {{-- time | icon (768px and up) | title and text --}}
-                            <div class="{{ isset($item['pay']) ? 'd-none d-md-flex' : 'd-flex' }} align-items-start gap-3 py-3 {{ $loop->last ? '' : 'border-bottom' }}">
-                                <span class="font-monospace small text-body-secondary m1-time pt-1">{{ $item['when'] }}</span>
-                                <span class="d-none d-md-inline-flex rounded-3 p-2 bg-{{ $item['colour'] }}-subtle text-{{ $item['colour'] }}" aria-hidden="true">
-                                    <i class="bi {{ $item['icon'] }} fs-5"></i>
-                                </span>
-                                <div>
-                                    <div class="fw-medium">
-                                        {{ $item['title'] }}
-                                        @if ($item['unread'])
-                                            <span class="dot text-info ms-2 d-none d-md-inline-block"></span><span class="visually-hidden">(unread)</span>
-                                        @endif
-                                    </div>
-                                    <small class="text-body-secondary">{{ $item['text'] }}</small>
-                                    @isset($item['pay'])
-                                        <div class="d-flex gap-2 mt-3">
-                                            <a href="{{ route('payment.split-status') }}" class="btn btn-primary btn-sm">Pay {{ $item['pay'] }}</a>
-                                            <a href="{{ route('booking.my-bookings') }}" class="btn btn-secondary btn-sm">View booking</a>
+                                {{-- time | icon (768px and up) | title and text --}}
+                                <div class="{{ isset($item['pay']) ? 'd-none d-md-flex' : 'd-flex' }} align-items-start gap-3 py-3 {{ $loop->last ? '' : 'border-bottom' }}">
+                                    <span class="font-monospace small text-body-secondary m1-time pt-1">{{ $item['when'] }}</span>
+                                    <span class="d-none d-md-inline-flex rounded-3 p-2 bg-{{ $item['colour'] }}-subtle text-{{ $item['colour'] }}" aria-hidden="true">
+                                        <i class="bi {{ $item['icon'] }} fs-5"></i>
+                                    </span>
+                                    <div>
+                                        <div class="fw-medium">
+                                            {{ $item['title'] }}
+                                            @if ($item['unread'])
+                                                <span class="dot text-info ms-2 d-none d-md-inline-block"></span><span class="visually-hidden">(unread)</span>
+                                            @endif
                                         </div>
-                                    @endisset
+                                        <small class="text-body-secondary">{{ $item['text'] }}</small>
+                                        @isset($item['link'])
+                                            <div class="mt-1"><a href="{{ route($item['link'][1]) }}" class="small">{{ $item['link'][0] }}</a></div>
+                                        @endisset
+                                        @isset($item['pay'])
+                                            <div class="d-flex gap-2 mt-3">
+                                                <a href="{{ route('payment.split-status') }}" class="btn btn-primary btn-sm">Pay {{ $item['pay'] }}</a>
+                                                <a href="{{ route('booking.my-bookings') }}" class="btn btn-secondary btn-sm">View booking</a>
+                                            </div>
+                                        @endisset
+                                    </div>
                                 </div>
-                            </div>
-                        @endforeach
+                            @endforeach
+                        </div>
                     @endforeach
+
+                    <button class="btn btn-secondary btn-sm mt-3" type="button" data-bs-toggle="collapse" data-bs-target="#older-notifications"
+                            aria-expanded="false" aria-controls="older-notifications">
+                        Show older
+                    </button>
                 </div>
             </section>
         </div>

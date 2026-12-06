@@ -672,6 +672,10 @@ h2, .h2, h3, .h3 { letter-spacing: -0.02em; }
 // 1.03 time column in the notification list
 .m1-time { flex-shrink: 0; min-width: 2.5rem; }
 @include media-breakpoint-up(md) { .m1-time { min-width: 3.5rem; } }
+// 1.01 profile photo: a picked photo fills the avatar circle (rail + profile header)
+.avatar img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
+// 1.01 "Upload photo" label wraps a hidden file input: lime ring when that input has keyboard focus
+.m1-file-btn:focus-within { outline: 2px solid $lime; outline-offset: 2px; }
 
 // ===== M4 Payment & Reporting (Koh Kai Minn) =====
 // 4.05 / 4.11 thin progress bars

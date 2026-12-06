@@ -7,6 +7,8 @@
 
 @php
     // Dummy data: Daniel Wong (Alumni) books Badminton Court 3, Mon 30 Nov 19:00
+    // Family ticked on 3.02 don't change a court's price, so there's no family line here. Add one, e.g.
+    // ['label' => 'Family guest · Ethan Wong (child)', 'amount' => ...], only when a facility charges per guest.
     $lines = [
         ['label' => 'Badminton Court 3 · 1 h · Alumni', 'amount' => 'RM15.00'],
         ['label' => 'Equipment', 'amount' => 'RM0.00'],

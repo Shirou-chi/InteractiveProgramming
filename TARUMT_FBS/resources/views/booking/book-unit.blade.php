@@ -30,6 +30,13 @@
         ['SST 6%', 'RM0.90'],
         ['Platform fee', 'RM2.00'],
     ];
+
+    // Family saved on the profile (1.01). Staff and Alumni tick them here instead of retyping names.
+    $family = [
+        ['name' => 'Grace Wong', 'relation' => 'Spouse'],
+        ['name' => 'Ethan Wong', 'relation' => 'Child · 9'],
+        ['name' => 'Chloe Wong', 'relation' => 'Child · 6'],
+    ];
 @endphp
 
 @section('content')
@@ -114,6 +121,21 @@
                         <label for="players" class="form-label">Players (2-8)</label>
                         <input type="number" id="players" name="players" class="form-control" value="4" min="2" max="8">
                     </div>
+
+                    {{-- Bring family (Staff and Alumni): pick from the family saved on the profile --}}
+                    <fieldset class="mb-4">
+                        <legend class="form-label">Bring family <span class="text-body-secondary">(optional)</span></legend>
+                        @foreach ($family as $i => $person)
+                            <div class="form-check mb-2">
+                                <input class="form-check-input" type="checkbox" name="family[]" id="family-{{ $i }}" value="{{ $person['name'] }}">
+                                <label class="form-check-label" for="family-{{ $i }}">
+                                    {{ $person['name'] }} <span class="text-body-secondary">· {{ $person['relation'] }}</span>
+                                </label>
+                            </div>
+                        @endforeach
+                        <p class="small text-body-secondary mb-0">They count as players. The court price stays the same.
+                            <a href="{{ route('member.profile') }}">Manage family</a></p>
+                    </fieldset>
 
                     {{-- Price: label left, amount right in its own column. mt-auto keeps the total at the card bottom. --}}
                     <dl class="mb-0 mt-auto">

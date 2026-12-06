@@ -26,18 +26,44 @@
         ['name' => 'Ethan Wong', 'relation' => 'Child · 9'],
         ['name' => 'Chloe Wong', 'relation' => 'Child · 6'],
     ];
+
+    // Active booking ban (same penalty as 1.02 /penalties). Set to null when there is no ban.
+    $ban = ['ends' => 'Tue 24 Nov, 23:59'];
 @endphp
 
 @section('content')
-    {{-- Page header: who you are, then the one main action (saves the Details form below) --}}
+    {{-- Active penalty: a warning bar above everything, linking to the penalty page --}}
+    @if ($ban)
+        <div class="alert alert-warning d-flex flex-wrap align-items-center gap-2 mb-4" role="status">
+            <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
+            <span>Booking paused until {{ $ban['ends'] }}</span>
+            <span aria-hidden="true">·</span>
+            <a href="{{ route('member.penalty') }}" class="alert-link">View penalty</a>
+        </div>
+    @endif
+
+    {{-- Page header: who you are + your photo, then the one main action (saves the Details form below) --}}
     <header class="d-flex flex-wrap align-items-center gap-3 gap-md-4 mb-4 mb-md-5">
-        <span class="avatar pill-alumni m1-avatar-xl" aria-hidden="true">{{ $member['initials'] }}</span>
+        {{-- data-user-avatar = the initials. app.js swaps in the member's photo when they picked one. --}}
+        <span class="avatar pill-alumni m1-avatar-xl" aria-hidden="true" data-user-avatar="{{ $member['initials'] }}">{{ $member['initials'] }}</span>
         <div class="flex-grow-1">
             <div class="d-flex flex-wrap align-items-center gap-3 mb-2">
                 <h1 class="mb-0">{{ $member['name'] }}</h1>
                 <x-status-badge type="alumni" />
             </div>
-            <p class="text-body-secondary mb-0">{{ $member['email'] }} · member since {{ $member['since'] }}</p>
+            <p class="text-body-secondary mb-3">{{ $member['email'] }} · member since {{ $member['since'] }}</p>
+
+            {{-- Profile photo: the file input sits inside its button-styled label. app.js previews it, checks the size
+                 and type, and shows the error below. --}}
+            <div class="d-flex flex-wrap align-items-center gap-2">
+                <label class="btn btn-secondary btn-sm m1-file-btn mb-0">
+                    <input type="file" class="visually-hidden" accept="image/jpeg,image/png" aria-describedby="photo-hint photo-error" data-photo-input>
+                    <i class="bi bi-camera me-1" aria-hidden="true"></i>Upload photo
+                </label>
+                <button type="button" class="btn btn-link btn-sm text-body" data-photo-remove>Remove</button>
+                <span id="photo-hint" class="small text-body-secondary">JPG or PNG, up to 2 MB</span>
+            </div>
+            <p id="photo-error" class="small text-danger mb-0" role="alert" data-photo-error></p>
         </div>
         <button type="submit" form="profile-form" class="btn btn-primary">Save changes</button>
     </header>
@@ -93,7 +119,7 @@
             <section class="card" aria-labelledby="family-title">
                 <div class="card-body">
                     <h2 id="family-title" class="h3 mb-2">Family members</h2>
-                    <p class="small text-body-secondary mb-2">Alumni may bring a spouse and children. Add them once, pick them at checkout.</p>
+                    <p class="small text-body-secondary mb-2">Staff and Alumni can bring a spouse and children. Add them once, then tick them when you book a court.</p>
                     @foreach ($family as $person)
                         <button type="button" class="d-flex align-items-center gap-3 w-100 py-3 bg-transparent border-0 text-body text-start {{ $loop->last ? '' : 'border-bottom' }}"
                                 data-bs-toggle="modal" data-bs-target="#family-modal" aria-label="Edit {{ $person['name'] }}">
