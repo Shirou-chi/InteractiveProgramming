@@ -1,13 +1,14 @@
 {{-- Module: M3 Booking & Queue | Owner: Low Jwen Siong | Screen 3.01 7-day availability grid (3.01m at 375px) --}}
 @extends('layouts.member')
 
-@section('title', 'Badminton Hall')
+@section('title', 'Badminton Hall times')
 @section('user-initials', 'DW')
 @section('user-name', 'Daniel Wong')
 
 @php
     // Dummy data: Badminton Hall, Sports Complex GF, seen on Mon 23 Nov 21:31 by Daniel Wong (Alumni), right after
     // Mon 30 Nov opened. He picks Mon 30 Nov 19:00, the same booking as 3.02, 2.04 and 4.01-4.03.
+    // Tue 1 Dec is not released yet: it opens tomorrow (Tue 24) at 21:30, so its cells are locked.
     // Simplify pass: the sport switcher lives on Facilities, so this page only shows the grid and the one next step.
     $times = ['09:00', '10:00', '11:00', '12:00', '13:00', '14:00', '15:00', '16:00', '17:00', '18:00', '19:00', '20:00'];
     $peakTimes = ['19:00', '20:00'];
@@ -30,6 +31,8 @@
          'cells' => array_fill(0, 12, 'Tarcian Run')],
         ['day' => 'Mon', 'date' => 30, 'note' => 'Just opened', 'colour' => 'text-body fw-semibold',
          'cells' => ['5 free', '5 free', '5 free', '4 free', '5 free', '5 free', '4 free', '3 free', '2 free', '2 free', '3 free', '1 left']],
+        ['day' => 'Tue', 'date' => 1, 'month' => 'Dec', 'note' => 'Not open yet', 'colour' => '',
+         'cells' => array_fill(0, 12, 'Opens 21:30')],
     ];
     $picked = ['date' => 30, 'time' => '19:00']; // this cell starts lime (Daniel's pick)
 
@@ -37,13 +40,15 @@
     $labelState = [
         'Past' => 'booked', 'Full' => 'booked', 'Not open' => 'booked', 'Booked' => 'booked',
         'Tarcian Run' => 'closed', 'CoQ class' => 'closed', 'Damage' => 'closed',
+        'Opens 21:30' => 'unreleased',
     ];
 
     // Legend under the header: [slot state, text]
-    $legend = [['free', 'Free'], ['selected', 'Your pick'], ['booked', 'Booked or past'], ['closed', 'Closed (reason shown)']];
+    $legend = [['free', 'Free'], ['selected', 'Your pick'], ['booked', 'Booked or past'], ['closed', 'Closed (reason shown)'],
+               ['unreleased', 'Not open yet (opens 21:30)']];
 
     // Phone grid (3.01m): one day (Mon 30), one column per court. Court 4 is blocked 17:00-19:00 (torn net), as on 3.02.
-    $phoneDays = ['Mon 23', 'Tue 24', 'Wed 25', 'Thu 26', 'Fri 27', 'Sat 28', 'Sun 29', 'Mon 30'];
+    $phoneDays = ['Mon 23', 'Tue 24', 'Wed 25', 'Thu 26', 'Fri 27', 'Sat 28', 'Sun 29', 'Mon 30', 'Tue 1'];
     $phoneDay = 'Mon 30';
     $courts = ['Court 1', 'Court 2', 'Court 3', 'Court 4', 'Court 5'];
     $phoneRows = [
@@ -82,7 +87,7 @@
     <section class="d-none d-md-block" aria-label="Availability for the next 7 days">
         <div class="table-responsive mb-4" data-slot-grid="#week-summary">
             <table class="table table-borderless table-sm align-middle m3-grid mb-0">
-                <caption class="visually-hidden">Badminton Hall: free courts per hour, Mon 23 to Mon 30 Nov</caption>
+                <caption class="visually-hidden">Badminton Hall: free courts per hour, Mon 23 Nov to Tue 1 Dec</caption>
                 <thead>
                     <tr>
                         <th scope="col"><span class="visually-hidden">Time</span></th>
@@ -113,7 +118,7 @@
                                 @endphp
                                 <td>
                                     {{-- data-text: the day the summary card shows when this cell is picked (slot picker in app.js) --}}
-                                    <x-slot-cell :state="$state" :time="$time" :label="$label" data-text="{{ $day['day'] }} {{ $day['date'] }} Nov" />
+                                    <x-slot-cell :state="$state" :time="$time" :label="$label" data-text="{{ $day['day'] }} {{ $day['date'] }} {{ $day['month'] ?? 'Nov' }}" />
                                 </td>
                             @endforeach
                         </tr>

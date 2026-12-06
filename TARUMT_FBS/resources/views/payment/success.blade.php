@@ -39,7 +39,8 @@
             <h1 class="mb-2">Paid. Court 3 is yours.</h1>
             <p class="text-body-secondary mb-0">Mon 30 Nov, 19:00-20:00. QR ticket and receipt sent to daniel.wong88@gmail.com.</p>
         </div>
-        <a href="{{ route('booking.ticket') }}" class="btn btn-primary">Show QR ticket</a>
+        {{-- The QR and booking code are on this page (left card), so the main action is saving the date --}}
+        <a href="#" class="btn btn-primary"><i class="bi bi-calendar-plus me-2" aria-hidden="true"></i>Add to calendar</a>
     </header>
 
     <div class="row g-4 g-xl-5">
@@ -64,7 +65,6 @@
                     </dl>
                 </div>
                 <div class="card-footer d-flex flex-wrap gap-2 px-4 py-3">
-                    <a href="#" class="btn btn-secondary"><i class="bi bi-calendar-plus me-2" aria-hidden="true"></i>Add to calendar</a>
                     <a href="{{ route('booking.post-spare') }}" class="btn btn-secondary"><i class="bi bi-people me-2" aria-hidden="true"></i>Post spare places</a>
                 </div>
             </section>

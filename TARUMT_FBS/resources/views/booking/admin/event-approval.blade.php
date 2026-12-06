@@ -1,7 +1,7 @@
 {{-- Module: M3 Booking & Queue | Owner: Low Jwen Siong | Screen 3.14 Event request approval --}}
 @extends('layouts.admin')
 
-@section('title', 'Event requests')
+@section('title', 'Event approvals')
 
 @php
     // Dummy data: three pending event requests; the first one is open on the right

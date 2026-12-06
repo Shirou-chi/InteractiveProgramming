@@ -15,10 +15,8 @@
     ];
 
     $total = 0;
-    $count = 0;
     foreach ($items as $item) {
         $total += $item['price'] * $item['qty'];
-        $count += $item['qty'];
     }
 @endphp
 
@@ -86,8 +84,9 @@
                         <p class="small text-body-secondary mt-3 mb-0">Return by 20:15. Late or damaged returns add a fee to your profile.</p>
                     </div>
                     <div class="card-footer d-flex flex-wrap gap-2 px-4 py-3">
-                        <button type="submit" class="btn btn-primary" id="equipment-add">Add {{ $count }} items</button>
-                        <a href="{{ route('payment.checkout') }}" class="btn btn-secondary">Skip</a>
+                        {{-- Nothing picked: one button "Continue without extras". After a pick: "Add 2 items" + Skip --}}
+                        <button type="submit" class="btn btn-primary" id="equipment-add">Continue without extras</button>
+                        <a href="{{ route('payment.checkout') }}" class="btn btn-secondary" id="equipment-skip" hidden>Skip</a>
                     </div>
                 </section>
             </div>
@@ -114,7 +113,8 @@
                         count += n;
                     });
                     document.getElementById('equipment-total').textContent = 'RM' + total.toFixed(2);
-                    document.getElementById('equipment-add').textContent = 'Add ' + count + (count === 1 ? ' item' : ' items');
+                    document.getElementById('equipment-add').textContent = count === 0 ? 'Continue without extras' : 'Add ' + count + (count === 1 ? ' item' : ' items');
+                    document.getElementById('equipment-skip').hidden = count === 0;
                 });
             });
         });
