@@ -601,3 +601,22 @@ a.index-row:hover .index-row-title { color: $lime; }
 .m1-time { flex-shrink: 0; min-width: 2.5rem; }
 @include media-breakpoint-up(md) { .m1-time { min-width: 3.5rem; } }
 
+
+// ===== M4 Payment & Reporting (Koh Kai Minn) =====
+// 4.01 dashed "tear line" above the price lines in the total card
+.m4-border-dashed { --bs-border-style: dashed; } // use with .border-top
+// 4.05 / 4.11 thin progress bars
+.m4-progress-thin { --bs-progress-height: .5rem; }
+// 4.07 / 4.10 money scoreboard: RM numbers are long, so 2 columns until 1400px, then 4.
+// The number shrinks with the screen so it never pushes the page sideways.
+.m4-score-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border-top: 1px solid $border; }
+.m4-score-grid > * { padding: 1.25rem 0; border-bottom: 1px solid $border; }
+.m4-score-grid > :nth-child(even) { padding-left: 1rem; border-left: 1px solid $border; }
+.m4-score-grid .score-num { font-size: clamp(1.75rem, 3.2vw, 2.75rem); }
+@include media-breakpoint-up(xxl) {
+    .m4-score-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .m4-score-grid > :not(:first-child) { padding-left: 1.5rem; border-left: 1px solid $border; }
+}
+// 4.11 peak-hours heatmap: day label + 12 hour cells per row (shade with .bg-primary + .bg-opacity-*)
+.m4-heatmap { display: grid; grid-template-columns: 2.5rem repeat(12, minmax(0, 1fr)); gap: .25rem; align-items: center; }
+.m4-heatmap-cell { height: 1.5rem; border-radius: .25rem; }
