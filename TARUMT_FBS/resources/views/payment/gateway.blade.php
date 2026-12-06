@@ -21,41 +21,47 @@
 </head>
 <body>
     {{-- Test mode banner: full-width bar across the top --}}
-    <div class="alert alert-warning rounded-0 border-0 border-bottom border-warning text-center font-monospace text-uppercase small mb-0" role="note">
-        <i class="bi bi-exclamation-triangle me-2" aria-hidden="true"></i>Simulated gateway · BMIT3173 test mode · No real money
+    <div class="alert alert-warning rounded-0 border-0 border-bottom border-warning text-center small mb-0" role="note">
+        <i class="bi bi-exclamation-triangle me-2" aria-hidden="true"></i>Simulated gateway for BMIT3173. Test mode, no real money moves.
     </div>
 
     <main id="main" class="container px-3 py-4 py-md-5">
-        <div class="row gx-4 gx-md-5 gy-4 justify-content-center">
-            {{-- Left: amount and reference --}}
-            <div class="col-lg-5 col-xl-4 pt-lg-5">
-                <p class="font-monospace text-uppercase text-info mb-2">PaySim FPX</p>
-                <p class="display-2 mb-2">{{ $amount }}</p>
-                <p class="text-body-secondary mb-4">to TAR UMT Facility Booking</p>
-                <dl class="mb-0">
-                    <div class="d-flex justify-content-between py-3 border-bottom small">
-                        <dt class="fw-normal text-body-secondary">Reference</dt>
-                        <dd class="font-monospace mb-0">{{ $reference }}</dd>
+        {{-- Page header: who you're paying and how much --}}
+        <header class="mb-4 mb-md-5">
+            <h1 class="mb-2">Pay {{ $amount }}</h1>
+            <p class="text-body-secondary mb-0">PaySim FPX to TAR UMT Facility Booking</p>
+        </header>
+
+        <div class="row g-4 g-xl-5">
+            {{-- Left: payment details. Both cards are h-100, so they share a top and bottom edge from 992 px. --}}
+            <div class="col-lg-5">
+                <section class="card h-100" aria-labelledby="details-title">
+                    <div class="card-body">
+                        <h2 id="details-title" class="h3 mb-3">Payment details</h2>
+                        <dl class="mb-0">
+                            <div class="money-row py-2 border-bottom">
+                                <dt class="fw-normal text-body-secondary">Amount</dt>
+                                <dd class="money-row-amount mb-0">{{ $amount }}</dd>
+                            </div>
+                            <div class="money-row py-2 border-bottom">
+                                <dt class="fw-normal text-body-secondary">Reference</dt>
+                                <dd class="money-row-amount mb-0">{{ $reference }}</dd>
+                            </div>
+                            <div class="money-row py-2">
+                                <dt class="fw-normal text-body-secondary">Session expires in</dt>
+                                <dd class="money-row-amount text-warning mb-0">09:42</dd>
+                            </div>
+                        </dl>
                     </div>
-                    <div class="d-flex justify-content-between py-3 border-bottom small">
-                        <dt class="fw-normal text-body-secondary">Session expires</dt>
-                        <dd class="font-monospace text-warning mb-0">09:42</dd>
-                    </div>
-                </dl>
+                </section>
             </div>
 
             {{-- Right: bank login form. Prototype: "Approve" moves to the success screen. --}}
-            <div class="col-lg-6 col-xl-5 offset-xl-1">
-                <form id="gateway-form" action="{{ route('payment.success') }}" method="get" class="card shadow">
-                    <div class="card-body p-4">
-                        <div class="mb-3">
-                            <label for="bank" class="form-label">Your bank</label>
-                            <select id="bank" name="bank" class="form-select">
-                                @foreach ($banks as $bank)
-                                    <option>{{ $bank }}</option>
-                                @endforeach
-                            </select>
-                        </div>
+            <div class="col-lg-7">
+                <form id="gateway-form" action="{{ route('payment.success') }}" method="get" class="card h-100">
+                    <div class="card-body">
+                        <h2 class="h3 mb-3">Log in to your bank</h2>
+                        <x-dropdown label="Your bank" name="bank" :options="$banks" class="mb-3" />
                         <div class="mb-3">
                             <label for="username" class="form-label">Test username</label>
                             <input type="text" id="username" class="form-control" value="test.user" autocomplete="off">
@@ -66,8 +72,8 @@
                         </div>
 
                         {{-- Pick what the fake bank should answer --}}
-                        <fieldset class="mb-3">
-                            <legend class="overline mb-2">Pick a test result</legend>
+                        <fieldset>
+                            <legend class="form-label fs-6 mb-2">Pick a test result</legend>
                             <div class="btn-group w-100" role="group">
                                 @foreach ($results as $result)
                                     <input type="radio" class="btn-check" name="result" id="result-{{ $result['id'] }}" value="{{ $result['id'] }}" @checked($loop->first)>
@@ -75,11 +81,6 @@
                                 @endforeach
                             </div>
                         </fieldset>
-
-                        <div class="row g-2">
-                            <div class="col-6"><a href="{{ route('payment.checkout') }}" class="btn btn-secondary w-100">Back</a></div>
-                            <div class="col-6"><button type="submit" class="btn btn-primary w-100">Pay {{ $amount }}</button></div>
-                        </div>
 
                         {{-- Decline / time-out message (Bootstrap toast, shown by the script below) --}}
                         <div id="gateway-toast" class="toast w-100 mt-3" role="alert" aria-live="assertive" aria-atomic="true" data-bs-autohide="false">
@@ -89,6 +90,11 @@
                                 <button type="button" class="btn-close" data-bs-dismiss="toast" aria-label="Close"></button>
                             </div>
                         </div>
+                    </div>
+                    {{-- Actions pinned to the bottom of the card --}}
+                    <div class="card-footer d-flex gap-2 px-4 py-3">
+                        <a href="{{ route('payment.checkout') }}" class="btn btn-secondary">Back</a>
+                        <button type="submit" class="btn btn-primary flex-grow-1">Pay {{ $amount }}</button>
                     </div>
                 </form>
             </div>

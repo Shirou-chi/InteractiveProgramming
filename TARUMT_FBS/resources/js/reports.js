@@ -49,14 +49,14 @@ if (canvas) {
                         autoSkip: false, // we pick the labels ourselves below
                         align: 'inner',  // keep the first and last label inside the chart on phones
                         // only label 1, 8, 15 and the last day so the axis stays readable
-                        callback: (value, index) => ([0, 7, 14, days.length - 1].includes(index) ? days[index] + ' NOV' : ''),
+                        callback: (value, index) => ([0, 7, 14, days.length - 1].includes(index) ? days[index] + ' Nov' : ''),
                     },
                 },
                 y: {
                     beginAtZero: true,
                     grid: { color: border },
                     border: { display: false },
-                    ticks: { display: false, maxTicksLimit: 4 }, // no numbers (the scoreboard has totals), 4 grid lines
+                    ticks: { display: false, maxTicksLimit: 4 }, // no numbers (the key numbers row has totals), 4 grid lines
                 },
             },
         },

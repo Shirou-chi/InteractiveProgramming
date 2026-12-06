@@ -13,6 +13,7 @@
     ];
 
     $filters = ['Active · 3', 'Scheduled · 1', 'Ended'];
+    $types = ['% off court', 'RM off', 'Free platform fee'];
     $roles = ['Student' => true, 'Staff' => true, 'Alumni' => true, 'Public' => false];
 
     // Checkout preview for an Alumni badminton booking with RAYA20 (20% off RM15.00)
@@ -25,100 +26,130 @@
 @endphp
 
 @section('content')
-    <div class="row gx-4 gx-md-5 gy-5">
-        {{-- Left: list of codes --}}
-        <section class="col-xl-8" aria-labelledby="codes-title">
-            <x-section-heading number="01" overline="Promo codes" />
-            <h1 id="codes-title" class="mb-3">3 codes live.</h1>
-            <p class="text-body-secondary mb-4">Codes take money off the base price before SST. Members see a discount line at checkout.</p>
+    {{-- Page header: title + one-line lead --}}
+    <header class="mb-4 mb-md-5">
+        <h1 class="mb-2">Promo codes</h1>
+        <p class="text-body-secondary mb-0">3 codes live. Codes take money off the base price before SST; members see a discount line at checkout.</p>
+    </header>
 
-            <div class="d-flex flex-wrap gap-2 mb-4" role="group" aria-label="Filter codes">
-                @foreach ($filters as $filter)
-                    <button type="button" class="btn btn-sm chip {{ $loop->first ? 'active' : '' }}" aria-pressed="{{ $loop->first ? 'true' : 'false' }}">{{ $filter }}</button>
-                @endforeach
-            </div>
-
-            @foreach ($codes as $code)
-                <div class="py-4 border-bottom"><div class="row align-items-center gx-3 gy-2">
-                    <div class="col-12 col-md-4 h2 mb-0 {{ $code['live'] ? '' : 'text-body-secondary' }}">{{ $code['code'] }}</div>
-                    <div class="col">
-                        <span class="d-block fw-medium">{{ $code['deal'] }}</span>
-                        <small class="d-block text-body-secondary">{{ $code['who'] }}</small>
-                        <small class="font-monospace text-uppercase">{{ $code['dates'] }}</small>
+    <div class="row g-4 g-xl-5">
+        {{-- Left: list of codes. Both cards are h-100, so they share a top and bottom edge from 992 px. --}}
+        <div class="col-lg-7">
+            <section class="card h-100" aria-labelledby="codes-title">
+                <div class="card-body">
+                    <h2 id="codes-title" class="h3 mb-3">All codes</h2>
+                    <div class="d-flex flex-wrap gap-2 mb-3" role="group" aria-label="Filter codes">
+                        @foreach ($filters as $filter)
+                            <button type="button" class="btn btn-sm chip {{ $loop->first ? 'active' : '' }}" aria-pressed="{{ $loop->first ? 'true' : 'false' }}">{{ $filter }}</button>
+                        @endforeach
                     </div>
-                    <div class="col-auto font-monospace small">{{ $code['used'] }}</div>
-                    <div class="col-auto">
-                        @if ($code['live'])
-                            <div class="form-check form-switch mb-0">
-                                <input class="form-check-input fs-4" type="checkbox" role="switch" id="live-{{ $code['code'] }}" checked>
-                                <label class="visually-hidden" for="live-{{ $code['code'] }}">{{ $code['code'] }} is live</label>
-                            </div>
-                        @else
-                            <x-status-badge type="cancelled" label="Ended" />
-                        @endif
-                    </div>
-                </div></div>
-            @endforeach
-        </section>
 
-        {{-- Right: new code form with a live checkout preview --}}
-        <aside class="col-xl-4" aria-label="New code">
-            <x-section-heading number="02" overline="New code" />
+                    {{-- Wide table: on phones it scrolls inside this wrapper, not the page.
+                         position-relative keeps the hidden switch labels inside the wrapper too. --}}
+                    <div class="table-responsive position-relative">
+                        <table class="table align-middle mb-0">
+                            <thead>
+                                <tr>
+                                    <th scope="col">Code</th>
+                                    <th scope="col">Deal</th>
+                                    <th scope="col" class="text-end">Live</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach ($codes as $code)
+                                    <tr>
+                                        <td class="text-nowrap">
+                                            <span class="d-block font-monospace fw-medium {{ $code['live'] ? '' : 'text-body-secondary' }}">{{ $code['code'] }}</span>
+                                            <small class="text-body-secondary">Used <span class="font-monospace">{{ $code['used'] }}</span></small>
+                                        </td>
+                                        <td>
+                                            <span class="d-block">{{ $code['deal'] }}</span>
+                                            <small class="text-body-secondary">{{ $code['who'] }} · {{ $code['dates'] }}</small>
+                                        </td>
+                                        <td class="text-end">
+                                            @if ($code['live'])
+                                                <div class="form-check form-switch d-inline-block mb-0">
+                                                    <input class="form-check-input fs-4" type="checkbox" role="switch" id="live-{{ $code['code'] }}" checked>
+                                                    <label class="visually-hidden" for="live-{{ $code['code'] }}">{{ $code['code'] }} is live</label>
+                                                </div>
+                                            @else
+                                                <x-status-badge type="cancelled" label="Ended" />
+                                            @endif
+                                        </td>
+                                    </tr>
+                                @endforeach
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+        </div>
+
+        {{-- Right: new code form with a live checkout preview. Create button pinned in the card footer. --}}
+        <div class="col-lg-5">
             {{-- Prototype: the form only reloads this screen --}}
-            <form action="{{ route('payment.admin.promo-codes') }}" method="get">
-                <div class="mb-3">
-                    <label for="new-code" class="form-label">Code</label>
-                    <input type="text" id="new-code" name="code" class="form-control is-invalid" value="RAYA20" aria-describedby="new-code-error">
-                    <div id="new-code-error" class="invalid-feedback">RAYA20 was used in 2025. Codes can't be reused.</div>
-                </div>
-                <div class="row g-3 mb-3">
-                    <div class="col-6">
-                        <label for="type" class="form-label">Type</label>
-                        <select id="type" name="type" class="form-select">
-                            <option>% off court</option>
-                            <option>RM off</option>
-                            <option>Free platform fee</option>
-                        </select>
+            <form action="{{ route('payment.admin.promo-codes') }}" method="get" class="card h-100" aria-labelledby="new-title">
+                <div class="card-body">
+                    <h2 id="new-title" class="h3 mb-3">New code</h2>
+                    <div class="mb-3">
+                        <label for="new-code" class="form-label">Code</label>
+                        <input type="text" id="new-code" name="code" class="form-control is-invalid" value="RAYA20" aria-describedby="new-code-error">
+                        <div id="new-code-error" class="invalid-feedback">RAYA20 was used in 2025. Codes can't be reused.</div>
                     </div>
-                    <div class="col-6">
-                        <label for="value" class="form-label">Value</label>
-                        <input type="text" id="value" name="value" class="form-control" value="20%">
-                    </div>
-                </div>
-                <fieldset class="mb-3">
-                    <legend class="visually-hidden">Who can use it</legend>
-                    @foreach ($roles as $role => $checked)
-                        <div class="form-check form-check-inline">
-                            <input class="form-check-input" type="checkbox" id="role-{{ $role }}" name="roles[]" value="{{ $role }}" @checked($checked)>
-                            <label class="form-check-label" for="role-{{ $role }}">{{ $role }}</label>
+                    {{-- Side by side only when the card is wide enough (1200 px+) --}}
+                    <div class="row g-3 mb-3">
+                        <div class="col-12 col-xl-7">
+                            <x-dropdown label="Type" name="type" :options="$types" />
                         </div>
-                    @endforeach
-                </fieldset>
-                <div class="row g-3 mb-4">
-                    <div class="col-6">
-                        <label for="starts" class="form-label">Starts</label>
-                        <input type="text" id="starts" name="starts" class="form-control" value="1 Apr 2027">
+                        <div class="col-12 col-xl-5">
+                            <label for="value" class="form-label">Value</label>
+                            <input type="text" id="value" name="value" class="form-control" value="20%">
+                        </div>
                     </div>
-                    <div class="col-6">
-                        <label for="ends" class="form-label">Ends</label>
-                        <input type="text" id="ends" name="ends" class="form-control" value="14 Apr 2027">
+                    <fieldset class="mb-3">
+                        <legend class="form-label fs-6 mb-2">Who can use it</legend>
+                        @foreach ($roles as $role => $checked)
+                            <div class="form-check form-check-inline">
+                                <input class="form-check-input" type="checkbox" id="role-{{ $role }}" name="roles[]" value="{{ $role }}" @checked($checked)>
+                                <label class="form-check-label" for="role-{{ $role }}">{{ $role }}</label>
+                            </div>
+                        @endforeach
+                    </fieldset>
+                    {{-- Stacked at 992-1199 px, where the card is too narrow for two date boxes --}}
+                    <div class="row g-3 mb-3">
+                        <div class="col-6 col-lg-12 col-xl-6">
+                            <label for="starts" class="form-label">Starts</label>
+                            <input type="text" id="starts" name="starts" class="form-control" value="1 Apr 2027">
+                        </div>
+                        <div class="col-6 col-lg-12 col-xl-6">
+                            <label for="ends" class="form-label">Ends</label>
+                            <input type="text" id="ends" name="ends" class="form-control" value="14 Apr 2027">
+                        </div>
                     </div>
-                </div>
 
-                <p class="overline mb-2">Checkout preview · Alumni badminton</p>
-                @foreach ($preview as $line)
-                    <div class="d-flex justify-content-between gap-3 py-3 border-bottom small">
-                        <span class="text-body-secondary">{{ $line['label'] }}</span>
-                        <span class="font-monospace fw-medium {{ $line['colour'] }}">{{ $line['amount'] }}</span>
-                    </div>
-                @endforeach
-                <div class="d-flex justify-content-between align-items-center gap-3 py-3 mb-3">
-                    <span class="fw-medium">Total</span>
-                    <span class="display-6">RM14.72</span>
+                    {{-- Extra: what an Alumni badminton booking would cost with this code --}}
+                    <button class="btn btn-link p-0 text-body text-decoration-underline" type="button"
+                            data-bs-toggle="collapse" data-bs-target="#preview-more" aria-expanded="false" aria-controls="preview-more">
+                        Checkout preview
+                    </button>
+                    <dl id="preview-more" class="collapse small mt-2 mb-0">
+                        @foreach ($preview as $line)
+                            <div class="money-row py-2">
+                                <dt class="fw-normal text-body-secondary">{{ $line['label'] }}</dt>
+                                <dd class="money-row-amount mb-0 {{ $line['colour'] }}">{{ $line['amount'] }}</dd>
+                            </div>
+                        @endforeach
+                        <div class="money-row pt-2 border-top">
+                            <dt class="fw-semibold">Total</dt>
+                            <dd class="money-row-amount fs-5 mb-0">RM14.72</dd>
+                        </div>
+                    </dl>
                 </div>
-                {{-- Disabled while the code has an error --}}
-                <button type="submit" class="btn btn-secondary w-100" disabled>Create code</button>
+                <div class="card-footer px-4 py-3">
+                    {{-- Disabled while the code has an error --}}
+                    <button type="submit" class="btn btn-primary w-100" disabled>Create code</button>
+                </div>
             </form>
-        </aside>
+        </div>
     </div>
 @endsection
