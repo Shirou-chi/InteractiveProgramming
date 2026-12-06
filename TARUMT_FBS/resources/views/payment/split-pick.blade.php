@@ -8,11 +8,12 @@
 @php
     // Dummy data: Chong Mei Ling (Alumni) splits Badminton Court 1 (RM17.90).
     // Starts with 3 players; "Add" puts Tan Jia Wei in and the script makes it 3 x RM4.48 + RM4.46.
+    // share = ringgit without "RM" (the row prints a small "RM" in front of the big number).
     $totalSen = 1790; // total in sen (RM17.90), whole numbers avoid rounding errors
     $players = [
-        ['initials' => 'CM', 'name' => 'Chong Mei Ling (you)', 'role' => 'alumni', 'sub' => 'Booker · pays any unpaid share at the deadline', 'share' => 'RM5.97'],
-        ['initials' => 'AR', 'name' => 'Aisyah Rahman', 'role' => 'student', 'sub' => 'aisyah.rahman@student.tarc.edu.my', 'share' => 'RM5.97'],
-        ['initials' => 'LW', 'name' => 'Lim Wei Jie', 'role' => 'student', 'sub' => 'limwj-wm22@student.tarc.edu.my', 'share' => 'RM5.96'],
+        ['initials' => 'CM', 'name' => 'Chong Mei Ling (you)', 'role' => 'alumni', 'sub' => 'Booker · pays any unpaid share at the deadline', 'share' => '5.97'],
+        ['initials' => 'AR', 'name' => 'Aisyah Rahman', 'role' => 'student', 'sub' => 'aisyah.rahman@student.tarc.edu.my', 'share' => '5.97'],
+        ['initials' => 'LW', 'name' => 'Lim Wei Jie', 'role' => 'student', 'sub' => 'limwj-wm22@student.tarc.edu.my', 'share' => '5.96'],
     ];
     $searchResult = ['initials' => 'TJ', 'name' => 'Tan Jia Wei', 'role' => 'student', 'sub' => 'tanjw-wm22@student.tarc.edu.my'];
     $othersPay = 'RM11.93'; // RM17.90 - RM5.97
@@ -46,7 +47,7 @@
                         <button type="button" id="add-player" class="btn btn-secondary btn-sm">Add</button>
                     </div>
 
-                    {{-- Each row: player | share. .money-row keeps every share in one right-aligned column.
+                    {{-- Each row: avatar + player | share as a big number. .money-row keeps every share in one right-aligned column.
                          Lines sit on top of rows, so the last row has no line above the card footer. --}}
                     <ul id="player-list" class="list-unstyled mb-0">
                         @foreach ($players as $player)
@@ -58,7 +59,7 @@
                                         <small class="d-block text-body-secondary text-break">{{ $player['sub'] }}</small>
                                     </span>
                                 </span>
-                                <span class="money-row-amount" data-share>{{ $player['share'] }}</span>
+                                <span class="text-end text-nowrap"><span class="small text-body-secondary me-1">RM</span><span class="font-heading fs-2 fw-bold" data-share>{{ $player['share'] }}</span></span>
                             </li>
                         @endforeach
                     </ul>
@@ -78,7 +79,7 @@
                                 <small class="d-block text-body-secondary text-break">{{ $searchResult['sub'] }}</small>
                             </span>
                         </span>
-                        <span class="money-row-amount" data-share></span>
+                        <span class="text-end text-nowrap"><span class="small text-body-secondary me-1">RM</span><span class="font-heading fs-2 fw-bold" data-share></span></span>
                     </li>
                 </template>
             </section>
@@ -92,19 +93,24 @@
                     <x-dropdown label="Everyone pays by" name="deadline" :options="$deadlines" />
                     <p class="form-text mb-3">8 hours before the game. The court is held until then.</p>
 
+                    {{-- Scoreboard: your share is the one big lime number, what the others owe sits under it.
+                         HTML wants the label (dt) before the number (dd); flex-row-reverse shows the number on the left. --}}
                     <dl class="mb-0 mt-auto">
-                        <div class="money-row py-2">
-                            <dt class="fw-normal text-body-secondary">Others pay (<span id="request-count">{{ count($players) - 1 }}</span> requests)</dt>
-                            <dd class="money-row-amount mb-0" id="others-pay">{{ $othersPay }}</dd>
+                        <div class="score-row flex-row-reverse pt-0">
+                            <dt class="fw-medium text-end">You pay now</dt>
+                            <dd class="score-num text-primary mb-0" id="my-share">RM{{ $players[0]['share'] }}</dd>
                         </div>
-                        <div class="money-row pt-3 border-top">
-                            <dt class="fw-semibold">You pay now</dt>
-                            <dd class="money-row-amount fs-3 mb-0" id="my-share">{{ $players[0]['share'] }}</dd>
+                        <div class="score-row flex-row-reverse border-bottom-0 pb-0">
+                            <dt class="fw-normal text-end">
+                                Others pay
+                                <small class="d-block text-body-secondary"><span id="request-count">{{ count($players) - 1 }}</span> requests</small>
+                            </dt>
+                            <dd class="font-heading fs-1 fw-bold mb-0" id="others-pay">{{ $othersPay }}</dd>
                         </div>
                     </dl>
                 </div>
                 <div class="card-footer px-4 py-3">
-                    <button type="submit" class="btn btn-primary w-100">Pay <span id="pay-amount">{{ $players[0]['share'] }}</span> and send requests</button>
+                    <button type="submit" class="btn btn-primary w-100">Pay <span id="pay-amount">RM{{ $players[0]['share'] }}</span> and send requests</button>
                 </div>
             </section>
         </div>
@@ -131,7 +137,7 @@
 
             shares.forEach(function (share, index) {
                 var sen = (index === count - 1) ? lastSen : eachSen;
-                share.textContent = toRinggit(sen);
+                share.textContent = (sen / 100).toFixed(2); // the row already shows "RM" in front
             });
 
             // The booker (first row) pays now; the others get a request each

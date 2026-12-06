@@ -221,6 +221,8 @@ h2, .h2, h3, .h3 { letter-spacing: -0.02em; }
     font-weight: 600;
     text-decoration: none;
 }
+// Empty seat: same circle, dashed outline, no fill (open matches 3.11)
+.avatar-empty { background: transparent; border: 1px dashed $border-strong; }
 
 // Secondary button: surface-2 with a 1 px border (DS "Buttons")
 .btn-secondary {
@@ -646,10 +648,23 @@ h2, .h2, h3, .h3 { letter-spacing: -0.02em; }
 .m3-actions { display: grid; grid-template-columns: repeat(2, 9.5rem); align-items: center; gap: .5rem; }
 // 3.03 thin session fill bar
 .m3-bar { height: .25rem; }
+// 3.11 open match row: time | match | players | price | Join.
+// Phones and tablets: time + match on top, players on their own line, price left + Join right at the bottom.
+// From 1200 px: one line with fixed column widths, so every row's time, court, players, price and Join line up.
+.m3-match { display: grid; grid-template-columns: 5.5rem minmax(0, 1fr); align-items: center; gap: 1rem; }
+.m3-match-players { grid-column: 1 / -1; }
+.m3-match > :last-child { justify-self: end; }
+@include media-breakpoint-up(xl) {
+    .m3-match { grid-template-columns: 7rem 15rem minmax(0, 1fr) 6rem 8.5rem; column-gap: 1.5rem; }
+    .m3-match-players { grid-column: auto; }
+}
 
 // ===== M1 Member & Access (Pee Yong Qin) =====
 // Admin search box next to the chips (1.04, 1.06)
 .m1-search { max-width: 27rem; }
+// 1.02 the big red "days left" number in the page header (smaller on phones)
+.m1-ban-num { font-family: $headings-font-family; font-size: 4.5rem; font-weight: 700; line-height: .8; letter-spacing: -0.05em; }
+@include media-breakpoint-up(md) { .m1-ban-num { font-size: 6.5rem; } }
 // 1.01 big profile avatar (colour from .pill-alumni)
 .m1-avatar-xl { width: 6rem; height: 6rem; font-size: 1.125rem; }
 // 1.01 Alumni ID card: teal card

@@ -5,8 +5,7 @@
 
 @php
     // Dummy data (Aisyah Rahman, Student)
-    // Simplify pass: the activity feed lives on Notifications and the sports list on Facilities, so home only shows
-    // what's next, what to do, and what's free tonight.
+    // Home shows what's next, what to do, what's free tonight, and the latest activity (full list on Notifications).
     $tonight = [
         ['label' => 'Free courts', 'sub' => 'after 19:00', 'number' => 14],
         ['label' => 'Gym spots', 'sub' => 'Session 2 · 17:00', 'number' => 12],
@@ -18,6 +17,14 @@
         ['photo' => 'gym2.jpg', 'name' => 'Gymnasium', 'place' => 'Sports Complex 1F', 'text' => '12 spots at 17:00'],
         ['photo' => 'pickleball1.jpg', 'name' => 'Pickleball', 'place' => 'Skyfield 6F', 'text' => '2 courts free at 18:00'],
         ['photo' => 'swimming.jpg', 'name' => 'Swimming Pool', 'place' => 'Club House GF', 'text' => '9 spots at 19:00'],
+    ];
+
+    // Latest activity: when | dot colour | what happened | detail line
+    $activity = [
+        ['when' => '18:38', 'dot' => 'text-primary', 'title' => 'Lim Wei Jie joined your open match', 'sub' => 'Pickleball Court 2 · Wed 18:00 · 3 of 4 players'],
+        ['when' => '17:41', 'dot' => 'text-warning', 'title' => 'Pay your share · RM4.48', 'sub' => 'Badminton Court 1, split by Chong Mei Ling · due Tue 12:00'],
+        ['when' => 'Sun', 'dot' => 'text-success', 'title' => 'Event request approved', 'sub' => 'Inter-faculty Futsal Cup · Sat 19 Dec · deposit by Mon 7 Dec'],
+        ['when' => 'Sat', 'dot' => 'text-info', 'title' => 'Refund sent · RM134.50', 'sub' => 'Futsal Court 1 closed for Tarcian Run'],
     ];
 @endphp
 
@@ -98,6 +105,31 @@
                     </a>
                 </div>
             @endforeach
+        </div>
+    </section>
+
+    {{-- Activity: one full-width card from 768px (the phone home stays short, S.02m).
+         Each row: time | coloured dot | what happened + detail. The time column has a fixed width so every dot lines up. --}}
+    <section class="d-none d-md-block mt-5" aria-labelledby="activity">
+        <div class="d-flex align-items-baseline justify-content-between gap-3 mb-3">
+            <h2 id="activity" class="h3 mb-0">Activity</h2>
+            <a href="{{ route('member.notifications') }}" class="small">All notifications</a>
+        </div>
+        <div class="card">
+            <ul class="list-group list-group-flush">
+                @foreach ($activity as $item)
+                    <li class="list-group-item bg-transparent px-4 py-3">
+                        <div class="row g-3 align-items-center">
+                            <span class="col-2 col-xl-1 font-monospace text-body-secondary">{{ $item['when'] }}</span>
+                            <span class="col-auto"><span class="dot {{ $item['dot'] }}" aria-hidden="true"></span></span>
+                            <span class="col">
+                                <span class="d-block fw-medium">{{ $item['title'] }}</span>
+                                <span class="small text-body-secondary">{{ $item['sub'] }}</span>
+                            </span>
+                        </div>
+                    </li>
+                @endforeach
+            </ul>
         </div>
     </section>
 @endsection

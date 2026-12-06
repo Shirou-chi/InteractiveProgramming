@@ -33,13 +33,15 @@
 @endphp
 
 @section('content')
-    {{-- Page header: the ban and when it ends, then the columns start --}}
-    <header class="mb-4 mb-md-5">
-        <div class="d-flex flex-wrap align-items-center gap-3 mb-2">
-            <h1 class="mb-0">Booking paused</h1>
-            <x-status-badge type="danger" :label="$ban['daysLeft'] . ' day left'" />
+    {{-- Page header: the big red "1 day left" (the page's one hero number), then the title and when the ban ends.
+         The big number is hidden from screen readers; the h1 says it in words instead. --}}
+    <header class="d-flex align-items-start align-items-md-end gap-3 gap-md-4 mb-4 mb-md-5">
+        <span class="m1-ban-num text-danger" aria-hidden="true">{{ $ban['daysLeft'] }}</span>
+        <div>
+            <p class="font-heading fs-3 fw-medium text-danger mb-1" aria-hidden="true">day left</p>
+            <h1 class="mb-2">Booking paused<span class="visually-hidden">, {{ $ban['daysLeft'] }} day left</span></h1>
+            <p class="text-body-secondary mb-0">Ends {{ $ban['ends'] }}. You can still browse and keep your other bookings.</p>
         </div>
-        <p class="text-body-secondary mb-0">Ends {{ $ban['ends'] }}. You can still browse and keep your other bookings.</p>
     </header>
 
     <div class="row g-4 g-xl-5">

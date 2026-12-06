@@ -5,12 +5,20 @@
 
 @php
     // Dummy data (Nurul Huda, Sports Office admin)
-    // The counts sit in the filter chips and the header line (no separate scoreboard).
+    // Scoreboard above the table: number, label, text colour
+    $scores = [
+        ['number' => '7', 'label' => 'Alumni IDs to verify', 'colour' => 'text-warning'],
+        ['number' => '23', 'label' => 'Active bans', 'colour' => 'text-danger'],
+        ['number' => '4', 'label' => 'Suspended', 'colour' => ''],
+        ['number' => '+214', 'label' => 'New this month', 'colour' => 'text-primary'],
+    ];
+
+    // The counts are on the scoreboard, so the chips only keep the one the admin acts on
     $filters = [
         ['id' => 'all', 'label' => 'All roles'],
         ['id' => 'pending', 'label' => 'Alumni ID pending · 7'],
-        ['id' => 'banned', 'label' => 'Banned · 23'],
-        ['id' => 'suspended', 'label' => 'Suspended · 4'],
+        ['id' => 'banned', 'label' => 'Banned'],
+        ['id' => 'suspended', 'label' => 'Suspended'],
     ];
 
     // alumniId / status: [status-badge type, label] or null for "-"
@@ -35,10 +43,24 @@
     <header class="d-flex flex-wrap align-items-end justify-content-between gap-3 mb-4 mb-md-5">
         <div>
             <h1 class="mb-2">Members</h1>
-            <p class="text-body-secondary mb-0">12,486 members, 214 new this month. Every change goes to the audit log.</p>
+            <p class="text-body-secondary mb-0">12,486 members. Every change goes to the audit log.</p>
         </div>
         <button type="button" class="btn btn-secondary">Export CSV</button>
     </header>
+
+    {{-- Scoreboard: one row of equal-height number cards (2 per row on phones, 4 from 768px) --}}
+    <div class="row row-cols-2 row-cols-md-4 g-3 g-md-4 mb-4 mb-md-5">
+        @foreach ($scores as $score)
+            <div class="col">
+                <div class="card h-100">
+                    <div class="card-body">
+                        <span class="score-num d-block mb-2 {{ $score['colour'] }}">{{ $score['number'] }}</span>
+                        <span class="small">{{ $score['label'] }}</span>
+                    </div>
+                </div>
+            </div>
+        @endforeach
+    </div>
 
     {{-- Search + filter chips. Prototype: the search reloads the page, chips don't filter yet. --}}
     <div class="d-flex flex-wrap align-items-center gap-3 mb-4">

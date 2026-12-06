@@ -4,18 +4,18 @@
 @section('title', 'Open matches')
 
 @php
-    // Dummy data: courts with spare places this week. players = how many are in, size = total places.
+    // Dummy data: courts with spare places this week. players = initials of who's in (host first), size = total places.
     $filters = ['All sports', 'Pickleball', 'Badminton', 'Futsal', 'Tennis'];
 
     $matches = [
-        ['when' => 'Wed 25 Nov · 18:00', 'court' => 'Pickleball Court 2', 'level' => 'Beginner', 'host' => 'Daniel Wong',
-         'players' => 3, 'size' => 4, 'price' => 'Free', 'joined' => false],
-        ['when' => 'Tue 24 Nov · 20:00', 'court' => 'Badminton Court 1', 'level' => 'Intermediate', 'host' => 'Chong Mei Ling',
-         'players' => 2, 'size' => 4, 'price' => 'RM4.48', 'joined' => true],
-        ['when' => 'Fri 27 Nov · 19:00', 'court' => 'Futsal Court', 'level' => 'Casual', 'host' => 'Kevin Lau',
-         'players' => 6, 'size' => 10, 'price' => 'RM13.45', 'joined' => false],
-        ['when' => 'Sat 28 Nov · 09:00', 'court' => 'Tennis Court 1', 'level' => 'Advanced', 'host' => 'Tan Jia Wei',
-         'players' => 1, 'size' => 4, 'price' => 'RM6.25', 'joined' => false],
+        ['day' => 'Wed 25', 'time' => '18:00', 'court' => 'Pickleball Court 2', 'level' => 'Beginner', 'host' => 'Daniel Wong',
+         'players' => ['DW', 'LW', 'TJ'], 'size' => 4, 'price' => 'Free', 'joined' => false],
+        ['day' => 'Tue 24', 'time' => '20:00', 'court' => 'Badminton Court 1', 'level' => 'Intermediate', 'host' => 'Chong Mei Ling',
+         'players' => ['CM', 'AR'], 'size' => 4, 'price' => 'RM4.48', 'joined' => true],
+        ['day' => 'Fri 27', 'time' => '19:00', 'court' => 'Futsal Court', 'level' => 'Casual', 'host' => 'Kevin Lau',
+         'players' => ['KL', 'DW', 'LW', 'TJ', 'SA', 'RK'], 'size' => 10, 'price' => 'RM13.45', 'joined' => false],
+        ['day' => 'Sat 28', 'time' => '09:00', 'court' => 'Tennis Court 1', 'level' => 'Advanced', 'host' => 'Tan Jia Wei',
+         'players' => ['TJ'], 'size' => 4, 'price' => 'RM6.25', 'joined' => false],
     ];
 @endphp
 
@@ -38,23 +38,38 @@
     </nav>
 
     <section class="card" aria-label="Matches this week">
-        <div class="card-body py-2">
+        <div class="card-body py-0">
             @foreach ($matches as $match)
-                {{-- match | your share | join: fixed columns so prices and buttons line up --}}
-                <article class="money-row money-row-3 py-3 {{ $loop->last ? '' : 'border-bottom' }}">
+                {{-- time | court | players | price | Join. .m3-match keeps the same columns on every row (see theme.scss). --}}
+                <article class="m3-match py-4 {{ $loop->last ? '' : 'border-bottom' }}">
                     <div>
-                        <h2 class="h4 mb-1">{{ $match['court'] }}</h2>
-                        <p class="small text-body-secondary mb-0">
-                            <span class="font-monospace">{{ $match['when'] }}</span> · {{ $match['level'] }} · host {{ $match['host'] }} ·
-                            {{ $match['players'] }} of {{ $match['size'] }} players
-                        </p>
+                        <span class="d-block font-monospace text-uppercase small text-body-secondary">{{ $match['day'] }}</span>
+                        <span class="font-heading fs-1 fw-bold lh-1">{{ $match['time'] }}</span>
                     </div>
-                    <span class="money-row-amount">{{ $match['price'] }}</span>
+                    <div>
+                        <h2 class="h3 fw-medium mb-2">{{ $match['court'] }}</h2>
+                        <span class="d-flex flex-wrap align-items-center gap-2 small text-body-secondary">
+                            <x-status-badge type="neutral" :label="$match['level']" /> host {{ $match['host'] }}
+                        </span>
+                    </div>
+                    {{-- Filled seats show initials, empty seats are dashed circles. The line under them says the same for screen readers. --}}
+                    <div class="m3-match-players">
+                        <div class="d-flex flex-wrap gap-1 mb-2" aria-hidden="true">
+                            @foreach ($match['players'] as $initials)
+                                <span class="avatar">{{ $initials }}</span>
+                            @endforeach
+                            @for ($i = count($match['players']); $i < $match['size']; $i++)
+                                <span class="avatar avatar-empty"></span>
+                            @endfor
+                        </div>
+                        <span class="font-monospace small text-body-secondary">{{ count($match['players']) }} of {{ $match['size'] }} players</span>
+                    </div>
+                    <span class="money-row-amount text-start text-xl-end">{{ $match['price'] }}</span>
                     @if ($match['joined'])
                         <button type="button" class="btn btn-secondary btn-sm">Joined · leave</button>
                     @else
                         <a href="{{ $match['price'] === 'Free' ? route('booking.my-bookings') : route('payment.checkout') }}" class="btn btn-secondary btn-sm"
-                           aria-label="Join {{ $match['court'] }}, {{ $match['when'] }}">Join</a>
+                           aria-label="Join {{ $match['court'] }}, {{ $match['day'] }} {{ $match['time'] }}">Join</a>
                     @endif
                 </article>
             @endforeach
