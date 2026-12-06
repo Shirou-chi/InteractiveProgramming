@@ -7,14 +7,13 @@
 
 @php
     // Dummy data: Badminton Hall, Sports Complex GF, seen on Mon 23 Nov 18:40 by Daniel Wong (Alumni)
-    $sports = ['Badminton', 'Pickleball', 'Futsal', 'Gym'];
-
+    // Simplify pass: the sport switcher lives on Facilities, so this page only shows the grid and the one next step.
     $times = ['09:00', '10:00', '11:00', '12:00', '13:00', '14:00', '15:00', '16:00', '17:00', '18:00', '19:00', '20:00'];
     $peakTimes = ['19:00', '20:00'];
 
-    // Desktop week grid: one label per hour (09:00 to 20:00) for each day
+    // Desktop week grid: one label per hour (09:00 to 20:00) for each day. colour = text colour of the day heading.
     $days = [
-        ['day' => 'Mon', 'date' => 23, 'note' => 'Today', 'colour' => 'text-primary',
+        ['day' => 'Mon', 'date' => 23, 'note' => 'Today', 'colour' => 'text-body fw-semibold',
          'cells' => ['Past', 'Past', 'Past', 'Past', 'Past', 'Past', 'Past', 'Past', 'Past', 'Past', '1 left', 'Full']],
         ['day' => 'Tue', 'date' => 24, 'note' => '', 'colour' => '',
          'cells' => ['2 free', '2 free', '5 free', '1 left', '1 left', '4 free', '3 free', '1 left', 'Full', '4 free', 'Selected', '1 left']],
@@ -28,7 +27,7 @@
          'cells' => ['4 free', '3 free', '4 free', 'Not open', 'Not open', 'Not open', '2 free', '1 left', '4 free', 'Full', 'Not open', 'Not open']],
         ['day' => 'Sun', 'date' => 29, 'note' => 'Closed', 'colour' => 'text-warning',
          'cells' => array_fill(0, 12, 'Tarcian Run')],
-        ['day' => 'Mon', 'date' => 30, 'note' => '21:30', 'colour' => 'text-body-secondary',
+        ['day' => 'Mon', 'date' => 30, 'note' => 'Opens 21:30', 'colour' => 'text-body-secondary',
          'cells' => array_fill(0, 12, 'Opens 21:30')],
     ];
 
@@ -42,6 +41,9 @@
         'Opens 21:30' => 'unreleased',
     ];
 
+    // Legend under the header: [slot state, text]
+    $legend = [['free', 'Free'], ['selected', 'Your pick'], ['booked', 'Booked or past'], ['closed', 'Closed (reason shown)'], ['unreleased', 'Opens 21:30']];
+
     // Phone grid (3.01m): one day, one column per court
     $phoneDays = [['Mon', 23], ['Tue', 24], ['Wed', 25], ['Thu', 26], ['Fri', 27], ['Sat', 28], ['Sun', 29]];
     $courts = ['Court 1', 'Court 2', 'Court 3', 'Court 4', 'Court 5'];
@@ -54,41 +56,27 @@
 @endphp
 
 @section('content')
-    {{-- 01 Title + sport switcher --}}
-    <div class="d-flex flex-wrap align-items-end gap-3 mb-4">
-        <div class="me-auto">
-            <x-section-heading number="01" overline="Sports Complex · Ground floor · 5 courts" class="d-none d-md-flex" />
-            <p class="overline mb-2 d-md-none">Sports Complex GF · 5 courts</p>
-            <h1 class="display-2 mb-2 mb-md-0">Badminton Hall</h1>
-            <p class="d-flex align-items-center gap-2 small mb-0 d-md-none">
-                <x-status-badge type="unit-based" /> RM15.00/h for you
-            </p>
+    {{-- Page header: what this is, in one line --}}
+    <header class="mb-4">
+        <h1 class="mb-2">Badminton Hall</h1>
+        <p class="text-body-secondary mb-0">Sports Complex GF · 5 courts · RM15.00/h for you (Alumni). Pick a time, then a court.</p>
+    </header>
+
+    {{-- Closure notice: one line, full width --}}
+    <div class="alert alert-warning d-flex gap-3 mb-4">
+        <i class="bi bi-exclamation-triangle fs-5" aria-hidden="true"></i>
+        <div class="text-body">
+            <span class="fw-medium text-warning">Sun 29 Nov closed all day for the Tarcian Run.</span>
+            Nearest free: Sat 28 Nov 15:00 (3 courts).
         </div>
-        <nav class="d-none d-md-flex flex-wrap gap-2" aria-label="Other sports">
-            @foreach ($sports as $sport)
-                <a href="{{ route('booking.grid') }}" class="btn btn-sm chip {{ $loop->first ? 'active' : '' }}"
-                   @if ($loop->first) aria-current="page" @endif>{{ $sport }}</a>
-            @endforeach
-        </nav>
     </div>
 
-    {{-- Closure notice + legend (768px and up) --}}
-    <div class="d-none d-md-flex flex-wrap align-items-start gap-4 mb-4">
-        <div class="alert alert-warning d-flex gap-3 col-lg-5 mb-0">
-            <i class="bi bi-exclamation-triangle fs-5" aria-hidden="true"></i>
-            <div class="text-body small">
-                <div class="fw-medium text-warning">Sun 29 Nov closed all day: Tarcian Run</div>
-                Nearest free: Sat 28 Nov 15:00 (3 courts), or Pickleball on Sun 29.
-            </div>
-        </div>
-        <ul class="list-unstyled small mb-0">
-            <li class="d-flex align-items-center gap-2 mb-1"><span class="slot slot-free m3-swatch"></span> Free</li>
-            <li class="d-flex align-items-center gap-2 mb-1"><span class="slot slot-selected m3-swatch"></span> Selected</li>
-            <li class="d-flex align-items-center gap-2 mb-1"><span class="slot slot-booked m3-swatch"></span> Booked / past</li>
-            <li class="d-flex align-items-center gap-2 mb-1"><span class="slot slot-closed m3-swatch"></span> Closed + reason</li>
-            <li class="d-flex align-items-center gap-2"><span class="slot slot-unreleased m3-swatch"></span> Opens 21:30</li>
-        </ul>
-    </div>
+    {{-- Legend: what each cell colour means --}}
+    <ul class="list-unstyled d-flex flex-wrap column-gap-4 row-gap-2 small text-body-secondary mb-3">
+        @foreach ($legend as $item)
+            <li class="d-flex align-items-center gap-2"><span class="slot slot-{{ $item[0] }} m3-swatch"></span> {{ $item[1] }}</li>
+        @endforeach
+    </ul>
 
     {{-- Desktop / tablet: 7-day grid (scrolls sideways inside its own box on narrow screens) --}}
     <section class="d-none d-md-block" aria-label="Availability for the next 7 days">
@@ -99,10 +87,10 @@
                     <tr>
                         <th scope="col"><span class="visually-hidden">Time</span></th>
                         @foreach ($days as $day)
-                            <th scope="col" class="fw-normal pb-3">
-                                <span class="d-block font-monospace text-uppercase small {{ $day['colour'] ?: 'text-body-secondary' }}">{{ $day['day'] }}</span>
-                                <span class="d-block font-heading fs-1 fw-bold lh-1 {{ $day['colour'] }}">{{ $day['date'] }}</span>
-                                <span class="d-block font-monospace text-uppercase small {{ $day['colour'] }}">{{ $day['note'] }}&nbsp;</span>
+                            <th scope="col" class="fw-normal pb-2 {{ $day['colour'] ?: 'text-body-secondary' }}">
+                                <span class="d-block small">{{ $day['day'] }}</span>
+                                <span class="d-block fs-4 font-heading fw-bold lh-sm">{{ $day['date'] }}</span>
+                                <span class="d-block small">{{ $day['note'] }}&nbsp;</span>
                             </th>
                         @endforeach
                     </tr>
@@ -111,9 +99,9 @@
                     @foreach ($times as $i => $time)
                         @php $isPeak = in_array($time, $peakTimes); @endphp
                         <tr>
-                            <th scope="row" class="font-monospace fw-normal pe-3 {{ $isPeak ? 'text-primary' : 'text-body-secondary' }}">
-                                {{ $time }}
-                                @if ($isPeak) <span class="d-block overline text-primary">Peak</span> @endif
+                            <th scope="row" class="fw-normal text-body-secondary pe-3">
+                                <span class="font-monospace">{{ $time }}</span>
+                                @if ($isPeak) <span class="d-block small">Peak</span> @endif
                             </th>
                             @foreach ($days as $day)
                                 @php $label = $day['cells'][$i]; @endphp
@@ -131,13 +119,13 @@
             </table>
         </div>
 
-        {{-- Picked slot summary (JS below updates it) --}}
+        {{-- Picked slot + the page's one main action (JS below updates the text) --}}
         <div id="week-summary" class="card">
             <div class="card-body d-flex flex-wrap align-items-center gap-3 gap-md-4 py-3">
-                <span class="font-heading display-6 lh-1" data-summary-time>19:00</span>
+                <span class="font-heading fs-2 fw-bold lh-1" data-summary-time>19:00</span>
                 <div class="me-auto">
                     <div><span data-summary-text>Tue 24 Nov</span> · pick a court next</div>
-                    <small class="text-body-secondary">From RM17.90 incl. SST 6% and RM2.00 fee (Alumni)</small>
+                    <small class="text-body-secondary">From RM17.90 incl. SST 6% and RM2.00 fee</small>
                 </div>
                 <a href="{{ route('booking.book-unit') }}" class="btn btn-primary">Choose court</a>
             </div>
@@ -150,8 +138,8 @@
             @foreach ($phoneDays as $day)
                 <a href="{{ route('booking.grid') }}" class="btn {{ $day[1] === 24 ? 'btn-primary' : 'btn-secondary' }} d-flex flex-column flex-shrink-0 lh-sm px-3 py-2"
                    @if ($day[1] === 24) aria-current="date" @endif>
-                    <span class="font-monospace text-uppercase small fw-normal">{{ $day[0] }}</span>
-                    <span class="fs-3 fw-normal">{{ $day[1] }}</span>
+                    <span class="small fw-normal">{{ $day[0] }}</span>
+                    <span class="fs-4 fw-normal">{{ $day[1] }}</span>
                 </a>
             @endforeach
         </div>
@@ -163,14 +151,14 @@
                     <tr>
                         <th scope="col"><span class="visually-hidden">Time</span></th>
                         @foreach ($courts as $court)
-                            <th scope="col" class="font-monospace text-uppercase text-body-secondary fw-normal">{{ $court }}</th>
+                            <th scope="col" class="small text-body-secondary fw-normal">{{ $court }}</th>
                         @endforeach
                     </tr>
                 </thead>
                 <tbody>
                     @foreach ($phoneRows as $time => $labels)
                         <tr>
-                            <th scope="row" class="font-monospace fw-normal pe-2 {{ in_array($time, $peakTimes) ? 'text-primary' : 'text-body-secondary' }}">{{ $time }}</th>
+                            <th scope="row" class="font-monospace fw-normal text-body-secondary pe-2">{{ $time }}</th>
                             @foreach ($labels as $c => $label)
                                 <td>
                                     <x-slot-cell :state="$labelState[$label] ?? 'free'" :time="$time" :label="$label"
@@ -185,7 +173,7 @@
             </table>
         </div>
 
-        <div id="phone-summary" class="card border-secondary-subtle">
+        <div id="phone-summary" class="card">
             <div class="card-body d-flex align-items-center gap-3 py-3">
                 <div class="me-auto">
                     <div class="fw-medium"><span data-summary-text>Court 3</span> · <span data-summary-time>19:00</span></div>

@@ -21,66 +21,73 @@
 @endphp
 
 @section('content')
-    <div class="row gx-4 gx-md-5 gy-5">
-        {{-- 01 Pending list --}}
-        <section class="col-lg-5" aria-label="Pending requests">
-            <x-section-heading number="01" overline="Pending · 3" />
-            @foreach ($requests as $item)
-                <a href="{{ route('booking.admin.event-approval') }}"
-                   class="d-block px-3 py-3 text-body text-decoration-none {{ $loop->first ? 'bg-body-secondary border border-primary rounded-4' : 'border-bottom' }}"
-                   @if ($loop->first) aria-current="true" @endif>
-                    <span class="d-block font-monospace text-uppercase text-body-secondary mb-1">{{ $item['date'] }}</span>
-                    <span class="d-block">{{ $item['name'] }}</span>
-                    <small class="text-body-secondary">{{ $item['venue'] }}</small>
-                </a>
-            @endforeach
-        </section>
+    {{-- Page header --}}
+    <header class="mb-4 mb-md-5">
+        <h1 class="mb-2">Event requests</h1>
+        <p class="text-body-secondary mb-0">3 waiting for a decision. Approving a request cancels and refunds the member bookings it clashes with.</p>
+    </header>
 
-        {{-- 02 Request detail --}}
-        <section class="col-lg-7" aria-labelledby="request-title">
-            <x-section-heading number="02" overline="EV-2611-0051" />
-            <h1 id="request-title" class="display-3 mb-4">FOCS Badminton Club day</h1>
-
-            <dl class="score-cols mb-4">
-                @foreach ($facts as $fact)
-                    <div>
-                        <dt class="overline">{{ $fact[0] }}</dt>
-                        <dd class="mb-0">{{ $fact[1] }}</dd>
+    <div class="row g-4 g-xl-5">
+        {{-- Left: pending list. Both cards are h-100, so they share a top and bottom edge from 992px. --}}
+        <div class="col-lg-4">
+            <section class="card h-100" aria-labelledby="pending-title">
+                <div class="card-body">
+                    <h2 id="pending-title" class="h3 mb-3">Pending · 3</h2>
+                    <div class="list-group">
+                        @foreach ($requests as $item)
+                            {{-- The open request gets a lime outline (selected state) --}}
+                            <a href="{{ route('booking.admin.event-approval') }}"
+                               class="list-group-item list-group-item-action bg-transparent py-3 {{ $loop->first ? 'border-primary' : '' }}"
+                               @if ($loop->first) aria-current="true" @endif>
+                                <span class="d-block fw-medium">{{ $item['name'] }}</span>
+                                <small class="text-body-secondary">{{ $item['date'] }} · {{ $item['venue'] }}</small>
+                            </a>
+                        @endforeach
                     </div>
-                @endforeach
-            </dl>
-
-            <p class="fs-5">Club welcome day for new members: games and coaching. No fees charged to players.</p>
-
-            <div class="alert alert-warning d-flex gap-3 mb-4">
-                <i class="bi bi-exclamation-triangle fs-5" aria-hidden="true"></i>
-                <div class="text-body">
-                    <div class="fw-medium text-warning">Clashes with 14 member bookings</div>
-                    Approving cancels and refunds them (RM96.00) and notifies those members.
                 </div>
-            </div>
+            </section>
+        </div>
 
+        {{-- Right: the open request + decision form, with the one main action in the footer --}}
+        <div class="col-lg-8">
             {{-- Prototype: both buttons come back to this list --}}
-            <form action="{{ route('booking.admin.event-approval') }}" method="get">
-                <div class="row g-3 mb-4">
-                    <div class="col-md-6">
-                        <label for="price" class="form-label">Price</label>
-                        <select id="price" class="form-select">
-                            @foreach ($priceOptions as $option)
-                                <option>{{ $option }}</option>
-                            @endforeach
-                        </select>
+            <form action="{{ route('booking.admin.event-approval') }}" method="get" class="card h-100" aria-labelledby="request-title">
+                <div class="card-body">
+                    <p class="font-monospace small text-body-secondary mb-1">EV-2611-0051</p>
+                    <h2 id="request-title" class="h3 mb-3">FOCS Badminton Club day</h2>
+
+                    <dl class="row g-0 mb-3">
+                        @foreach ($facts as $fact)
+                            <dt class="col-4 col-sm-3 fw-normal text-body-secondary py-2 border-bottom">{{ $fact[0] }}</dt>
+                            <dd class="col-8 col-sm-9 mb-0 py-2 border-bottom">{{ $fact[1] }}</dd>
+                        @endforeach
+                    </dl>
+
+                    <p>Club welcome day for new members: games and coaching. No fees charged to players.</p>
+
+                    <div class="alert alert-warning d-flex gap-3 mb-4">
+                        <i class="bi bi-exclamation-triangle fs-5" aria-hidden="true"></i>
+                        <div class="text-body">
+                            <div class="fw-medium text-warning">Clashes with 14 member bookings</div>
+                            Approving cancels and refunds them (<span class="font-monospace">RM96.00</span>) and notifies those members.
+                        </div>
                     </div>
-                    <div class="col-md-6">
-                        <label for="message" class="form-label">Message to organiser</label>
-                        <input type="text" id="message" class="form-control" value="Return court keys by 12:15.">
+
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <x-dropdown label="Price" name="price" :options="$priceOptions" />
+                        </div>
+                        <div class="col-md-6">
+                            <label for="message" class="form-label">Message to organiser</label>
+                            <input type="text" id="message" name="message" class="form-control" value="Return court keys by 12:15.">
+                        </div>
                     </div>
                 </div>
-                <div class="d-flex flex-wrap gap-2">
+                <div class="card-footer d-flex flex-wrap gap-2 px-4 py-3">
                     <button type="submit" class="btn btn-primary">Approve · deposit due 26 Dec</button>
                     <button type="submit" class="btn btn-secondary">Reject with reason</button>
                 </div>
             </form>
-        </section>
+        </div>
     </div>
 @endsection

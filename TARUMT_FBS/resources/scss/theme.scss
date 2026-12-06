@@ -680,10 +680,8 @@ a.index-row:hover .index-row-title { color: $lime; }
 .m3-swatch { display: inline-block; width: .875rem; min-height: 0; height: .875rem; padding: 0; border-radius: .25rem; }
 // 3.06 booking card: date block on the left with a dashed tear line
 .m3-date { flex-shrink: 0; width: 7.5rem; padding: 1.5rem 1.25rem; border-right: 1px dashed $border-strong; }
-// 3.11 empty player place next to the avatars
-.m3-avatar-empty { background: transparent; border: 1px dashed $border-strong; }
-// 3.02 price block: dashed tear line above it
-.m3-tear { border-top: 1px dashed $border-strong; }
+// 3.06 booking card buttons: two fixed-width columns, so "Show QR" / "View split" line up from card to card
+.m3-actions { display: grid; grid-template-columns: repeat(2, 9.5rem); align-items: center; gap: .5rem; }
 // 3.03 thin session fill bar
 .m3-bar { height: .25rem; }
 

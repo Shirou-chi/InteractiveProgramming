@@ -5,6 +5,7 @@
 
 @php
     // Dummy data: Aisyah Rahman moves Badminton Court 02 from Mon 23 Nov 19:00 to Tue 24 Nov 19:00
+    // Simplify pass: reschedule and cancel are two cards on the page (no pop-up modals).
     $days = ['Mon 23', 'Tue 24', 'Wed 25', 'Thu 26'];
     $pickedDay = 'Tue 24';
 
@@ -20,27 +21,25 @@
 @endphp
 
 @section('content')
-    <x-page-header number="01" overline="My bookings" title="3 coming up.">
-        <p class="text-body-secondary w-100 mb-0">Badminton Court 02 · Mon 23 Nov · 19:00 · BK-2611-04830</p>
-        <button type="button" class="btn btn-secondary" data-bs-toggle="modal" data-bs-target="#reschedule-modal">Reschedule</button>
-        <button type="button" class="btn btn-link fw-semibold text-decoration-none" data-bs-toggle="modal" data-bs-target="#cancel-modal">Cancel booking</button>
-    </x-page-header>
+    {{-- Page header --}}
+    <header class="mb-4 mb-md-5">
+        <h1 class="mb-2">Change your booking</h1>
+        <p class="text-body-secondary mb-0">Badminton Court 02 · Mon 23 Nov · <span class="font-monospace">19:00</span> · <span class="font-monospace">BK-2611-04830</span></p>
+    </header>
 
-    {{-- Reschedule modal --}}
-    <div class="modal fade" id="reschedule-modal" tabindex="-1" aria-labelledby="reschedule-title" aria-hidden="true">
-        <div class="modal-dialog modal-dialog-centered">
+    <div class="row g-4 g-xl-5">
+        {{-- Left: reschedule (the main action). Both cards are h-100, so they share a top and bottom edge from 992px;
+             the buttons sit in each card's footer at the bottom. --}}
+        <div class="col-lg-7">
             {{-- Prototype: moving the booking goes back to My bookings --}}
-            <form action="{{ route('booking.my-bookings') }}" method="get" class="modal-content overflow-hidden">
-                <div class="modal-header px-4">
-                    <h2 class="modal-title h3 fw-medium" id="reschedule-title">Reschedule Court 02</h2>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-                </div>
-                <div class="modal-body p-4">
-                    <p class="font-monospace small text-uppercase text-body-secondary mb-3">Now · Mon 23 Nov · 19:00</p>
-                    <div class="d-flex flex-wrap gap-2 mb-3" aria-label="New day">
+            <form action="{{ route('booking.my-bookings') }}" method="get" class="card h-100" aria-labelledby="reschedule-title">
+                <div class="card-body">
+                    <h2 id="reschedule-title" class="h3 mb-1">Reschedule</h2>
+                    <p class="text-body-secondary mb-3">Pick a new day and time. You can reschedule once.</p>
+                    <div class="d-flex flex-wrap gap-2 mb-3" role="group" aria-label="New day">
                         @foreach ($days as $day)
                             <button type="button" class="btn btn-sm chip {{ $day === $pickedDay ? 'active' : '' }}"
-                                    @if ($day === $pickedDay) aria-pressed="true" @endif>{{ $day }}</button>
+                                    aria-pressed="{{ $day === $pickedDay ? 'true' : 'false' }}">{{ $day }}</button>
                         @endforeach
                     </div>
                     <div class="row row-cols-2 row-cols-sm-4 g-2 mb-4">
@@ -48,40 +47,31 @@
                             <div class="col"><x-slot-cell :state="$slot[0]" :time="$slot[1]" :label="$slot[2]" /></div>
                         @endforeach
                     </div>
-                    <div class="d-flex justify-content-between border-bottom pb-3 mb-3">
-                        <span class="text-body-secondary">New time</span>
-                        <span class="font-monospace text-primary">TUE 24 NOV · 19:00</span>
+                    <div class="money-row py-2 border-top">
+                        <span class="text-body-secondary">Now</span>
+                        <span class="money-row-amount">Mon 23 Nov · 19:00</span>
                     </div>
-                    <p class="small text-body-secondary mb-0">You can reschedule once.</p>
+                    <div class="money-row py-2">
+                        <span class="text-body-secondary">New time</span>
+                        <span class="money-row-amount">Tue 24 Nov · 19:00</span>
+                    </div>
                 </div>
-                <div class="modal-footer bg-body-secondary px-4">
-                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Keep current</button>
+                <div class="card-footer d-flex flex-wrap gap-2 px-4 py-3">
                     <button type="submit" class="btn btn-primary">Move to Tue 19:00</button>
+                    <a href="{{ route('booking.my-bookings') }}" class="btn btn-secondary">Keep current</a>
                 </div>
             </form>
         </div>
-    </div>
 
-    {{-- Cancel modal --}}
-    <div class="modal fade" id="cancel-modal" tabindex="-1" aria-labelledby="cancel-title" aria-hidden="true">
-        <div class="modal-dialog modal-dialog-centered">
-            <form action="{{ route('booking.my-bookings') }}" method="get" class="modal-content overflow-hidden">
-                <div class="modal-header px-4">
-                    <h2 class="modal-title h3 fw-medium" id="cancel-title">Cancel this booking?</h2>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        {{-- Right: cancel --}}
+        <div class="col-lg-5">
+            <form action="{{ route('booking.my-bookings') }}" method="get" class="card h-100" aria-labelledby="cancel-title">
+                <div class="card-body">
+                    <h2 id="cancel-title" class="h3 mb-1">Cancel instead</h2>
+                    <p class="text-body-secondary mb-4">Paid bookings cancelled before 17:00 on the day are refunded in full to the payer within 3 working days. This one is free.</p>
+                    <x-dropdown label="Reason (optional)" name="reason" id="cancel-reason" :options="$reasons" />
                 </div>
-                <div class="modal-body p-4">
-                    <p class="font-monospace small text-uppercase text-body-secondary mb-3">Badminton Court 2 · Mon 23 Nov · 19:00</p>
-                    <p class="small text-body-secondary">Paid bookings cancelled before 17:00 on the day are refunded in full to the original payer within 3 working days.</p>
-                    <label for="cancel-reason" class="form-label">Reason (optional)</label>
-                    <select id="cancel-reason" class="form-select">
-                        @foreach ($reasons as $reason)
-                            <option>{{ $reason }}</option>
-                        @endforeach
-                    </select>
-                </div>
-                <div class="modal-footer bg-body-secondary px-4">
-                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Keep booking</button>
+                <div class="card-footer px-4 py-3">
                     <button type="submit" class="btn btn-outline-danger">Cancel booking</button>
                 </div>
             </form>

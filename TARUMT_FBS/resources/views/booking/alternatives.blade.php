@@ -7,65 +7,68 @@
 
 @php
     // Dummy data: Futsal Court 1, Sat 28 Nov 17:00 was booked by someone else for a group of 10
+    // href = where "Book" goes (a normal booking, or an event request for the hall)
     $sameCourt = [
-        ['date' => 'Fri 27 Nov', 'time' => '19:00', 'place' => 'Futsal Court 1 · peak', 'why' => '1 day earlier', 'price' => 'RM134.50'],
-        ['date' => 'Sat 28 Nov', 'time' => '13:00', 'place' => 'Futsal Court 1', 'why' => 'Same day, 4 h earlier', 'price' => 'RM134.50'],
-        ['date' => 'Wed 2 Dec', 'time' => '17:00', 'place' => 'Futsal Court 1 · opens Tue 21:30', 'why' => 'Same time next week', 'price' => 'RM107.00'],
+        ['when' => 'Fri 27 Nov · 19:00', 'place' => 'Futsal Court 1 · peak', 'why' => '1 day earlier', 'price' => 'RM134.50', 'href' => route('booking.book-unit')],
+        ['when' => 'Sat 28 Nov · 13:00', 'place' => 'Futsal Court 1', 'why' => 'Same day, 4 h earlier', 'price' => 'RM134.50', 'href' => route('booking.book-unit')],
+        ['when' => 'Wed 2 Dec · 17:00', 'place' => 'Futsal Court 1 · opens Tue 21:30', 'why' => 'Same time next week', 'price' => 'RM107.00', 'href' => route('booking.book-unit')],
     ];
 
     $otherPlaces = [
-        ['date' => 'Sat 28 Nov', 'time' => '17:00', 'place' => 'Basketball 3x3 · Outdoor', 'why' => 'Same time, open-air', 'price' => 'RM55.00'],
-        ['date' => 'Sat 28 Nov', 'time' => '17:00', 'place' => 'Multipurpose Hall', 'why' => 'Event request · 2-3 days', 'price' => 'Quote'],
+        ['when' => 'Sat 28 Nov · 17:00', 'place' => 'Basketball 3x3 · Outdoor', 'why' => 'Same time, open-air', 'price' => 'RM55.00', 'href' => route('booking.book-unit')],
+        ['when' => 'Sat 28 Nov · 17:00', 'place' => 'Multipurpose Hall', 'why' => 'Event request, 2-3 days to approve', 'price' => 'Quote', 'href' => route('booking.event-request')],
+    ];
+
+    // Both lists use the same card, so one loop: [card title, options]
+    $groups = [
+        ['Same court, nearest times', $sameCourt],
+        ['Other places that fit 10 players', $otherPlaces],
     ];
 @endphp
 
 @section('content')
-    <div class="row gx-4 gx-md-5 gy-5">
-        <div class="col-xl-8">
-            <x-section-heading number="01" overline="Futsal Court · Sat 28 Nov" />
-            <h1 class="display-2 mb-3">17:00 was just taken.</h1>
-            <p class="fs-5 text-body-secondary mb-5">Someone booked it while you were looking. Here's what's closest.</p>
+    {{-- Page header --}}
+    <header class="mb-4 mb-md-5">
+        <h1 class="mb-2">17:00 was just taken</h1>
+        <p class="text-body-secondary mb-0">Futsal Court 1, Sat 28 Nov. Someone booked it while you were looking. Here's what's closest.</p>
+    </header>
 
-            {{-- 02 and 03: same layout, so one loop over both lists --}}
-            @foreach ([['02', 'Same court, nearest times', $sameCourt], ['03', 'Other places that fit 10 players', $otherPlaces]] as $group)
-                <section class="mb-5" aria-label="{{ $group[1] }}">
-                    <x-section-heading :number="$group[0]" :overline="$group[1]" />
-                    @foreach ($group[2] as $option)
-                        <div class="py-4 border-bottom">
-                            <div class="row align-items-center gx-3 gy-2">
-                                <div class="col-5 col-md-2 font-monospace text-uppercase text-body-secondary">{{ $option['date'] }}</div>
-                                <div class="col-7 col-md-2 font-heading display-6 fw-bold lh-1">{{ $option['time'] }}</div>
-                                <div class="col-12 col-md">
-                                    <div>{{ $option['place'] }}</div>
-                                    <small class="text-primary">{{ $option['why'] }}</small>
+    <div class="row g-4 g-xl-5">
+        {{-- Left: the options. card-stack = the last card grows so both columns end on one line. --}}
+        <div class="col-lg-8 card-stack">
+            @foreach ($groups as $group)
+                <section class="card" aria-label="{{ $group[0] }}">
+                    <div class="card-body pb-2">
+                        <h2 class="h3 mb-2">{{ $group[0] }}</h2>
+                        @foreach ($group[1] as $option)
+                            {{-- when and place | price | Book: fixed columns so prices and buttons line up --}}
+                            <div class="money-row money-row-3 py-3 {{ $loop->last ? '' : 'border-bottom' }}">
+                                <div>
+                                    <p class="fw-semibold mb-0">{{ $option['when'] }}</p>
+                                    <p class="small text-body-secondary mb-0">{{ $option['place'] }} · {{ $option['why'] }}</p>
                                 </div>
-                                <div class="col col-md-auto font-monospace text-md-end">{{ $option['price'] }}</div>
-                                <div class="col-auto">
-                                    <a href="{{ $option['price'] === 'Quote' ? route('booking.event-request') : route('booking.book-unit') }}" class="btn btn-secondary btn-sm">Book</a>
-                                </div>
+                                <span class="money-row-amount">{{ $option['price'] }}</span>
+                                {{-- The closest option is the page's one main (lime) action --}}
+                                <a href="{{ $option['href'] }}" class="btn btn-sm {{ $loop->parent->first && $loop->first ? 'btn-primary' : 'btn-secondary' }}">Book</a>
                             </div>
-                        </div>
-                    @endforeach
+                        @endforeach
+                    </div>
                 </section>
             @endforeach
         </div>
 
-        {{-- 04 Notify me --}}
-        <aside class="col-xl-4">
-            <x-section-heading number="04" overline="Tell me if it frees up" />
-            <p class="text-body-secondary">If someone cancels 17:00 you're notified first, with 10 minutes to book it.</p>
-            <div class="form-check form-switch mb-4">
-                <input class="form-check-input" type="checkbox" role="switch" id="notify-me" checked>
-                <label class="form-check-label" for="notify-me">Notify me</label>
-            </div>
-            <div class="card">
-                <div class="card-body p-3">
-                    <p class="overline mb-2">Your pick</p>
-                    <div class="col-6">
-                        <x-slot-cell state="booked" time="17:00" label="Just taken" />
+        {{-- Right: waitlist switch --}}
+        <div class="col-lg-4 card-stack">
+            <section class="card" aria-labelledby="notify-title">
+                <div class="card-body">
+                    <h2 id="notify-title" class="h3 mb-2">Tell me if it frees up</h2>
+                    <p class="text-body-secondary">If someone cancels 17:00, you're told first and get 10 minutes to book it.</p>
+                    <div class="form-check form-switch mb-0">
+                        <input class="form-check-input" type="checkbox" role="switch" id="notify-me" checked>
+                        <label class="form-check-label" for="notify-me">Notify me</label>
                     </div>
                 </div>
-            </div>
-        </aside>
+            </section>
+        </div>
     </div>
 @endsection
