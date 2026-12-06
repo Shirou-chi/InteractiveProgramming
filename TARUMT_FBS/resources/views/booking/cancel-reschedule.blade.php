@@ -36,13 +36,15 @@
                 <div class="card-body">
                     <h2 id="reschedule-title" class="h3 mb-1">Reschedule</h2>
                     <p class="text-body-secondary mb-3">Pick a new day and time. You can reschedule once.</p>
+                    {{-- Day chips (radio buttons): pick one day --}}
                     <div class="d-flex flex-wrap gap-2 mb-3" role="group" aria-label="New day">
                         @foreach ($days as $day)
-                            <button type="button" class="btn btn-sm chip {{ $day === $pickedDay ? 'active' : '' }}"
-                                    aria-pressed="{{ $day === $pickedDay ? 'true' : 'false' }}">{{ $day }}</button>
+                            <input type="radio" class="btn-check" name="day" id="day-{{ $loop->index }}" value="{{ $day }}" @checked($day === $pickedDay)>
+                            <label class="btn btn-sm chip" for="day-{{ $loop->index }}">{{ $day }}</label>
                         @endforeach
                     </div>
-                    <div class="row row-cols-2 row-cols-sm-4 g-2 mb-4">
+                    {{-- Time cells: the slot picker in app.js moves the lime pick (data-slot-grid) --}}
+                    <div class="row row-cols-2 row-cols-sm-4 g-2 mb-4" data-slot-grid>
                         @foreach ($slots as $slot)
                             <div class="col"><x-slot-cell :state="$slot[0]" :time="$slot[1]" :label="$slot[2]" /></div>
                         @endforeach

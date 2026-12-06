@@ -18,7 +18,7 @@
         'number' => 'RC-2611-00731',
         // Who / when lines (text), then the price lines (amounts)
         'info' => [
-            ['label' => 'Date', 'value' => '23 Nov 2026, 18:44'],
+            ['label' => 'Date', 'value' => '23 Nov 2026, 21:34'],
             ['label' => 'Billed to', 'value' => 'Daniel Wong · A19-04432'],
             ['label' => 'Booking', 'value' => $bookingCode],
         ],

@@ -39,7 +39,6 @@
         <nav class="d-none d-lg-flex gap-4 me-3" aria-label="Site">
             <a href="#venues" class="link-body-emphasis text-decoration-none text-body-secondary">Facilities</a>
             <a href="#how" class="link-body-emphasis text-decoration-none text-body-secondary">How it works</a>
-            <a href="#how" class="link-body-emphasis text-decoration-none text-body-secondary">Fees</a>
         </nav>
         <a href="{{ route('login') }}" class="btn btn-secondary btn-sm">Sign in</a>
         <a href="{{ route('register') }}" class="btn btn-secondary btn-sm d-none d-sm-inline-block">Create account</a>
@@ -67,8 +66,9 @@
                                 <h2 class="h4 mb-0">Badminton Hall · today</h2>
                                 <x-status-badge type="confirmed" label="Live" class="ms-auto" />
                             </div>
-                            {{-- The court rows share the card's spare height (justify-content-around), so there is no empty gap above the footer --}}
-                            <div class="flex-grow-1 d-flex flex-column justify-content-around">
+                            {{-- The court rows share the card's spare height (justify-content-around), so there is no empty gap above the footer.
+                                 Picture only: signed-out visitors can't book, so "inert" makes the cells unclickable and hides them from screen readers. --}}
+                            <div class="flex-grow-1 d-flex flex-column justify-content-around" inert>
                             @foreach ($grid as $court => $slots)
                                 <div class="row g-2 align-items-center py-2">
                                     <div class="col-12 col-sm-2 small text-body-secondary">{{ $court }}</div>

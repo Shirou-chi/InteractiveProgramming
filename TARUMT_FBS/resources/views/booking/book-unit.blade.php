@@ -6,26 +6,28 @@
 @section('user-name', 'Daniel Wong')
 
 @php
-    // Dummy data: Daniel Wong (Alumni) books Badminton Court 3, Tue 24 Nov 19:00-21:00 at RM15.00/h
-    $days = ['Mon 23', 'Tue 24', 'Wed 25', 'Thu 26', 'Fri 27', 'Sat 28', 'Sun 29'];
-    $pickedDay = 'Tue 24';
+    // Dummy data: Daniel Wong (Alumni) books Badminton Court 3, Mon 30 Nov 19:00-20:00 at RM15.00/h
+    // (the same booking as 3.01, 2.04 and 4.01-4.03)
+    $days = ['Mon 23', 'Tue 24', 'Wed 25', 'Thu 26', 'Fri 27', 'Sat 28', 'Sun 29', 'Mon 30'];
+    $pickedDay = 'Mon 30';
 
     $times = ['17:00', '18:00', '19:00', '20:00'];
     $peakTimes = ['19:00', '20:00'];
 
-    // One row per court: [slot-cell state, label] for 17:00, 18:00, 19:00, 20:00
+    // One row per court: [slot-cell state, label] for 17:00, 18:00, 19:00, 20:00.
+    // The picked cell keeps its normal label ("Free"), so it reads right again after you pick another cell.
     $courts = [
         'Court 1' => [['booked', 'Booked'], ['booked', 'Booked'], ['free', 'Free'], ['free', 'Free']],
         'Court 2' => [['free', 'Free'], ['booked', 'Booked'], ['booked', 'Booked'], ['booked', 'Booked']],
-        'Court 3' => [['free', 'Free'], ['free', 'Free'], ['selected', 'Selected'], ['selected', 'Selected']],
+        'Court 3' => [['free', 'Free'], ['free', 'Free'], ['selected', 'Free'], ['free', 'Free']],
         'Court 4' => [['closed', 'Damage'], ['closed', 'Damage'], ['booked', 'Booked'], ['free', 'Free']],
         'Court 5' => [['free', 'Free'], ['free', 'Free'], ['free', 'Free'], ['booked', 'Booked']],
     ];
 
-    // Price for 2 hours (Alumni rate)
+    // Price for 1 hour (Alumni rate): RM15.00 + RM0.90 SST + RM2.00 fee = RM17.90
     $priceRows = [
-        ['Court · 2 h × RM15.00', 'RM30.00'],
-        ['SST 6%', 'RM1.80'],
+        ['Court · 1 h × RM15.00', 'RM15.00'],
+        ['SST 6%', 'RM0.90'],
         ['Platform fee', 'RM2.00'],
     ];
 @endphp
@@ -52,9 +54,9 @@
                     </nav>
 
                     {{-- The grid scrolls sideways inside this box on narrow screens --}}
-                    <div class="table-responsive">
+                    <div class="table-responsive" data-slot-grid>
                         <table class="table table-borderless table-sm align-middle m3-grid mb-0">
-                            <caption class="visually-hidden">Badminton courts, Tue 24 Nov, 17:00 to 21:00</caption>
+                            <caption class="visually-hidden">Badminton courts, Mon 30 Nov, 17:00 to 21:00</caption>
                             <thead>
                                 <tr>
                                     <th scope="col"><span class="visually-hidden">Court</span></th>
@@ -88,21 +90,21 @@
 
         {{-- Right: your booking, price and the one main action --}}
         <div class="col-lg-4 col-xl-5">
-            {{-- Prototype: the form only moves to the next screen (payment) --}}
-            <form action="{{ route('payment.checkout') }}" method="get" class="card h-100" aria-labelledby="pick-title">
+            {{-- Prototype: the form only moves to the next screen (2.04 extras) --}}
+            <form action="{{ route('facility.equipment') }}" method="get" class="card h-100" aria-labelledby="pick-title">
                 <div class="card-body d-flex flex-column">
                     <h2 id="pick-title" class="h3 mb-1">Court 3</h2>
-                    <p class="text-body-secondary mb-4">Tue 24 Nov · <span class="font-monospace">19:00-21:00</span></p>
+                    <p class="text-body-secondary mb-4">Mon 30 Nov · <span class="font-monospace">19:00-20:00</span></p>
 
                     <fieldset class="mb-3">
                         <legend class="form-label">Length</legend>
                         <div class="row g-2">
                             <div class="col-6">
-                                <input type="radio" class="btn-check" name="length" id="length-1" value="1">
+                                <input type="radio" class="btn-check" name="length" id="length-1" value="1" checked>
                                 <label class="btn btn-secondary m3-pick w-100" for="length-1">1 hour</label>
                             </div>
                             <div class="col-6">
-                                <input type="radio" class="btn-check" name="length" id="length-2" value="2" checked>
+                                <input type="radio" class="btn-check" name="length" id="length-2" value="2">
                                 <label class="btn btn-secondary m3-pick w-100" for="length-2">2 hours</label>
                             </div>
                         </div>
@@ -123,7 +125,7 @@
                         @endforeach
                         <div class="money-row pt-3 mt-2 border-top">
                             <dt class="fw-semibold">Total</dt>
-                            <dd class="money-row-amount fs-3 mb-0">RM33.80</dd>
+                            <dd class="money-row-amount fs-3 mb-0">RM17.90</dd>
                         </div>
                     </dl>
                 </div>

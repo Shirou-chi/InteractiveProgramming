@@ -6,11 +6,11 @@
 @section('user-name', 'Daniel Wong')
 
 @php
-    // Dummy data: rentable items at the Sports Complex counter for Badminton Court 3, Mon 30 Nov 19:00-21:00
-    // qty = what's picked so far, left = stock still free, total = full stock
+    // Dummy data: rentable items at the Sports Complex counter for Badminton Court 3, Mon 30 Nov 19:00-20:00
+    // qty = what's picked so far (nothing yet, so checkout stays RM17.90), left = stock still free, total = full stock
     $items = [
-        ['name' => 'Yonex racket', 'price' => 3.00, 'qty' => 2, 'left' => 14, 'total' => 20],
-        ['name' => 'Shuttlecock tube (6)', 'price' => 12.00, 'qty' => 1, 'left' => 30, 'total' => null],
+        ['name' => 'Yonex racket', 'price' => 3.00, 'qty' => 0, 'left' => 14, 'total' => 20],
+        ['name' => 'Shuttlecock tube (6)', 'price' => 12.00, 'qty' => 0, 'left' => 30, 'total' => null],
         ['name' => 'Grip tape', 'price' => 2.00, 'qty' => 0, 'left' => 2, 'total' => null],
     ];
 
@@ -23,22 +23,21 @@
 @endphp
 
 @section('content')
-    {{-- Page header: which booking this is for, then the booking steps --}}
-    <header class="mb-4">
+    {{-- Page header: which booking this is for, then the booking steps (same layout as 4.01 checkout) --}}
+    <header class="mb-4 mb-md-5">
         <h1 class="mb-2">Extras</h1>
-        <p class="text-body-secondary mb-0">Badminton Court 3 · Mon 30 Nov · 19:00-21:00. Rent gear from the Sports Complex counter and pay for it with the court.</p>
+        <p class="text-body-secondary mb-3">Badminton Court 3 · Mon 30 Nov · 19:00-20:00. Rent gear from the Sports Complex counter and pay for it with the court.</p>
+        {{-- Booking steps: Pick a slot (done) > Extras (now) > Pay --}}
+        <ol class="list-unstyled d-flex flex-wrap align-items-center gap-2 gap-md-3 mb-0" aria-label="Booking steps">
+            <li class="d-flex align-items-center gap-2 text-body-secondary">
+                <span class="step-num active"><i class="bi bi-check-lg" aria-hidden="true"></i></span>Pick a slot
+            </li>
+            <li class="step-line active" aria-hidden="true"></li>
+            <li class="d-flex align-items-center gap-2" aria-current="step"><span class="step-num active">2</span>Extras</li>
+            <li class="step-line" aria-hidden="true"></li>
+            <li class="d-flex align-items-center gap-2 text-body-secondary"><span class="step-num">3</span>Pay</li>
+        </ol>
     </header>
-
-    {{-- Booking steps: Pick a slot (done) > Extras (now) > Pay --}}
-    <ol class="list-unstyled d-flex flex-wrap align-items-center gap-2 gap-md-3 mb-4 mb-md-5" aria-label="Booking steps">
-        <li class="d-flex align-items-center gap-2 text-body-secondary">
-            <span class="step-num active"><i class="bi bi-check-lg" aria-hidden="true"></i></span>Pick a slot
-        </li>
-        <li class="step-line active" aria-hidden="true"></li>
-        <li class="d-flex align-items-center gap-2" aria-current="step"><span class="step-num active">2</span>Extras</li>
-        <li class="step-line" aria-hidden="true"></li>
-        <li class="d-flex align-items-center gap-2 text-body-secondary"><span class="step-num">3</span>Pay</li>
-    </ol>
 
     {{-- The picker is on the page itself (no pop-up): items left, total + the one main button right.
          Both cards are h-100, so they share a top and bottom edge from 992px. --}}
@@ -84,7 +83,7 @@
                             <span>Added to your court booking</span>
                             <span class="money-row-amount fs-3" id="equipment-total">RM{{ number_format($total, 2) }}</span>
                         </div>
-                        <p class="small text-body-secondary mt-3 mb-0">Return by 21:15. Late or damaged returns add a fee to your profile.</p>
+                        <p class="small text-body-secondary mt-3 mb-0">Return by 20:15. Late or damaged returns add a fee to your profile.</p>
                     </div>
                     <div class="card-footer d-flex flex-wrap gap-2 px-4 py-3">
                         <button type="submit" class="btn btn-primary" id="equipment-add">Add {{ $count }} items</button>
