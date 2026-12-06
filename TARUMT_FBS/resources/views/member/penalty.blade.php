@@ -37,7 +37,7 @@
     <header class="mb-4 mb-md-5">
         <div class="d-flex flex-wrap align-items-center gap-3 mb-2">
             <h1 class="mb-0">Booking paused</h1>
-            <span class="pill pill-dot pill-danger">{{ $ban['daysLeft'] }} day left</span>
+            <x-status-badge type="danger" :label="$ban['daysLeft'] . ' day left'" />
         </div>
         <p class="text-body-secondary mb-0">Ends {{ $ban['ends'] }}. You can still browse and keep your other bookings.</p>
     </header>
@@ -95,7 +95,7 @@
                         <p id="appeal-count" class="font-monospace small text-body-secondary mt-2 mb-0">{{ strlen($story) }} / 500</p>
                     </div>
                     {{-- The real file input is hidden; the dashed box is its label --}}
-                    <label class="m1-dropzone d-flex align-items-center gap-2 px-3 py-2 mb-0 small text-body-secondary">
+                    <label class="dropzone d-flex align-items-center gap-2 px-3 py-2 mb-0 small text-body-secondary">
                         <input type="file" class="visually-hidden" accept="image/*">
                         <i class="bi bi-upload" aria-hidden="true"></i> Add a photo (optional)
                     </label>

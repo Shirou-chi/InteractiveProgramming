@@ -41,7 +41,7 @@
                                     <p class="small mb-0 {{ $step['current'] ? 'text-warning' : 'text-body-secondary' }}">{{ $step['due'] }}</p>
                                 </div>
                                 <span class="money-row-amount fs-5">{{ $step['amount'] }}</span>
-                                <span class="pill pill-dot pill-{{ $step['pill'] }}">{{ $step['pillText'] }}</span>
+                                <x-status-badge :type="$step['pill']" :label="$step['pillText']" />
                             </div>
                             @if ($step['current'])
                                 <p class="small text-body-secondary mt-2 mb-3">Pay by then to keep the date. If it's late, the request is cancelled.</p>
@@ -82,7 +82,7 @@
                                 <dt class="fw-normal text-body-secondary">
                                     {{ $line['label'] }}
                                     @if (! empty($line['note']))
-                                        <span class="pill pill-success ms-1">{{ $line['note'] }}</span>
+                                        <x-status-badge type="success" :label="$line['note']" class="ms-1" />
                                     @endif
                                 </dt>
                                 <dd class="money-row-amount mb-0">{{ $line['amount'] }}</dd>

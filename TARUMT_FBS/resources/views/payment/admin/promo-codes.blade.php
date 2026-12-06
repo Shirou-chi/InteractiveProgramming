@@ -38,9 +38,11 @@
             <section class="card h-100" aria-labelledby="codes-title">
                 <div class="card-body">
                     <h2 id="codes-title" class="h3 mb-3">All codes</h2>
+                    {{-- Filter chips (radio buttons). Prototype: they don't filter the table yet. --}}
                     <div class="d-flex flex-wrap gap-2 mb-3" role="group" aria-label="Filter codes">
                         @foreach ($filters as $filter)
-                            <button type="button" class="btn btn-sm chip {{ $loop->first ? 'active' : '' }}" aria-pressed="{{ $loop->first ? 'true' : 'false' }}">{{ $filter }}</button>
+                            <input type="radio" class="btn-check" name="filter" id="filter-{{ $loop->index }}" @checked($loop->first)>
+                            <label class="btn btn-sm chip" for="filter-{{ $loop->index }}">{{ $filter }}</label>
                         @endforeach
                     </div>
 

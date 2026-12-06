@@ -37,7 +37,7 @@
 
 @section('content')
     {{-- Page header: full width, one main action --}}
-    <header class="d-flex flex-wrap align-items-end justify-content-between gap-3 mb-4">
+    <header class="d-flex flex-wrap align-items-end justify-content-between gap-3 mb-4 mb-md-5">
         <div>
             <h1 class="mb-2">Schedule: Badminton Hall</h1>
             <p class="text-body-secondary mb-0">Opening hours and peak bands. Peak hours use the peak price. Changes apply from the next 21:30 release.</p>

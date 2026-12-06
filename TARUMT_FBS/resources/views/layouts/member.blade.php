@@ -1,22 +1,22 @@
 {{-- Module: Shared | Owner: whole team | Screen S.07 Member shell: icon rail + status strip, bottom nav under 768px --}}
 {{-- Use: @extends('layouts.member') + @section('title', '...') + @section('content') ... @endsection. Page JS: @push('scripts') --}}
 @php
-    // Rail items: route name, icon, label, URL patterns that make the item active.
+    // Rail items. patterns = the URLs that light the item up ("*" means "anything after this").
     // No Events tab: event requests start from a facility page, and their status lives under Bookings (/events*).
     $railLinks = [
-        ['home', 'bi-house', 'Home', ['home']],
-        ['facility.browse', 'bi-grid', 'Facilities', ['facilities*', 'book/*']],
-        ['booking.my-bookings', 'bi-ticket-perforated', 'Bookings', ['bookings*', 'events*']],
-        ['booking.open-match', 'bi-people', 'Matches', ['matches*']],
-        ['payment.history', 'bi-credit-card', 'Payments', ['payments*', 'checkout*', 'split*']],
+        ['route' => 'home', 'icon' => 'bi-house', 'label' => 'Home', 'patterns' => ['home']],
+        ['route' => 'facility.browse', 'icon' => 'bi-grid', 'label' => 'Facilities', 'patterns' => ['facilities*', 'book/*']],
+        ['route' => 'booking.my-bookings', 'icon' => 'bi-ticket-perforated', 'label' => 'Bookings', 'patterns' => ['bookings*', 'events*']],
+        ['route' => 'booking.open-match', 'icon' => 'bi-people', 'label' => 'Matches', 'patterns' => ['matches*']],
+        ['route' => 'payment.history', 'icon' => 'bi-credit-card', 'label' => 'Payments', 'patterns' => ['payments*', 'checkout*', 'split*']],
     ];
 
     // Bottom nav on phones (S.02m): Home, Bookings, Alerts, Profile
     $bottomLinks = [
-        ['home', 'bi-house', 'Home', ['home']],
-        ['booking.my-bookings', 'bi-ticket-perforated', 'Bookings', ['bookings*', 'events*']],
-        ['member.notifications', 'bi-bell', 'Alerts', ['notifications']],
-        ['member.profile', 'bi-person', 'Profile', ['profile', 'penalties']],
+        ['route' => 'home', 'icon' => 'bi-house', 'label' => 'Home', 'patterns' => ['home']],
+        ['route' => 'booking.my-bookings', 'icon' => 'bi-ticket-perforated', 'label' => 'Bookings', 'patterns' => ['bookings*', 'events*']],
+        ['route' => 'member.notifications', 'icon' => 'bi-bell', 'label' => 'Alerts', 'patterns' => ['notifications']],
+        ['route' => 'member.profile', 'icon' => 'bi-person', 'label' => 'Profile', 'patterns' => ['profile', 'penalties']],
     ];
 
     // Status strip clock (Malaysia time). New slots open every night at 21:30 for the day 7 days ahead.
@@ -38,9 +38,18 @@
     <nav class="app-rail" aria-label="Main">
         <a href="{{ route('home') }}" class="brand-mark mb-4" aria-label="TAR UMT Facility Booking home">T</a>
         @foreach ($railLinks as $link)
-            <a href="{{ route($link[0]) }}" class="rail-link {{ request()->is(...$link[3]) ? 'active' : '' }}"
-               @if (request()->is(...$link[3])) aria-current="page" @endif>
-                <i class="bi {{ $link[1] }}" aria-hidden="true"></i>{{ $link[2] }}
+            @php
+                // Active when the current URL matches one of the link's patterns
+                $active = false;
+                foreach ($link['patterns'] as $pattern) {
+                    if (request()->is($pattern)) {
+                        $active = true;
+                    }
+                }
+            @endphp
+            <a href="{{ route($link['route']) }}" class="rail-link {{ $active ? 'active' : '' }}"
+               @if ($active) aria-current="page" @endif>
+                <i class="bi {{ $link['icon'] }}" aria-hidden="true"></i>{{ $link['label'] }}
             </a>
         @endforeach
 
@@ -91,9 +100,18 @@
     {{-- Bottom nav (under 768px) --}}
     <nav class="bottom-nav d-md-none" aria-label="Main">
         @foreach ($bottomLinks as $link)
-            <a href="{{ route($link[0]) }}" class="rail-link {{ request()->is(...$link[3]) ? 'active' : '' }}"
-               @if (request()->is(...$link[3])) aria-current="page" @endif>
-                <i class="bi {{ $link[1] }}" aria-hidden="true"></i>{{ $link[2] }}
+            @php
+                // Same check as the rail above
+                $active = false;
+                foreach ($link['patterns'] as $pattern) {
+                    if (request()->is($pattern)) {
+                        $active = true;
+                    }
+                }
+            @endphp
+            <a href="{{ route($link['route']) }}" class="rail-link {{ $active ? 'active' : '' }}"
+               @if ($active) aria-current="page" @endif>
+                <i class="bi {{ $link['icon'] }}" aria-hidden="true"></i>{{ $link['label'] }}
             </a>
         @endforeach
     </nav>

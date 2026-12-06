@@ -1,31 +1,32 @@
 {{-- Module: Shared | Owner: whole team | Screen S.08 Admin shell: labelled sidebar (offcanvas under 992px) + status strip --}}
 {{-- Use: @extends('layouts.admin') + @section('title', '...') + @section('content') ... @endsection. Page JS: @push('scripts') --}}
 @php
-    // Sidebar groups: heading => list of [route name, icon, label]
+    // Sidebar groups: heading => links. patterns = the URLs that light the link up,
+    // so a sub-page such as /admin/users/detail still highlights Users ("*" means "anything after this").
     $adminNav = [
         'Overview' => [
-            ['payment.admin.reports', 'bi-bar-chart', 'Reports'],
+            ['route' => 'payment.admin.reports', 'icon' => 'bi-bar-chart', 'label' => 'Reports', 'patterns' => ['admin/reports*']],
         ],
         'Members' => [
-            ['member.admin.users', 'bi-people', 'Users'],
-            ['member.admin.appeals', 'bi-flag', 'Appeals'],
-            ['member.admin.audit-log', 'bi-file-earmark-text', 'Audit log'],
+            ['route' => 'member.admin.users', 'icon' => 'bi-people', 'label' => 'Users', 'patterns' => ['admin/users*']],
+            ['route' => 'member.admin.appeals', 'icon' => 'bi-flag', 'label' => 'Appeals', 'patterns' => ['admin/appeals*']],
+            ['route' => 'member.admin.audit-log', 'icon' => 'bi-file-earmark-text', 'label' => 'Audit log', 'patterns' => ['admin/audit-log*']],
         ],
         'Facilities' => [
-            ['facility.admin.facilities', 'bi-layers', 'Facilities & units'],
-            ['facility.admin.schedule', 'bi-clock', 'Schedule & peak'],
-            ['facility.admin.pricing', 'bi-tag', 'Pricing'],
-            ['facility.admin.closures', 'bi-slash-circle', 'Closures'],
-            ['facility.admin.damage-reports', 'bi-wrench', 'Damage reports'],
-            ['facility.admin.equipment', 'bi-box-seam', 'Equipment'],
+            ['route' => 'facility.admin.facilities', 'icon' => 'bi-layers', 'label' => 'Facilities & units', 'patterns' => ['admin/facilities*']],
+            ['route' => 'facility.admin.schedule', 'icon' => 'bi-clock', 'label' => 'Schedule & peak', 'patterns' => ['admin/schedule*']],
+            ['route' => 'facility.admin.pricing', 'icon' => 'bi-tag', 'label' => 'Pricing', 'patterns' => ['admin/pricing*']],
+            ['route' => 'facility.admin.closures', 'icon' => 'bi-slash-circle', 'label' => 'Closures', 'patterns' => ['admin/closures*']],
+            ['route' => 'facility.admin.damage-reports', 'icon' => 'bi-wrench', 'label' => 'Damage reports', 'patterns' => ['admin/damage-reports*']],
+            ['route' => 'facility.admin.equipment', 'icon' => 'bi-box-seam', 'label' => 'Equipment', 'patterns' => ['admin/equipment*']],
         ],
         'Bookings' => [
-            ['booking.admin.check-in', 'bi-qr-code-scan', 'QR check-in'],
-            ['booking.admin.event-approval', 'bi-calendar-event', 'Event requests'],
+            ['route' => 'booking.admin.check-in', 'icon' => 'bi-qr-code-scan', 'label' => 'QR check-in', 'patterns' => ['admin/check-in*']],
+            ['route' => 'booking.admin.event-approval', 'icon' => 'bi-calendar-event', 'label' => 'Event requests', 'patterns' => ['admin/events*']],
         ],
         'Payments' => [
-            ['payment.admin.promo-codes', 'bi-ticket-perforated', 'Promo codes'],
-            ['payment.admin.refunds', 'bi-arrow-counterclockwise', 'Refunds'],
+            ['route' => 'payment.admin.promo-codes', 'icon' => 'bi-ticket-perforated', 'label' => 'Promo codes', 'patterns' => ['admin/promo-codes*']],
+            ['route' => 'payment.admin.refunds', 'icon' => 'bi-arrow-counterclockwise', 'label' => 'Refunds', 'patterns' => ['admin/refunds*']],
         ],
     ];
 
@@ -59,9 +60,18 @@
                     @foreach ($adminNav as $group => $links)
                         <p class="overline px-2 mt-2 mb-1">{{ $group }}</p>
                         @foreach ($links as $link)
-                            <a href="{{ route($link[0]) }}" class="admin-nav-link {{ request()->routeIs($link[0]) ? 'active' : '' }}"
-                               @if (request()->routeIs($link[0])) aria-current="page" @endif>
-                                <i class="bi {{ $link[1] }}" aria-hidden="true"></i>{{ $link[2] }}
+                            @php
+                                // Active when the current URL matches one of the link's patterns
+                                $active = false;
+                                foreach ($link['patterns'] as $pattern) {
+                                    if (request()->is($pattern)) {
+                                        $active = true;
+                                    }
+                                }
+                            @endphp
+                            <a href="{{ route($link['route']) }}" class="admin-nav-link {{ $active ? 'active' : '' }}"
+                               @if ($active) aria-current="page" @endif>
+                                <i class="bi {{ $link['icon'] }}" aria-hidden="true"></i>{{ $link['label'] }}
                             </a>
                         @endforeach
                     @endforeach

@@ -28,7 +28,7 @@
 
 @section('content')
     {{-- Page header: full width, one main action --}}
-    <header class="d-flex flex-wrap align-items-end justify-content-between gap-3 mb-4">
+    <header class="d-flex flex-wrap align-items-end justify-content-between gap-3 mb-4 mb-md-5">
         <div>
             <h1 class="mb-2">Prices: Futsal Court</h1>
             <p class="text-body-secondary mb-0">Price per 2-hour block, per role and time band. Use 0.00 for free. Checkout adds SST 6% and the RM2.00 platform fee.</p>

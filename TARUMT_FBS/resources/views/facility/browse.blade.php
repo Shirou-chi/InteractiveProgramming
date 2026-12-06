@@ -56,12 +56,12 @@
 
 @section('content')
     {{-- Page header: what this page is. The search below is its one main action. --}}
-    <header class="mb-4">
+    <header class="mb-4 mb-md-5">
         <h1 class="mb-2">Facilities</h1>
         <p class="text-body-secondary mb-0">18 facilities in 4 venues. Prices are for you (Alumni), before SST and the platform fee.</p>
     </header>
 
-    {{-- Search + venue chips (prototype: the chips don't filter yet) --}}
+    {{-- Search + venue chips (radio buttons; prototype: they don't filter the list yet) --}}
     <form class="mb-5" role="search" action="{{ route('facility.browse') }}">
         <div class="d-flex gap-2 mb-3">
             <div class="position-relative flex-grow-1">
@@ -71,10 +71,10 @@
             </div>
             <button type="submit" class="btn btn-primary">Search</button>
         </div>
-        <div class="d-flex flex-wrap align-items-center gap-2">
+        <div class="d-flex flex-wrap align-items-center gap-2" role="group" aria-label="Venue">
             @foreach ($filters as $filter)
-                <button type="button" class="btn btn-sm chip {{ $loop->first ? 'active' : '' }}"
-                        aria-pressed="{{ $loop->first ? 'true' : 'false' }}">{{ $filter }}</button>
+                <input type="radio" class="btn-check" name="venue" id="venue-filter-{{ $loop->index }}" value="{{ $filter }}" @checked($loop->first)>
+                <label class="btn btn-sm chip" for="venue-filter-{{ $loop->index }}">{{ $filter }}</label>
             @endforeach
             <div class="form-check form-switch mb-0 ms-sm-2">
                 <input class="form-check-input" type="checkbox" role="switch" id="only-mine" name="mine">
@@ -121,12 +121,22 @@
                                 @if ($facility['price'])
                                     <span class="money-row-amount">{{ $facility['price'] }}</span>
                                 @elseif ($facility['action'] === 'event')
-                                    <span class="pill pill-info">Events only</span>
+                                    <x-status-badge type="info" label="Events only" />
                                 @endif
                             </div>
                             <div class="col-6 col-md-4 col-xl-3 text-end">
                                 @if ($facility['action'] === 'book')
-                                    <a href="{{ $facility['name'] === 'Badminton Hall' ? route('facility.detail') : route('booking.grid') }}" class="btn btn-sm btn-secondary">See times</a>
+                                    @php
+                                        // Shared sessions (gym, pool, track) book a spot; Badminton Hall has its own page; other courts open the grid
+                                        if (($facility['tag'] ?? null) === 'shared') {
+                                            $timesLink = route('booking.book-shared');
+                                        } elseif ($facility['name'] === 'Badminton Hall') {
+                                            $timesLink = route('facility.detail');
+                                        } else {
+                                            $timesLink = route('booking.grid');
+                                        }
+                                    @endphp
+                                    <a href="{{ $timesLink }}" class="btn btn-sm btn-secondary">See times</a>
                                 @elseif ($facility['action'] === 'event')
                                     <a href="{{ route('booking.event-request') }}" class="btn btn-sm btn-secondary">Request for an event</a>
                                 @else

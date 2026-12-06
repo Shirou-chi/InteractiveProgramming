@@ -15,11 +15,11 @@
 @endphp
 <div {{ $attributes->merge(['class' => 'dropdown form-dropdown']) }}>
     <label id="{{ $id }}-label" for="{{ $id }}" class="form-label">{{ $label }}</label>
-    {{-- aria-labelledby reads "label + current value", e.g. "Facility, Futsal Court" --}}
-    <button type="button" id="{{ $id }}" class="form-dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false"
+    {{-- aria-labelledby reads "label + current value", e.g. "Facility, Futsal Court".
+         form-select gives the button the same look as a Bootstrap input (border, chevron, lime focus ring). --}}
+    <button type="button" id="{{ $id }}" class="form-select form-dropdown-toggle text-start" data-bs-toggle="dropdown" aria-expanded="false"
             aria-labelledby="{{ $id }}-label {{ $id }}">
         <span class="form-dropdown-text">{{ $options[$selected] ?? '' }}</span>
-        <i class="bi bi-chevron-down" aria-hidden="true"></i>
     </button>
     <ul class="dropdown-menu form-dropdown-menu w-100">
         @foreach ($options as $value => $text)

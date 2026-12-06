@@ -129,6 +129,7 @@ $form-text-color:           $muted;
 $form-text-font-size:       .75rem;
 $form-check-input-bg:       $bg;
 $form-check-input-border:   1px solid $border-strong;
+$form-select-indicator-color-dark: $muted; // grey chevron on <x-dropdown> (it uses .form-select)
 
 // Cards, modals, offcanvas, tables, dropdowns, toasts, alerts, badges
 $card-bg:                     $surface;
@@ -409,7 +410,10 @@ h2, .h2, h3, .h3 { letter-spacing: -0.02em; }
     border: 1px solid $border;
     border-radius: 1.25rem;
 }
-.ticket-body { flex: 1; padding: 1.5rem; }
+// When a ticket is stretched to match the column next to it (class="flex-grow-1" or h-100), the extra height
+// goes where it looks intended: horizontal = the body spreads (facility on top, details at the bottom),
+// vertical = the lime QR block grows and keeps the QR centred (see .ticket-vertical below).
+.ticket-body { display: flex; flex-direction: column; justify-content: space-between; flex: 1; padding: 1.5rem; }
 .ticket-time {
     font-family: $headings-font-family;
     font-size: clamp(3.5rem, 8vw, 6rem);
@@ -456,7 +460,9 @@ h2, .h2, h3, .h3 { letter-spacing: -0.02em; }
 // Vertical ticket (<x-ticket layout="vertical">, 3.07 and 3.06m): time on top, big QR block below, at every width.
 // Comes after the block above so it wins over the side-by-side layout from 768 px.
 .ticket-vertical { flex-direction: column; overflow: hidden; }
+.ticket-vertical .ticket-body { flex: none; }
 .ticket-vertical .ticket-stub {
+    flex: 1; // grows when the ticket is stretched
     flex-direction: column;
     justify-content: center;
     width: auto;
@@ -470,12 +476,6 @@ h2, .h2, h3, .h3 { letter-spacing: -0.02em; }
 .ticket-vertical .ticket-stub::after { content: none; } // no side notches
 .ticket-vertical .ticket-time { font-size: clamp(3.5rem, 7vw, 5.5rem); } // a bit smaller so "-> 20:00" fits beside it
 .ticket-vertical .ticket-qr { font-size: 9rem; }
-// When a ticket is stretched to match the column next to it (class="flex-grow-1" or h-100), the extra height
-// goes where it looks intended: horizontal = the body spreads (facility on top, details at the bottom),
-// vertical = the lime QR block grows and keeps the QR centred. Unstretched tickets look the same as before.
-.ticket-body { display: flex; flex-direction: column; justify-content: space-between; }
-.ticket-vertical .ticket-body { flex: none; }
-.ticket-vertical .ticket-stub { flex: 1; }
 
 // ---- Slot cells (availability grid) ----
 .slot {
@@ -589,25 +589,9 @@ h2, .h2, h3, .h3 { letter-spacing: -0.02em; }
 .card-stack > :last-child { flex-grow: 1; }
 
 // ---- Dropdown picker (<x-dropdown>): replaces the native <select>, same look on every page ----
-// Button looks like a form input (46 px, page bg, strong border, chevron). Menu = surface panel.
-.form-dropdown-toggle {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: .5rem;
-    width: 100%;
-    min-height: 46px;
-    padding: $input-padding-y $input-padding-x;
-    border: 1px solid $border-strong;
-    border-radius: $border-radius;
-    background: $bg;
-    color: $ink;
-    text-align: left;
-}
-.form-dropdown-toggle .bi-chevron-down { color: $muted; transition: transform .15s; }
-.form-dropdown-toggle[aria-expanded="true"] .bi-chevron-down { transform: rotate(180deg); }
-.form-dropdown-toggle:focus-visible,
-.form-dropdown-toggle[aria-expanded="true"] { outline: 0; border-color: $lime; box-shadow: 0 0 0 2px $lime; } // lime focus ring
+// The button is a Bootstrap .form-select, so it already looks like our inputs (46 px, page bg, strong border,
+// chevron, lime focus ring). Keep the lime ring while the menu is open too. Menu = surface panel.
+.form-dropdown-toggle[aria-expanded="true"] { border-color: $lime; box-shadow: 0 0 0 2px $lime; }
 .form-dropdown-menu {
     --bs-dropdown-bg: #{$surface};
     --bs-dropdown-border-color: #{$border};
@@ -623,12 +607,16 @@ h2, .h2, h3, .h3 { letter-spacing: -0.02em; }
 .form-dropdown-menu .dropdown-item:focus-visible { outline: 2px solid $lime; outline-offset: -2px; background: $surface-2; }
 .form-dropdown-menu .dropdown-item .bi-check-lg { visibility: hidden; }
 .form-dropdown-menu .dropdown-item.active .bi-check-lg { visibility: visible; }
-@media (prefers-reduced-motion: reduce) { .form-dropdown-toggle .bi-chevron-down { transition: none; } }
+
+// ---- Dropzone: dashed "Add photo" box (1.02, 2.03) ----
+// A <label class="dropzone"> wrapped around a visually-hidden file input; lime ring when the input has keyboard focus.
+.dropzone { border: 1px dashed $border-strong; border-radius: .75rem; cursor: pointer; }
+.dropzone:focus-within { outline: 2px solid $lime; }
 
 // ===== M2 Facility & Schedule (Ching Yong Le) =====
-// Dashed edge: Karaoke placeholder, "Add photo" box, closed schedule bands (Bootstrap has no dashed border utility)
+// Dashed edge: Karaoke placeholder, closed schedule bands (Bootstrap has no dashed border utility)
 .m2-dashed { border: 1px dashed $border-strong !important; }
-// Photo sizes: browse thumbnail, detail gallery (big + small), uploaded-file box
+// Photo sizes: browse thumbnail, detail gallery (big + small), uploaded-file and "Add photo" boxes
 .m2-thumb { flex-shrink: 0; width: 5.5rem; height: 3.75rem; object-fit: cover; }
 .m2-photo-lg { width: 100%; height: 12rem; object-fit: cover; }
 .m2-photo-sm { width: 100%; height: 9rem; object-fit: cover; }
@@ -666,9 +654,6 @@ h2, .h2, h3, .h3 { letter-spacing: -0.02em; }
 .m1-avatar-xl { width: 6rem; height: 6rem; font-size: 1.125rem; }
 // 1.01 Alumni ID card: teal card
 .m1-alumni-card { overflow: hidden; border: 1px solid $role-alumni; border-radius: 1.25rem; background: $role-alumni-soft; }
-// 1.02 dashed "Add a photo" box (a label around a hidden file input); lime ring when the input has focus
-.m1-dropzone { border: 1px dashed $border-strong; border-radius: .75rem; cursor: pointer; }
-.m1-dropzone:focus-within { outline: 2px solid $lime; }
 // 1.03 time column in the notification list
 .m1-time { flex-shrink: 0; min-width: 2.5rem; }
 @include media-breakpoint-up(md) { .m1-time { min-width: 3.5rem; } }

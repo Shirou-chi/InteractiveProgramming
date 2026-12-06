@@ -1,5 +1,6 @@
 {{-- Module: Shared | Owner: whole team | Component: status/role pill (DS "Badges and tags") --}}
 {{-- Use: <x-status-badge type="confirmed" />  or  <x-status-badge type="shared" label="Shared · per spot" /> --}}
+{{-- For any other status, pick a plain colour and give your own text: <x-status-badge type="warning" label="Open" /> --}}
 @props(['type', 'label' => null])
 @php
     // type => [colour, default text, show dot?]
@@ -26,6 +27,12 @@
         'unit-based'  => ['neutral', 'Unit-Based', true],
         'shared'      => ['info', 'Shared', true],
         'peak'        => ['danger', 'Peak', true],
+        // plain colours (pass your own label)
+        'success'     => ['success', 'Success', true],
+        'warning'     => ['warning', 'Warning', true],
+        'danger'      => ['danger', 'Danger', true],
+        'info'        => ['info', 'Info', true],
+        'neutral'     => ['neutral', 'Neutral', true],
     ];
     [$colour, $text, $hasDot] = $types[$type] ?? ['neutral', ucfirst($type), true];
 @endphp

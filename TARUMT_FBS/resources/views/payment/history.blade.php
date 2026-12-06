@@ -27,7 +27,7 @@
 
 @section('content')
     {{-- Page header: title + one-line lead, CSV export on the right --}}
-    <header class="d-flex flex-wrap align-items-end justify-content-between gap-3 mb-4">
+    <header class="d-flex flex-wrap align-items-end justify-content-between gap-3 mb-4 mb-md-5">
         <div>
             <h1 class="mb-2">Payments</h1>
             <p class="text-body-secondary mb-0">RM1,284.60 paid this year. Every payment, share and refund on your account.</p>
@@ -43,10 +43,11 @@
         <a href="{{ route('payment.split-status') }}" class="btn btn-primary">Pay RM4.48</a>
     </div>
 
-    {{-- Filter chips (visual only in the prototype) --}}
+    {{-- Filter chips (radio buttons). Prototype: they don't filter the list yet. --}}
     <div class="d-flex flex-wrap gap-2 mb-4" role="group" aria-label="Filter payments">
         @foreach ($filters as $filter)
-            <button type="button" class="btn btn-sm chip {{ $loop->first ? 'active' : '' }}" aria-pressed="{{ $loop->first ? 'true' : 'false' }}">{{ $filter }}</button>
+            <input type="radio" class="btn-check" name="filter" id="filter-{{ $loop->index }}" @checked($loop->first)>
+            <label class="btn btn-sm chip" for="filter-{{ $loop->index }}">{{ $filter }}</label>
         @endforeach
     </div>
 

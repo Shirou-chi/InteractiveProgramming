@@ -39,7 +39,7 @@
                                 <span class="d-block small text-body-secondary">{{ $report['what'] }}</span>
                                 <span class="d-block small text-body-secondary"><span class="font-monospace">{{ $report['code'] }}</span> · {{ $report['by'] }}</span>
                             </span>
-                            <span class="pill pill-dot pill-{{ $report['status'][0] }}">{{ $report['status'][1] }}</span>
+                            <x-status-badge :type="$report['status'][0]" :label="$report['status'][1]" />
                         </a>
                     @endforeach
                 </div>
@@ -70,7 +70,7 @@
                     </dl>
 
                     <div class="col-md-8">
-                        <x-dropdown label="Assign to" name="assign" id="assign" :options="$staff" />
+                        <x-dropdown label="Assign to" name="assign" :options="$staff" />
                     </div>
                 </div>
                 <div class="card-footer d-flex flex-wrap gap-2 px-4 py-3">

@@ -93,10 +93,10 @@
                     <p class="small text-body-secondary mb-3">Sports Complex › Ground Floor</p>
                     <div class="row g-3 mb-3">
                         <div class="col-md-4">
-                            <x-dropdown label="Booking mode" name="mode" id="mode" :options="['Unit-Based', 'Shared']" />
+                            <x-dropdown label="Booking mode" name="mode" :options="['Unit-Based', 'Shared']" />
                         </div>
                         <div class="col-md-4">
-                            <x-dropdown label="Session length" name="length" id="length" :options="['1-2 hours', '1 hour', '2 hours']" />
+                            <x-dropdown label="Session length" name="length" :options="['1-2 hours', '1 hour', '2 hours']" />
                         </div>
                         <div class="col-md-4">
                             <label for="players" class="form-label">Players per unit</label>
@@ -140,9 +140,9 @@
                                         <th scope="row" class="fw-medium">{{ $unit['name'] }}</th>
                                         <td>
                                             @if ($unit['blocked'])
-                                                <span class="pill pill-warning pill-dot">Blocked · damage</span>
+                                                <x-status-badge type="warning" label="Blocked · damage" />
                                             @else
-                                                <span class="pill pill-success pill-dot">Bookable</span>
+                                                <x-status-badge type="success" label="Bookable" />
                                             @endif
                                         </td>
                                         <td class="text-end font-monospace">{{ $unit['max'] }}</td>

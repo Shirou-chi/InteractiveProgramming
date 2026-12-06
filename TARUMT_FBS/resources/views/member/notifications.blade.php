@@ -5,50 +5,45 @@
 
 @php
     // Dummy data (Aisyah Rahman, Student)
-    // Filter chips: id, long label, short label (phones), shown on phones?
+    // Filter chips: id, label. They wrap onto a second line on phones.
     $filters = [
-        ['id' => 'all', 'label' => 'All · 12', 'short' => 'All', 'phone' => true],
-        ['id' => 'unread', 'label' => 'Unread · 3', 'short' => 'Unread · 3', 'phone' => true],
-        ['id' => 'payments', 'label' => 'Payments', 'short' => 'Pay', 'phone' => true],
-        ['id' => 'events', 'label' => 'Events', 'short' => 'Events', 'phone' => false],
-        ['id' => 'penalties', 'label' => 'Penalties', 'short' => 'Penalties', 'phone' => false],
+        ['id' => 'all', 'label' => 'All · 12'],
+        ['id' => 'unread', 'label' => 'Unread · 3'],
+        ['id' => 'payments', 'label' => 'Payments'],
+        ['id' => 'events', 'label' => 'Events'],
+        ['id' => 'penalties', 'label' => 'Penalties'],
     ];
 
-    // Each notification: time, icon + colour, title/text (short versions for phones), unread?
+    // Each notification: time, icon + colour, title, text (wraps on phones), unread?
     $groups = [
         'Today' => [
             [
                 'when' => '18:40', 'icon' => 'bi-credit-card', 'colour' => 'warning', 'unread' => true,
-                'title' => 'Pay your share · RM4.48', 'short' => 'Pay your share · RM4.48',
+                'title' => 'Pay your share · RM4.48',
                 'text' => 'Chong Mei Ling split Badminton Court 1 (Tue 24 Nov, 20:00). Pay by Tue 12:00 or she pays the rest.',
-                'shortText' => 'Badminton Court 1 · due Tue 12:00',
                 'pay' => 'RM4.48',
             ],
             [
                 'when' => '18:22', 'icon' => 'bi-people', 'colour' => 'primary', 'unread' => true,
-                'title' => 'Lim Wei Jie joined your open match', 'short' => 'Lim Wei Jie joined',
+                'title' => 'Lim Wei Jie joined your open match',
                 'text' => 'Pickleball Court 2 · Wed 25 Nov, 18:00 · 3 of 4 players',
-                'shortText' => 'Pickleball Court 2 · 3 of 4',
             ],
             [
                 'when' => '17:00', 'icon' => 'bi-clock', 'colour' => 'info', 'unread' => true,
-                'title' => 'Badminton Court 2 in 2 hours', 'short' => 'Court 2 in 2 hours',
+                'title' => 'Badminton Court 2 in 2 hours',
                 'text' => 'Sports Complex GF · check in by 19:15',
-                'shortText' => 'Check in by 19:15',
             ],
         ],
         'Earlier' => [
             [
                 'when' => 'Sun', 'icon' => 'bi-calendar-check', 'colour' => 'success', 'unread' => false,
-                'title' => 'Event request approved', 'short' => 'Event request approved',
+                'title' => 'Event request approved',
                 'text' => 'Inter-faculty Futsal Cup · Sat 19 Dec · 50% deposit RM450.00 by Mon 7 Dec',
-                'shortText' => 'Pay deposit by 7 Dec',
             ],
             [
                 'when' => 'Sat', 'icon' => 'bi-arrow-counterclockwise', 'colour' => 'info', 'unread' => false,
-                'title' => 'Refund sent · RM134.50', 'short' => 'Refund sent · RM134.50',
+                'title' => 'Refund sent · RM134.50',
                 'text' => 'Futsal Court 1 closed for Tarcian Run · Visa 4421',
-                'shortText' => 'Futsal Court 1',
             ],
         ],
     ];
@@ -79,12 +74,8 @@
                     {{-- Filter chips (radio buttons). Prototype: they don't filter yet. --}}
                     <div class="d-flex flex-wrap gap-2 mb-2" role="group" aria-label="Filter notifications">
                         @foreach ($filters as $filter)
-                            <div class="{{ $filter['phone'] ? '' : 'd-none d-md-block' }}">
-                                <input type="radio" class="btn-check" name="filter" id="filter-{{ $filter['id'] }}" @checked($loop->first)>
-                                <label class="btn btn-sm chip" for="filter-{{ $filter['id'] }}">
-                                    <span class="d-md-none">{{ $filter['short'] }}</span><span class="d-none d-md-inline">{{ $filter['label'] }}</span>
-                                </label>
-                            </div>
+                            <input type="radio" class="btn-check" name="filter" id="filter-{{ $filter['id'] }}" @checked($loop->first)>
+                            <label class="btn btn-sm chip" for="filter-{{ $filter['id'] }}">{{ $filter['label'] }}</label>
                         @endforeach
                     </div>
 
@@ -97,8 +88,8 @@
                                     <div class="d-flex gap-3 mb-3">
                                         <span class="font-monospace text-warning">{{ $item['when'] }}</span>
                                         <div>
-                                            <div class="fw-medium">{{ $item['short'] }}</div>
-                                            <small class="text-body-secondary">{{ $item['shortText'] }}</small>
+                                            <div class="fw-medium">{{ $item['title'] }}</div>
+                                            <small class="text-body-secondary">{{ $item['text'] }}</small>
                                         </div>
                                     </div>
                                     <a href="{{ route('payment.split-status') }}" class="btn btn-primary btn-sm w-100">Pay {{ $item['pay'] }}</a>
@@ -113,13 +104,12 @@
                                 </span>
                                 <div>
                                     <div class="fw-medium">
-                                        <span class="d-md-none">{{ $item['short'] }}</span><span class="d-none d-md-inline">{{ $item['title'] }}</span>
+                                        {{ $item['title'] }}
                                         @if ($item['unread'])
                                             <span class="dot text-info ms-2 d-none d-md-inline-block"></span><span class="visually-hidden">(unread)</span>
                                         @endif
                                     </div>
-                                    <small class="d-md-none text-body-secondary">{{ $item['shortText'] }}</small>
-                                    <span class="d-none d-md-inline small text-body-secondary">{{ $item['text'] }}</span>
+                                    <small class="text-body-secondary">{{ $item['text'] }}</small>
                                     @isset($item['pay'])
                                         <div class="d-flex gap-2 mt-3">
                                             <a href="{{ route('payment.split-status') }}" class="btn btn-primary btn-sm">Pay {{ $item['pay'] }}</a>

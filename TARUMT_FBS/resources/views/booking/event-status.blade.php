@@ -43,7 +43,7 @@
                                 <p class="small mb-0 {{ $payment['now'] ? 'text-warning' : 'text-body-secondary' }}">{{ $payment['due'] }}</p>
                             </div>
                             <span class="money-row-amount">{{ $payment['amount'] }}</span>
-                            <span class="pill pill-dot pill-{{ $payment['pill'] }}">{{ $payment['pillText'] }}</span>
+                            <x-status-badge :type="$payment['pill']" :label="$payment['pillText']" />
                         </div>
                     @endforeach
 

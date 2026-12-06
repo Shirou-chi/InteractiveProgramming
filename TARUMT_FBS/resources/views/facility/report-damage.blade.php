@@ -35,13 +35,13 @@
                     <h2 id="form-title" class="h3 mb-3">What's broken?</h2>
                     <div class="row g-3 mb-3">
                         <div class="col-sm-6">
-                            <x-dropdown label="Facility" name="facility" id="facility" :options="$facilities" />
+                            <x-dropdown label="Facility" name="facility" :options="$facilities" />
                         </div>
                         <div class="col-sm-6">
-                            <x-dropdown label="Unit" name="unit" id="unit" :options="$units" selected="Court 3" />
+                            <x-dropdown label="Unit" name="unit" :options="$units" selected="Court 3" />
                         </div>
                         <div class="col-12">
-                            <x-dropdown label="What's damaged" name="damage" id="damage" :options="$damageTypes" />
+                            <x-dropdown label="What's damaged" name="damage" :options="$damageTypes" />
                         </div>
                     </div>
 
@@ -58,10 +58,11 @@
                                 <i class="bi bi-file-earmark-text fs-5" aria-hidden="true"></i><span class="text-truncate">{{ $photo }}</span>
                             </div>
                         @endforeach
-                        <label for="photo" class="m2-file m2-dashed d-flex flex-column align-items-center justify-content-center gap-1 rounded-2 small text-body-secondary">
+                        {{-- The real file input is hidden inside the dashed box (its label), so the box shows the lime focus ring --}}
+                        <label class="dropzone m2-file d-flex flex-column align-items-center justify-content-center gap-1 small text-body-secondary">
+                            <input type="file" name="photo" accept="image/*" class="visually-hidden">
                             <i class="bi bi-upload fs-5 text-body" aria-hidden="true"></i>Add photo
                         </label>
-                        <input id="photo" type="file" name="photo" accept="image/*" class="visually-hidden">
                     </div>
 
                     <div class="form-check mb-0">

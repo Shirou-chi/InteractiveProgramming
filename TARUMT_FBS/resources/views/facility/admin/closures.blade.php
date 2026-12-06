@@ -44,7 +44,7 @@
                                 <p class="small text-body-secondary mb-0">{{ $closure['when'] }}</p>
                                 <p class="small text-warning mb-0">"{{ $closure['reason'] }}"</p>
                             </div>
-                            <span class="pill pill-dot pill-{{ $closure['refund'][0] }}">{{ $closure['refund'][1] }}</span>
+                            <x-status-badge :type="$closure['refund'][0]" :label="$closure['refund'][1]" />
                             <div class="dropdown">
                                 <button type="button" class="btn btn-sm text-body-secondary" data-bs-toggle="dropdown" aria-expanded="false" aria-label="More for {{ $closure['what'] }}">
                                     <i class="bi bi-three-dots" aria-hidden="true"></i>

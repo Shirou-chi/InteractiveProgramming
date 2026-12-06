@@ -36,7 +36,7 @@
 
 @section('content')
     {{-- Page header: name, the key facts in one line, and the one main action (event request is the second choice) --}}
-    <header class="d-flex flex-wrap align-items-end justify-content-between gap-3 mb-4">
+    <header class="d-flex flex-wrap align-items-end justify-content-between gap-3 mb-4 mb-md-5">
         <div>
             <h1 class="mb-2">Badminton Hall</h1>
             <p class="text-body-secondary mb-0">Sports Complex, Ground Floor · 5 courts · 1-2 hours per booking · 2-8 players</p>

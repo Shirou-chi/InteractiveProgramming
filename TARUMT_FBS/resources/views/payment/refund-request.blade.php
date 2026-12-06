@@ -72,7 +72,7 @@
                         @foreach ($rules as $rule)
                             <div class="money-row py-3 {{ $loop->last ? '' : 'border-bottom' }}">
                                 <dt class="fw-normal">{{ $rule['text'] }}</dt>
-                                <dd class="mb-0"><span class="pill pill-{{ $rule['pill'] }}">{{ $rule['tag'] }}</span></dd>
+                                <dd class="mb-0"><x-status-badge :type="$rule['pill']" :label="$rule['tag']" /></dd>
                             </div>
                         @endforeach
                     </dl>
