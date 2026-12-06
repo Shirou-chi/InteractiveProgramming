@@ -22,8 +22,9 @@
     $roles = ['Student', 'Staff', 'Alumni', 'Public', 'Guests'];
 
     // Facility categories: every facility belongs to one. count = how many facilities use it.
+    // The counts add up to 18, the same as the venue tree above (5 + 5 + 6 + 2).
     $categories = [
-        ['name' => 'Sports', 'about' => 'Courts, pools, gyms and the track', 'count' => 12],
+        ['name' => 'Sports', 'about' => 'Courts, pools, gyms and the track', 'count' => 14],
         ['name' => 'Recreation', 'about' => 'Snooker, Karaoke, Martial Art Foyer and more', 'count' => 4],
         ['name' => 'Discussion Room', 'about' => 'Small rooms for group study', 'count' => 0],
     ];
@@ -215,10 +216,13 @@
                                 </th>
                                 <td class="text-end font-monospace">{{ $category['count'] }}</td>
                                 <td>
-                                    {{-- Buttons stack on phones so the description keeps its width --}}
+                                    {{-- Buttons stack on phones so the description keeps its width.
+                                         Both open one shared modal; data-name / data-about fill it in (script at the bottom). --}}
                                     <div class="d-flex flex-column flex-md-row justify-content-end gap-2">
-                                        <button type="button" class="btn btn-secondary btn-sm">Edit<span class="visually-hidden"> {{ $category['name'] }}</span></button>
-                                        <button type="button" class="btn btn-outline-danger btn-sm">Delete<span class="visually-hidden"> {{ $category['name'] }}</span></button>
+                                        <button type="button" class="btn btn-secondary btn-sm" data-bs-toggle="modal" data-bs-target="#category-edit-modal"
+                                                data-name="{{ $category['name'] }}" data-about="{{ $category['about'] }}">Edit<span class="visually-hidden"> {{ $category['name'] }}</span></button>
+                                        <button type="button" class="btn btn-outline-danger btn-sm" data-bs-toggle="modal" data-bs-target="#category-delete-modal"
+                                                data-name="{{ $category['name'] }}">Delete<span class="visually-hidden"> {{ $category['name'] }}</span></button>
                                     </div>
                                 </td>
                             </tr>
@@ -302,4 +306,62 @@
             </form>
         </div>
     </div>
+
+    {{-- Edit category modal: one for all rows. The script below copies the clicked row's name and description in. --}}
+    <div class="modal fade" id="category-edit-modal" tabindex="-1" aria-labelledby="category-edit-title" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            {{-- Prototype: saving reloads this page. Add method="post" and @csrf when the backend exists. --}}
+            <form class="modal-content" method="get" action="{{ route('facility.admin.facilities') }}">
+                <div class="modal-header px-4">
+                    <h2 class="modal-title fs-3" id="category-edit-title">Edit category</h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body p-4">
+                    <div class="mb-3">
+                        <label for="edit-category-name" class="form-label">Name</label>
+                        <input id="edit-category-name" name="category_name" class="form-control" required>
+                    </div>
+                    <label for="edit-category-about" class="form-label">Short description</label>
+                    <input id="edit-category-about" name="category_about" class="form-control">
+                </div>
+                <div class="modal-footer bg-body px-4 rounded-bottom-4">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Save category</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    {{-- Delete category modal: one for all rows. The script below puts the clicked row's name in the question. --}}
+    <div class="modal fade" id="category-delete-modal" tabindex="-1" aria-labelledby="category-delete-title" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <form class="modal-content" method="get" action="{{ route('facility.admin.facilities') }}">
+                <div class="modal-header px-4">
+                    <h2 class="modal-title fs-3" id="category-delete-title">Delete <span data-category-name>this category</span>?</h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body p-4">
+                    <p class="mb-0">Facilities in it must move to another category first. This can't be undone.</p>
+                </div>
+                <div class="modal-footer bg-body px-4 rounded-bottom-4">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-danger">Delete category</button>
+                </div>
+            </form>
+        </div>
+    </div>
 @endsection
+
+@push('scripts')
+    <script>
+        // Category Edit / Delete: Bootstrap fires "show.bs.modal" with the clicked button as event.relatedTarget,
+        // so we read that row's data-name / data-about and fill the shared modal before it opens.
+        document.getElementById('category-edit-modal').addEventListener('show.bs.modal', function (event) {
+            document.getElementById('edit-category-name').value = event.relatedTarget.dataset.name;
+            document.getElementById('edit-category-about').value = event.relatedTarget.dataset.about;
+        });
+        document.getElementById('category-delete-modal').addEventListener('show.bs.modal', function (event) {
+            document.querySelector('[data-category-name]').textContent = event.relatedTarget.dataset.name;
+        });
+    </script>
+@endpush

@@ -68,14 +68,22 @@
     <script>
         // When an account type is picked: show the Alumni ID box only for Alumni (the ID is required then),
         // and change the email label + hint to match (TAR UMT email for students and staff, any email otherwise).
+        function showAccountType(radio) {
+            const isAlumni = radio.value === 'alumni';
+            document.getElementById('alumni-fields').hidden = !isAlumni;
+            document.getElementById('alumni-id').required = isAlumni;
+            document.getElementById('email-label').textContent = radio.dataset.emailLabel;
+            document.getElementById('email-help').textContent = radio.dataset.emailHelp;
+        }
+
         document.querySelectorAll('input[name="account_type"]').forEach((radio) => {
-            radio.addEventListener('change', () => {
-                const isAlumni = radio.value === 'alumni';
-                document.getElementById('alumni-fields').hidden = !isAlumni;
-                document.getElementById('alumni-id').required = isAlumni;
-                document.getElementById('email-label').textContent = radio.dataset.emailLabel;
-                document.getElementById('email-help').textContent = radio.dataset.emailHelp;
-            });
+            radio.addEventListener('change', () => showAccountType(radio));
+        });
+
+        // Also every time the page is shown: the browser can keep Alumni ticked after Back or a reload.
+        // pageshow runs after the browser has put the old choice back (and again when coming Back).
+        window.addEventListener('pageshow', () => {
+            showAccountType(document.querySelector('input[name="account_type"]:checked'));
         });
     </script>
 @endpush

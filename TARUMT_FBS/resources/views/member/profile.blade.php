@@ -27,8 +27,10 @@
         ['name' => 'Chloe Wong', 'relation' => 'Child · 6'],
     ];
 
-    // Active booking ban (same penalty as 1.02 /penalties). Set to null when there is no ban.
-    $ban = ['ends' => 'Tue 24 Nov, 23:59'];
+    // Active booking ban. Daniel is Active (no ban), so null and the banner is hidden.
+    // Backend: fill it when the member has a ban, e.g. $ban = ['ends' => 'Tue 24 Nov, 23:59'];
+    // (shows "Booking paused until Tue 24 Nov, 23:59 · View penalty", like 1.02 /penalties)
+    $ban = null;
 @endphp
 
 @section('content')
@@ -44,7 +46,8 @@
 
     {{-- Page header: who you are + your photo, then the one main action (saves the Details form below) --}}
     <header class="d-flex flex-wrap align-items-center gap-3 gap-md-4 mb-4 mb-md-5">
-        {{-- data-user-avatar = the initials. app.js swaps in the member's photo when they picked one. --}}
+        {{-- data-user-avatar = the initials. app.js swaps in the member's photo when they picked one.
+             data-photo-input on the file input below = whose photo an upload saves (same initials). --}}
         <span class="avatar pill-alumni m1-avatar-xl" aria-hidden="true" data-user-avatar="{{ $member['initials'] }}">{{ $member['initials'] }}</span>
         <div class="flex-grow-1">
             <div class="d-flex flex-wrap align-items-center gap-3 mb-2">
@@ -57,7 +60,7 @@
                  and type, and shows the error below. --}}
             <div class="d-flex flex-wrap align-items-center gap-2">
                 <label class="btn btn-secondary btn-sm m1-file-btn mb-0">
-                    <input type="file" class="visually-hidden" accept="image/jpeg,image/png" aria-describedby="photo-hint photo-error" data-photo-input>
+                    <input type="file" class="visually-hidden" accept="image/jpeg,image/png" aria-describedby="photo-hint photo-error" data-photo-input="{{ $member['initials'] }}">
                     <i class="bi bi-camera me-1" aria-hidden="true"></i>Upload photo
                 </label>
                 <button type="button" class="btn btn-link btn-sm text-body" data-photo-remove>Remove</button>

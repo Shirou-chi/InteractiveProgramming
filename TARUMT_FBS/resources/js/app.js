@@ -83,37 +83,45 @@ document.querySelectorAll('[data-slot-grid]').forEach((grid) => {
 });
 
 // Profile photo (M1 1.01). Every avatar marked data-user-avatar="DW" (rail avatar + the big one on /profile)
-// shows the member's own photo if they picked one, else the initials in that attribute.
+// shows that member's own photo if they picked one, else the initials in that attribute.
+// Each member's photo is saved under their own key ('profilePhoto:DW'), so DW's photo never shows on AR's avatar.
 // Prototype: the photo is kept in this browser only (localStorage). Backend: replace localStorage with a real
 // upload (save the file in storage/app/public, keep its path in user.photo_path) and print the <img> from Blade.
-const photoKey = 'fbs-user-photo';
+function photoKey(initials) {
+    return 'profilePhoto:' + initials;
+}
 
-function showUserPhoto(photo) {
-    document.querySelectorAll('[data-user-avatar]').forEach((avatar) => {
+// Show the photo (or the initials when photo is null) on every avatar of this one member
+function showUserPhoto(initials, photo) {
+    document.querySelectorAll('[data-user-avatar="' + initials + '"]').forEach((avatar) => {
         if (photo) {
             const img = document.createElement('img');
             img.src = photo;
             img.alt = '';
             avatar.replaceChildren(img);
         } else {
-            avatar.textContent = avatar.dataset.userAvatar; // back to the initials
+            avatar.textContent = initials; // back to the initials
         }
     });
 }
 
-try {
-    const savedPhoto = localStorage.getItem(photoKey);
-    if (savedPhoto) {
-        showUserPhoto(savedPhoto);
+document.querySelectorAll('[data-user-avatar]').forEach((avatar) => {
+    try {
+        const savedPhoto = localStorage.getItem(photoKey(avatar.dataset.userAvatar));
+        if (savedPhoto) {
+            showUserPhoto(avatar.dataset.userAvatar, savedPhoto);
+        }
+    } catch (error) {
+        // localStorage is blocked (e.g. some private windows): keep the initials
     }
-} catch (error) {
-    // localStorage is blocked (e.g. some private windows): keep the initials
-}
+});
 
-// Upload / Remove on /profile: <input type="file" data-photo-input>, <button data-photo-remove>, <p data-photo-error>
+// Upload / Remove on /profile: <input type="file" data-photo-input="DW">, <button data-photo-remove>, <p data-photo-error>
+// data-photo-input = the initials of the member whose profile this is (the photo is saved under their key).
 const photoInput = document.querySelector('[data-photo-input]');
 if (photoInput) {
     const photoError = document.querySelector('[data-photo-error]');
+    const user = photoInput.dataset.photoInput;
 
     photoInput.addEventListener('change', () => {
         const file = photoInput.files[0];
@@ -131,26 +139,37 @@ if (photoInput) {
         }
         photoError.textContent = '';
 
-        // Read the file as a data URL (text), show it straight away, then keep it for the other pages
+        // Read the file as a data URL (text). The file type comes from its name, so a renamed .txt still says PNG:
+        // load it into an Image first and only show + keep it if the browser can draw it.
         const reader = new FileReader();
         reader.addEventListener('load', () => {
-            showUserPhoto(reader.result);
-            try {
-                localStorage.setItem(photoKey, reader.result);
-            } catch (error) {
-                photoError.textContent = 'This browser could not keep the photo, so it only shows on this page.';
-            }
+            const test = new Image();
+            test.addEventListener('load', () => {
+                showUserPhoto(user, reader.result);
+                try {
+                    localStorage.setItem(photoKey(user), reader.result);
+                } catch (error) {
+                    photoError.textContent = 'This browser could not keep the photo, so it only shows on this page.';
+                }
+            });
+            test.addEventListener('error', () => {
+                photoError.textContent = 'That file is not a real JPG or PNG photo. Pick another one.';
+            });
+            test.src = reader.result;
+        });
+        reader.addEventListener('error', () => {
+            photoError.textContent = 'Could not read that file. Try again or pick another one.';
         });
         reader.readAsDataURL(file);
     });
 
     document.querySelector('[data-photo-remove]').addEventListener('click', () => {
         try {
-            localStorage.removeItem(photoKey);
+            localStorage.removeItem(photoKey(user));
         } catch (error) {
             // nothing was saved
         }
         photoError.textContent = '';
-        showUserPhoto(null);
+        showUserPhoto(user, null);
     });
 }

@@ -16,7 +16,8 @@
         'Fri' => $weekday,
         'Sat' => [['open', 3, 'Non-peak 09-12'], ['closed', 3, 'Closed'], ['peak', 4, 'Peak 15:00-19:00'], ['closed', 2, 'Closed']],
         'Sun' => [['closed', 6, 'Closed 09:00-15:00'], ['open', 2, '15-17'], ['peak', 2, 'Peak 17-19'], ['closed', 2, 'Closed']],
-        'Public hol.' => [['closed', 12, 'Closed · uses Sunday rules if opened']],
+        // Holidays have no fixed bands: each one follows its own rule in "Public holidays" (Closed, Weekend rates or Normal hours)
+        'Public hol.' => [['closed', 12, 'Set per holiday: Closed, Weekend rates or Normal hours']],
     ];
 
     // Peak is amber (lime is kept for the main button and picked items)
@@ -45,7 +46,8 @@
     ];
     $holidayRules = ['Closed', 'Weekend rates', 'Normal hours'];
 
-    // Gym: a Shared facility, so members book one spot in a fixed session
+    // Gymnasium (Sports Complex 1F): a separate, Shared facility, so members book one spot in a fixed session.
+    // Shown in its own full-width section below, only because Shared facilities have sessions.
     $sessions = [
         ['start' => '07:00', 'end' => '09:00', 'spots' => 20],
         ['start' => '15:00', 'end' => '17:00', 'spots' => 20],
@@ -78,7 +80,7 @@
     {{-- The fields "Save schedule" sends live in several cards, so they point at this empty form with form="schedule-form" --}}
     <form id="schedule-form" method="get" action="{{ route('facility.admin.schedule') }}"></form>
 
-    {{-- Left: hours (peak bands, public holidays). Right: booking window, gym sessions.
+    {{-- Left: peak bands. Right: booking window, then public holidays.
          card-stack: the last card in the shorter column grows, so both columns end on one line. --}}
     <div class="row g-4 g-xl-5">
         <div class="col-xl-7 card-stack">
@@ -139,6 +141,30 @@
                     </form>
                 </div>
             </section>
+        </div>
+
+        <div class="col-xl-5 card-stack">
+            {{-- Booking window --}}
+            <section class="card" aria-labelledby="window-title">
+                <div class="card-body">
+                    <h2 id="window-title" class="h3 mb-3">Booking window</h2>
+                    <div class="row g-3">
+                        <div class="col-md-4">
+                            <label for="days-ahead" class="form-label">Days ahead</label>
+                            <input id="days-ahead" name="days" form="schedule-form" class="form-control" value="7" inputmode="numeric" aria-describedby="days-ahead-help">
+                            <div id="days-ahead-help" class="form-text">GateTic today: 2</div>
+                        </div>
+                        <div class="col-md-4">
+                            <label for="release" class="form-label">Release time</label>
+                            <input id="release" name="release" form="schedule-form" class="form-control" value="21:30">
+                        </div>
+                        <div class="col-md-4">
+                            <label for="grace" class="form-label">Check-in grace</label>
+                            <input id="grace" name="grace" form="schedule-form" class="form-control" value="15 min">
+                        </div>
+                    </div>
+                </div>
+            </section>
 
             {{-- Public holidays: name + date | rule, then the "Add holiday" form --}}
             <section class="card" aria-labelledby="holidays-title">
@@ -176,34 +202,17 @@
                 </div>
             </section>
         </div>
+    </div>
 
-        <div class="col-xl-5 card-stack">
-            {{-- Booking window --}}
-            <section class="card" aria-labelledby="window-title">
-                <div class="card-body">
-                    <h2 id="window-title" class="h3 mb-3">Booking window</h2>
-                    <div class="row g-3">
-                        <div class="col-md-4">
-                            <label for="days-ahead" class="form-label">Days ahead</label>
-                            <input id="days-ahead" name="days" form="schedule-form" class="form-control" value="7" inputmode="numeric" aria-describedby="days-ahead-help">
-                            <div id="days-ahead-help" class="form-text">GateTic today: 2</div>
-                        </div>
-                        <div class="col-md-4">
-                            <label for="release" class="form-label">Release time</label>
-                            <input id="release" name="release" form="schedule-form" class="form-control" value="21:30">
-                        </div>
-                        <div class="col-md-4">
-                            <label for="grace" class="form-label">Check-in grace</label>
-                            <input id="grace" name="grace" form="schedule-form" class="form-control" value="15 min">
-                        </div>
-                    </div>
-                </div>
-            </section>
-
-            {{-- Gym sessions: each Edit button opens that session's fields under its row (Bootstrap collapse) --}}
-            <section class="card" aria-labelledby="sessions-title">
-                <div class="card-body">
-                    <h2 id="sessions-title" class="h3 mb-2">Gym sessions</h2>
+    {{-- Gymnasium sessions: a different facility from the Badminton Hall above (Shared, so it has sessions),
+         so it gets its own full-width card under the two columns: sessions on the left, "Add a session" on the right.
+         Each Edit button opens that session's fields under its row (Bootstrap collapse). --}}
+    <section class="card mt-4 mt-xl-5" aria-labelledby="sessions-title">
+        <div class="card-body">
+            <h2 id="sessions-title" class="h3 mb-1">Gymnasium sessions (Sports Complex 1F)</h2>
+            <p class="small text-body-secondary mb-2">Separate facility. The Gymnasium is Shared: members book one spot in a fixed session.</p>
+            <div class="row g-4 g-xl-5">
+                <div class="col-lg-7">
                     @foreach ($sessions as $session)
                         @php $n = $loop->iteration; @endphp
                         <div class="py-3 {{ $loop->last ? '' : 'border-bottom' }}">
@@ -218,15 +227,15 @@
                             </div>
                             <div class="collapse" id="session-{{ $n }}">
                                 <div class="row g-2 pt-3">
-                                    <div class="col-6">
+                                    <div class="col-6 col-md-4">
                                         <label for="session-{{ $n }}-start" class="form-label small">Start</label>
                                         <input type="time" id="session-{{ $n }}-start" name="sessions[{{ $n }}][start]" form="schedule-form" class="form-control" value="{{ $session['start'] }}">
                                     </div>
-                                    <div class="col-6">
+                                    <div class="col-6 col-md-4">
                                         <label for="session-{{ $n }}-end" class="form-label small">End</label>
                                         <input type="time" id="session-{{ $n }}-end" name="sessions[{{ $n }}][end]" form="schedule-form" class="form-control" value="{{ $session['end'] }}">
                                     </div>
-                                    <div class="col-6">
+                                    <div class="col-6 col-md-4">
                                         <label for="session-{{ $n }}-spots" class="form-label small">Spots</label>
                                         <input type="number" id="session-{{ $n }}-spots" name="sessions[{{ $n }}][spots]" form="schedule-form" class="form-control" value="{{ $session['spots'] }}" min="1">
                                     </div>
@@ -235,8 +244,9 @@
                         </div>
                     @endforeach
                 </div>
-                <div class="card-footer px-4 py-3">
-                    <h3 class="h4 mb-3">Add a session</h3>
+
+                <div class="col-lg-5">
+                    <h3 class="h4 mb-3 pt-lg-3">Add a session</h3>
                     <form method="get" action="{{ route('facility.admin.schedule') }}" class="row g-2 align-items-end">
                         <div class="col-6">
                             <label for="new-session-start" class="form-label small">Start</label>
@@ -255,9 +265,9 @@
                         </div>
                     </form>
                 </div>
-            </section>
+            </div>
         </div>
-    </div>
+    </section>
 
     {{-- Week preview: the bands above drawn as a week. Hidden until asked for, so the page stays short.
          The grid scrolls sideways inside its own box on small screens, never the page. --}}

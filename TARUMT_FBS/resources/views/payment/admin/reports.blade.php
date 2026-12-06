@@ -14,11 +14,13 @@
     $months = ['Nov 2026', 'Oct 2026', 'Sep 2026'];
     $venues = ['All venues', 'Sports Complex', 'Skyfield Arena', 'Swimming Pool'];
 
-    // Revenue per day (RM), 1-23 Nov. The chart in resources/js/reports.js reads these from data- attributes.
+    // Revenue per day (RM), 1-23 Nov (the month so far). Adds up to RM18,420, the same as the Revenue card above.
+    // The chart in resources/js/reports.js reads these from data- attributes.
     $revenueDays = range(1, 23);
-    $revenue = [520, 580, 760, 940, 960, 400, 430, 470, 540, 680, 820, 870, 420, 400, 500, 510, 720, 880, 960, 560, 520, 580, 640];
+    $revenue = [680, 740, 920, 1100, 1200, 560, 590, 630, 700, 840, 980, 1030, 580, 560, 660, 670, 880, 1040, 1120, 720, 680, 740, 800];
 
-    // Revenue per facility category (RM), whole month. Biggest first. Adds up to the Revenue number above (RM18,420).
+    // Revenue per facility category (RM), same days (1-23 Nov). Biggest first.
+    // Adds up to RM18,420 too: Revenue card = sum of the days = sum of the categories.
     // The chart in resources/js/reports.js reads these from data- attributes.
     $categories = ['Sports' => 15240, 'Recreation' => 3180, 'Discussion Room' => 0];
     $categoryTotal = array_sum($categories);
