@@ -65,98 +65,104 @@
 @endphp
 
 @section('content')
-    <div class="row gx-4 gx-md-5 gy-5">
-        {{-- 01 Notifications --}}
-        <section class="col-lg-8" aria-labelledby="notifications-title">
-            <div class="d-none d-md-block">
-                <x-section-heading number="01" overline="Notifications" />
-                <h1 id="notifications-title" class="mb-3">Everything in one place.</h1>
-                <p class="text-body-secondary mb-4">Booking reminders, event decisions, open-match joins, split payments and ban notices.</p>
-            </div>
-            <h1 class="visually-hidden d-md-none">Notifications</h1>
+    {{-- Page header: full width, then the columns start --}}
+    <header class="mb-4 mb-md-5">
+        <h1 class="mb-2">Notifications</h1>
+        <p class="text-body-secondary mb-0">Booking reminders, event decisions, open-match joins, split payments and ban notices.</p>
+    </header>
 
-            {{-- Filter chips (radio buttons). Prototype: they don't filter yet. --}}
-            <div class="d-flex flex-wrap gap-2 mb-4" role="group" aria-label="Filter notifications">
-                @foreach ($filters as $filter)
-                    <div class="{{ $filter['phone'] ? '' : 'd-none d-md-block' }}">
-                        <input type="radio" class="btn-check" name="filter" id="filter-{{ $filter['id'] }}" @checked($loop->first)>
-                        <label class="btn btn-sm chip" for="filter-{{ $filter['id'] }}">
-                            <span class="d-md-none">{{ $filter['short'] }}</span><span class="d-none d-md-inline">{{ $filter['label'] }}</span>
-                        </label>
+    <div class="row g-4 g-xl-5">
+        {{-- Left: the list. Right: email preferences. card-stack on both: the shorter column's card grows to the same bottom. --}}
+        <div class="col-lg-8 card-stack">
+            <section class="card" aria-label="Notification list">
+                <div class="card-body">
+                    {{-- Filter chips (radio buttons). Prototype: they don't filter yet. --}}
+                    <div class="d-flex flex-wrap gap-2 mb-2" role="group" aria-label="Filter notifications">
+                        @foreach ($filters as $filter)
+                            <div class="{{ $filter['phone'] ? '' : 'd-none d-md-block' }}">
+                                <input type="radio" class="btn-check" name="filter" id="filter-{{ $filter['id'] }}" @checked($loop->first)>
+                                <label class="btn btn-sm chip" for="filter-{{ $filter['id'] }}">
+                                    <span class="d-md-none">{{ $filter['short'] }}</span><span class="d-none d-md-inline">{{ $filter['label'] }}</span>
+                                </label>
+                            </div>
+                        @endforeach
                     </div>
-                @endforeach
-            </div>
 
-            @foreach ($groups as $group => $items)
-                <h2 class="overline mt-4 mb-2">{{ $group }}</h2>
-                @foreach ($items as $item)
-                    {{-- Phones: a payment request is a highlighted card with one big Pay button (1.03m) --}}
-                    @isset($item['pay'])
-                        <div class="d-md-none border border-warning rounded-4 bg-warning-subtle p-3 mb-2">
-                            <div class="d-flex gap-3 mb-3">
-                                <span class="font-monospace text-warning">{{ $item['when'] }}</span>
-                                <div>
-                                    <div class="fw-medium">{{ $item['short'] }}</div>
-                                    <small class="text-body-secondary">{{ $item['shortText'] }}</small>
-                                </div>
-                            </div>
-                            <a href="{{ route('payment.split-status') }}" class="btn btn-primary btn-sm w-100">Pay {{ $item['pay'] }}</a>
-                        </div>
-                    @endisset
-
-                    <div class="{{ isset($item['pay']) ? 'd-none d-md-flex' : 'd-flex' }} align-items-center gap-3 gap-md-4 py-4 border-bottom">
-                        <span class="font-monospace {{ $group === 'Today' ? 'text-primary' : 'text-body-secondary text-uppercase' }} m1-time">{{ $item['when'] }}</span>
-                        <span class="d-none d-md-inline-flex rounded-3 p-2 bg-{{ $item['colour'] }}-subtle text-{{ $item['colour'] }}" aria-hidden="true">
-                            <i class="bi {{ $item['icon'] }} fs-5"></i>
-                        </span>
-                        <div class="small">
-                            <div class="fw-medium mb-1">
-                                <span class="d-md-none">{{ $item['short'] }}</span><span class="d-none d-md-inline">{{ $item['title'] }}</span>
-                                @if ($item['unread'])
-                                    <span class="dot text-primary ms-2 d-none d-md-inline-block"></span><span class="visually-hidden">(unread)</span>
-                                @endif
-                            </div>
-                            <small class="d-md-none text-body-secondary">{{ $item['shortText'] }}</small>
-                            <span class="d-none d-md-inline text-body-secondary">{{ $item['text'] }}</span>
+                    @foreach ($groups as $group => $items)
+                        <h2 class="overline mt-4 mb-1">{{ $group }}</h2>
+                        @foreach ($items as $item)
+                            {{-- Phones: a payment request is a highlighted card with one big Pay button (1.03m) --}}
                             @isset($item['pay'])
-                                <div class="d-flex gap-2 mt-3">
-                                    <a href="{{ route('payment.split-status') }}" class="btn btn-primary btn-sm">Pay {{ $item['pay'] }}</a>
-                                    <a href="{{ route('booking.my-bookings') }}" class="btn btn-link btn-sm text-decoration-none">View booking</a>
+                                <div class="d-md-none border border-warning rounded-4 bg-warning-subtle p-3 my-2">
+                                    <div class="d-flex gap-3 mb-3">
+                                        <span class="font-monospace text-warning">{{ $item['when'] }}</span>
+                                        <div>
+                                            <div class="fw-medium">{{ $item['short'] }}</div>
+                                            <small class="text-body-secondary">{{ $item['shortText'] }}</small>
+                                        </div>
+                                    </div>
+                                    <a href="{{ route('payment.split-status') }}" class="btn btn-primary btn-sm w-100">Pay {{ $item['pay'] }}</a>
                                 </div>
                             @endisset
-                        </div>
-                    </div>
-                @endforeach
-            @endforeach
-        </section>
 
-        {{-- 02 Email me about. Phones (1.03m): folded away behind an "Email preferences" button. 768px and up: always open. --}}
-        <section class="col-lg-4" aria-label="Email preferences">
+                            {{-- time | icon (768px and up) | title and text --}}
+                            <div class="{{ isset($item['pay']) ? 'd-none d-md-flex' : 'd-flex' }} align-items-start gap-3 py-3 {{ $loop->last ? '' : 'border-bottom' }}">
+                                <span class="font-monospace small text-body-secondary m1-time pt-1">{{ $item['when'] }}</span>
+                                <span class="d-none d-md-inline-flex rounded-3 p-2 bg-{{ $item['colour'] }}-subtle text-{{ $item['colour'] }}" aria-hidden="true">
+                                    <i class="bi {{ $item['icon'] }} fs-5"></i>
+                                </span>
+                                <div>
+                                    <div class="fw-medium">
+                                        <span class="d-md-none">{{ $item['short'] }}</span><span class="d-none d-md-inline">{{ $item['title'] }}</span>
+                                        @if ($item['unread'])
+                                            <span class="dot text-info ms-2 d-none d-md-inline-block"></span><span class="visually-hidden">(unread)</span>
+                                        @endif
+                                    </div>
+                                    <small class="d-md-none text-body-secondary">{{ $item['shortText'] }}</small>
+                                    <span class="d-none d-md-inline small text-body-secondary">{{ $item['text'] }}</span>
+                                    @isset($item['pay'])
+                                        <div class="d-flex gap-2 mt-3">
+                                            <a href="{{ route('payment.split-status') }}" class="btn btn-primary btn-sm">Pay {{ $item['pay'] }}</a>
+                                            <a href="{{ route('booking.my-bookings') }}" class="btn btn-secondary btn-sm">View booking</a>
+                                        </div>
+                                    @endisset
+                                </div>
+                            </div>
+                        @endforeach
+                    @endforeach
+                </div>
+            </section>
+        </div>
+
+        {{-- Phones (1.03m): folded away behind an "Email preferences" button. 768px and up: always open. --}}
+        <div class="col-lg-4 card-stack">
             <button class="btn btn-secondary w-100 d-md-none" type="button" data-bs-toggle="collapse" data-bs-target="#email-prefs" aria-expanded="false" aria-controls="email-prefs">
                 <i class="bi bi-envelope me-1" aria-hidden="true"></i> Email preferences
             </button>
-            <div class="collapse d-md-block" id="email-prefs">
-                <div class="pt-4 pt-md-0">
-                    <x-section-heading number="02" overline="Email me about" />
-                    <p class="small text-body-secondary mb-3">Everything shows here. Pick what also goes to your inbox.</p>
-                    {{-- Prototype: saving only reloads the page. Add method="post", @csrf and name="" when the backend exists. --}}
-                    <form action="{{ route('member.notifications') }}" method="get">
+            <div class="collapse d-md-flex flex-column" id="email-prefs">
+                {{-- Prototype: saving only reloads the page. Add method="post", @csrf and name="" when the backend exists. --}}
+                <form class="card flex-grow-1" action="{{ route('member.notifications') }}" method="get" aria-labelledby="email-title">
+                    <div class="card-body">
+                        <h2 id="email-title" class="h3 mb-1">Email me about</h2>
+                        <p class="small text-body-secondary mb-2">Everything shows here. Pick what also goes to your inbox.</p>
                         @foreach ($emailPrefs as $pref)
                             <div class="d-flex align-items-center justify-content-between py-3 border-bottom">
-                                <label class="small" for="{{ $pref['id'] }}">{{ $pref['label'] }}</label>
+                                <label for="{{ $pref['id'] }}">{{ $pref['label'] }}</label>
                                 <div class="form-check form-switch mb-0">
                                     <input class="form-check-input fs-4" type="checkbox" role="switch" id="{{ $pref['id'] }}" @checked($pref['on'])>
                                 </div>
                             </div>
                         @endforeach
-                        <div class="d-flex align-items-center justify-content-between py-3 border-bottom mb-3">
-                            <span class="small">Ban and appeal notices</span>
-                            <span class="font-monospace small text-uppercase text-body-secondary">Always on</span>
+                        <div class="d-flex align-items-center justify-content-between pt-3">
+                            <span>Ban and appeal notices</span>
+                            <span class="small text-body-secondary">Always on</span>
                         </div>
+                    </div>
+                    <div class="card-footer px-4 py-3">
                         <button type="submit" class="btn btn-secondary w-100">Save preferences</button>
-                    </form>
-                </div>
+                    </div>
+                </form>
             </div>
-        </section>
+        </div>
     </div>
 @endsection

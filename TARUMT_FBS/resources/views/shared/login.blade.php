@@ -4,7 +4,6 @@
 @section('title', 'Sign in')
 
 @section('content')
-    <x-section-heading number="01" overline="Sign in" />
     <h1 class="mb-3">Welcome back.</h1>
     <p class="text-body-secondary mb-4">Students and Staff use their TAR UMT email. Alumni and Public guests use the email they registered with.</p>
 

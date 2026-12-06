@@ -18,87 +18,98 @@
     $alumniId = [
         'code'     => 'A19-04432',
         'course'   => 'Bachelor of Computer Science, 2019',
-        'verified' => 'verified by Nurul Huda, 12 Nov 2026',
+        'verified' => 'Verified by Nurul Huda, 12 Nov 2026',
     ];
 
     $family = [
-        ['id' => '01', 'name' => 'Grace Wong', 'relation' => 'Spouse'],
-        ['id' => '02', 'name' => 'Ethan Wong', 'relation' => 'Child · 9'],
-        ['id' => '03', 'name' => 'Chloe Wong', 'relation' => 'Child · 6'],
+        ['name' => 'Grace Wong', 'relation' => 'Spouse'],
+        ['name' => 'Ethan Wong', 'relation' => 'Child · 9'],
+        ['name' => 'Chloe Wong', 'relation' => 'Child · 6'],
     ];
 @endphp
 
 @section('content')
-    {{-- 01 Profile header --}}
-    <header class="d-flex flex-wrap align-items-center gap-4 mb-5">
+    {{-- Page header: who you are, then the one main action (saves the Details form below) --}}
+    <header class="d-flex flex-wrap align-items-center gap-3 gap-md-4 mb-4 mb-md-5">
         <span class="avatar pill-alumni m1-avatar-xl" aria-hidden="true">{{ $member['initials'] }}</span>
         <div class="flex-grow-1">
-            <x-section-heading number="01" overline="Profile" class="mb-2" />
             <div class="d-flex flex-wrap align-items-center gap-3 mb-2">
                 <h1 class="mb-0">{{ $member['name'] }}</h1>
                 <x-status-badge type="alumni" />
             </div>
-            <p class="text-body-secondary mb-0">{{ $member['email'] }} · {{ $member['phone'] }} · member since {{ $member['since'] }}</p>
+            <p class="text-body-secondary mb-0">{{ $member['email'] }} · member since {{ $member['since'] }}</p>
         </div>
-        {{-- Submits the Details form below --}}
         <button type="submit" form="profile-form" class="btn btn-primary">Save changes</button>
     </header>
 
-    <div class="row gx-4 gx-md-5 gy-5">
-        <div class="col-lg-8">
-            {{-- 02 Alumni ID --}}
-            <section aria-label="Alumni ID" class="mb-5">
-                <x-section-heading number="02" overline="Alumni ID" class="mb-4" />
-                <div class="m1-alumni-card row g-0">
-                    <div class="col-md-9 p-4">
-                        <div class="d-flex flex-wrap justify-content-between gap-2">
-                            <span class="font-monospace text-uppercase text-alumni">TAR UMT Alumni ID</span>
-                            <x-status-badge type="confirmed" label="Verified" />
-                        </div>
-                        <p class="display-3 mb-2">{{ $alumniId['code'] }}</p>
-                        <p class="small mb-0">{{ $alumniId['course'] }} · {{ $alumniId['verified'] }}</p>
+    <div class="row g-4 g-xl-5">
+        {{-- Left: your Alumni ID, then your details. Right: family members.
+             card-stack on both columns: the last card in the shorter column grows, so both end on one line. --}}
+        <div class="col-lg-7 card-stack">
+            <section class="card m1-alumni-card" aria-labelledby="alumni-title">
+                <div class="card-body">
+                    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+                        <h2 id="alumni-title" class="h3 mb-0">Alumni ID</h2>
+                        <x-status-badge type="confirmed" label="Verified" />
                     </div>
-                    {{-- What the other two states look like --}}
-                    <div class="col-md-3 m1-alumni-states p-4">
-                        <p class="overline mb-2">If pending</p>
-                        <x-status-badge type="pending" label="Checking · 1-2 days" class="mb-3" />
-                        <p class="overline mb-2">If rejected</p>
-                        <x-status-badge type="no-show" label="Not found · resubmit" />
-                    </div>
+                    <p class="font-monospace fs-2 mb-1">{{ $alumniId['code'] }}</p>
+                    <p class="small mb-3">{{ $alumniId['course'] }} · {{ $alumniId['verified'] }}</p>
+
+                    {{-- Extras behind a collapse: what the card shows in its other two states --}}
+                    <button class="btn btn-link p-0 text-body text-decoration-underline" type="button"
+                            data-bs-toggle="collapse" data-bs-target="#alumni-more" aria-expanded="false" aria-controls="alumni-more">
+                        More details
+                    </button>
+                    <ul id="alumni-more" class="collapse list-unstyled small mt-3 mb-0">
+                        <li class="d-flex flex-wrap align-items-center gap-2 mb-2">
+                            While checking: <x-status-badge type="pending" label="Checking · 1-2 days" />
+                        </li>
+                        <li class="d-flex flex-wrap align-items-center gap-2">
+                            If not found: <x-status-badge type="no-show" label="Not found · resubmit" />
+                        </li>
+                    </ul>
                 </div>
             </section>
 
-            {{-- 03 Details --}}
-            <section aria-label="Details">
-                <x-section-heading number="03" overline="Details" class="mb-4" />
-                {{-- Prototype: saving only reloads the page. Add method="post", @csrf and name="" when the backend exists. --}}
-                <form id="profile-form" action="{{ route('member.profile') }}" method="get" class="row g-3">
-                    <div class="col-md-6">
-                        <label for="full-name" class="form-label">Full name</label>
-                        <input type="text" id="full-name" class="form-control" value="{{ $member['name'] }}" autocomplete="name" required>
-                    </div>
-                    <div class="col-md-6">
-                        <label for="phone" class="form-label">Phone</label>
-                        <input type="tel" id="phone" class="form-control" value="{{ $member['phone'] }}" autocomplete="tel" required>
-                    </div>
-                </form>
+            <section class="card" aria-labelledby="details-title">
+                <div class="card-body">
+                    <h2 id="details-title" class="h3 mb-3">Details</h2>
+                    {{-- Prototype: saving only reloads the page. Add method="post", @csrf and name="" when the backend exists. --}}
+                    <form id="profile-form" action="{{ route('member.profile') }}" method="get" class="row g-3">
+                        <div class="col-md-6">
+                            <label for="full-name" class="form-label">Full name</label>
+                            <input type="text" id="full-name" class="form-control" value="{{ $member['name'] }}" autocomplete="name" required>
+                        </div>
+                        <div class="col-md-6">
+                            <label for="phone" class="form-label">Phone</label>
+                            <input type="tel" id="phone" class="form-control" value="{{ $member['phone'] }}" autocomplete="tel" required>
+                        </div>
+                    </form>
+                </div>
             </section>
         </div>
 
-        {{-- 04 Family members --}}
-        <section class="col-lg-4" aria-label="Family members">
-            <x-section-heading number="04" overline="Family members" class="mb-4" />
-            <p class="small text-body-secondary">Alumni may bring a spouse and children. Add them once, pick them at checkout.</p>
-            @foreach ($family as $person)
-                <button type="button" class="index-row w-100 bg-transparent border-0 border-bottom text-start" data-bs-toggle="modal" data-bs-target="#family-modal">
-                    <span class="index-row-id">{{ $person['id'] }}</span>
-                    <span class="index-row-title fs-3">{{ $person['name'] }}</span>
-                    <span class="small text-body-secondary">{{ $person['relation'] }}</span>
-                    <i class="bi bi-arrow-right" aria-hidden="true"></i>
-                </button>
-            @endforeach
-            <button type="button" class="btn btn-secondary w-100 mt-3" data-bs-toggle="modal" data-bs-target="#family-modal">Add family member</button>
-        </section>
+        <div class="col-lg-5 card-stack">
+            <section class="card" aria-labelledby="family-title">
+                <div class="card-body">
+                    <h2 id="family-title" class="h3 mb-2">Family members</h2>
+                    <p class="small text-body-secondary mb-2">Alumni may bring a spouse and children. Add them once, pick them at checkout.</p>
+                    @foreach ($family as $person)
+                        <button type="button" class="d-flex align-items-center gap-3 w-100 py-3 bg-transparent border-0 text-body text-start {{ $loop->last ? '' : 'border-bottom' }}"
+                                data-bs-toggle="modal" data-bs-target="#family-modal" aria-label="Edit {{ $person['name'] }}">
+                            <span class="flex-grow-1">
+                                <span class="d-block fw-medium">{{ $person['name'] }}</span>
+                                <span class="small text-body-secondary">{{ $person['relation'] }}</span>
+                            </span>
+                            <i class="bi bi-chevron-right text-body-secondary" aria-hidden="true"></i>
+                        </button>
+                    @endforeach
+                </div>
+                <div class="card-footer px-4 py-3">
+                    <button type="button" class="btn btn-secondary w-100" data-bs-toggle="modal" data-bs-target="#family-modal">Add family member</button>
+                </div>
+            </section>
+        </div>
     </div>
 
     {{-- Add / edit family member --}}
@@ -116,11 +127,7 @@
                     </div>
                     <div class="row g-3">
                         <div class="col-7">
-                            <label for="family-relation" class="form-label">Relationship</label>
-                            <select id="family-relation" class="form-select">
-                                <option>Spouse</option>
-                                <option>Child</option>
-                            </select>
+                            <x-dropdown label="Relationship" name="relation" id="family-relation" :options="['Spouse', 'Child']" />
                         </div>
                         <div class="col-5">
                             <label for="family-age" class="form-label">Age</label>

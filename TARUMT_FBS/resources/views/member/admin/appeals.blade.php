@@ -25,69 +25,82 @@
 @endphp
 
 @section('content')
-    <div class="row gx-4 gx-md-5 gy-5">
-        {{-- 01 Waiting list --}}
-        <section class="col-lg-5 col-xl-4" aria-label="Appeals waiting">
-            <x-section-heading number="01" overline="Waiting · {{ count($waiting) }}" />
-            <nav class="d-flex flex-column" aria-label="Appeals">
-                @foreach ($waiting as $item)
-                    <a href="{{ route('member.admin.appeals') }}"
-                       class="d-flex align-items-center gap-3 p-3 text-body text-decoration-none {{ $loop->first ? 'border border-primary rounded-4 bg-body-secondary' : 'border-bottom' }}"
-                       @if ($loop->first) aria-current="true" @endif>
-                        <span class="avatar" aria-hidden="true">{{ $item['initials'] }}</span>
-                        <span class="flex-grow-1 lh-sm">
-                            <span class="d-block mb-1">{{ $item['name'] }}</span>
-                            <small class="text-body-secondary">{{ $item['what'] }}</small>
-                        </span>
-                        <span class="font-monospace text-uppercase text-body-secondary">{{ $item['age'] }}</span>
-                    </a>
-                @endforeach
-            </nav>
-        </section>
+    {{-- Page header: full width, then the columns start --}}
+    <header class="mb-4 mb-md-5">
+        <h1 class="mb-2">Appeals</h1>
+        <p class="text-body-secondary mb-0">{{ count($waiting) }} waiting, newest first. Open one, read the evidence, then approve or reject.</p>
+    </header>
 
-        {{-- 02 The open appeal --}}
-        <section class="col-lg-7 col-xl-8" aria-labelledby="appeal-name">
-            <x-section-heading number="02" :overline="$appeal['code']" />
-            <div class="d-flex flex-wrap align-items-center gap-3 mb-4">
-                <h1 id="appeal-name" class="mb-0">{{ $appeal['name'] }}</h1>
-                <x-status-badge :type="$appeal['role']" />
-            </div>
-
-            <dl class="score-cols mb-4">
-                <div>
-                    <dt class="overline fw-medium mb-2">Penalty</dt>
-                    <dd class="mb-0">{{ $appeal['penalty'] }}</dd>
+    <div class="row g-4 g-xl-5">
+        {{-- Left: the waiting list. Right: the open appeal with the one main action.
+             card-stack on both: the shorter card grows, so both cards share a top and bottom edge. --}}
+        <div class="col-lg-5 col-xl-4 card-stack">
+            <section class="card" aria-labelledby="waiting-title">
+                <div class="card-body">
+                    <h2 id="waiting-title" class="h3 mb-3">Waiting</h2>
+                    <nav class="d-flex flex-column gap-1" aria-label="Appeals">
+                        @foreach ($waiting as $item)
+                            {{-- The open appeal is the selected one: lime border --}}
+                            <a href="{{ route('member.admin.appeals') }}"
+                               class="d-flex align-items-center gap-3 p-3 text-body text-decoration-none rounded-4 {{ $loop->first ? 'border border-primary bg-body-secondary' : '' }}"
+                               @if ($loop->first) aria-current="true" @endif>
+                                <span class="avatar" aria-hidden="true">{{ $item['initials'] }}</span>
+                                <span class="flex-grow-1 lh-sm">
+                                    <span class="d-block mb-1">{{ $item['name'] }}</span>
+                                    <small class="text-body-secondary">{{ $item['what'] }}</small>
+                                </span>
+                                <span class="small text-body-secondary text-nowrap">{{ $item['age'] }}</span>
+                            </a>
+                        @endforeach
+                    </nav>
                 </div>
-                <div>
-                    <dt class="overline fw-medium mb-2">Record</dt>
-                    <dd class="mb-0">{{ $appeal['record'] }}</dd>
-                </div>
-            </dl>
+            </section>
+        </div>
 
-            {{-- What the member wrote --}}
-            <blockquote class="border-start border-3 border-primary ps-4 mb-4">
-                <p class="overline text-primary mb-2">Member says · "{{ $appeal['reason'] }}"</p>
-                <p class="mb-0">{{ $appeal['story'] }}</p>
-            </blockquote>
-
-            {{-- Evidence from the counter --}}
-            <div class="alert alert-info d-flex gap-3 mb-4">
-                <i class="bi bi-info-circle fs-5" aria-hidden="true"></i>
-                <div>
-                    <div class="fw-medium">Counter log · Sat 21 Nov</div>
-                    <span class="small text-body">Skyfield scanner offline 18:58-19:24 (ticket IT-5521).</span>
-                </div>
-            </div>
-
+        <div class="col-lg-7 col-xl-8 card-stack">
             {{-- Prototype: both buttons reload the list. Add method="post", @csrf and name="" when the backend exists. --}}
-            <form action="{{ route('member.admin.appeals') }}" method="get">
-                <label for="appeal-reply" class="form-label">Reply to member</label>
-                <input type="text" id="appeal-reply" class="form-control mb-3" value="Thanks Aisyah. The scanner was down at that time, so we lifted the ban." required>
-                <div class="d-flex flex-wrap gap-2">
+            <form class="card" action="{{ route('member.admin.appeals') }}" method="get" aria-labelledby="appeal-name">
+                <div class="card-body">
+                    <div class="d-flex flex-wrap align-items-center gap-3 mb-1">
+                        <h2 id="appeal-name" class="h3 mb-0">{{ $appeal['name'] }}</h2>
+                        <x-status-badge :type="$appeal['role']" />
+                    </div>
+                    <p class="font-monospace small text-body-secondary mb-3">{{ $appeal['code'] }}</p>
+
+                    <dl class="row g-3 mb-4">
+                        <div class="col-sm-6">
+                            <dt class="overline mb-1">Penalty</dt>
+                            <dd class="mb-0">{{ $appeal['penalty'] }}</dd>
+                        </div>
+                        <div class="col-sm-6">
+                            <dt class="overline mb-1">Record</dt>
+                            <dd class="mb-0">{{ $appeal['record'] }}</dd>
+                        </div>
+                    </dl>
+
+                    {{-- What the member wrote --}}
+                    <blockquote class="border-start border-3 ps-3 mb-4">
+                        <p class="overline mb-1">Member's reason: "{{ $appeal['reason'] }}"</p>
+                        <p class="mb-0">{{ $appeal['story'] }}</p>
+                    </blockquote>
+
+                    {{-- Evidence from the counter --}}
+                    <div class="alert alert-info d-flex gap-3 mb-4">
+                        <i class="bi bi-info-circle fs-5" aria-hidden="true"></i>
+                        <div>
+                            <div class="fw-medium">Counter log · Sat 21 Nov</div>
+                            <span class="small text-body">Skyfield scanner offline 18:58-19:24 (ticket IT-5521).</span>
+                        </div>
+                    </div>
+
+                    <label for="appeal-reply" class="form-label">Reply to member</label>
+                    <input type="text" id="appeal-reply" class="form-control" value="Thanks Aisyah. The scanner was down at that time, so we lifted the ban." required>
+                </div>
+                <div class="card-footer d-flex flex-wrap gap-2 px-4 py-3">
                     <button type="submit" class="btn btn-primary">Approve and lift ban</button>
                     <button type="submit" class="btn btn-secondary">Reject appeal</button>
                 </div>
             </form>
-        </section>
+        </div>
     </div>
 @endsection

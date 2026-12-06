@@ -72,37 +72,40 @@
 </head>
 <body>
     <main id="main" class="px-3 px-md-5 py-5">
-        <x-page-header number="00" overline="TAR UMT Facility Booking" title="Every screen">
+        <header class="mb-4 mb-md-5">
+            <h1 class="mb-2">Every screen</h1>
             <p class="text-body-secondary mb-0">One link per Figma frame, grouped by module. Phone frames are the same pages at 375px.</p>
-        </x-page-header>
+        </header>
 
-        @foreach ($modules as $module => [$owner, $screens])
-            <section class="mb-5" aria-labelledby="module-{{ $loop->index }}">
-                <x-section-heading :number="sprintf('%02d', $loop->iteration)" :overline="$module . ' · ' . $owner" id="module-{{ $loop->index }}" />
-                <div class="table-responsive">
-                    <table class="table align-middle mb-0">
-                        <thead>
-                            <tr class="overline">
-                                <th scope="col">ID</th>
-                                <th scope="col">Screen</th>
-                                <th scope="col">Owner</th>
-                                <th scope="col">URL</th>
+        {{-- One table with a heading row per module, so the ID / Screen / URL columns line up down the whole page.
+             The owner is in the module heading (same for every screen in it). URLs are hidden on phones. --}}
+        <div class="table-responsive">
+            <table class="table align-middle mb-0">
+                <thead>
+                    <tr class="overline">
+                        <th scope="col">ID</th>
+                        <th scope="col">Screen</th>
+                        <th scope="col" class="d-none d-md-table-cell">URL</th>
+                    </tr>
+                </thead>
+                @foreach ($modules as $module => [$owner, $screens])
+                    <tbody>
+                        <tr>
+                            <th scope="colgroup" colspan="3" class="h4 fw-semibold pt-5 pb-2">
+                                {{ $module }} <span class="small fw-normal text-body-secondary">· {{ $owner }}</span>
+                            </th>
+                        </tr>
+                        @foreach ($screens as [$id, $title, $routeName])
+                            <tr>
+                                <td class="font-monospace text-body-secondary">{{ $id }}</td>
+                                <td><a href="{{ route($routeName) }}">{{ $title }}</a></td>
+                                <td class="font-monospace small text-body-secondary d-none d-md-table-cell">{{ route($routeName, [], false) }}</td>
                             </tr>
-                        </thead>
-                        <tbody>
-                            @foreach ($screens as [$id, $title, $routeName])
-                                <tr>
-                                    <td class="font-monospace text-body-secondary">{{ $id }}</td>
-                                    <td><a href="{{ route($routeName) }}">{{ $title }}</a></td>
-                                    <td class="text-body-secondary">{{ $owner }}</td>
-                                    <td class="font-monospace small text-body-secondary">{{ route($routeName, [], false) }}</td>
-                                </tr>
-                            @endforeach
-                        </tbody>
-                    </table>
-                </div>
-            </section>
-        @endforeach
+                        @endforeach
+                    </tbody>
+                @endforeach
+            </table>
+        </div>
     </main>
 </body>
 </html>

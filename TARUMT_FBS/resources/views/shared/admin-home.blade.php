@@ -4,12 +4,7 @@
 @section('title', 'Sports Office')
 
 @php
-    // Dummy open items for Nurul Huda (Sports Office admin)
-    $counts = [
-        ['value' => 7, 'label' => 'open items', 'colour' => ''],
-        ['value' => 3, 'label' => 'appeals', 'colour' => ''],
-        ['value' => 4, 'label' => 'refunds', 'colour' => 'text-primary'],
-    ];
+    // Dummy open items for Nurul Huda (Sports Office admin). The header counts them, so there's no scoreboard.
 
     $openItems = [
         ['code' => 'AP-2611-0031', 'what' => 'No-show appeal · Aisyah Rahman', 'module' => 'Appeals', 'status' => 'pending', 'route' => 'member.admin.appeals'],
@@ -23,44 +18,40 @@
 @endphp
 
 @section('content')
-    <x-page-header number="01" overline="Section index" title="Sports Office overview">
-        <p class="text-body-secondary mb-0 col-lg-8">Everything waiting on you today, grouped by module. Open an item to review it.</p>
-    </x-page-header>
+    {{-- Page header: full width, then the one list --}}
+    <header class="mb-4 mb-md-5">
+        <h1 class="mb-2">Sports Office overview</h1>
+        <p class="text-body-secondary mb-0">{{ count($openItems) }} items waiting on you today. Open an item to review it.</p>
+    </header>
 
-    {{-- Scoreboard --}}
-    <div class="score-cols mb-5">
-        @foreach ($counts as $count)
-            <div>
-                <div class="score-num {{ $count['colour'] }}">{{ $count['value'] }}</div>
-                <div class="small mt-2">{{ $count['label'] }}</div>
-            </div>
-        @endforeach
-    </div>
-
-    {{-- 02 Open items table --}}
-    <x-section-heading number="02" overline="Open items" />
-    <div class="table-responsive">
-        <table class="table align-middle">
-            <thead>
-                <tr class="overline">
-                    <th scope="col">Code</th>
-                    <th scope="col">Item</th>
-                    <th scope="col" class="d-none d-md-table-cell">Module</th>
-                    <th scope="col">Status</th>
-                    <th scope="col" class="text-end">Action</th>
-                </tr>
-            </thead>
-            <tbody>
-                @foreach ($openItems as $item)
-                    <tr>
-                        <td class="font-monospace small text-body-secondary text-nowrap">{{ $item['code'] }}</td>
-                        <td>{{ $item['what'] }}</td>
-                        <td class="text-body-secondary d-none d-md-table-cell">{{ $item['module'] }}</td>
-                        <td><x-status-badge :type="$item['status']" /></td>
-                        <td class="text-end"><a href="{{ route($item['route']) }}" class="btn btn-secondary btn-sm">Review</a></td>
+    {{-- Open items (the table scrolls sideways inside the card on phones) --}}
+    <section class="card" aria-labelledby="open-title">
+        <div class="card-body pb-0">
+            <h2 id="open-title" class="h3 mb-0">Open items</h2>
+        </div>
+        <div class="table-responsive">
+            <table class="table align-middle mb-0">
+                <thead>
+                    <tr class="overline">
+                        <th scope="col" class="ps-4">Code</th>
+                        <th scope="col">Item</th>
+                        <th scope="col" class="d-none d-md-table-cell">Module</th>
+                        <th scope="col">Status</th>
+                        <th scope="col" class="text-end pe-4">Action</th>
                     </tr>
-                @endforeach
-            </tbody>
-        </table>
-    </div>
+                </thead>
+                <tbody>
+                    @foreach ($openItems as $item)
+                        <tr>
+                            <td class="ps-4 font-monospace small text-body-secondary text-nowrap">{{ $item['code'] }}</td>
+                            <td>{{ $item['what'] }}</td>
+                            <td class="text-body-secondary d-none d-md-table-cell">{{ $item['module'] }}</td>
+                            <td><x-status-badge :type="$item['status']" /></td>
+                            <td class="text-end pe-4"><a href="{{ route($item['route']) }}" class="btn btn-secondary btn-sm">Review</a></td>
+                        </tr>
+                    @endforeach
+                </tbody>
+            </table>
+        </div>
+    </section>
 @endsection

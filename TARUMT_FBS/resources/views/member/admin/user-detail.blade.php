@@ -21,49 +21,64 @@
 @endphp
 
 @section('content')
-    <x-page-header number="01" overline="Users / Daniel Wong" :title="$user['name']">
-        <p class="text-body-secondary w-100 mb-0">{{ $user['meta'] }}</p>
-        <button type="button" class="btn btn-secondary btn-sm" data-bs-toggle="modal" data-bs-target="#role-modal">Change role</button>
-        <button type="button" class="btn btn-outline-danger btn-sm" data-bs-toggle="modal" data-bs-target="#suspend-modal">Suspend account</button>
-    </x-page-header>
+    {{-- Page header: back link, name and the key facts in one line --}}
+    <header class="mb-4 mb-md-5">
+        <a href="{{ route('member.admin.users') }}" class="d-inline-block small text-body-secondary mb-2">
+            <i class="bi bi-arrow-left me-1" aria-hidden="true"></i>Users
+        </a>
+        <h1 class="mb-2">{{ $user['name'] }}</h1>
+        <p class="text-body-secondary mb-0">{{ $user['meta'] }}</p>
+    </header>
 
-    <div class="row gx-4 gx-md-5 gy-5">
-        {{-- 02 Alumni ID check --}}
-        <section class="col-lg-8" aria-label="Alumni ID check">
-            <x-section-heading number="02" overline="Alumni ID check" class="mb-4" />
-            <dl class="mb-4">
-                @foreach ($alumniCheck as $row)
-                    <div class="py-3 border-bottom">
-                        <dt class="overline fw-medium mb-1">{{ $row['label'] }}</dt>
-                        <dd class="mb-0 {{ $row['big'] ? 'font-heading fs-2 fw-medium' : '' }}">{{ $row['value'] }}</dd>
-                    </div>
-                @endforeach
-            </dl>
-            {{-- Prototype: both buttons go back to the users list --}}
-            <form class="d-flex flex-wrap gap-2" action="{{ route('member.admin.users') }}" method="get">
-                <button type="submit" class="btn btn-primary">Approve Alumni ID</button>
-                <button type="submit" class="btn btn-secondary">Reject · ask to resubmit</button>
-            </form>
-        </section>
+    <div class="row g-4 g-xl-5">
+        {{-- Left: the Alumni ID check with the one main action. Right: account facts and the account actions.
+             card-stack on both: the shorter card grows, so both cards share a top and bottom edge. --}}
+        <div class="col-lg-7 card-stack">
+            <section class="card" aria-labelledby="check-title">
+                <div class="card-body">
+                    <h2 id="check-title" class="h3 mb-2">Alumni ID check</h2>
+                    <dl class="mb-0">
+                        @foreach ($alumniCheck as $row)
+                            <div class="py-3 {{ $loop->last ? '' : 'border-bottom' }}">
+                                <dt class="overline mb-1">{{ $row['label'] }}</dt>
+                                <dd class="mb-0 {{ $row['big'] ? 'font-monospace fs-3' : '' }}">{{ $row['value'] }}</dd>
+                            </div>
+                        @endforeach
+                    </dl>
+                </div>
+                {{-- Prototype: both buttons go back to the users list --}}
+                <form class="card-footer d-flex flex-wrap gap-2 px-4 py-3" action="{{ route('member.admin.users') }}" method="get">
+                    <button type="submit" class="btn btn-primary">Approve Alumni ID</button>
+                    <button type="submit" class="btn btn-secondary">Reject · ask to resubmit</button>
+                </form>
+            </section>
+        </div>
 
-        {{-- 03 Account --}}
-        <section class="col-lg-4" aria-label="Account">
-            <x-section-heading number="03" overline="Account" class="mb-3" />
-            <dl class="mb-0">
-                <div class="d-flex justify-content-between align-items-center py-4 border-bottom">
-                    <dt class="fw-normal text-body-secondary">Role</dt>
-                    <dd class="mb-0"><x-status-badge type="alumni" /></dd>
+        <div class="col-lg-5 card-stack">
+            <section class="card" aria-labelledby="account-title">
+                <div class="card-body">
+                    <h2 id="account-title" class="h3 mb-2">Account</h2>
+                    <dl class="mb-0">
+                        <div class="money-row py-3 border-bottom">
+                            <dt class="fw-normal text-body-secondary">Role</dt>
+                            <dd class="mb-0"><x-status-badge type="alumni" /></dd>
+                        </div>
+                        <div class="money-row py-3 border-bottom">
+                            <dt class="fw-normal text-body-secondary">Status</dt>
+                            <dd class="mb-0"><x-status-badge type="confirmed" label="Active" /></dd>
+                        </div>
+                        <div class="money-row py-3">
+                            <dt class="fw-normal text-body-secondary">Family members</dt>
+                            <dd class="mb-0">3</dd>
+                        </div>
+                    </dl>
                 </div>
-                <div class="d-flex justify-content-between align-items-center py-4 border-bottom">
-                    <dt class="fw-normal text-body-secondary">Status</dt>
-                    <dd class="mb-0"><x-status-badge type="confirmed" label="Active" /></dd>
+                <div class="card-footer d-flex flex-wrap gap-2 px-4 py-3">
+                    <button type="button" class="btn btn-secondary" data-bs-toggle="modal" data-bs-target="#role-modal">Change role</button>
+                    <button type="button" class="btn btn-outline-danger" data-bs-toggle="modal" data-bs-target="#suspend-modal">Suspend account</button>
                 </div>
-                <div class="d-flex justify-content-between align-items-center py-4 border-bottom">
-                    <dt class="fw-normal text-body-secondary">Family members</dt>
-                    <dd class="mb-0">3</dd>
-                </div>
-            </dl>
-        </section>
+            </section>
+        </div>
     </div>
 
     {{-- Change role modal --}}
@@ -77,14 +92,7 @@
                 </div>
                 <div class="modal-body p-4">
                     <p class="small text-body-secondary">Takes effect at once and changes prices on new bookings. Existing bookings keep their price.</p>
-                    <div class="mb-3">
-                        <label for="new-role" class="form-label">New role</label>
-                        <select id="new-role" class="form-select">
-                            @foreach ($roles as $role)
-                                <option @selected($role === 'Staff')>{{ $role }}</option>
-                            @endforeach
-                        </select>
-                    </div>
+                    <x-dropdown label="New role" name="role" id="new-role" :options="$roles" selected="Staff" class="mb-3" />
                     <div class="mb-3">
                         <label for="role-reason" class="form-label">Reason (saved to audit log)</label>
                         <input type="text" id="role-reason" class="form-control" value="Joined TAR UMT as lecturer, staff ID 20611" aria-describedby="role-reason-help" required>
@@ -134,10 +142,13 @@
 @push('scripts')
     <script>
         // Change role: update the button text and show the warning only for Staff
-        var roleSelect = document.getElementById('new-role');
-        roleSelect.addEventListener('change', function () {
-            document.getElementById('role-submit').textContent = 'Change to ' + roleSelect.value;
-            document.getElementById('staff-warning').classList.toggle('d-none', roleSelect.value !== 'Staff');
+        // (the role picker is the x-dropdown component: each item is a button with the role in data-value)
+        document.querySelectorAll('#role-modal .dropdown-item').forEach(function (item) {
+            item.addEventListener('click', function () {
+                var role = item.dataset.value;
+                document.getElementById('role-submit').textContent = 'Change to ' + role;
+                document.getElementById('staff-warning').classList.toggle('d-none', role !== 'Staff');
+            });
         });
     </script>
 @endpush

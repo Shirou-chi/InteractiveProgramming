@@ -5,18 +5,12 @@
 
 @php
     // Dummy data (Nurul Huda, Sports Office admin)
-    $scores = [
-        ['number' => '7', 'label' => 'Alumni IDs to verify', 'colour' => 'text-warning'],
-        ['number' => '23', 'label' => 'active bans', 'colour' => 'text-danger'],
-        ['number' => '4', 'label' => 'suspended', 'colour' => ''],
-        ['number' => '+214', 'label' => 'new this month', 'colour' => 'text-primary'],
-    ];
-
+    // The counts sit in the filter chips and the header line (no separate scoreboard).
     $filters = [
         ['id' => 'all', 'label' => 'All roles'],
         ['id' => 'pending', 'label' => 'Alumni ID pending · 7'],
-        ['id' => 'banned', 'label' => 'Banned'],
-        ['id' => 'suspended', 'label' => 'Suspended'],
+        ['id' => 'banned', 'label' => 'Banned · 23'],
+        ['id' => 'suspended', 'label' => 'Suspended · 4'],
     ];
 
     // alumniId / status: [status-badge type, label] or null for "-"
@@ -37,20 +31,14 @@
 @endphp
 
 @section('content')
-    <x-page-header number="01" overline="Members" title="12,486 members.">
-        <div class="w-100"><p class="text-body-secondary col-xl-8 mb-0">Search, change roles, verify Alumni IDs and suspend accounts. Every change goes to the audit log.</p></div>
-        <button type="button" class="btn btn-secondary btn-sm">Export CSV</button>
-    </x-page-header>
-
-    {{-- Scoreboard --}}
-    <div class="score-cols mb-5">
-        @foreach ($scores as $score)
-            <div>
-                <span class="score-num d-block {{ $score['colour'] }}">{{ $score['number'] }}</span>
-                <span class="small">{{ $score['label'] }}</span>
-            </div>
-        @endforeach
-    </div>
+    {{-- Page header: full width. The lime action (Verify ID) sits on the row that needs it. --}}
+    <header class="d-flex flex-wrap align-items-end justify-content-between gap-3 mb-4 mb-md-5">
+        <div>
+            <h1 class="mb-2">Members</h1>
+            <p class="text-body-secondary mb-0">12,486 members, 214 new this month. Every change goes to the audit log.</p>
+        </div>
+        <button type="button" class="btn btn-secondary">Export CSV</button>
+    </header>
 
     {{-- Search + filter chips. Prototype: the search reloads the page, chips don't filter yet. --}}
     <div class="d-flex flex-wrap align-items-center gap-3 mb-4">
@@ -102,7 +90,7 @@
                                 @endif
                             </td>
                             <td><x-status-badge :type="$user['status'][0]" :label="$user['status'][1]" /></td>
-                            <td class="font-monospace text-uppercase text-nowrap">{{ $user['last'] }}</td>
+                            <td class="text-nowrap">{{ $user['last'] }}</td>
                             <td class="pe-4">
                                 <div class="d-flex align-items-center justify-content-end gap-1">
                                     @if ($user['verify'])
@@ -131,7 +119,7 @@
 
     {{-- Pagination --}}
     <nav class="d-flex align-items-center gap-2" aria-label="Members pages">
-        <span class="font-monospace small text-uppercase text-body-secondary me-auto">1-25 of 12,486</span>
+        <span class="small text-body-secondary me-auto">1-25 of 12,486</span>
         <button type="button" class="btn btn-secondary btn-sm" disabled>Previous</button>
         <a href="{{ route('member.admin.users') }}" class="btn btn-secondary btn-sm">Next</a>
     </nav>

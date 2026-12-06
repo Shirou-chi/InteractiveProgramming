@@ -8,10 +8,10 @@
 @section('content')
     {{-- Prototype: forms only move to the next screen. Add method="post", @csrf and name="" when the backend exists. --}}
 
-    {{-- 01 Ask for the link --}}
-    <x-section-heading number="01" overline="Reset password" />
-    <h1 class="mb-4">Send me a reset link.</h1>
-    <form action="{{ route('forgot-password') }}" method="get" class="mb-5">
+    {{-- Step 1: ask for the link (the one main job of this page) --}}
+    <h1 class="mb-3">Reset your password.</h1>
+    <p class="text-body-secondary mb-4">Enter the email you sign in with and we send you a reset link.</p>
+    <form action="{{ route('forgot-password') }}" method="get" class="mb-4">
         <div class="mb-3">
             <label for="email" class="form-label">Email</label>
             <input type="email" id="email" class="form-control" value="daniel.wong88@gmail.com" autocomplete="email" required>
@@ -26,9 +26,12 @@
         </div>
     </form>
 
-    {{-- 02 Set the new password (opened from the email link) --}}
-    <x-section-heading number="02" overline="From the email link" />
-    <form action="{{ route('login') }}" method="get">
+    {{-- Step 2: set the new password (the email link opens this). Folded away so the page shows one job at a time. --}}
+    <button class="btn btn-link p-0 text-body text-decoration-underline" type="button"
+            data-bs-toggle="collapse" data-bs-target="#new-password-form" aria-expanded="false" aria-controls="new-password-form">
+        Opened the email link? Set a new password
+    </button>
+    <form id="new-password-form" class="collapse pt-3" action="{{ route('login') }}" method="get">
         <div class="mb-3">
             <label for="new-password" class="form-label">New password</label>
             <input type="password" id="new-password" class="form-control" value="newpassword1" aria-describedby="new-password-help" autocomplete="new-password" required>

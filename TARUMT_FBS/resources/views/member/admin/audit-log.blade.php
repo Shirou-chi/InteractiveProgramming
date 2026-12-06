@@ -26,10 +26,14 @@
 @endphp
 
 @section('content')
-    <x-page-header number="01" overline="Audit log" title="Every change, read-only.">
-        <p class="text-body-secondary w-100 mb-0">Users, roles, penalties, prices and facilities. Kept for 2 years.</p>
-        <button type="button" class="btn btn-secondary btn-sm">Export CSV</button>
-    </x-page-header>
+    {{-- Page header: full width. Read-only page, so the only action is the export. --}}
+    <header class="d-flex flex-wrap align-items-end justify-content-between gap-3 mb-4 mb-md-5">
+        <div>
+            <h1 class="mb-2">Audit log</h1>
+            <p class="text-body-secondary mb-0">Every change to users, roles, penalties, prices and facilities. Read-only, kept for 2 years.</p>
+        </div>
+        <button type="button" class="btn btn-secondary">Export CSV</button>
+    </header>
 
     {{-- Search + filter chips. Prototype: the search reloads the page, chips don't filter yet. --}}
     <div class="d-flex flex-wrap align-items-center gap-3 mb-4">
@@ -62,7 +66,7 @@
                 <tbody>
                     @foreach ($log as $row)
                         <tr>
-                            <td class="ps-4 py-3 font-monospace text-uppercase text-nowrap">{{ $row['when'] }}</td>
+                            <td class="ps-4 py-3 font-monospace text-nowrap">{{ $row['when'] }}</td>
                             <td class="text-nowrap">{{ $row['admin'] }}</td>
                             <td class="text-nowrap">{{ $row['action'] }}</td>
                             <td class="text-nowrap {{ $row['code'] ? 'font-monospace' : '' }}">{{ $row['record'] }}</td>

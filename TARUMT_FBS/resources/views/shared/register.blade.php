@@ -4,11 +4,11 @@
 @section('title', 'Create account')
 
 @php
-    // Account types: letter, value, title, role badges, description
+    // Account types: value, title, role badges, description
     $accountTypes = [
-        ['A', 'tarumt', 'Student or staff', ['student', 'staff'], 'Use your @tarc.edu.my or @student.tarc.edu.my email. We send a 6-digit code.'],
-        ['B', 'alumni', 'Alumni', ['alumni'], 'Any email, then your Alumni ID. The Sports Office checks it once.'],
-        ['C', 'public', 'Public guest', ['public'], 'Book facilities open to the public, like Badminton and Futsal.'],
+        ['tarumt', 'Student or staff', ['student', 'staff'], 'Use your @tarc.edu.my or @student.tarc.edu.my email. We send a 6-digit code.'],
+        ['alumni', 'Alumni', ['alumni'], 'Any email, then your Alumni ID. The Sports Office checks it once.'],
+        ['public', 'Public guest', ['public'], 'Book facilities open to the public, like Badminton and Futsal.'],
     ];
 @endphp
 
@@ -22,18 +22,17 @@
         <fieldset class="mb-4">
             <legend class="visually-hidden">Account type</legend>
             @foreach ($accountTypes as $type)
-                <label class="d-flex gap-3 py-3 border-bottom" for="type-{{ $type[1] }}">
-                    <span class="font-monospace small {{ $loop->first ? 'text-primary' : 'text-body-secondary' }}">{{ $type[0] }}</span>
+                <label class="d-flex gap-3 py-3 border-bottom" for="type-{{ $type[0] }}">
                     <span class="flex-grow-1">
                         <span class="d-flex flex-wrap align-items-center gap-2 mb-1">
-                            <span class="h4 mb-0">{{ $type[2] }}</span>
-                            @foreach ($type[3] as $role)
+                            <span class="h4 mb-0">{{ $type[1] }}</span>
+                            @foreach ($type[2] as $role)
                                 <x-status-badge :type="$role" />
                             @endforeach
                         </span>
-                        <span class="d-block small text-body-secondary">{{ $type[4] }}</span>
+                        <span class="d-block small text-body-secondary">{{ $type[3] }}</span>
                     </span>
-                    <input class="form-check-input fs-3 flex-shrink-0 mt-0" type="radio" name="account_type" id="type-{{ $type[1] }}" value="{{ $type[1] }}" @checked($loop->first)>
+                    <input class="form-check-input fs-3 flex-shrink-0 mt-0" type="radio" name="account_type" id="type-{{ $type[0] }}" value="{{ $type[0] }}" @checked($loop->first)>
                 </label>
             @endforeach
         </fieldset>

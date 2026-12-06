@@ -31,7 +31,7 @@
         </fieldset>
 
         <p class="small text-body-secondary mb-3">
-            <i class="bi bi-clock me-1" aria-hidden="true"></i> Resend code in <span class="font-monospace text-primary">0:42</span>
+            <i class="bi bi-clock me-1" aria-hidden="true"></i> Resend code in <span class="font-monospace text-body">0:42</span>
         </p>
 
         @if ($wrongCode)
