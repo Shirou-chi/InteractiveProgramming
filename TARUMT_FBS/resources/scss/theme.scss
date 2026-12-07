@@ -719,6 +719,34 @@ h2, .h2, h3, .h3 { letter-spacing: -0.02em; }
 @include media-breakpoint-up(md) { .m1-ban-num { font-size: 6.5rem; } }
 .m1-avatar-xl { width: 6rem; height: 6rem; font-size: 1.125rem; }
 .m1-alumni-card { overflow: hidden; border: 1px solid var(--fbs-role-alumni); border-radius: 1.25rem; background: var(--fbs-role-alumni-soft); }
+.m1-profile-hero {
+    --m1-profile-role: var(--fbs-accent);
+    position: relative;
+    overflow: hidden;
+    border: 1px solid var(--fbs-border);
+    border-left: .25rem solid var(--m1-profile-role);
+    border-radius: 1.25rem;
+    background: linear-gradient(120deg, var(--fbs-surface) 45%, var(--fbs-surface-2));
+}
+.m1-profile-hero::after {
+    position: absolute;
+    top: -5rem;
+    right: -4rem;
+    width: 18rem;
+    height: 18rem;
+    border: 1px solid var(--m1-profile-role);
+    border-radius: 50%;
+    content: '';
+    opacity: .25;
+    pointer-events: none;
+}
+.m1-profile-hero > * { position: relative; z-index: 1; }
+.m1-profile-hero-student { --m1-profile-role: var(--fbs-role-student); }
+.m1-profile-hero-staff { --m1-profile-role: var(--fbs-role-staff); }
+.m1-profile-hero-alumni { --m1-profile-role: var(--fbs-role-alumni); }
+.m1-profile-hero-public { --m1-profile-role: var(--fbs-role-public); }
+.m1-profile-member-no { padding: .75rem 1rem; border: 1px solid var(--fbs-border); border-radius: .75rem; background: var(--fbs-surface-2); }
+.m1-profile-stat-icon { display: grid; place-items: center; width: 2.5rem; height: 2.5rem; border-radius: .75rem; background: var(--bs-primary-bg-subtle); color: var(--bs-primary-text-emphasis); font-size: 1.125rem; }
 .m1-time { flex-shrink: 0; min-width: 2.5rem; }
 @include media-breakpoint-up(md) { .m1-time { min-width: 3.5rem; } }
 .avatar img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }

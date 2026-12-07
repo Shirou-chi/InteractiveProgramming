@@ -10,7 +10,7 @@
         ['code' => 'RF-2611-0108', 'what' => 'Badminton Court 3 cancelled · RM17.90', 'module' => 'Refunds', 'status' => 'pending', 'route' => 'payment.admin.refunds'],
         ['code' => 'EV-2611-0007', 'what' => 'Inter-faculty Futsal Cup · Sat 19 Dec', 'module' => 'Event requests', 'status' => 'pending', 'route' => 'booking.admin.event-approval'],
         ['code' => 'DR-2611-0015', 'what' => 'Torn net · Badminton Court 4', 'module' => 'Damage reports', 'status' => 'pending', 'route' => 'facility.admin.damage-reports'],
-        ['code' => 'U-A19-04432', 'what' => 'Alumni ID to verify · Daniel Wong', 'module' => 'Users', 'status' => 'pending', 'route' => 'member.admin.user-detail'],
+        ['code' => 'M1', 'what' => 'Manage member accounts', 'module' => 'Users', 'status' => 'info', 'route' => 'member.admin.users'],
     ];
 @endphp
 
