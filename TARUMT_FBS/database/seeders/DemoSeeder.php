@@ -3,6 +3,7 @@
 namespace Database\Seeders;
 
 use App\Models\Admin;
+use App\Models\AlumniProfile;
 use App\Models\Booking;
 use App\Models\Category;
 use App\Models\Facility;
@@ -189,13 +190,28 @@ class DemoSeeder extends Seeder
             ['student_id' => '24WMR09002', 'programme' => 'Software Engineering']
         );
 
+        $alumniUser = User::updateOrCreate(
+            ['email' => 'demo.alumni@example.com'],
+            ['name' => 'Demo Alumni', 'password' => Hash::make('password'), 'status' => 'active', 'email_verified_at' => now()]
+        );
+
+        $alumniMember = Member::firstOrCreate(
+            ['user_id' => $alumniUser->id],
+            ['member_no' => 'M9003', 'joined_at' => now(), 'email' => $alumniUser->email]
+        );
+
+        AlumniProfile::firstOrCreate(
+            ['member_id' => $alumniMember->user_id],
+            ['alumni_id' => 'A20-09003', 'graduation_year' => 2020, 'former_programme' => 'Software Engineering', 'verified_at' => now(), 'verified_by' => $adminUser->id]
+        );
+
         $pendingStartsAt = today()->addDays(5)->setTime(10, 0);
 
         $pending = Booking::firstOrNew(
-            ['member_id' => $member->user_id, 'unit_id' => $units[1]->id, 'status' => 'pending']
+            ['member_id' => $alumniMember->user_id, 'unit_id' => $units[1]->id, 'status' => 'pending']
         );
 
-        $pending->booking_as = 'student';
+        $pending->booking_as = 'alumni';
         $pending->starts_at = $pendingStartsAt;
         $pending->ends_at = $pendingStartsAt->copy()->addHour();
         $pending->qr_token ??= Str::random(32);
