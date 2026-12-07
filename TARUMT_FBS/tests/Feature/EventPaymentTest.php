@@ -191,7 +191,7 @@ class EventPaymentTest extends TestCase
 
         $this->get('/checkout/gateway?payment=' . $balance->id)
             ->assertRedirect(route('payment.event-deposit', ['booking' => $booking->id]))
-            ->assertSessionHas('status', 'Please pay the deposit first.');
+            ->assertSessionHas('warning', 'Please pay the deposit first.');
         $this->post('/checkout/gateway', ['payment_id' => $balance->id, 'method' => 'card'])
             ->assertRedirect(route('payment.event-deposit', ['booking' => $booking->id]));
         $this->get('/checkout/gateway?payment=' . $deposit->id)->assertOk()->assertSee('Pay RM32.80');
@@ -215,9 +215,9 @@ class EventPaymentTest extends TestCase
         $this->get('/events/payment?booking=' . $booking->id)->assertSee('Overdue')->assertDontSee('Pay deposit');
         $this->get('/checkout/gateway?payment=' . $deposit->id)
             ->assertRedirect(route('payment.event-deposit', ['booking' => $booking->id]))
-            ->assertSessionHas('status', 'This part is overdue. Please contact the sports office.');
+            ->assertSessionHas('error', 'This part is overdue. Please contact the sports office.');
         $this->post('/checkout/gateway', ['payment_id' => $deposit->id, 'method' => 'card'])
-            ->assertSessionHas('status', 'This part is overdue. Please contact the sports office.');
+            ->assertSessionHas('error', 'This part is overdue. Please contact the sports office.');
     }
 
     public function test_reminder_shows_when_a_part_is_due_within_three_days(): void

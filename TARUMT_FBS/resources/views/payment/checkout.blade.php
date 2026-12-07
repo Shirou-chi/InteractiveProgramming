@@ -2,17 +2,17 @@
 
 @section('title', 'Checkout')
 
-@php
-    $methods = [
-        ['id' => 'fpx', 'name' => 'FPX online banking', 'sub' => 'Maybank2u, CIMB Clicks, RHB...', 'checked' => true],
-        ['id' => 'card', 'name' => 'Card', 'sub' => 'Visa, Mastercard', 'checked' => false],
-        ['id' => 'ewallet', 'name' => 'E-wallet', 'sub' => 'Touch \'n Go, GrabPay', 'checked' => false],
-    ];
-@endphp
-
 @section('content')
     @if (session('status'))
         <div class="alert alert-success" role="status">{{ session('status') }}</div>
+    @endif
+
+    @if (session('warning'))
+        <div class="alert alert-warning" role="alert">{{ session('warning') }}</div>
+    @endif
+
+    @if (session('error'))
+        <div class="alert alert-danger" role="alert">{{ session('error') }}</div>
     @endif
 
     @error('stripe')
@@ -22,7 +22,8 @@
     @if (! $booking)
         <header class="mb-4 mb-md-5">
             <h1 class="mb-2">Check and pay</h1>
-            <p class="text-body-secondary mb-0">You have no booking waiting for payment.</p>
+            <p class="text-body-secondary mb-3">You have no booking waiting for payment.</p>
+            <a href="{{ route('booking.my-bookings') }}" class="btn btn-secondary">Go to My Bookings</a>
         </header>
     @elseif (isset($refused))
         <header class="mb-4 mb-md-5">
@@ -46,13 +47,15 @@
         @php
             $place = $booking->unit->facility->name . ' ' . $booking->unit->name;
             $total = 'RM' . number_format($breakdown['amount'], 2);
+            $statusWords = ['pending' => 'waiting for payment', 'checked_in' => 'checked in', 'no_show' => 'no-show'];
+            $serviceStatus = $service['status'] ?? '-';
         @endphp
 
         <header class="mb-4 mb-md-5">
             <h1 class="mb-2">Check and pay</h1>
             <p class="text-body-secondary mb-3">{{ $place }} · {{ $booking->starts_at->format('D j M, H:i') }}-{{ $booking->ends_at->format('H:i') }} · {{ $breakdown['day_type'] }} rate</p>
             @if ($service)
-                <p class="text-body-secondary mb-3">Players: {{ $service['players'] ?? '-' }} · Status: {{ $service['status'] ?? '-' }}</p>
+                <p class="text-body-secondary mb-3">Players: {{ $service['players'] ?? '-' }} · Status: {{ $statusWords[$serviceStatus] ?? $serviceStatus }}</p>
             @else
                 <p class="small text-body-secondary mb-3">Booking service unavailable, so players and status aren't shown.</p>
             @endif
@@ -65,7 +68,7 @@
             </ol>
         </header>
 
-        <form id="promo-form" action="{{ route('payment.checkout') }}" method="get">
+        <form id="promo-form" action="{{ route('payment.checkout') }}#promo-title" method="get">
             <input type="hidden" name="booking" value="{{ $booking->id }}">
         </form>
 
@@ -74,44 +77,25 @@
             <input type="hidden" name="booking_id" value="{{ $booking->id }}">
             <input type="hidden" name="promo_code" value="{{ $promo?->code }}">
 
-            <div class="col-lg-7 card-stack">
-                <section class="card" aria-labelledby="method-title">
-                    <div class="card-body">
-                        <fieldset>
-                            <legend id="method-title" class="h3 mb-2">Pay with</legend>
-                            @foreach ($methods as $method)
-                                <div class="form-check d-flex align-items-center gap-3 ps-0 py-3 {{ $loop->last ? '' : 'border-bottom' }}">
-                                    <input class="form-check-input fs-4 m-0 flex-shrink-0" type="radio" name="method" id="method-{{ $method['id'] }}" value="{{ $method['id'] }}" @checked($method['checked'])>
-                                    <label class="form-check-label" for="method-{{ $method['id'] }}">
-                                        <span class="d-block fw-medium">{{ $method['name'] }}</span>
-                                        <small class="text-body-secondary">{{ $method['sub'] }}</small>
-                                    </label>
-                                </div>
-                            @endforeach
-                        </fieldset>
-                    </div>
-                </section>
-
+            <div class="col-lg-7">
                 <section class="card" aria-labelledby="promo-title">
                     <div class="card-body">
                         <h2 id="promo-title" class="h3 mb-3">Promo code</h2>
                         <label for="promo" class="form-label">Code</label>
-                        <div class="d-flex gap-2 align-items-start mb-4">
+                        <div class="d-flex gap-2 align-items-start">
                             <div class="flex-grow-1">
-                                <input type="text" id="promo" name="promo" form="promo-form" class="form-control {{ $promoError ? 'is-invalid' : '' }}" value="{{ $code }}" aria-describedby="promo-error">
+                                <input type="text" id="promo" name="promo" form="promo-form" class="form-control {{ $promoError ? 'is-invalid' : '' }}" value="{{ $code }}"
+                                       @if ($promoError) aria-invalid="true" aria-describedby="promo-error" @elseif ($promo) aria-describedby="promo-applied" @endif>
                                 @if ($promoError)
                                     <div id="promo-error" class="invalid-feedback">{{ $promoError }}</div>
+                                @elseif ($promo)
+                                    <div id="promo-applied" class="form-text">
+                                        {{ $promo->code }} applied, RM{{ number_format($breakdown['discount'], 2) }} off.
+                                        <a href="{{ route('payment.checkout', ['booking' => $booking->id]) }}#promo-title" class="fw-medium text-body">Remove</a>
+                                    </div>
                                 @endif
                             </div>
                             <button type="submit" form="promo-form" class="btn btn-secondary">Apply</button>
-                        </div>
-
-                        <div class="form-check form-switch d-flex justify-content-between align-items-center gap-3 ps-0 pt-3 border-top">
-                            <label class="form-check-label" for="split">
-                                <span class="d-block fw-medium">Split the bill</span>
-                                <small class="text-body-secondary">Each player pays their own share before a deadline. The court is held until then.</small>
-                            </label>
-                            <input class="form-check-input fs-4 ms-0 flex-shrink-0" type="checkbox" role="switch" id="split" name="split">
                         </div>
                     </div>
                 </section>
@@ -126,10 +110,12 @@
                                 <dt class="fw-normal text-body-secondary">{{ $place }} · {{ $breakdown['hours'] }} h · {{ ucfirst($booking->booking_as) }}</dt>
                                 <dd class="money-row-amount mb-0">RM{{ number_format($breakdown['subtotal'], 2) }}</dd>
                             </div>
-                            <div class="money-row py-2">
-                                <dt class="fw-normal text-body-secondary">Promo{{ $promo ? ' ' . $promo->code : '' }}</dt>
-                                <dd class="money-row-amount mb-0">{{ $promo ? '-' : '' }}RM{{ number_format($breakdown['discount'], 2) }}</dd>
-                            </div>
+                            @if ($promo)
+                                <div class="money-row py-2">
+                                    <dt class="fw-normal text-body-secondary">Promo {{ $promo->code }}</dt>
+                                    <dd class="money-row-amount mb-0">-RM{{ number_format($breakdown['discount'], 2) }}</dd>
+                                </div>
+                            @endif
                             <div class="money-row py-2">
                                 <dt class="fw-normal text-body-secondary">SST 6% on RM{{ number_format($breakdown['subtotal'] - $breakdown['discount'], 2) }}</dt>
                                 <dd class="money-row-amount mb-0">RM{{ number_format($breakdown['sst'], 2) }}</dd>

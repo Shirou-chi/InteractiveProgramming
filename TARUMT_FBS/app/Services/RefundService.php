@@ -34,6 +34,12 @@ class RefundService
                     } catch (ApiErrorException $e) {
                         report($e);
 
+                        try {
+                            $stripe->checkout->sessions->expire($share->reference);
+                        } catch (ApiErrorException $e) {
+                            report($e);
+                        }
+
                         continue;
                     }
 

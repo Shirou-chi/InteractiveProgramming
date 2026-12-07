@@ -95,6 +95,48 @@ class HistoryRefundTest extends TestCase
             ->assertDontSee(route('payment.receipt', $payment));
     }
 
+    public function test_history_shows_the_payment_type_and_booking_time(): void
+    {
+        $payment = $this->paidPayment();
+        $payment->booking->update(['starts_at' => '2026-12-10 14:00:00', 'ends_at' => '2026-12-10 15:00:00']);
+
+        $this->get('/payments')
+            ->assertOk()
+            ->assertSee('Booking · <span class="font-monospace">Thu 10 Dec, 14:00-15:00</span>', false);
+
+        $payment->shares()->create(['member_id' => $this->demoMember()->user_id, 'amount' => 17.90, 'status' => 'paid']);
+
+        $this->get('/payments')
+            ->assertOk()
+            ->assertSee('Split · <span class="font-monospace">Thu 10 Dec, 14:00-15:00</span>', false);
+    }
+
+    public function test_history_shows_failures_as_errors_not_success(): void
+    {
+        $payment = $this->paidPayment();
+        $this->pendingRefund($payment);
+
+        $this->followingRedirects()
+            ->get('/payments/refund?payment=' . $payment->id)
+            ->assertOk()
+            ->assertSee('<div class="alert alert-warning" role="alert">A refund is already requested for that payment.</div>', false)
+            ->assertDontSee('alert-success', false);
+
+        $this->withSession(['error' => 'The refund failed.'])
+            ->get('/payments')
+            ->assertOk()
+            ->assertSee('<div class="alert alert-danger" role="alert">The refund failed.</div>', false)
+            ->assertDontSee('alert-success', false);
+    }
+
+    public function test_empty_history_points_to_booking_a_court(): void
+    {
+        $this->get('/payments')
+            ->assertOk()
+            ->assertSee('No payments yet. Book a court to get started.')
+            ->assertSee(route('facility.browse'));
+    }
+
     public function test_receipt_shows_for_own_paid_payment(): void
     {
         $payment = $this->paidPayment();
@@ -132,10 +174,17 @@ class HistoryRefundTest extends TestCase
         $payment = $this->paidPayment();
 
         $this->post('/payments/refund', ['payment_id' => $payment->id, 'reason' => 'Court was flooded'])
-            ->assertSessionHasErrors('confirm');
+            ->assertSessionHasErrors(['confirm' => 'Tick the box to confirm.']);
 
         $this->post('/payments/refund', ['payment_id' => $payment->id, 'confirm' => '1'])
-            ->assertSessionHasErrors('reason');
+            ->assertSessionHasErrors(['reason' => 'Tell us what happened.']);
+
+        $this->from('/payments/refund?payment=' . $payment->id)
+            ->followingRedirects()
+            ->post('/payments/refund', ['payment_id' => $payment->id])
+            ->assertSee('aria-invalid="true" aria-describedby="reason-error"', false)
+            ->assertSee('<div id="reason-error" class="invalid-feedback">Tell us what happened.</div>', false)
+            ->assertSee('aria-invalid="true" aria-describedby="confirm-error"', false);
 
         $this->assertSame(0, Refund::count());
 
@@ -170,7 +219,7 @@ class HistoryRefundTest extends TestCase
 
         $this->post('/payments/refund', ['payment_id' => $payment->id, 'reason' => 'Again', 'confirm' => '1'])
             ->assertRedirect(route('payment.history'))
-            ->assertSessionHas('status', 'A refund is already requested for that payment.');
+            ->assertSessionHas('warning', 'A refund is already requested for that payment.');
 
         $this->assertSame(1, Refund::count());
     }
@@ -505,6 +554,6 @@ class HistoryRefundTest extends TestCase
     {
         $this->get('/payments/refund')
             ->assertRedirect(route('payment.history'))
-            ->assertSessionHas('status', 'Pick a payment to refund.');
+            ->assertSessionHas('warning', 'Pick a payment to refund.');
     }
 }

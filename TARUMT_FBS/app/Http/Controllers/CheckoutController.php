@@ -20,6 +20,7 @@ use App\Strategies\StripeFpxPayment;
 use App\Strategies\StripeGrabPayPayment;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Stripe\Exception\ApiErrorException;
 use Stripe\StripeClient;
 
@@ -32,6 +33,8 @@ class CheckoutController extends Controller
     const OLD_SESSION_REFUNDED_MESSAGE = 'You paid on a payment page that was already closed, so that payment is being refunded.';
 
     const SESSION_CHECK_FAILED_MESSAGE = "We couldn't check your earlier payment session, please try again.";
+
+    const PAYMENT_START_FAILED_MESSAGE = "We couldn't start the payment. Please try again in a few minutes.";
 
     public function show(Request $request)
     {
@@ -220,13 +223,15 @@ class CheckoutController extends Controller
 
             if ($promoUsedUp) {
                 return redirect()->route('payment.checkout', ['booking' => $payment->booking_id])
-                    ->with('status', 'That promo code has no uses left. Please check out again.');
+                    ->with('error', 'That promo code has no uses left. Please check out again.');
             }
         }
 
         if (! config('services.stripe.secret')) {
+            Log::warning('Stripe secret key is not set, so payment ' . $payment->id . ' could not start.');
+
             return redirect()->route('payment.gateway', ['payment' => $payment->id])
-                ->withErrors(['stripe' => 'Stripe keys are not set. Add STRIPE_KEY and STRIPE_SECRET to local-dev/.env and restart the web container.']);
+                ->withErrors(['stripe' => self::PAYMENT_START_FAILED_MESSAGE]);
         }
 
         $stop = $this->expireSession($payment->reference);
@@ -240,8 +245,10 @@ class CheckoutController extends Controller
         try {
             $session = $context->executePayment((float) $payment->amount, 'Booking #' . $payment->booking_id, ['payment_id' => $payment->id]);
         } catch (ApiErrorException $e) {
+            Log::warning('Stripe could not start payment ' . $payment->id . ': ' . $e->getMessage());
+
             return redirect()->route('payment.gateway', ['payment' => $payment->id])
-                ->withErrors(['stripe' => $e->getMessage()]);
+                ->withErrors(['stripe' => self::PAYMENT_START_FAILED_MESSAGE]);
         }
 
         $saved = DB::transaction(function () use ($payment, $session, $data) {
@@ -260,7 +267,7 @@ class CheckoutController extends Controller
             $this->expireSession($session->id);
 
             return redirect()->route('payment.history')
-                ->with('status', 'This payment changed while you were starting to pay. Please check it again.');
+                ->with('warning', 'This payment changed while you were starting to pay. Please check it again.');
         }
 
         return redirect()->away($session->url);
@@ -337,14 +344,14 @@ class CheckoutController extends Controller
             if ($justPaid) {
                 RefundService::refundBooking($payment->booking, 'Booking was cancelled while you were paying');
 
-                return redirect()->route('payment.history')->with('status', self::CANCELLED_WHILE_PAYING_MESSAGE);
+                return redirect()->route('payment.history')->with('warning', self::CANCELLED_WHILE_PAYING_MESSAGE);
             }
 
-            return redirect()->route('payment.history')->with('status', self::CANCELLED_MESSAGE);
+            return redirect()->route('payment.history')->with('warning', self::CANCELLED_MESSAGE);
         }
 
         if ($payment->status !== 'paid') {
-            return redirect()->route('payment.history')->with('status', 'This payment is ' . $payment->status . ', so the booking was not confirmed.');
+            return redirect()->route('payment.history')->with('error', 'This payment is ' . $payment->status . ', so the booking was not confirmed.');
         }
 
         $slotTaken = $this->confirmBooking($payment->booking);
@@ -394,10 +401,10 @@ class CheckoutController extends Controller
             if ($justPaid) {
                 RefundService::refundBooking($share->payment->booking, 'Booking was cancelled while you were paying');
 
-                return redirect()->route('payment.history')->with('status', self::CANCELLED_WHILE_PAYING_MESSAGE);
+                return redirect()->route('payment.history')->with('warning', self::CANCELLED_WHILE_PAYING_MESSAGE);
             }
 
-            return redirect()->route('payment.history')->with('status', self::CANCELLED_MESSAGE);
+            return redirect()->route('payment.history')->with('warning', self::CANCELLED_MESSAGE);
         }
 
         if ($share->status !== 'paid') {
@@ -409,7 +416,7 @@ class CheckoutController extends Controller
         $slotTaken = $this->markSplitPaid($payment);
 
         if ($slotTaken) {
-            return redirect()->route('payment.history')->with('status', $slotTaken);
+            return redirect()->route('payment.history')->with('error', $slotTaken);
         }
 
         return redirect()->route('payment.split-status', ['payment' => $payment->id])
@@ -511,7 +518,7 @@ class CheckoutController extends Controller
         if (! in_array($payment->type, ['deposit', 'balance'])) {
             if ($payment->due_at && $payment->due_at->isPast()) {
                 return redirect()->route('payment.checkout', ['booking' => $payment->booking_id])
-                    ->with('status', 'Payment time ran out. Please check out again.');
+                    ->with('warning', 'Payment time ran out. Please check out again.');
             }
 
             return null;
@@ -520,11 +527,11 @@ class CheckoutController extends Controller
         $back = redirect()->route('payment.event-deposit', ['booking' => $payment->booking_id]);
 
         if ($payment->type === 'balance' && $payment->booking->payments()->where('type', 'deposit')->where('status', '!=', 'paid')->exists()) {
-            return $back->with('status', 'Please pay the deposit first.');
+            return $back->with('warning', 'Please pay the deposit first.');
         }
 
         if ($payment->due_at->isPast()) {
-            return $back->with('status', 'This part is overdue. Please contact the sports office.');
+            return $back->with('error', 'This part is overdue. Please contact the sports office.');
         }
 
         return null;
@@ -620,10 +627,10 @@ class CheckoutController extends Controller
             );
         } catch (ApiErrorException $e) {
             return redirect()->route('payment.history')
-                ->with('status', 'You paid on a payment page that was already closed, but the refund failed. Please contact the sports office.');
+                ->with('error', 'You paid on a payment page that was already closed, but the refund failed. Please contact the sports office.');
         }
 
-        return redirect()->route('payment.history')->with('status', self::OLD_SESSION_REFUNDED_MESSAGE);
+        return redirect()->route('payment.history')->with('warning', self::OLD_SESSION_REFUNDED_MESSAGE);
     }
 
     private function findBooking($id)
@@ -639,8 +646,12 @@ class CheckoutController extends Controller
 
     private function refusal($service)
     {
-        if ($service && in_array($service['status'] ?? '', ['cancelled', 'no_show'])) {
-            return 'The booking service says this booking is ' . $service['status'] . ", so it can't be paid.";
+        if (($service['status'] ?? '') === 'no_show') {
+            return "The booking service says this booking was marked as a no-show, so it can't be paid.";
+        }
+
+        if (($service['status'] ?? '') === 'cancelled') {
+            return "The booking service says this booking was cancelled, so it can't be paid.";
         }
 
         return null;
