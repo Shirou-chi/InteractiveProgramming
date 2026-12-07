@@ -26,6 +26,10 @@ class DamageReportTest extends TestCase
 
     private Unit $court;
 
+    private User $student;
+
+    private User $admin;
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -37,11 +41,13 @@ class DamageReportTest extends TestCase
 
         $this->badminton = Facility::where('name', 'Badminton')->firstOrFail();
         $this->court = $this->badminton->units()->where('name', 'Court 4')->firstOrFail();
+        $this->student = User::where('email', 'demo@student.tarc.edu.my')->firstOrFail();
+        $this->admin = User::where('email', 'admin@tarc.edu.my')->firstOrFail();
     }
 
     private function report(array $fields = [])
     {
-        return $this->post('/facilities/report-damage', $fields + [
+        return $this->actingAs($this->student)->post('/facilities/report-damage', $fields + [
             'facility_id' => $this->badminton->id,
             'unit_id' => $this->court->id,
             'description' => 'Net is torn near the left post.',
@@ -71,7 +77,7 @@ class DamageReportTest extends TestCase
         $report = DamageReport::firstOrFail();
 
         $this->assertSame(DamageReport::OPEN, $report->status);
-        $this->assertEquals(Member::current()->user_id, $report->reported_by);
+        $this->assertEquals($this->student->id, $report->reported_by);
         $this->assertStringStartsWith('damage-photos/', $report->photo);
         $this->assertStringNotContainsString('net', $report->photo);
         Storage::disk('local')->assertExists($report->photo);
@@ -108,10 +114,10 @@ class DamageReportTest extends TestCase
         $report = DamageReport::firstOrFail();
         $this->assertSame(['Under repair'], $this->courtReasons());
 
-        $this->put('/admin/damage-reports/' . $report->id . '/assign', ['assigned_to' => Member::current()->user_id])->assertSessionHasErrors('assigned_to');
+        $this->actingAs($this->admin)->put('/admin/damage-reports/' . $report->id . '/assign', ['assigned_to' => $this->student->id])->assertSessionHasErrors('assigned_to');
         $this->assertSame(DamageReport::OPEN, $report->fresh()->status);
 
-        $adminId = Admin::current()->user_id;
+        $adminId = $this->admin->id;
         $this->put('/admin/damage-reports/' . $report->id . '/assign', ['assigned_to' => $adminId])->assertSessionHasNoErrors();
         $this->assertSame(DamageReport::ASSIGNED, $report->fresh()->status);
         $this->assertEquals($adminId, $report->fresh()->assigned_to);
@@ -129,11 +135,10 @@ class DamageReportTest extends TestCase
 
     public function test_status_filter_ignores_values_outside_the_whitelist(): void
     {
-        $member = Member::current();
-        DamageReport::create(['unit_id' => $this->court->id, 'reported_by' => $member->user_id, 'description' => 'Light is flickering', 'status' => DamageReport::OPEN]);
-        DamageReport::create(['unit_id' => $this->court->id, 'reported_by' => $member->user_id, 'description' => 'Paddle rack loose', 'status' => DamageReport::RESOLVED]);
+        DamageReport::create(['unit_id' => $this->court->id, 'reported_by' => $this->student->id, 'description' => 'Light is flickering', 'status' => DamageReport::OPEN]);
+        DamageReport::create(['unit_id' => $this->court->id, 'reported_by' => $this->student->id, 'description' => 'Paddle rack loose', 'status' => DamageReport::RESOLVED]);
 
-        $this->get('/admin/damage-reports?status=' . urlencode("open' OR '1'='1"))
+        $this->actingAs($this->admin)->get('/admin/damage-reports?status=' . urlencode("open' OR '1'='1"))
             ->assertOk()
             ->assertSee('Light is flickering')
             ->assertSee('Paddle rack loose');
@@ -151,17 +156,16 @@ class DamageReportTest extends TestCase
         $path = UploadedFile::fake()->createWithContent('net.png', base64_decode(self::PNG))->store('damage-photos', 'local');
         $report = DamageReport::create(['unit_id' => $this->court->id, 'reported_by' => $other->user_id, 'description' => 'Secret photo report', 'status' => DamageReport::OPEN, 'photo' => $path]);
 
-        $response = $this->get('/admin/damage-reports/' . $report->id . '/photo');
+        $response = $this->actingAs($this->admin)->get('/admin/damage-reports/' . $report->id . '/photo');
         $response->assertOk();
         $this->assertSame('image/png', $response->headers->get('Content-Type'));
         $this->assertSame('nosniff', $response->headers->get('X-Content-Type-Options'));
 
-        $this->get('/facilities/report-damage')->assertOk()->assertDontSee('Secret photo report')->assertDontSee($path);
+        $this->actingAs($this->student)->get('/facilities/report-damage')->assertOk()->assertDontSee('Secret photo report')->assertDontSee($path);
 
-        User::where('email', 'admin@tarc.edu.my')->update(['email' => 'former-admin@tarc.edu.my']);
-        $this->assertNull(Admin::current());
+        Admin::where('user_id', $this->admin->id)->update(['revoked_at' => now()]);
 
-        $this->get('/admin/damage-reports/' . $report->id . '/photo')->assertForbidden();
+        $this->actingAs($this->admin)->get('/admin/damage-reports/' . $report->id . '/photo')->assertForbidden();
         $this->get('/admin/damage-reports')->assertForbidden();
         $this->put('/admin/damage-reports/' . $report->id . '/resolve')->assertForbidden();
         $this->assertSame(DamageReport::OPEN, $report->fresh()->status);
@@ -169,12 +173,11 @@ class DamageReportTest extends TestCase
 
     public function test_photo_route_returns_404_for_missing_or_foreign_paths(): void
     {
-        $member = Member::current();
-        $none = DamageReport::create(['unit_id' => $this->court->id, 'reported_by' => $member->user_id, 'description' => 'No photo', 'status' => DamageReport::OPEN]);
-        $foreign = DamageReport::create(['unit_id' => $this->court->id, 'reported_by' => $member->user_id, 'description' => 'Bad path', 'status' => DamageReport::OPEN, 'photo' => 'facility-photos/x.png']);
+        $none = DamageReport::create(['unit_id' => $this->court->id, 'reported_by' => $this->student->id, 'description' => 'No photo', 'status' => DamageReport::OPEN]);
+        $foreign = DamageReport::create(['unit_id' => $this->court->id, 'reported_by' => $this->student->id, 'description' => 'Bad path', 'status' => DamageReport::OPEN, 'photo' => 'facility-photos/x.png']);
         Storage::disk('local')->put('facility-photos/x.png', 'x');
 
-        $this->get('/admin/damage-reports/' . $none->id . '/photo')->assertNotFound();
+        $this->actingAs($this->admin)->get('/admin/damage-reports/' . $none->id . '/photo')->assertNotFound();
         $this->get('/admin/damage-reports/' . $foreign->id . '/photo')->assertNotFound();
     }
 }

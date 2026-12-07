@@ -59,7 +59,8 @@ class FacilityController extends Controller
 
         $bookingLabel = FacilityTypeService::creatorFor($facility)->bookingLabel();
 
-        $eligibility = EligibilityClient::check(Member::current()?->user_id);
+        $member = $request->user() ? Member::current() : null;
+        $eligibility = $member ? EligibilityClient::check($member->user_id) : null;
         $yourPrice = null;
 
         if ($eligibility) {

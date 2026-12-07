@@ -3,6 +3,7 @@
 namespace Tests\Feature\M2;
 
 use App\Models\Facility;
+use App\Models\User;
 use Database\Seeders\DemoSeeder;
 use Database\Seeders\FacilitySeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -28,6 +29,7 @@ class FacilityPhotoTest extends TestCase
         Storage::fake('local');
 
         $this->tennis = Facility::where('name', 'Tennis')->firstOrFail();
+        $this->actingAs(User::where('email', 'admin@tarc.edu.my')->firstOrFail());
     }
 
     private function upload(UploadedFile $photo)

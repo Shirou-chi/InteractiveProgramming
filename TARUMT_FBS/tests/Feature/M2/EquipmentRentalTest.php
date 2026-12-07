@@ -24,6 +24,10 @@ class EquipmentRentalTest extends TestCase
 
     private Equipment $racket;
 
+    private User $student;
+
+    private User $admin;
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -35,6 +39,8 @@ class EquipmentRentalTest extends TestCase
         $this->badminton = Facility::where('name', 'Badminton')->firstOrFail();
         $this->racket = Equipment::where('name', 'Yonex racket')->firstOrFail();
         $this->racket->update(['stock' => 3]);
+        $this->student = User::where('email', 'demo@student.tarc.edu.my')->firstOrFail();
+        $this->admin = User::where('email', 'admin@tarc.edu.my')->firstOrFail();
     }
 
     private function booking(Member $member, string $court, int $hour = 10, string $status = 'confirmed'): Booking
@@ -61,7 +67,7 @@ class EquipmentRentalTest extends TestCase
 
     private function markReturn(Rental $rental, string $status)
     {
-        return $this->put('/admin/rentals/' . $rental->id . '/return', ['return_status' => $status]);
+        return $this->actingAs($this->admin)->put('/admin/rentals/' . $rental->id . '/return', ['return_status' => $status]);
     }
 
     private function otherMember(): Member
@@ -73,7 +79,7 @@ class EquipmentRentalTest extends TestCase
 
     private function rent(Booking $booking, int $quantity)
     {
-        return $this->post('/facilities/equipment', ['booking_id' => $booking->id, 'qty' => [$this->racket->id => $quantity]]);
+        return $this->actingAs($this->student)->post('/facilities/equipment', ['booking_id' => $booking->id, 'qty' => [$this->racket->id => $quantity]]);
     }
 
     private function rental(Booking $booking, int $quantity): Rental
@@ -83,6 +89,8 @@ class EquipmentRentalTest extends TestCase
 
     public function test_admin_can_add_edit_and_delete_equipment_with_validation(): void
     {
+        $this->actingAs($this->admin);
+
         $this->post('/admin/equipment', ['facility_id' => $this->badminton->id, 'name' => '', 'stock' => 1000, 'rental_price' => -1])
             ->assertSessionHasErrorsIn('newItem', ['name', 'stock', 'rental_price']);
         $this->post('/admin/equipment', ['facility_id' => 999999, 'name' => 'Mat', 'stock' => 5, 'rental_price' => 1])
@@ -107,7 +115,7 @@ class EquipmentRentalTest extends TestCase
         $this->delete('/admin/equipment/' . $mat->id)->assertSessionHas('status');
         $this->assertNull($mat->fresh());
 
-        $this->rental($this->booking(Member::current(), 'Court 1'), 1);
+        $this->rental($this->booking($this->student->member, 'Court 1'), 1);
         $this->delete('/admin/equipment/' . $this->racket->id)->assertSessionHas('error');
         $this->assertNotNull($this->racket->fresh());
     }
@@ -123,7 +131,7 @@ class EquipmentRentalTest extends TestCase
 
     public function test_quantity_above_available_is_rejected(): void
     {
-        $booking = $this->booking(Member::current(), 'Court 1');
+        $booking = $this->booking($this->student->member, 'Court 1');
 
         $this->rent($booking, 4)->assertSessionHasErrors('qty.' . $this->racket->id);
         $this->rent($booking, 0)->assertSessionHasErrors('qty');
@@ -136,10 +144,10 @@ class EquipmentRentalTest extends TestCase
 
     public function test_equipment_from_another_facility_or_past_booking_is_rejected(): void
     {
-        $booking = $this->booking(Member::current(), 'Court 1');
+        $booking = $this->booking($this->student->member, 'Court 1');
         $squashRacket = Equipment::where('name', 'Squash racket')->firstOrFail();
 
-        $this->post('/facilities/equipment', ['booking_id' => $booking->id, 'qty' => [$squashRacket->id => 1]])->assertSessionHasErrors('qty');
+        $this->actingAs($this->student)->post('/facilities/equipment', ['booking_id' => $booking->id, 'qty' => [$squashRacket->id => 1]])->assertSessionHasErrors('qty');
 
         $booking->update(['starts_at' => now()->subHour(), 'ends_at' => now()]);
         $this->rent($booking, 1)->assertSessionHasErrors('booking_id');
@@ -149,10 +157,10 @@ class EquipmentRentalTest extends TestCase
 
     public function test_stock_reduces_for_overlapping_bookings_and_frees_after_return(): void
     {
-        $mine = $this->booking(Member::current(), 'Court 1');
+        $mine = $this->booking($this->student->member, 'Court 1');
         $overlap = $this->booking($this->otherMember(), 'Court 2');
-        $later = $this->booking(Member::current(), 'Court 2', 14);
-        $cancelled = $this->booking(Member::current(), 'Court 3', 10, 'cancelled');
+        $later = $this->booking($this->student->member, 'Court 2', 14);
+        $cancelled = $this->booking($this->student->member, 'Court 3', 10, 'cancelled');
 
         $this->rent($mine, 2)->assertSessionHasNoErrors();
         $this->rental($cancelled, 3);
@@ -174,7 +182,7 @@ class EquipmentRentalTest extends TestCase
     public function test_stale_pending_bookings_do_not_hold_equipment(): void
     {
         $other = $this->otherMember();
-        $check = $this->booking(Member::current(), 'Court 1');
+        $check = $this->booking($this->student->member, 'Court 1');
 
         $stale = $this->booking($other, 'Court 2', 10, 'pending');
         $stale->created_at = now()->subMinutes(AvailabilityService::PENDING_HOLD_MINUTES + 5);
@@ -227,7 +235,7 @@ class EquipmentRentalTest extends TestCase
 
     public function test_returned_creates_no_penalty_and_bad_status_is_rejected(): void
     {
-        $rental = $this->rental($this->start($this->booking(Member::current(), 'Court 1')), 1);
+        $rental = $this->rental($this->start($this->booking($this->student->member, 'Court 1')), 1);
 
         $this->markReturn($rental, 'returned')->assertSessionHasNoErrors();
         $this->markReturn($rental, 'returned');
@@ -239,7 +247,7 @@ class EquipmentRentalTest extends TestCase
 
     public function test_return_cannot_be_marked_before_the_booking_starts(): void
     {
-        $rental = $this->rental($this->booking(Member::current(), 'Court 1'), 1);
+        $rental = $this->rental($this->booking($this->student->member, 'Court 1'), 1);
 
         $this->markReturn($rental, 'late')->assertSessionHasErrors('return_status');
 
@@ -249,11 +257,11 @@ class EquipmentRentalTest extends TestCase
 
     public function test_pages_show_equipment_and_rentals_from_the_database(): void
     {
-        $booking = $this->booking(Member::current(), 'Court 1');
+        $booking = $this->booking($this->student->member, 'Court 1');
         $booking->update(['starts_at' => today()->setTime(0, 1), 'ends_at' => today()->setTime(0, 2)]);
         $this->rental($booking, 2);
 
-        $this->get('/admin/equipment')->assertOk()->assertSee('Yonex racket')->assertSee('2 × Yonex racket', false)->assertSee('1 of 3 free')->assertSee('Demo Student');
-        $this->get('/facilities/equipment')->assertOk()->assertSee('Yonex racket')->assertSee('Shuttle tube (6)')->assertDontSee('<select', false);
+        $this->actingAs($this->admin)->get('/admin/equipment')->assertOk()->assertSee('Yonex racket')->assertSee('2 × Yonex racket', false)->assertSee('1 of 3 free')->assertSee('Demo Student');
+        $this->actingAs($this->student)->get('/facilities/equipment')->assertOk()->assertSee('Yonex racket')->assertSee('Shuttle tube (6)')->assertDontSee('<select', false);
     }
 }

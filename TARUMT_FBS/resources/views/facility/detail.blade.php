@@ -66,6 +66,8 @@
                     <h2 id="price-title" class="h3 mb-3">Price</h2>
                     @if ($eligibility)
                         <p class="fs-5 fw-semibold mb-3">Your price: {{ $yourPriceLabel }}</p>
+                    @elseif (auth()->guest())
+                        <p class="small text-body-secondary mb-3"><a href="{{ route('login') }}">Log in</a> to see your own price. See all prices below.</p>
                     @else
                         <p class="small text-body-secondary mb-3">Member service unavailable, so your own price can't be shown. See all prices below.</p>
                     @endif
