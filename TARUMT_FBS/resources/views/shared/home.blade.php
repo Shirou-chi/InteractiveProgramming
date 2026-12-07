@@ -9,7 +9,7 @@
 @section('content')
     <header class="d-flex flex-wrap align-items-end justify-content-between gap-3 mb-4 mb-md-5">
         <div>
-            <h1 class="mb-2">Good evening, {{ auth()->user()?->name ?? 'Member' }}.</h1>
+            <h1 class="mb-2">{{ now('Asia/Kuala_Lumpur')->hour < 12 ? 'Good morning' : (now('Asia/Kuala_Lumpur')->hour < 18 ? 'Good afternoon' : 'Good evening') }}, {{ auth()->user()?->name ?? 'Member' }}.</h1>
             @if ($next)
                 <p class="text-body-secondary mb-0">Your next booking is on {{ $next->starts_at->format('D j M') }} at {{ $next->starts_at->format('H:i') }}.</p>
             @else
