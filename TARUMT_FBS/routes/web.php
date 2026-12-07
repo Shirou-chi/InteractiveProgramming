@@ -1,9 +1,11 @@
 <?php
 
 use App\Http\Controllers\Auth\LoginController;
+use App\Http\Controllers\Auth\PasswordResetController;
 use App\Http\Controllers\Auth\RegistrationController;
 use App\Http\Controllers\AdminUserController;
 use App\Http\Controllers\AdminAlumniReviewController;
+use App\Http\Controllers\AdminAppealController;
 use App\Http\Controllers\MemberProfileController;
 use App\Http\Controllers\BookingController;
 use App\Http\Controllers\BookingLookupController;
@@ -12,10 +14,14 @@ use App\Http\Controllers\CheckInController;
 use App\Http\Controllers\CheckoutController;
 use App\Http\Controllers\EventPaymentController;
 use App\Http\Controllers\EventRequestController;
+use App\Http\Controllers\MemberApiController;
 use App\Http\Controllers\MemberServiceStubController;
+use App\Http\Controllers\NoShowServiceStubController;
+use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\OpenMatchController;
 use App\Http\Controllers\PaymentApiController;
 use App\Http\Controllers\PaymentHistoryController;
+use App\Http\Controllers\PenaltyController;
 use App\Http\Controllers\PromoCodeController;
 use App\Http\Controllers\RefundController;
 use App\Http\Controllers\ReportController;
@@ -33,7 +39,12 @@ Route::post('/register/verify', [RegistrationController::class, 'verifyCode'])->
 Route::post('/register/resend', [RegistrationController::class, 'resendCode'])->middleware('throttle:registration')->name('register.resend');
 Route::view('/register/details', 'shared.register-details')->name('register-details');
 Route::post('/register/details', [RegistrationController::class, 'complete'])->middleware('throttle:registration')->name('register.complete');
-Route::view('/forgot-password', 'shared.forgot-password')->name('forgot-password');
+Route::middleware('guest')->group(function (): void {
+    Route::get('/forgot-password', [PasswordResetController::class, 'create'])->name('forgot-password');
+    Route::post('/forgot-password', [PasswordResetController::class, 'store'])->middleware('throttle:password-forgot')->name('password.email');
+    Route::get('/reset-password/{token}', [PasswordResetController::class, 'edit'])->name('password.reset');
+    Route::post('/reset-password', [PasswordResetController::class, 'update'])->middleware('throttle:password-reset')->name('password.update');
+});
 Route::view('/admin/login', 'shared.admin-login')->name('admin-login');
 Route::post('/admin/login', [LoginController::class, 'admin'])->middleware('throttle:login')->name('admin-login.submit');
 Route::view('/admin', 'shared.admin-home')->middleware(['auth', 'can:access-admin'])->name('admin-home');
@@ -43,8 +54,14 @@ Route::view('/screens', 'shared.screens')->name('screens');
 Route::get('/profile', [MemberProfileController::class, 'show'])->middleware(['auth', 'can:access-member'])->name('member.profile');
 Route::patch('/profile', [MemberProfileController::class, 'update'])->middleware(['auth', 'can:access-member'])->name('member.profile.update');
 Route::post('/profile/alumni/resubmit', [MemberProfileController::class, 'resubmitAlumni'])->middleware(['auth', 'can:access-member'])->name('member.profile.alumni.resubmit');
-Route::view('/penalties', 'member.penalty')->middleware(['auth', 'can:access-member'])->name('member.penalty');
-Route::view('/notifications', 'member.notifications')->middleware(['auth', 'can:access-member'])->name('member.notifications');
+Route::middleware(['auth', 'can:access-member'])->group(function (): void {
+    Route::get('/penalties', [PenaltyController::class, 'index'])->name('member.penalty');
+    Route::post('/penalties/{id}/appeal', [PenaltyController::class, 'appeal'])->whereNumber('id')->name('member.penalty.appeal');
+    Route::get('/notifications', [NotificationController::class, 'index'])->name('member.notifications');
+    Route::post('/notifications/read-all', [NotificationController::class, 'markAllRead'])->name('member.notifications.read-all');
+    Route::post('/notifications/preferences', [NotificationController::class, 'savePreferences'])->name('member.notifications.preferences');
+    Route::post('/notifications/{id}/read', [NotificationController::class, 'markRead'])->whereNumber('id')->name('member.notifications.read');
+});
 Route::middleware(['auth', 'can:access-admin'])->group(function (): void {
     Route::get('/admin/users', [AdminUserController::class, 'index'])->name('member.admin.users');
     Route::get('/admin/users/{user}', [AdminUserController::class, 'show'])->name('member.admin.user-detail');
@@ -53,7 +70,12 @@ Route::middleware(['auth', 'can:access-admin'])->group(function (): void {
     Route::post('/admin/users/{user}/alumni/approve', [AdminAlumniReviewController::class, 'approve'])->name('member.admin.alumni.approve');
     Route::post('/admin/users/{user}/alumni/reject', [AdminAlumniReviewController::class, 'reject'])->name('member.admin.alumni.reject');
 });
-Route::view('/admin/appeals', 'member.admin.appeals')->middleware(['auth', 'can:access-admin'])->name('member.admin.appeals');
+Route::middleware(['auth', 'can:access-admin'])->group(function (): void {
+    Route::get('/admin/appeals', [AdminAppealController::class, 'index'])->name('member.admin.appeals');
+    Route::post('/admin/appeals/{appeal}/approve', [AdminAppealController::class, 'approve'])->name('member.admin.appeals.approve');
+    Route::post('/admin/appeals/{appeal}/reject', [AdminAppealController::class, 'reject'])->name('member.admin.appeals.reject');
+    Route::post('/admin/appeals/import-no-shows', [AdminAppealController::class, 'importNoShows'])->name('member.admin.appeals.import-no-shows');
+});
 Route::get('/admin/audit-log', [AdminUserController::class, 'auditLog'])->middleware(['auth', 'can:access-admin'])->name('member.admin.audit-log');
 
 Route::get('/facilities', [\App\Http\Controllers\FacilityController::class, 'index'])->name('facility.browse');
@@ -157,3 +179,5 @@ Route::middleware(['auth', 'can:access-admin'])->group(function (): void {
 Route::get('/api/payment-status', [PaymentApiController::class, 'status'])->name('payment.api.status');
 Route::get('/api/stub/booking-details', [BookingServiceStubController::class, 'details'])->name('payment.api.stub-booking-details');
 Route::get('/api/stub/member-eligibility', [MemberServiceStubController::class, 'eligibility'])->name('payment.api.stub-member-eligibility');
+Route::get('/api/member/eligibility', [MemberApiController::class, 'eligibility'])->name('member.api.eligibility');
+Route::get('/api/stub/no-shows', [NoShowServiceStubController::class, 'index'])->name('member.api.stub-no-shows');

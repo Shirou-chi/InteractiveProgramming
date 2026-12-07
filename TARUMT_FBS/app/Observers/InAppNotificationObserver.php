@@ -1,0 +1,17 @@
+<?php
+
+namespace App\Observers;
+
+use App\Models\Notification;
+
+class InAppNotificationObserver implements Observer
+{
+    public function update(Subject $subject)
+    {
+        Notification::create([
+            'user_id' => $subject->getUser()->id,
+            'type' => $subject->getType(),
+            'message' => $subject->getMessage(),
+        ]);
+    }
+}

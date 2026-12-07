@@ -1,0 +1,26 @@
+<?php
+
+namespace App\Observers;
+
+use App\Models\NotificationPreference;
+use App\Services\EmailService;
+
+class EmailNotificationObserver implements Observer
+{
+    public function update(Subject $subject)
+    {
+        $user = $subject->getUser();
+
+        $wantsEmail = $subject->getType() === 'ban' || NotificationPreference::where('user_id', $user->id)
+            ->where('type', $subject->getType())
+            ->value('send_email');
+
+        if (! $wantsEmail) {
+            return;
+        }
+
+        $buttonText = $subject->getLink() ? 'View details' : null;
+
+        EmailService::send($user->email, 'TAR UMT FBS: ' . NotificationCenter::TYPES[$subject->getType()], $subject->getMessage(), $buttonText, $subject->getLink());
+    }
+}
