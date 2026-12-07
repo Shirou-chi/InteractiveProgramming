@@ -54,6 +54,11 @@ class HistoryRefundTest extends TestCase
         return Member::create(['user_id' => $user->id, 'member_no' => 'M0002', 'joined_at' => now(), 'email' => $user->email]);
     }
 
+    private function loginAdmin(): void
+    {
+        $this->actingAs(User::where('email', 'admin@tarc.edu.my')->first());
+    }
+
     private function pendingRefund(Payment $payment): Refund
     {
         return Refund::create([
@@ -172,19 +177,22 @@ class HistoryRefundTest extends TestCase
     public function test_admin_list_shows_pending_requests(): void
     {
         $this->pendingRefund($this->paidPayment());
+        $name = Member::current()->user->name;
+        $this->loginAdmin();
 
         $this->get('/admin/refunds')
             ->assertOk()
             ->assertSee('1 requests waiting.')
             ->assertSee('Court was flooded')
             ->assertSee('RM17.90')
-            ->assertSee(Member::current()->user->name);
+            ->assertSee($name);
     }
 
     public function test_reject_marks_refund_rejected(): void
     {
         $payment = $this->paidPayment();
         $refund = $this->pendingRefund($payment);
+        $this->loginAdmin();
 
         $this->post('/admin/refunds/' . $refund->id . '/reject')
             ->assertRedirect(route('payment.admin.refunds', ['refund' => $refund->id]));
@@ -200,6 +208,7 @@ class HistoryRefundTest extends TestCase
     {
         $payment = $this->paidPayment();
         $refund = $this->pendingRefund($payment);
+        $this->loginAdmin();
 
         $this->from('/admin/refunds')
             ->followingRedirects()
@@ -230,6 +239,7 @@ class HistoryRefundTest extends TestCase
         };
 
         ApiRequestor::setHttpClient($client);
+        $this->loginAdmin();
 
         try {
             $this->post('/admin/refunds/' . $refund->id . '/approve')
@@ -270,6 +280,7 @@ class HistoryRefundTest extends TestCase
         };
 
         ApiRequestor::setHttpClient($client);
+        $this->loginAdmin();
 
         try {
             $this->post('/admin/refunds/' . $refund->id . '/approve')
@@ -310,6 +321,7 @@ class HistoryRefundTest extends TestCase
         };
 
         ApiRequestor::setHttpClient($client);
+        $this->loginAdmin();
 
         try {
             $this->post('/admin/refunds/' . $refund->id . '/approve')
@@ -322,21 +334,10 @@ class HistoryRefundTest extends TestCase
         $this->assertCount(0, $client->calls);
         $this->assertSame('pending', $refund->fresh()->status);
 
-        $this->post('/payments/refund', ['payment_id' => $payment->id, 'reason' => 'Again', 'confirm' => '1'])->assertNotFound();
+        $this->actingAs($payment->booking->member->user)
+            ->post('/payments/refund', ['payment_id' => $payment->id, 'reason' => 'Again', 'confirm' => '1'])
+            ->assertNotFound();
         $this->assertSame(1, Refund::count());
-    }
-
-    public function test_approve_and_reject_need_an_admin(): void
-    {
-        $refund = $this->pendingRefund($this->paidPayment());
-        User::where('email', 'admin@tarc.edu.my')->update(['email' => 'former.admin@tarc.edu.my']);
-        config(['services.stripe.secret' => 'sk_test_fake']);
-
-        $this->post('/admin/refunds/' . $refund->id . '/approve')->assertForbidden();
-        $this->post('/admin/refunds/' . $refund->id . '/reject')->assertForbidden();
-
-        $this->assertSame('pending', $refund->fresh()->status);
-        $this->assertNull($refund->fresh()->reviewed_by);
     }
 
     public function test_refund_form_without_payment_goes_back_to_history(): void

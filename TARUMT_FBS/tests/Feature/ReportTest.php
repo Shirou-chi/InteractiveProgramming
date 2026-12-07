@@ -9,6 +9,7 @@ use App\Models\Member;
 use App\Models\Payment;
 use App\Models\Refund;
 use App\Models\Unit;
+use App\Models\User;
 use Database\Seeders\DemoSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
@@ -54,6 +55,8 @@ class ReportTest extends TestCase
 
         Refund::create(['payment_id' => $refunded->id, 'amount' => 30.00, 'reason' => 'Sick', 'status' => 'approved', 'requested_at' => now()]);
         Refund::create(['payment_id' => $rejected->id, 'amount' => 20.00, 'reason' => 'Changed mind', 'status' => 'rejected', 'requested_at' => now()]);
+
+        $this->actingAs(User::where('email', 'admin@tarc.edu.my')->first());
     }
 
     private function booking(Unit $unit, string $startsAt, string $endsAt, string $status): Booking
