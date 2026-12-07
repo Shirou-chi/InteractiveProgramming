@@ -10,7 +10,7 @@
         ],
         'Facilities' => [
             ['route' => 'facility.admin.facilities', 'icon' => 'bi-layers', 'label' => 'Facilities & units', 'patterns' => ['admin/facilities*']],
-            ['route' => 'facility.admin.schedule', 'icon' => 'bi-clock', 'label' => 'Schedule & peak', 'patterns' => ['admin/schedule*']],
+            ['route' => 'facility.admin.schedule', 'icon' => 'bi-clock', 'label' => 'Opening hours', 'patterns' => ['admin/schedule*']],
             ['route' => 'facility.admin.pricing', 'icon' => 'bi-tag', 'label' => 'Pricing', 'patterns' => ['admin/pricing*']],
             ['route' => 'facility.admin.closures', 'icon' => 'bi-slash-circle', 'label' => 'Closures', 'patterns' => ['admin/closures*']],
             ['route' => 'facility.admin.damage-reports', 'icon' => 'bi-wrench', 'label' => 'Damage reports', 'patterns' => ['admin/damage-reports*']],

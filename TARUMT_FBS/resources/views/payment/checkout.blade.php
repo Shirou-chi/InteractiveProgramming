@@ -24,7 +24,7 @@
 @section('content')
     <header class="mb-4 mb-md-5">
         <h1 class="mb-2">Check and pay</h1>
-        <p class="text-body-secondary mb-3">Badminton Court 3 · Mon 30 Nov, 19:00-20:00 · peak hour · 4 players</p>
+        <p class="text-body-secondary mb-3">Badminton Court 3 · Mon 30 Nov, 19:00-20:00 · 4 players</p>
         <ol class="list-unstyled d-flex align-items-center gap-2 mb-0" aria-label="Booking steps">
             <li class="d-flex align-items-center gap-2"><span class="step-num active"><i class="bi bi-check-lg" aria-hidden="true"></i></span>Slot <span class="visually-hidden">(done)</span></li>
             <li class="step-line active" aria-hidden="true"></li>
