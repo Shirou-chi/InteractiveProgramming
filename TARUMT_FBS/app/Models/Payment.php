@@ -64,4 +64,17 @@ class Payment extends Model
     {
         return $this->hasMany(Refund::class);
     }
+
+    public function methodLabel()
+    {
+        if ($this->method === 'card' && $this->card_last4) {
+            return '**** ' . $this->card_last4;
+        } elseif ($this->method === 'fpx') {
+            return 'FPX';
+        } elseif ($this->method === 'grabpay') {
+            return 'GrabPay';
+        }
+
+        return 'Not paid yet';
+    }
 }

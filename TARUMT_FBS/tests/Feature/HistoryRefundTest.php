@@ -1,0 +1,251 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Admin;
+use App\Models\Member;
+use App\Models\Payment;
+use App\Models\Refund;
+use App\Models\User;
+use Database\Seeders\DemoSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Stripe\ApiRequestor;
+use Stripe\HttpClient\ClientInterface;
+use Tests\TestCase;
+
+class HistoryRefundTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->withoutVite();
+        $this->seed(DemoSeeder::class);
+        config(['services.stripe.key' => null, 'services.stripe.secret' => null]);
+    }
+
+    private function paidPayment(): Payment
+    {
+        $booking = Member::current()->bookings()->first();
+
+        return Payment::create([
+            'booking_id' => $booking->id,
+            'type' => 'booking',
+            'status' => 'paid',
+            'subtotal' => 15.00,
+            'discount' => 0,
+            'sst' => 0.90,
+            'fee' => 2.00,
+            'amount' => 17.90,
+            'method' => 'card',
+            'card_last4' => '4242',
+            'reference' => 'pi_test_123',
+            'receipt_no' => 'RCP-20261207-00001',
+            'paid_at' => now(),
+        ]);
+    }
+
+    private function otherMember(): Member
+    {
+        $user = User::create(['name' => 'Other Student', 'email' => 'other@student.tarc.edu.my', 'password' => 'password', 'status' => 'active']);
+
+        return Member::create(['user_id' => $user->id, 'member_no' => 'M0002', 'joined_at' => now(), 'email' => $user->email]);
+    }
+
+    private function pendingRefund(Payment $payment): Refund
+    {
+        return Refund::create([
+            'payment_id' => $payment->id,
+            'amount' => $payment->amount,
+            'reason' => 'Court was flooded',
+            'status' => 'pending',
+            'requested_at' => now(),
+        ]);
+    }
+
+    public function test_history_shows_only_a_masked_card(): void
+    {
+        $payment = $this->paidPayment();
+
+        $this->get('/payments')
+            ->assertOk()
+            ->assertSee('**** 4242')
+            ->assertSee('RM17.90')
+            ->assertSee(route('payment.receipt', $payment))
+            ->assertDontSee('42424242');
+    }
+
+    public function test_history_hides_another_members_payment(): void
+    {
+        $payment = $this->paidPayment();
+        $payment->update(['receipt_no' => 'RCP-OTHER-00001', 'card_last4' => '1881']);
+        $payment->booking->update(['member_id' => $this->otherMember()->user_id]);
+
+        $this->get('/payments')
+            ->assertOk()
+            ->assertDontSee('**** 1881')
+            ->assertDontSee(route('payment.receipt', $payment));
+    }
+
+    public function test_receipt_shows_for_own_paid_payment(): void
+    {
+        $payment = $this->paidPayment();
+
+        $this->get('/payments/' . $payment->id . '/receipt')
+            ->assertOk()
+            ->assertSee('RCP-20261207-00001')
+            ->assertSee('RM17.90');
+    }
+
+    public function test_receipt_is_404_for_others_and_unpaid(): void
+    {
+        $unpaid = $this->paidPayment();
+        $unpaid->update(['status' => 'pending', 'receipt_no' => null]);
+        $this->get('/payments/' . $unpaid->id . '/receipt')->assertNotFound();
+
+        $other = $this->paidPayment();
+        $other->update(['receipt_no' => 'RCP-OTHER-00001']);
+        $other->booking->update(['member_id' => $this->otherMember()->user_id]);
+        $this->get('/payments/' . $other->id . '/receipt')->assertNotFound();
+    }
+
+    public function test_refund_form_shows_for_own_paid_payment(): void
+    {
+        $payment = $this->paidPayment();
+
+        $this->get('/payments/refund?payment=' . $payment->id)
+            ->assertOk()
+            ->assertSee('Ask for RM17.90 back')
+            ->assertSee('name="confirm"', false);
+    }
+
+    public function test_refund_request_needs_confirm_and_reason(): void
+    {
+        $payment = $this->paidPayment();
+
+        $this->post('/payments/refund', ['payment_id' => $payment->id, 'reason' => 'Court was flooded'])
+            ->assertSessionHasErrors('confirm');
+
+        $this->post('/payments/refund', ['payment_id' => $payment->id, 'confirm' => '1'])
+            ->assertSessionHasErrors('reason');
+
+        $this->assertSame(0, Refund::count());
+
+        $this->post('/payments/refund', ['payment_id' => $payment->id, 'reason' => 'Court was flooded', 'confirm' => '1'])
+            ->assertRedirect(route('payment.history'))
+            ->assertSessionHas('status', 'Refund request sent. An admin will review it.');
+
+        $refund = Refund::first();
+        $this->assertSame('pending', $refund->status);
+        $this->assertSame('17.90', $refund->amount);
+        $this->assertSame('Court was flooded', $refund->reason);
+        $this->assertNotNull($refund->requested_at);
+    }
+
+    public function test_refund_request_for_another_members_payment_is_404(): void
+    {
+        $payment = $this->paidPayment();
+        $payment->booking->update(['member_id' => $this->otherMember()->user_id]);
+
+        $this->get('/payments/refund?payment=' . $payment->id)->assertNotFound();
+        $this->post('/payments/refund', ['payment_id' => $payment->id, 'reason' => 'x', 'confirm' => '1'])->assertNotFound();
+        $this->assertSame(0, Refund::count());
+    }
+
+    public function test_duplicate_pending_refund_is_blocked(): void
+    {
+        $payment = $this->paidPayment();
+        $this->pendingRefund($payment);
+
+        $this->get('/payments/refund?payment=' . $payment->id)
+            ->assertRedirect(route('payment.history'));
+
+        $this->post('/payments/refund', ['payment_id' => $payment->id, 'reason' => 'Again', 'confirm' => '1'])
+            ->assertRedirect(route('payment.history'))
+            ->assertSessionHas('status', 'A refund is already requested for that payment.');
+
+        $this->assertSame(1, Refund::count());
+    }
+
+    public function test_admin_list_shows_pending_requests(): void
+    {
+        $this->pendingRefund($this->paidPayment());
+
+        $this->get('/admin/refunds')
+            ->assertOk()
+            ->assertSee('1 requests waiting.')
+            ->assertSee('Court was flooded')
+            ->assertSee('RM17.90')
+            ->assertSee(Member::current()->user->name);
+    }
+
+    public function test_reject_marks_refund_rejected(): void
+    {
+        $payment = $this->paidPayment();
+        $refund = $this->pendingRefund($payment);
+
+        $this->post('/admin/refunds/' . $refund->id . '/reject')
+            ->assertRedirect(route('payment.admin.refunds', ['refund' => $refund->id]));
+
+        $this->assertSame('rejected', $refund->fresh()->status);
+        $this->assertSame(Admin::current()->user_id, $refund->fresh()->reviewed_by);
+        $this->assertSame('paid', $payment->fresh()->status);
+
+        $this->post('/admin/refunds/' . $refund->id . '/reject')->assertNotFound();
+    }
+
+    public function test_approve_without_stripe_keys_changes_nothing(): void
+    {
+        $payment = $this->paidPayment();
+        $refund = $this->pendingRefund($payment);
+
+        $this->from('/admin/refunds')
+            ->followingRedirects()
+            ->post('/admin/refunds/' . $refund->id . '/approve')
+            ->assertOk()
+            ->assertSee('Stripe keys are not set');
+
+        $this->assertSame('pending', $refund->fresh()->status);
+        $this->assertNull($refund->fresh()->reviewed_by);
+        $this->assertSame('paid', $payment->fresh()->status);
+    }
+
+    public function test_approve_with_stripe_refunds_the_payment(): void
+    {
+        $payment = $this->paidPayment();
+        $refund = $this->pendingRefund($payment);
+        config(['services.stripe.secret' => 'sk_test_fake']);
+
+        $client = new class implements ClientInterface {
+            public $calls = [];
+
+            public function request($method, $absUrl, $headers, $params, $hasFile, $apiMode = 'v1', $maxNetworkRetries = null)
+            {
+                $this->calls[] = [$method, $absUrl, $params];
+
+                return [json_encode(['id' => 're_test_1', 'object' => 'refund', 'status' => 'succeeded', 'payment_intent' => 'pi_test_123']), 200, []];
+            }
+        };
+
+        ApiRequestor::setHttpClient($client);
+
+        try {
+            $this->post('/admin/refunds/' . $refund->id . '/approve')
+                ->assertRedirect(route('payment.admin.refunds', ['refund' => $refund->id]))
+                ->assertSessionHas('status', 'Refund of RM17.90 approved.');
+        } finally {
+            ApiRequestor::setHttpClient(null);
+        }
+
+        $this->assertCount(1, $client->calls);
+        $this->assertSame('post', $client->calls[0][0]);
+        $this->assertStringEndsWith('/v1/refunds', $client->calls[0][1]);
+        $this->assertSame('pi_test_123', $client->calls[0][2]['payment_intent']);
+
+        $this->assertSame('approved', $refund->fresh()->status);
+        $this->assertSame(Admin::current()->user_id, $refund->fresh()->reviewed_by);
+        $this->assertSame('refunded', $payment->fresh()->status);
+    }
+}
