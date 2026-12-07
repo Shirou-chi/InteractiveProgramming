@@ -52,10 +52,10 @@ Route::middleware(['auth', 'can:access-admin'])->group(function (): void {
 Route::view('/admin/appeals', 'member.admin.appeals')->middleware(['auth', 'can:access-admin'])->name('member.admin.appeals');
 Route::get('/admin/audit-log', [AdminUserController::class, 'auditLog'])->middleware(['auth', 'can:access-admin'])->name('member.admin.audit-log');
 
-Route::view('/facilities', 'facility.browse')->name('facility.browse');
-Route::view('/facilities/badminton', 'facility.detail')->name('facility.detail');
+Route::get('/facilities', [\App\Http\Controllers\FacilityController::class, 'index'])->name('facility.browse');
 Route::view('/facilities/report-damage', 'facility.report-damage')->name('facility.report-damage');
 Route::view('/facilities/equipment', 'facility.equipment')->name('facility.equipment');
+Route::get('/facilities/{facility?}', [\App\Http\Controllers\FacilityController::class, 'show'])->whereNumber('facility')->name('facility.detail');
 Route::view('/admin/facilities', 'facility.admin.facilities')->middleware(['auth', 'can:access-admin'])->name('facility.admin.facilities');
 Route::view('/admin/schedule', 'facility.admin.schedule')->middleware(['auth', 'can:access-admin'])->name('facility.admin.schedule');
 Route::view('/admin/pricing', 'facility.admin.pricing')->middleware(['auth', 'can:access-admin'])->name('facility.admin.pricing');

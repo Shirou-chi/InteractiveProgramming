@@ -65,7 +65,7 @@
                 </div>
                 <div class="card-footer d-flex flex-wrap gap-2 px-4 py-3">
                     <button type="submit" class="btn btn-primary">Send report</button>
-                    <a href="{{ route('facility.detail') }}" class="btn btn-secondary">Cancel</a>
+                    <a href="{{ route('facility.browse') }}" class="btn btn-secondary">Cancel</a>
                 </div>
             </form>
         </div>
