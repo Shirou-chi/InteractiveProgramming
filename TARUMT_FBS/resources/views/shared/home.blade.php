@@ -58,7 +58,10 @@
 
         <div class="col-lg-5 card-stack">
             <section aria-labelledby="to-do">
-                <h2 id="to-do" class="h3 mb-3">To do</h2>
+                <div class="d-flex align-items-baseline justify-content-between gap-3 mb-3">
+                    <h2 id="to-do" class="h3 mb-0">To do</h2>
+                    <a href="{{ route('payment.history') }}" class="small">View payments</a>
+                </div>
                 <div class="d-flex flex-column gap-3">
                     @if ($ban)
                         <div class="card">

@@ -51,7 +51,7 @@
                     <button type="button" class="btn-close d-lg-none ms-auto" data-bs-dismiss="offcanvas" data-bs-target="#adminNav" aria-label="Close menu"></button>
                 </div>
 
-                <nav class="overflow-y-auto mb-3" aria-label="Admin">
+                <nav class="admin-nav flex-grow-1 overflow-y-auto mb-3" aria-label="Admin">
                     @foreach ($adminNav as $group => $links)
                         <p class="overline px-2 mt-2 mb-1">{{ $group }}</p>
                         @foreach ($links as $link)
@@ -71,7 +71,7 @@
                     @endforeach
                 </nav>
 
-                <div class="card mt-auto">
+                <div class="card mt-auto flex-shrink-0">
                     <div class="card-body d-flex align-items-center gap-2 p-3">
                         <span class="avatar text-success bg-success-subtle">{{ $adminInitials }}</span>
                         <div class="lh-sm flex-grow-1">
@@ -79,7 +79,7 @@
                                 <span class="fw-medium">{{ $adminName }}</span>
                                 <form action="{{ route('logout') }}" method="post" class="ms-auto">
                                     @csrf
-                                    <button type="submit" class="btn btn-link text-body-secondary p-0" aria-label="Sign out"><i class="bi bi-box-arrow-right" aria-hidden="true"></i></button>
+                                    <button type="submit" class="btn btn-link text-body-secondary icon-btn px-2 py-1" aria-label="Sign out"><i class="bi bi-box-arrow-right" aria-hidden="true"></i></button>
                                 </form>
                             </div>
                             <small class="text-body-secondary text-nowrap">Sports Office admin</small>

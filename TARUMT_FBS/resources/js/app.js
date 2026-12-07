@@ -3,6 +3,8 @@ import * as bootstrap from 'bootstrap';
 
 window.bootstrap = bootstrap;
 
+document.querySelector('.admin-nav [aria-current="page"]')?.scrollIntoView({ block: 'nearest' });
+
 document.querySelectorAll('[data-countdown]').forEach((chip) => {
     const [hour, minute] = chip.dataset.countdown.split(':').map(Number);
     const pad = (n) => String(n).padStart(2, '0');

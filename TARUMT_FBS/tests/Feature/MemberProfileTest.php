@@ -37,7 +37,8 @@ class MemberProfileTest extends TestCase
             ->assertSee('Badminton')
             ->assertSee('Court 1')
             ->assertSee('Save changes')
-            ->assertSee('Appearance');
+            ->assertSee('Appearance')
+            ->assertSee('<a href="'.route('payment.history').'" class="btn btn-secondary btn-sm ms-sm-auto">', false);
     }
 
     public function test_member_can_update_name_and_phone_without_changing_email_or_role(): void

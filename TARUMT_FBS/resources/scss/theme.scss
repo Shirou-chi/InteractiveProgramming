@@ -441,6 +441,7 @@ html:has(.bottom-nav) { scroll-padding-bottom: calc(5rem + env(safe-area-inset-b
     .admin-sidebar .offcanvas-lg { position: sticky; top: 0; height: 100vh; }
     .admin-main { flex-grow: 1; min-width: 0; }
 }
+.admin-nav { min-height: 0; }
 .admin-nav-link {
     display: flex;
     align-items: center;
