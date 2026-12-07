@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Support\Facades\Auth;
 
 class Member extends Model
 {
@@ -32,6 +33,14 @@ class Member extends Model
 
     public static function current(): ?Member
     {
+        if (Auth::check()) {
+            return Auth::user()->member;
+        }
+
+        if (! config('auth.demo_fallback')) {
+            return null;
+        }
+
         return Member::whereHas('user', function ($query) {
             $query->where('email', 'demo@student.tarc.edu.my');
         })->first();

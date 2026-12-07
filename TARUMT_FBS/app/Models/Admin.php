@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\Auth;
 
 class Admin extends Model
 {
@@ -31,6 +32,16 @@ class Admin extends Model
 
     public static function current(): ?Admin
     {
+        if (Auth::check()) {
+            $admin = Auth::user()->admin;
+
+            return $admin && $admin->revoked_at === null ? $admin : null;
+        }
+
+        if (! config('auth.demo_fallback')) {
+            return null;
+        }
+
         return Admin::whereHas('user', function ($query) {
             $query->where('email', 'admin@tarc.edu.my');
         })->first();

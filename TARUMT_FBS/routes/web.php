@@ -4,31 +4,57 @@ use App\Http\Controllers\BookingLookupController;
 use App\Http\Controllers\BookingServiceStubController;
 use App\Http\Controllers\CheckoutController;
 use App\Http\Controllers\EventPaymentController;
+use App\Http\Controllers\LoginController;
+use App\Http\Controllers\PasswordResetController;
 use App\Http\Controllers\PaymentApiController;
 use App\Http\Controllers\PaymentHistoryController;
 use App\Http\Controllers\PromoCodeController;
 use App\Http\Controllers\RefundController;
+use App\Http\Controllers\RegisterController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\SplitPaymentController;
 use Illuminate\Support\Facades\Route;
 
 Route::view('/', 'shared.landing')->name('landing');
 Route::view('/home', 'shared.home')->name('home');
-Route::view('/login', 'shared.login')->name('login');
-Route::view('/register', 'shared.register')->name('register');
-Route::view('/register/verify', 'shared.register-otp')->name('register-otp');
-Route::view('/forgot-password', 'shared.forgot-password')->name('forgot-password');
-Route::view('/admin/login', 'shared.admin-login')->name('admin-login');
 Route::view('/admin', 'shared.admin-home')->name('admin-home');
 Route::view('/screens', 'shared.screens')->name('screens');
 
-Route::view('/profile', 'member.profile')->name('member.profile');
-Route::view('/penalties', 'member.penalty')->name('member.penalty');
-Route::view('/notifications', 'member.notifications')->name('member.notifications');
-Route::view('/admin/users', 'member.admin.users')->name('member.admin.users');
-Route::view('/admin/users/detail', 'member.admin.user-detail')->name('member.admin.user-detail');
-Route::view('/admin/appeals', 'member.admin.appeals')->name('member.admin.appeals');
-Route::view('/admin/audit-log', 'member.admin.audit-log')->name('member.admin.audit-log');
+Route::middleware('guest')->group(function () {
+    Route::view('/login', 'shared.login')->name('login');
+    Route::post('/login', [LoginController::class, 'store']);
+    Route::view('/admin/login', 'shared.admin-login')->name('admin-login');
+    Route::post('/admin/login', [LoginController::class, 'adminStore']);
+    Route::get('/login/verify', [LoginController::class, 'showVerify'])->name('login.verify');
+    Route::post('/login/verify', [LoginController::class, 'verify']);
+    Route::post('/login/verify/resend', [LoginController::class, 'resend'])->name('login.verify.resend');
+
+    Route::view('/register', 'shared.register')->name('register');
+    Route::post('/register', [RegisterController::class, 'store']);
+    Route::get('/register/verify', [RegisterController::class, 'showVerify'])->name('register-otp');
+    Route::post('/register/verify', [RegisterController::class, 'verify']);
+    Route::post('/register/verify/resend', [RegisterController::class, 'resend'])->name('register-otp.resend');
+
+    Route::view('/forgot-password', 'shared.forgot-password')->name('forgot-password');
+    Route::post('/forgot-password', [PasswordResetController::class, 'store']);
+    Route::get('/reset-password/{token}', [PasswordResetController::class, 'edit'])->name('password.reset');
+    Route::post('/reset-password', [PasswordResetController::class, 'update'])->name('password.update');
+});
+
+Route::post('/logout', [LoginController::class, 'destroy'])->middleware('auth')->name('logout');
+
+Route::middleware('auth')->group(function () {
+    Route::view('/profile', 'member.profile')->name('member.profile');
+    Route::view('/penalties', 'member.penalty')->name('member.penalty');
+    Route::view('/notifications', 'member.notifications')->name('member.notifications');
+});
+
+Route::middleware('admin')->group(function () {
+    Route::view('/admin/users', 'member.admin.users')->name('member.admin.users');
+    Route::view('/admin/users/detail', 'member.admin.user-detail')->name('member.admin.user-detail');
+    Route::view('/admin/appeals', 'member.admin.appeals')->name('member.admin.appeals');
+    Route::view('/admin/audit-log', 'member.admin.audit-log')->name('member.admin.audit-log');
+});
 
 Route::view('/facilities', 'facility.browse')->name('facility.browse');
 Route::view('/facilities/badminton', 'facility.detail')->name('facility.detail');

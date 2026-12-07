@@ -74,7 +74,10 @@
                         <div class="lh-sm flex-grow-1">
                             <div class="d-flex align-items-center gap-2">
                                 <span class="fw-medium">@yield('admin-name', 'Nurul Huda')</span>
-                                <a href="{{ route('login') }}" class="ms-auto text-body-secondary" aria-label="Sign out"><i class="bi bi-box-arrow-right" aria-hidden="true"></i></a>
+                                <form action="{{ route('logout') }}" method="post" class="ms-auto">
+                                    @csrf
+                                    <button type="submit" class="btn btn-link p-0 text-body-secondary" aria-label="Sign out"><i class="bi bi-box-arrow-right" aria-hidden="true"></i></button>
+                                </form>
                             </div>
                             <small class="text-body-secondary text-nowrap">Sports Office admin</small>
                         </div>

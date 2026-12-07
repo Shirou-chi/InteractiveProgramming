@@ -15,7 +15,8 @@
 
     <h1 class="mb-4">Who are you?</h1>
 
-    <form action="{{ route('register-otp') }}" method="get">
+    <form action="{{ route('register') }}" method="post">
+        @csrf
         <fieldset class="mb-4">
             <legend class="visually-hidden">Account type</legend>
             @foreach ($accountTypes as $type)
@@ -30,15 +31,43 @@
                         <span class="d-block small text-body-secondary">{{ $type[3] }}</span>
                     </span>
                     <input class="form-check-input fs-3 flex-shrink-0 mt-0" type="radio" name="account_type" id="type-{{ $type[0] }}" value="{{ $type[0] }}"
-                           data-email-label="{{ $type[4] }}" data-email-help="{{ $type[5] }}" @checked($loop->first)>
+                           data-email-label="{{ $type[4] }}" data-email-help="{{ $type[5] }}" @checked(old('account_type', 'tarumt') === $type[0])>
                 </label>
             @endforeach
+            @error('account_type')
+                <div class="text-danger small mt-2">{{ $message }}</div>
+            @enderror
         </fieldset>
 
-        <div class="mb-4">
+        <div class="mb-3">
+            <label for="name" class="form-label">Full name</label>
+            <input type="text" id="name" name="name" class="form-control @error('name') is-invalid @enderror" value="{{ old('name') }}" autocomplete="name" required>
+            @error('name')
+                <div class="invalid-feedback">{{ $message }}</div>
+            @enderror
+        </div>
+
+        <div class="mb-3">
             <label for="email" id="email-label" class="form-label">TAR UMT email</label>
-            <input type="email" id="email" class="form-control" value="aisyah.rahman@student.tarc.edu.my" aria-describedby="email-help" autocomplete="email" required>
+            <input type="email" id="email" name="email" class="form-control @error('email') is-invalid @enderror" value="{{ old('email') }}" aria-describedby="email-help" autocomplete="email" required>
             <div id="email-help" class="form-text">Student emails end in @student.tarc.edu.my</div>
+            @error('email')
+                <div class="invalid-feedback">{{ $message }}</div>
+            @enderror
+        </div>
+
+        <div class="mb-3">
+            <label for="password" class="form-label">Password</label>
+            <input type="password" id="password" name="password" class="form-control @error('password') is-invalid @enderror" aria-describedby="password-help" autocomplete="new-password" required>
+            <div id="password-help" class="form-text">At least 8 characters</div>
+            @error('password')
+                <div class="invalid-feedback">{{ $message }}</div>
+            @enderror
+        </div>
+
+        <div class="mb-4">
+            <label for="password-confirmation" class="form-label">Confirm password</label>
+            <input type="password" id="password-confirmation" name="password_confirmation" class="form-control" autocomplete="new-password" required>
         </div>
 
         <div id="alumni-fields" class="mb-4" hidden>
