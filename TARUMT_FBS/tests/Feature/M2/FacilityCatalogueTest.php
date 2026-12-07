@@ -88,6 +88,48 @@ class FacilityCatalogueTest extends TestCase
             ->assertSessionHasErrors('q');
     }
 
+    public function test_only_what_i_can_book_shows_students_only_facilities_to_a_student(): void
+    {
+        $student = User::where('email', 'demo@student.tarc.edu.my')->firstOrFail();
+
+        $this->actingAs($student)->get('/facilities?mine=1')
+            ->assertOk()
+            ->assertSee('Snooker')
+            ->assertSee('Karaoke Room')
+            ->assertSee('Tennis')
+            ->assertDontSee('Football Field');
+    }
+
+    public function test_only_what_i_can_book_hides_students_only_facilities_from_guests(): void
+    {
+        $this->get('/facilities')->assertOk()->assertSee('Snooker');
+
+        $this->get('/facilities?mine=1')
+            ->assertOk()
+            ->assertSee('Tennis')
+            ->assertSee('Swimming Pool')
+            ->assertDontSee('Snooker')
+            ->assertDontSee('Karaoke Room')
+            ->assertDontSee('Track');
+    }
+
+    public function test_only_what_i_can_book_must_be_a_boolean(): void
+    {
+        $this->get('/facilities?mine=yes')
+            ->assertRedirect()
+            ->assertSessionHasErrors('mine');
+    }
+
+    public function test_detail_book_button_links_to_that_facility_grid(): void
+    {
+        $tennis = Facility::where('name', 'Tennis')->first();
+
+        $this->get('/facilities/' . $tennis->id)
+            ->assertOk()
+            ->assertSee('href="' . route('booking.grid', $tennis) . '"', false)
+            ->assertDontSee('href="' . route('booking.grid') . '"', false);
+    }
+
     public function test_detail_shows_prices_and_rules(): void
     {
         $tennis = Facility::where('name', 'Tennis')->first();
