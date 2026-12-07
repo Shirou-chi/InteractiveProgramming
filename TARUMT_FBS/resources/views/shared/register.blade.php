@@ -5,7 +5,7 @@
 @php
     $accountTypes = [
         ['tarumt', 'Student or staff', ['student', 'staff'], 'Use your @tarc.edu.my or @student.tarc.edu.my email. We send a 6-digit code.', 'TAR UMT email', 'Student emails end in @student.tarc.edu.my'],
-        ['alumni', 'Alumni', ['alumni'], 'Any email, then your Alumni ID. The Sports Office checks it once.', 'Email', 'Any email you check often'],
+        ['alumni', 'Alumni', ['alumni'], 'Use your email, then enter your Alumni ID after verification.', 'Email', 'Any email you check often'],
         ['public', 'Public guest', ['public'], 'Book facilities open to the public, like Badminton and Futsal.', 'Email', 'Any email you check often'],
     ];
 @endphp
@@ -15,7 +15,12 @@
 
     <h1 class="mb-4">Who are you?</h1>
 
-    <form action="{{ route('register-otp') }}" method="get">
+    @if ($errors->any())
+        <div class="alert alert-danger" role="alert">{{ $errors->first() }}</div>
+    @endif
+
+    <form action="{{ route('register.send-code') }}" method="post">
+        @csrf
         <fieldset class="mb-4">
             <legend class="visually-hidden">Account type</legend>
             @foreach ($accountTypes as $type)
@@ -30,27 +35,15 @@
                         <span class="d-block small text-body-secondary">{{ $type[3] }}</span>
                     </span>
                     <input class="form-check-input fs-3 flex-shrink-0 mt-0" type="radio" name="account_type" id="type-{{ $type[0] }}" value="{{ $type[0] }}"
-                           data-email-label="{{ $type[4] }}" data-email-help="{{ $type[5] }}" @checked($loop->first)>
+                           data-email-label="{{ $type[4] }}" data-email-help="{{ $type[5] }}" @checked(old('account_type', 'tarumt') === $type[0])>
                 </label>
             @endforeach
         </fieldset>
 
         <div class="mb-4">
             <label for="email" id="email-label" class="form-label">TAR UMT email</label>
-            <input type="email" id="email" class="form-control" value="aisyah.rahman@student.tarc.edu.my" aria-describedby="email-help" autocomplete="email" required>
+            <input type="email" id="email" name="email" class="form-control" value="{{ old('email') }}" aria-describedby="email-help" autocomplete="email" maxlength="254" required>
             <div id="email-help" class="form-text">Student emails end in @student.tarc.edu.my</div>
-        </div>
-
-        <div id="alumni-fields" class="mb-4" hidden>
-            <label for="alumni-id" class="form-label">Alumni ID</label>
-            <input type="text" id="alumni-id" class="form-control font-monospace" placeholder="A19-04432" aria-describedby="alumni-id-help">
-            <div id="alumni-id-help" class="form-text">Format: A, your graduation year, then 5 digits, e.g. A19-04432</div>
-
-            <label class="dropzone d-flex align-items-center gap-2 px-3 py-2 mt-3 small text-body-secondary">
-                <input type="file" class="visually-hidden" accept="image/jpeg,image/png,application/pdf">
-                <i class="bi bi-upload" aria-hidden="true"></i> Graduation certificate (optional, JPG, PNG or PDF)
-            </label>
-            <p class="small text-body-secondary mt-2 mb-0">An admin checks your Alumni ID once (usually 1-2 working days), then it stays on your profile.</p>
         </div>
 
         <button type="submit" class="btn btn-primary w-100">Send verification code</button>
@@ -62,9 +55,6 @@
 @push('scripts')
     <script>
         function showAccountType(radio) {
-            const isAlumni = radio.value === 'alumni';
-            document.getElementById('alumni-fields').hidden = !isAlumni;
-            document.getElementById('alumni-id').required = isAlumni;
             document.getElementById('email-label').textContent = radio.dataset.emailLabel;
             document.getElementById('email-help').textContent = radio.dataset.emailHelp;
         }

@@ -2,137 +2,105 @@
 
 @section('title', 'Users')
 
-@php
-    $scores = [
-        ['number' => '7', 'label' => 'Alumni IDs to verify', 'colour' => 'text-warning'],
-        ['number' => '23', 'label' => 'Active bans', 'colour' => 'text-danger'],
-        ['number' => '4', 'label' => 'Suspended', 'colour' => ''],
-        ['number' => '+214', 'label' => 'New this month', 'colour' => 'text-primary'],
-    ];
-
-    $filters = [
-        ['id' => 'all', 'label' => 'All roles'],
-        ['id' => 'pending', 'label' => 'Alumni ID pending · 7'],
-        ['id' => 'banned', 'label' => 'Banned'],
-        ['id' => 'suspended', 'label' => 'Suspended'],
-    ];
-
-    $users = [
-        ['initials' => 'DW', 'name' => 'Daniel Wong Kah Leong', 'email' => 'daniel.wong88@gmail.com', 'role' => 'alumni',
-         'alumniId' => ['pending', 'Pending · A20-11873'], 'status' => ['confirmed', 'Active'], 'last' => 'Sat 21 Nov', 'verify' => true],
-        ['initials' => 'AR', 'name' => 'Aisyah Rahman', 'email' => 'aisyah.rahman@student.tarc.edu.my', 'role' => 'student',
-         'alumniId' => null, 'status' => ['no-show', 'Banned to 24 Nov'], 'last' => 'Sat 21 Nov', 'verify' => false],
-        ['initials' => 'LW', 'name' => 'Lim Wei Jie', 'email' => 'limwj-wm22@student.tarc.edu.my', 'role' => 'student',
-         'alumniId' => null, 'status' => ['confirmed', 'Active'], 'last' => 'Wed 25 Nov', 'verify' => false],
-        ['initials' => 'SA', 'name' => 'Dr. Siti Aminah', 'email' => 'sitiaminah@tarc.edu.my', 'role' => 'staff',
-         'alumniId' => null, 'status' => ['confirmed', 'Active'], 'last' => 'Fri 20 Nov', 'verify' => false],
-        ['initials' => 'CM', 'name' => 'Chong Mei Ling', 'email' => 'chong.meiling@gmail.com', 'role' => 'alumni',
-         'alumniId' => ['confirmed', 'Verified'], 'status' => ['confirmed', 'Active'], 'last' => 'Tue 24 Nov', 'verify' => false],
-        ['initials' => 'RK', 'name' => 'Rajesh Kumar', 'email' => 'rajesh.k@yahoo.com', 'role' => 'public',
-         'alumniId' => null, 'status' => ['cancelled', 'Suspended'], 'last' => '14 Oct', 'verify' => false],
-    ];
-@endphp
-
 @section('content')
-    <header class="d-flex flex-wrap align-items-end justify-content-between gap-3 mb-4 mb-md-5">
-        <div>
-            <h1 class="mb-2">Members</h1>
-            <p class="text-body-secondary mb-0">12,486 members. Every change goes to the audit log.</p>
-        </div>
-        <button type="button" class="btn btn-secondary">Export CSV</button>
+    <header class="mb-4 mb-md-5">
+        <h1 class="mb-2">Members</h1>
+        <p class="text-body-secondary mb-0">{{ number_format($counts['total']) }} members. Account changes are recorded in the <a href="{{ route('member.admin.audit-log') }}">audit log</a>.</p>
     </header>
 
     <div class="row row-cols-2 row-cols-md-4 g-3 g-md-4 mb-4 mb-md-5">
-        @foreach ($scores as $score)
-            <div class="col">
-                <div class="card h-100">
-                    <div class="card-body">
-                        <span class="score-num d-block mb-2 {{ $score['colour'] }}">{{ $score['number'] }}</span>
-                        <span class="small">{{ $score['label'] }}</span>
-                    </div>
-                </div>
-            </div>
+        @foreach ([
+            ['number' => $counts['total'], 'label' => 'Members', 'colour' => ''],
+            ['number' => $counts['pending'], 'label' => 'Alumni IDs pending', 'colour' => 'text-warning'],
+            ['number' => $counts['suspended'], 'label' => 'Suspended', 'colour' => 'text-danger'],
+            ['number' => $counts['new'], 'label' => 'New this month', 'colour' => 'text-primary'],
+        ] as $score)
+            <div class="col"><div class="card h-100"><div class="card-body">
+                <span class="score-num d-block mb-2 {{ $score['colour'] }}">{{ number_format($score['number']) }}</span>
+                <span class="small">{{ $score['label'] }}</span>
+            </div></div></div>
         @endforeach
     </div>
 
-    <div class="d-flex flex-wrap align-items-center gap-3 mb-4">
-        <form class="position-relative flex-grow-1 m1-search" role="search" action="{{ route('member.admin.users') }}" method="get">
-            <label for="user-search" class="visually-hidden">Search name, email or student ID</label>
-            <i class="bi bi-search position-absolute top-50 translate-middle-y ms-3 text-body-secondary" aria-hidden="true"></i>
-            <input type="search" id="user-search" name="q" class="form-control ps-5" placeholder="Search name, email or student ID">
-        </form>
-        <div class="d-flex flex-wrap gap-2" role="group" aria-label="Filter members">
-            @foreach ($filters as $filter)
-                <input type="radio" class="btn-check" name="filter" id="filter-{{ $filter['id'] }}" @checked($filter['id'] === 'pending')>
-                <label class="btn btn-sm chip" for="filter-{{ $filter['id'] }}">{{ $filter['label'] }}</label>
-            @endforeach
+    <form class="row g-2 align-items-end mb-4" action="{{ route('member.admin.users') }}" method="get" role="search">
+        <div class="col-md-6">
+            <label for="user-search" class="form-label">Search member</label>
+            <input type="search" id="user-search" name="q" class="form-control" value="{{ $filters['q'] ?? '' }}" placeholder="Name, email, member or campus ID">
         </div>
-    </div>
+        <div class="col-6 col-md-2">
+            <label for="role-filter" class="form-label">Role</label>
+            <select id="role-filter" name="role" class="form-select">
+                <option value="">All roles</option>
+                @foreach (['student' => 'Student', 'staff' => 'Staff', 'alumni' => 'Alumni', 'public' => 'Public'] as $value => $label)
+                    <option value="{{ $value }}" @selected(($filters['role'] ?? '') === $value)>{{ $label }}</option>
+                @endforeach
+            </select>
+        </div>
+        <div class="col-6 col-md-2">
+            <label for="status-filter" class="form-label">Status</label>
+            <select id="status-filter" name="status" class="form-select">
+                <option value="">All statuses</option>
+                <option value="active" @selected(($filters['status'] ?? '') === 'active')>Active</option>
+                <option value="suspended" @selected(($filters['status'] ?? '') === 'suspended')>Suspended</option>
+                <option value="pending-alumni" @selected(($filters['status'] ?? '') === 'pending-alumni')>Alumni ID pending</option>
+            </select>
+        </div>
+        <div class="col-md-2 d-flex gap-2">
+            <button type="submit" class="btn btn-primary">Apply</button>
+            <a href="{{ route('member.admin.users') }}" class="btn btn-secondary">Clear</a>
+        </div>
+    </form>
 
     <div class="card mb-4">
-        <div class="table-responsive position-relative">
+        <div class="table-responsive">
             <table class="table align-middle small mb-0">
-                <thead>
-                    <tr>
-                        <th scope="col" class="overline ps-4 py-3">Member</th>
-                        <th scope="col" class="overline py-3">Role</th>
-                        <th scope="col" class="overline py-3">Alumni ID</th>
-                        <th scope="col" class="overline py-3">Status</th>
-                        <th scope="col" class="overline py-3">Last booking</th>
-                        <th scope="col" class="pe-4"><span class="visually-hidden">Actions</span></th>
-                    </tr>
-                </thead>
+                <thead><tr>
+                    <th scope="col" class="overline ps-4 py-3">Member</th>
+                    <th scope="col" class="overline py-3">Role</th>
+                    <th scope="col" class="overline py-3">Alumni ID</th>
+                    <th scope="col" class="overline py-3">Status</th>
+                    <th scope="col" class="overline py-3">Joined</th>
+                    <th scope="col" class="pe-4"><span class="visually-hidden">Actions</span></th>
+                </tr></thead>
                 <tbody>
-                    @foreach ($users as $user)
+                    @forelse ($users as $user)
+                        @php $role = $user->member->accountType(); @endphp
                         <tr>
-                            <td class="ps-4">
-                                <div class="d-flex align-items-center gap-3">
-                                    <span class="avatar pill-{{ $user['role'] }}" aria-hidden="true">{{ $user['initials'] }}</span>
-                                    <div class="lh-sm">
-                                        <div class="text-nowrap">{{ $user['name'] }}</div>
-                                        <small class="text-body-secondary">{{ $user['email'] }}</small>
-                                    </div>
-                                </div>
-                            </td>
-                            <td><x-status-badge :type="$user['role']" /></td>
+                            <td class="ps-4"><div class="d-flex align-items-center gap-3">
+                                <span class="avatar pill-{{ $role }}" aria-hidden="true">{{ strtoupper(mb_substr($user->name, 0, 2)) }}</span>
+                                <div class="lh-sm"><div>{{ $user->name }}</div><small class="text-body-secondary">{{ $user->email }}</small></div>
+                            </div></td>
+                            <td><x-status-badge :type="$role" /></td>
                             <td>
-                                @if ($user['alumniId'])
-                                    <x-status-badge :type="$user['alumniId'][0]" :label="$user['alumniId'][1]" />
+                                @if ($user->member->alumniProfile)
+                                    <x-status-badge :type="$user->member->alumniProfile->verified_at ? 'confirmed' : 'pending'" :label="$user->member->alumniProfile->verified_at ? 'Verified' : 'Pending'" />
                                 @else
-                                    <span class="text-body-secondary">-</span>
+                                    <span class="text-body-secondary">—</span>
                                 @endif
                             </td>
-                            <td><x-status-badge :type="$user['status'][0]" :label="$user['status'][1]" /></td>
-                            <td class="text-nowrap">{{ $user['last'] }}</td>
-                            <td class="pe-4">
-                                <div class="d-flex align-items-center justify-content-end gap-1">
-                                    @if ($user['verify'])
-                                        <a href="{{ route('member.admin.user-detail') }}" class="btn btn-primary btn-sm text-nowrap">Verify ID</a>
-                                    @else
-                                        <a href="{{ route('member.admin.user-detail') }}" class="btn btn-secondary btn-sm">View</a>
-                                    @endif
-                                    <div class="dropdown">
-                                        <button type="button" class="btn btn-link btn-sm text-body-secondary" data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false" aria-label="More actions for {{ $user['name'] }}">
-                                            <i class="bi bi-three-dots" aria-hidden="true"></i>
-                                        </button>
-                                        <ul class="dropdown-menu dropdown-menu-end">
-                                            <li><a class="dropdown-item" href="{{ route('member.admin.user-detail') }}">Change role</a></li>
-                                            <li><a class="dropdown-item" href="{{ route('member.admin.user-detail') }}">Verify Alumni ID</a></li>
-                                            <li><a class="dropdown-item text-danger" href="{{ route('member.admin.user-detail') }}">Suspend account</a></li>
-                                        </ul>
-                                    </div>
-                                </div>
-                            </td>
+                            <td><x-status-badge :type="$user->status === 'active' ? 'confirmed' : 'danger'" :label="ucfirst($user->status)" /></td>
+                            <td class="text-nowrap">{{ $user->member->joined_at?->format('d M Y') ?? '—' }}</td>
+                            <td class="pe-4 text-end"><a href="{{ route('member.admin.user-detail', $user) }}" class="btn btn-secondary btn-sm">View</a></td>
                         </tr>
-                    @endforeach
+                    @empty
+                        <tr><td colspan="6" class="text-center text-body-secondary py-5">No members match these filters.</td></tr>
+                    @endforelse
                 </tbody>
             </table>
         </div>
     </div>
 
     <nav class="d-flex align-items-center gap-2" aria-label="Members pages">
-        <span class="small text-body-secondary me-auto">1-25 of 12,486</span>
-        <button type="button" class="btn btn-secondary btn-sm" disabled>Previous</button>
-        <a href="{{ route('member.admin.users') }}" class="btn btn-secondary btn-sm">Next</a>
+        <span class="small text-body-secondary me-auto">{{ $users->firstItem() ?? 0 }}–{{ $users->lastItem() ?? 0 }} of {{ $users->total() }}</span>
+        @if ($users->onFirstPage())
+            <span class="btn btn-secondary btn-sm disabled">Previous</span>
+        @else
+            <a href="{{ $users->previousPageUrl() }}" class="btn btn-secondary btn-sm">Previous</a>
+        @endif
+        @if ($users->hasMorePages())
+            <a href="{{ $users->nextPageUrl() }}" class="btn btn-secondary btn-sm">Next</a>
+        @else
+            <span class="btn btn-secondary btn-sm disabled">Next</span>
+        @endif
     </nav>
 @endsection
