@@ -411,7 +411,7 @@ class CheckoutController extends Controller
 
     private function refusal($service)
     {
-        if ($service && in_array($service['status'] ?? '', ['cancelled', 'no-show'])) {
+        if ($service && in_array($service['status'] ?? '', ['cancelled', 'no_show'])) {
             return 'The booking service says this booking is ' . $service['status'] . ", so it can't be paid.";
         }
 

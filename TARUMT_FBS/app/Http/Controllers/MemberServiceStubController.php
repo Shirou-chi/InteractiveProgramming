@@ -31,7 +31,7 @@ class MemberServiceStubController extends Controller
             $role = 'public';
         }
 
-        $bans = $member->penalties()->where('status', 'active')->where(function ($query) {
+        $bans = $member->penalties()->where('type', 'ban')->where('status', 'active')->where(function ($query) {
             $query->whereNull('ends_at')->orWhere('ends_at', '>', now());
         });
         $banUntil = $bans->max('ends_at');
