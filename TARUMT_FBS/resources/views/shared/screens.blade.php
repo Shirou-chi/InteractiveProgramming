@@ -26,7 +26,7 @@
             ['2.03', 'Report damage', 'facility.report-damage'],
             ['2.04', 'Equipment rental picker', 'facility.equipment'],
             ['2.05', 'Facilities and units', 'facility.admin.facilities'],
-            ['2.06', 'Schedule and peak bands', 'facility.admin.schedule'],
+            ['2.06', 'Opening hours', 'facility.admin.schedule'],
             ['2.07', 'Pricing matrix', 'facility.admin.pricing'],
             ['2.08', 'Closures with reason', 'facility.admin.closures'],
             ['2.09', 'Damage report queue', 'facility.admin.damage-reports'],

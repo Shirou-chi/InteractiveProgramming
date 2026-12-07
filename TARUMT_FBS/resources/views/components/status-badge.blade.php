@@ -18,7 +18,6 @@
         'public'      => ['public', 'Public', false],
         'unit-based'  => ['neutral', 'Unit-Based', true],
         'shared'      => ['info', 'Shared', true],
-        'peak'        => ['danger', 'Peak', true],
         'success'     => ['success', 'Success', true],
         'warning'     => ['warning', 'Warning', true],
         'danger'      => ['danger', 'Danger', true],
