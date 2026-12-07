@@ -8,6 +8,7 @@ use App\Models\Member;
 use App\Models\Unit;
 use App\Services\BookingRules;
 use App\Services\FacilityServiceClient;
+use App\Services\PaymentStatusClient;
 use App\States\BookingContext;
 use App\States\BookingStateException;
 use Illuminate\Http\Request;
@@ -281,10 +282,16 @@ class BookingController extends Controller
     public function ticket($booking)
     {
         $booking = $this->findBooking($booking, true);
+        $paymentNote = null;
+
+        if ($booking->status === 'pending' && ! $booking->purpose) {
+            $paymentNote = $this->confirmIfPaid($booking);
+        }
+
         $isOwner = $booking->member_id == $this->member()->user_id;
         $paid = (float) $booking->payments()->where('status', 'paid')->sum('amount');
 
-        return view('booking.ticket', compact('booking', 'isOwner', 'paid'));
+        return view('booking.ticket', compact('booking', 'isOwner', 'paid', 'paymentNote'));
     }
 
     public function manage($booking)
@@ -359,6 +366,37 @@ class BookingController extends Controller
 
         return redirect()->route('booking.show-ticket', ['booking' => $booking->id])
             ->with('status', 'Moved to ' . $startsAt->format('D j M, H:i') . '.');
+    }
+
+    private function confirmIfPaid(Booking $booking)
+    {
+        $payment = PaymentStatusClient::status($booking->id);
+
+        if (PaymentStatusClient::$message) {
+            return PaymentStatusClient::$message;
+        }
+
+        if (! $payment || ($payment['paymentStatus'] ?? null) !== 'paid') {
+            return null;
+        }
+
+        $confirmed = DB::transaction(function () use ($booking) {
+            if (! BookingRules::hasRoom($booking->unit, $booking->starts_at, $booking->ends_at, $booking->id)) {
+                return false;
+            }
+
+            (new BookingContext($booking))->confirm();
+
+            return true;
+        });
+
+        if (! $confirmed) {
+            return 'Your payment went through, but this time is no longer free. Please request a refund.';
+        }
+
+        session()->now('status', 'Payment received. Your booking is confirmed.');
+
+        return null;
     }
 
     private function findBooking($id, $canBeParticipant = false)
