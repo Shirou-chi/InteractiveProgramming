@@ -29,16 +29,99 @@ class CheckoutTest extends TestCase
         ]);
     }
 
-    private function alumniBooking(): Booking
+    private function weekdayBooking(string $role): Booking
     {
         $booking = Member::current()->bookings()->first();
         $booking->update([
-            'booking_as' => 'alumni',
+            'booking_as' => $role,
             'starts_at' => '2027-01-06 19:00:00',
             'ends_at' => '2027-01-06 20:00:00',
         ]);
 
         return $booking;
+    }
+
+    private function alumniBooking(): Booking
+    {
+        return $this->weekdayBooking('alumni');
+    }
+
+    public function test_student_and_staff_bookings_are_free_and_create_no_payment(): void
+    {
+        $message = 'Free booking for students and staff, no payment needed';
+
+        foreach (['student', 'staff'] as $role) {
+            $booking = $this->weekdayBooking($role);
+
+            $this->get('/checkout?booking=' . $booking->id)
+                ->assertOk()
+                ->assertSee($message)
+                ->assertSee(route('booking.my-bookings'))
+                ->assertDontSee('Pay RM')
+                ->assertDontSee('Platform fee');
+
+            $this->post('/checkout', ['booking_id' => $booking->id])
+                ->assertRedirect(route('payment.checkout', ['booking' => $booking->id]))
+                ->assertSessionHas('status', $message);
+
+            $this->assertSame(0, Payment::count());
+        }
+    }
+
+    public function test_checkout_without_a_booking_skips_free_bookings(): void
+    {
+        $alumni = Booking::findOrFail(3);
+        $alumni->update(['booking_as' => 'alumni']);
+
+        $this->get('/checkout')
+            ->assertOk()
+            ->assertSee('name="booking_id" value="3"', false)
+            ->assertSee('RM17.90');
+    }
+
+    public function test_fully_discounted_booking_is_free_and_creates_no_payment(): void
+    {
+        $booking = $this->alumniBooking();
+        PromoCode::create([
+            'code' => 'FREE100',
+            'discount_type' => 'percent',
+            'discount_value' => 100,
+            'starts_at' => now()->subDay(),
+            'ends_at' => now()->addMonth(),
+        ]);
+
+        $this->post('/checkout', ['booking_id' => $booking->id, 'promo_code' => 'FREE100'])
+            ->assertRedirect(route('payment.checkout', ['booking' => $booking->id]));
+
+        $this->assertSame(0, Payment::count());
+    }
+
+    public function test_gateway_and_split_refuse_a_zero_amount_payment(): void
+    {
+        config(['services.stripe.secret' => null]);
+        $booking = $this->weekdayBooking('student');
+        $payment = Payment::create([
+            'booking_id' => $booking->id,
+            'type' => 'booking',
+            'status' => 'pending',
+            'subtotal' => 0,
+            'discount' => 0,
+            'sst' => 0,
+            'fee' => 0,
+            'amount' => 0,
+            'due_at' => now()->addMinutes(15),
+        ]);
+        $page = route('payment.checkout', ['booking' => $booking->id]);
+        $message = 'Free booking for students and staff, no payment needed';
+
+        $this->get('/checkout/gateway?payment=' . $payment->id)->assertRedirect($page)->assertSessionHas('status', $message);
+        $this->post('/checkout/gateway', ['payment_id' => $payment->id, 'method' => 'card'])->assertRedirect($page)->assertSessionHas('status', $message);
+        $this->get('/split/new?payment=' . $payment->id)->assertRedirect($page)->assertSessionHas('status', $message);
+        $this->post('/split', ['payment_id' => $payment->id, 'emails' => ['aisyah@student.tarc.edu.my']])->assertRedirect($page)->assertSessionHas('status', $message);
+
+        $this->assertCount(0, $payment->shares()->get());
+        $this->assertNull($payment->fresh()->reference);
+        $this->assertNull($payment->fresh()->method);
     }
 
     public function test_alumni_weekday_booking_shows_the_full_breakdown(): void
