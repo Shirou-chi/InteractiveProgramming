@@ -9,6 +9,16 @@
     $per = $facility->booking_mode === 'shared' ? 'session' : 'hour';
     $activeUnits = $facility->units->where('is_active', true);
     $slotsByUnit = collect($slots)->groupBy('unit');
+    $isToday = $date === today()->toDateString();
+    $banned = $eligibility && ! empty($eligibility['banned']);
+
+    if ($yourPrice === null) {
+        $yourPriceLabel = 'Not open to your role';
+    } elseif ($yourPrice > 0) {
+        $yourPriceLabel = 'RM' . $yourPrice . ' per ' . $per;
+    } else {
+        $yourPriceLabel = 'Free';
+    }
 @endphp
 
 @section('content')
@@ -18,10 +28,26 @@
             <p class="text-body-secondary mb-0">{{ $facility->building }}, {{ $facility->floorName() }} · {{ $facility->sizeLabel() }} · {{ $bookingLabel }} · {{ $activeUnits->min('min_pax') }}-{{ $activeUnits->max('max_pax') }} players</p>
         </div>
         <div class="d-flex flex-wrap gap-2">
-            <a href="{{ route('booking.event-request') }}" class="btn btn-secondary">Request for an event</a>
-            <a href="{{ route('booking.grid') }}" class="btn btn-primary">See times and book</a>
+            @if ($banned)
+                <span class="btn btn-secondary disabled" aria-disabled="true">Request for an event</span>
+                <span class="btn btn-primary disabled" aria-disabled="true">See times and book</span>
+            @else
+                <a href="{{ route('booking.event-request') }}" class="btn btn-secondary">Request for an event</a>
+                <a href="{{ route('booking.grid') }}" class="btn btn-primary">See times and book</a>
+            @endif
         </div>
     </header>
+
+    @if ($banned)
+        <div class="alert alert-danger" role="alert">
+            You are banned from booking
+            @if ($eligibility['banUntil'] ?? null)
+                until {{ date('j M Y, H:i', strtotime($eligibility['banUntil'])) }}.
+            @else
+                until further notice.
+            @endif
+        </div>
+    @endif
 
     <div class="row g-2 g-md-3 mb-4 mb-md-5">
         <div class="col-12">
@@ -38,6 +64,13 @@
             <section class="card" aria-labelledby="price-title">
                 <div class="card-body">
                     <h2 id="price-title" class="h3 mb-3">Price</h2>
+                    @if ($eligibility)
+                        <p class="fs-5 fw-semibold mb-3">Your price: {{ $yourPriceLabel }}</p>
+                    @elseif (auth()->guest())
+                        <p class="small text-body-secondary mb-3"><a href="{{ route('login') }}">Log in</a> to see your own price. See all prices below.</p>
+                    @else
+                        <p class="small text-body-secondary mb-3">Member service unavailable, so your own price can't be shown. See all prices below.</p>
+                    @endif
                     <div class="money-row">
                         <span>Students and staff</span>
                         <span class="money-row-amount fs-3">Free</span>
@@ -53,10 +86,10 @@
                     <p class="small text-body-secondary mt-2 mb-3">Before SST 6% and the RM2.00 platform fee. Checkout shows the full total first.</p>
 
                     <button class="btn btn-link p-0 text-body text-decoration-underline" type="button"
-                            data-bs-toggle="collapse" data-bs-target="#all-prices" aria-expanded="false" aria-controls="all-prices">
+                            data-bs-toggle="collapse" data-bs-target="#all-prices" aria-expanded="{{ $eligibility ? 'false' : 'true' }}" aria-controls="all-prices">
                         All prices
                     </button>
-                    <div id="all-prices" class="collapse">
+                    <div id="all-prices" class="collapse {{ $eligibility ? '' : 'show' }}">
                         <div class="table-responsive mt-3">
                             <table class="table align-middle text-nowrap mb-0">
                                 <thead>
@@ -106,18 +139,25 @@
         <div class="col-lg-5 card-stack">
             <section class="card" aria-labelledby="today-title">
                 <div class="card-body">
-                    <h2 id="today-title" class="h3 mb-2">Today's times</h2>
+                    <h2 id="today-title" class="h3 mb-2">{{ $isToday ? "Today's times" : 'Times on ' . date('D j M', strtotime($date)) }}</h2>
+                    <form method="get" action="{{ route('facility.detail', $facility) }}" class="d-flex flex-wrap align-items-end gap-2 mb-3">
+                        <div>
+                            <label for="date" class="form-label">Date</label>
+                            <input type="date" id="date" name="date" class="form-control" value="{{ $date }}" min="{{ today()->toDateString() }}" max="{{ today()->addDays(7)->toDateString() }}" required>
+                        </div>
+                        <button type="submit" class="btn btn-secondary">Show</button>
+                    </form>
                     @forelse ($slotsByUnit as $unit => $unitSlots)
                         <div class="py-2 {{ $loop->last ? '' : 'border-bottom' }}">
                             <p class="fw-semibold mb-2">{{ $unit }}</p>
                             <div class="d-flex flex-wrap gap-2">
                                 @foreach ($unitSlots as $slot)
-                                    <span class="pill pill-neutral font-monospace">{{ $slot['starts_at']->format('H:i') }}-{{ $slot['ends_at']->format('H:i') }}@isset($slot['spots']) · {{ $slot['spots'] }} spots @endisset</span>
+                                    <span class="pill {{ $slot['available'] ? 'pill-neutral' : 'pill-warning' }} font-monospace">{{ substr($slot['startsAt'], 11, 5) }}-{{ substr($slot['endsAt'], 11, 5) }}{{ $slot['available'] && $slot['spotsLeft'] !== null ? ' · ' . $slot['spotsLeft'] . ' spots' : '' }}{{ $slot['reason'] ? ' · ' . $slot['reason'] : '' }}</span>
                                 @endforeach
                             </div>
                         </div>
                     @empty
-                        <p class="text-body-secondary mb-0">No times today.</p>
+                        <p class="text-body-secondary mb-0">No times on this day.</p>
                     @endforelse
                 </div>
             </section>

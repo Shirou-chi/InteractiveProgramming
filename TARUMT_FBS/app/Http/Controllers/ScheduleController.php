@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Facility;
 use App\Patterns\Facility\FacilityTypeService;
+use App\Services\AvailabilityService;
 use Illuminate\Http\Request;
 
 class ScheduleController extends Controller
@@ -54,7 +55,7 @@ class ScheduleController extends Controller
     {
         $bookings = $facility->bookings()
             ->where('bookings.starts_at', '>', now())
-            ->whereNotIn('bookings.status', ['cancelled', 'rejected'])
+            ->whereNotIn('bookings.status', AvailabilityService::NOT_TAKEN_STATUSES)
             ->get();
 
         return $bookings->filter(function ($booking) use ($opensAt, $closesAt) {

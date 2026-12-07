@@ -4,9 +4,13 @@ namespace App\Http\Controllers;
 
 use App\Models\Category;
 use App\Models\Facility;
+use App\Models\Member;
 use App\Patterns\Facility\FacilityTypeService;
+use App\Services\AvailabilityService;
+use App\Services\EligibilityClient;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\Validator;
 
 class FacilityController extends Controller
 {
@@ -43,17 +47,33 @@ class FacilityController extends Controller
         ]);
     }
 
-    public function show(Facility $facility)
+    public function show(Request $request, Facility $facility)
     {
+        $validator = Validator::make($request->query(), [
+            'date' => 'required|date_format:Y-m-d|after_or_equal:today|before_or_equal:' . today()->addDays(7)->toDateString(),
+        ]);
+
+        $date = $validator->fails() ? today()->toDateString() : $request->query('date');
+
         $facility->load(['units', 'prices', 'equipment']);
 
-        $creator = FacilityTypeService::creatorFor($facility);
-        $bookingLabel = $creator->bookingLabel();
+        $bookingLabel = FacilityTypeService::creatorFor($facility)->bookingLabel();
+
+        $member = $request->user() ? Member::current() : null;
+        $eligibility = $member ? EligibilityClient::check($member->user_id) : null;
+        $yourPrice = null;
+
+        if ($eligibility) {
+            $yourPrice = AvailabilityService::priceFor($facility, $eligibility['role'] ?? '', AvailabilityService::dayType($date));
+        }
 
         return view('facility.detail', [
             'facility' => $facility,
             'bookingLabel' => $bookingLabel,
-            'slots' => $creator->slotsFor($facility, today()->toDateString()),
+            'date' => $date,
+            'slots' => AvailabilityService::slotsFor($facility, $date),
+            'eligibility' => $eligibility,
+            'yourPrice' => $yourPrice,
             'prices' => $this->priceRows($facility),
             'rules' => $this->rules($facility, $bookingLabel),
         ]);

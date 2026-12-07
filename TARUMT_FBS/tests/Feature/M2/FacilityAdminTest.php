@@ -78,7 +78,7 @@ class FacilityAdminTest extends TestCase
 
         $this->get('/admin/facilities?facility=' . $pool->id)->assertOk()->assertSee('Swimming Pool')->assertSee('Pool 1')->assertSee('Fitness');
         $this->get('/admin/facilities?facility=' . $pool->id . '&unit=' . $pool->units()->first()->id)->assertOk()->assertSee('Edit Pool 1');
-        $this->get('/admin/schedule?facility=' . $pool->id)->assertOk()->assertSee('07:00-09:00')->assertSee('40 spots');
+        $this->get('/admin/schedule?facility=' . $pool->id)->assertOk()->assertSee('07:00-08:00')->assertSee('40 spots');
         $this->get('/admin/pricing?facility=' . $pool->id)->assertOk()->assertSee('value="8.00"', false);
         $this->get('/admin/closures')->assertOk()->assertSee('No upcoming closures')->assertSee('Swimming Pool · Club House · Pool 1')->assertDontSee('<select', false);
     }

@@ -21,4 +21,11 @@ abstract class FacilityCreator
 
         return $type->bookingLabel();
     }
+
+    public function slotMinutes(): int
+    {
+        $type = $this->createFacility();
+
+        return $type->slotMinutes();
+    }
 }
