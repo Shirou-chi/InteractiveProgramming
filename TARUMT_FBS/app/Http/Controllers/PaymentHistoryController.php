@@ -59,8 +59,8 @@ class PaymentHistoryController extends Controller
             'BEGIN:VEVENT',
             'UID:payment-' . $payment->id . '@' . parse_url(config('app.url'), PHP_URL_HOST),
             'DTSTAMP:' . now()->utc()->format('Ymd\THis\Z'),
-            'DTSTART:' . $booking->starts_at->copy()->utc()->format('Ymd\THis\Z'),
-            'DTEND:' . $booking->ends_at->copy()->utc()->format('Ymd\THis\Z'),
+            'DTSTART:' . $booking->starts_at->copy()->shiftTimezone('Asia/Kuala_Lumpur')->utc()->format('Ymd\THis\Z'),
+            'DTEND:' . $booking->ends_at->copy()->shiftTimezone('Asia/Kuala_Lumpur')->utc()->format('Ymd\THis\Z'),
             'SUMMARY:' . $this->icsText($facility->name . ' ' . $booking->unit->name . ' booking'),
             'LOCATION:' . $this->icsText($facility->building),
             'END:VEVENT',
@@ -75,6 +75,6 @@ class PaymentHistoryController extends Controller
 
     private function icsText($text)
     {
-        return str_replace(['\\', ',', ';', "\n"], ['\\\\', '\,', '\;', '\n'], $text);
+        return str_replace(['\\', ',', ';', "\r\n", "\n"], ['\\\\', '\,', '\;', '\n', '\n'], $text);
     }
 }

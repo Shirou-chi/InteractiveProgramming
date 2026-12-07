@@ -64,7 +64,7 @@ class ReceiptPrintTest extends TestCase
     public function test_calendar_file_for_own_paid_payment(): void
     {
         $payment = $this->paidPayment();
-        $payment->booking->unit->facility->update(['building' => 'Block A, Level 2']);
+        $payment->booking->unit->facility->update(['building' => "Block A, Level 2\r\nWing B"]);
 
         $response = $this->get('/payments/' . $payment->id . '/calendar.ics')->assertOk();
 
@@ -72,10 +72,11 @@ class ReceiptPrintTest extends TestCase
         $this->assertStringContainsString('booking-' . $payment->booking_id . '.ics', $response->headers->get('Content-Disposition'));
 
         $body = $response->getContent();
-        $this->assertStringContainsString("DTSTART:20261210T140000Z\r\n", $body);
-        $this->assertStringContainsString("DTEND:20261210T150000Z\r\n", $body);
+        $this->assertStringContainsString("DTSTART:20261210T060000Z\r\n", $body);
+        $this->assertStringContainsString("DTEND:20261210T070000Z\r\n", $body);
         $this->assertStringContainsString('SUMMARY:Badminton Court 1 booking', $body);
-        $this->assertStringContainsString('LOCATION:Block A\, Level 2', $body);
+        $this->assertStringContainsString('LOCATION:Block A\, Level 2\nWing B', $body);
+        $this->assertSame(substr_count($body, "\r\n"), substr_count($body, "\r"));
     }
 
     public function test_calendar_is_404_for_others_and_unpaid(): void
