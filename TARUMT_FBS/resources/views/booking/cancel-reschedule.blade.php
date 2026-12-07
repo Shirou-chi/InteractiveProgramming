@@ -3,69 +3,94 @@
 @section('title', 'Change booking')
 
 @php
-    $days = ['Mon 23', 'Tue 24', 'Wed 25', 'Thu 26'];
-    $pickedDay = 'Tue 24';
-
-    $slots = [
-        ['free', '17:00', 'Court 2'],
-        ['booked', '18:00', 'Full'],
-        ['selected', '19:00', 'Court 2'],
-        ['shared', '20:00', 'Court 5'],
-    ];
-
-    $reasons = ["Can't make it", 'Not enough players', 'Weather', 'Booked by mistake', 'Other'];
+    $code = 'BK-' . str_pad($booking->id, 5, '0', STR_PAD_LEFT);
+    $pickedDay = 0;
+    foreach ($days as $i => $day) {
+        if ($day['date'] === $booking->starts_at->toDateString()) {
+            $pickedDay = $i;
+        }
+    }
 @endphp
 
 @section('content')
     <header class="mb-4 mb-md-5">
         <h1 class="mb-2">Change your booking</h1>
-        <p class="text-body-secondary mb-0">Badminton Court 02 · Mon 23 Nov · <span class="font-monospace">19:00</span> · <span class="font-monospace">BK-2611-04830</span></p>
+        <p class="text-body-secondary mb-0">{{ $booking->unit->facility->name }} {{ $booking->unit->name }} · {{ $booking->starts_at->format('D j M') }} · <span class="font-monospace">{{ $booking->starts_at->format('H:i') }}</span> · <span class="font-monospace">{{ $code }}</span></p>
     </header>
+
+    @if ($errors->any())
+        <div class="alert alert-danger" role="alert">{{ $errors->first() }}</div>
+    @endif
+
+    @if ($tooLate)
+        <div class="alert alert-warning" role="status">Changes close 2 hours before the start time, so this booking can't be changed any more.</div>
+    @endif
 
     <div class="row g-4 g-xl-5">
         <div class="col-lg-7">
-            <form action="{{ route('booking.my-bookings') }}" method="get" class="card h-100" aria-labelledby="reschedule-title">
+            <form action="{{ route('booking.reschedule', ['booking' => $booking->id]) }}" method="post" class="card h-100" aria-labelledby="reschedule-title">
+                @csrf
+                <input type="hidden" name="starts_at" id="new-starts-at" value="">
                 <div class="card-body">
                     <h2 id="reschedule-title" class="h3 mb-1">Reschedule</h2>
-                    <p class="text-body-secondary mb-3">Pick a new day and time. You can reschedule once.</p>
-                    <div class="d-flex flex-wrap gap-2 mb-3" role="group" aria-label="New day">
-                        @foreach ($days as $day)
-                            <input type="radio" class="btn-check" name="day" id="day-{{ $loop->index }}" value="{{ $day }}" @checked($day === $pickedDay)>
-                            <label class="btn btn-sm chip" for="day-{{ $loop->index }}">{{ $day }}</label>
+                    <p class="text-body-secondary mb-3">Pick a new day and time on {{ $booking->unit->name }} ({{ $length }} h).</p>
+                    <div class="d-flex gap-2 overflow-x-auto pb-2 mb-3" role="group" aria-label="New day">
+                        @foreach ($days as $i => $day)
+                            <button type="button" class="btn chip m3-day" data-day-target="{{ $i }}" aria-pressed="{{ $i === $pickedDay ? 'true' : 'false' }}">
+                                <span class="d-block small">{{ $day['name'] }}</span>
+                                <span class="d-block fw-semibold">{{ $day['short'] }}</span>
+                            </button>
                         @endforeach
                     </div>
-                    <div class="row row-cols-2 row-cols-sm-4 g-2 mb-4" data-slot-grid>
-                        @foreach ($slots as $slot)
-                            <div class="col"><x-slot-cell :state="$slot[0]" :time="$slot[1]" :label="$slot[2]" /></div>
-                        @endforeach
-                    </div>
+                    @foreach ($days as $i => $day)
+                        <div class="m3-slots mb-4" data-slot-grid data-day-panel="{{ $i }}" @if ($i !== $pickedDay) hidden @endif>
+                            @foreach ($day['cells'] as $cell)
+                                <x-slot-cell :state="$cell['state']" :time="$cell['time']" :label="$cell['state'] === 'free' ? 'Free' : $cell['label']"
+                                             data-starts="{{ $cell['startsAt'] }}" data-text="{{ $day['label'] }} · {{ $cell['time'] }}" />
+                            @endforeach
+                        </div>
+                    @endforeach
                     <div class="money-row py-2 border-top">
                         <span class="text-body-secondary">Now</span>
-                        <span class="money-row-amount">Mon 23 Nov · 19:00</span>
+                        <span class="money-row-amount">{{ $booking->starts_at->format('D j M · H:i') }}</span>
                     </div>
                     <div class="money-row py-2">
                         <span class="text-body-secondary">New time</span>
-                        <span class="money-row-amount">Tue 24 Nov · 19:00</span>
+                        <span class="money-row-amount" id="new-time-text">Pick a time</span>
                     </div>
                 </div>
                 <div class="card-footer d-flex flex-wrap gap-2 px-4 py-3">
-                    <button type="submit" class="btn btn-primary">Move to Tue 19:00</button>
+                    <button type="submit" class="btn btn-primary" id="move-button" disabled>Move booking</button>
                     <a href="{{ route('booking.my-bookings') }}" class="btn btn-secondary">Keep current</a>
                 </div>
             </form>
         </div>
 
         <div class="col-lg-5">
-            <form action="{{ route('booking.my-bookings') }}" method="get" class="card h-100" aria-labelledby="cancel-title">
+            <form action="{{ route('booking.cancel', ['booking' => $booking->id]) }}" method="post" class="card h-100" aria-labelledby="cancel-title">
+                @csrf
                 <div class="card-body">
                     <h2 id="cancel-title" class="h3 mb-1">Cancel instead</h2>
-                    <p class="text-body-secondary mb-4">Paid bookings cancelled before 17:00 on the day are refunded in full to the payer within 3 working days. This one is free.</p>
-                    <x-dropdown label="Reason (optional)" name="reason" id="cancel-reason" :options="$reasons" />
+                    <p class="text-body-secondary mb-4">Cancelling frees the slot for others. If you already paid, ask for a refund on the <a href="{{ route('payment.refund-request') }}" class="link-light">refund page</a>.</p>
                 </div>
                 <div class="card-footer px-4 py-3">
-                    <button type="submit" class="btn btn-outline-danger">Cancel booking</button>
+                    <button type="submit" class="btn btn-outline-danger" @disabled($tooLate)>Cancel booking</button>
                 </div>
             </form>
         </div>
     </div>
 @endsection
+
+@push('scripts')
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            document.querySelectorAll('[data-starts]').forEach(function (slot) {
+                slot.addEventListener('click', function () {
+                    document.getElementById('new-starts-at').value = slot.dataset.starts;
+                    document.getElementById('new-time-text').textContent = slot.dataset.text;
+                    document.getElementById('move-button').disabled = false;
+                });
+            });
+        });
+    </script>
+@endpush

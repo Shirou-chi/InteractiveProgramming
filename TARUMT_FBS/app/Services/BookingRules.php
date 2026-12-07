@@ -1,0 +1,118 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\Booking;
+use App\Models\Closure;
+use App\Models\Facility;
+use App\Models\Member;
+use App\Models\Price;
+use App\Models\Unit;
+use Illuminate\Support\Carbon;
+
+class BookingRules
+{
+    const PENDING_HOLD_MINUTES = 15;
+
+    public static function hasRoom(Unit $unit, Carbon $startsAt, Carbon $endsAt, $ignoreId = null)
+    {
+        Unit::lockForUpdate()->find($unit->id);
+
+        $bookings = self::bookingsBetween($unit->facility, $startsAt, $endsAt)->where('id', '!=', $ignoreId);
+        $closures = self::closuresBetween($unit->facility, $startsAt, $endsAt);
+
+        return self::slotState($unit, $startsAt, $endsAt, $bookings, $closures)['state'] === 'free';
+    }
+
+    public static function slotState(Unit $unit, Carbon $startsAt, Carbon $endsAt, $bookings, $closures)
+    {
+        if ($startsAt->isPast()) {
+            return ['state' => 'booked', 'label' => 'Past', 'left' => 0];
+        }
+
+        foreach ($closures as $closure) {
+            $coversUnit = $closure->unit_id === null || $closure->unit_id == $unit->id;
+
+            if ($coversUnit && $closure->starts_at < $endsAt && $closure->ends_at > $startsAt) {
+                return ['state' => 'closed', 'label' => $closure->reason, 'left' => 0];
+            }
+        }
+
+        $taken = $bookings->filter(function ($booking) use ($unit, $startsAt, $endsAt) {
+            return $booking->unit_id == $unit->id && $booking->starts_at < $endsAt && $booking->ends_at > $startsAt;
+        })->count();
+
+        $room = $unit->facility->booking_mode === 'shared' ? $unit->max_pax : 1;
+
+        if ($taken >= $room) {
+            return ['state' => 'booked', 'label' => $room === 1 ? 'Booked' : 'Full', 'left' => 0];
+        }
+
+        return ['state' => 'free', 'label' => 'Free', 'left' => $room - $taken];
+    }
+
+    public static function bookingsBetween(Facility $facility, Carbon $from, Carbon $to)
+    {
+        return Booking::whereIn('unit_id', $facility->units()->pluck('id'))
+            ->whereNotIn('status', ['cancelled', 'no_show'])
+            ->where(function ($query) {
+                $query->where('status', '!=', 'pending')
+                    ->orWhereNotNull('approved_by')
+                    ->orWhereNotNull('purpose')
+                    ->orWhere('created_at', '>', now()->subMinutes(self::PENDING_HOLD_MINUTES));
+            })
+            ->where('starts_at', '<', $to)
+            ->where('ends_at', '>', $from)
+            ->get();
+    }
+
+    public static function closuresBetween(Facility $facility, Carbon $from, Carbon $to)
+    {
+        return Closure::where('facility_id', $facility->id)
+            ->where('starts_at', '<', $to)
+            ->where('ends_at', '>', $from)
+            ->get();
+    }
+
+    public static function roleOf(Member $member)
+    {
+        if ($member->studentProfile) {
+            return 'student';
+        } elseif ($member->staffProfile) {
+            return 'staff';
+        } elseif ($member->alumniProfile?->verified_at && ! $member->alumniProfile->rejected_at) {
+            return 'alumni';
+        }
+
+        return 'public';
+    }
+
+    public static function canBook(Facility $facility, $role)
+    {
+        if ($role === 'alumni') {
+            return $facility->allow_alumni;
+        } elseif ($role === 'public') {
+            return $facility->allow_public;
+        }
+
+        return true;
+    }
+
+    public static function activeBan(Member $member)
+    {
+        return $member->penalties()
+            ->where('type', 'ban')
+            ->whereIn('status', ['active', 'appealed'])
+            ->where('ends_at', '>', now())
+            ->orderByDesc('ends_at')
+            ->first();
+    }
+
+    public static function priceFor(Facility $facility, $role, Carbon $date)
+    {
+        return Price::where('facility_id', $facility->id)
+            ->where('role', $role)
+            ->where('day_type', $date->isWeekend() ? 'weekend' : 'weekday')
+            ->value('amount');
+    }
+}
