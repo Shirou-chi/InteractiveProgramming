@@ -5,15 +5,61 @@
 @section('user-name', 'Daniel Wong')
 
 @php
-    $days = ['Mon 23', 'Tue 24', 'Wed 25', 'Thu 26', 'Fri 27', 'Sat 28', 'Sun 29'];
-    $pickedDay = 'Tue 24';
+    $now = now('Asia/Kuala_Lumpur');
 
     $sessions = [
-        ['name' => 'Session 1', 'time' => '09:00-11:00', 'left' => 14, 'bar' => 25, 'note' => '', 'picked' => false],
-        ['name' => 'Session 2', 'time' => '15:00-17:00', 'left' => 3, 'bar' => 75, 'note' => 'Your pick', 'picked' => true],
-        ['name' => 'Session 3', 'time' => '17:00-19:00', 'left' => 0, 'bar' => 100, 'note' => 'Full · join the waitlist', 'picked' => false],
-        ['name' => 'Session 4 · Peak', 'time' => '19:00-21:00', 'left' => 8, 'bar' => 50, 'note' => '', 'picked' => false],
+        ['name' => 'Session 1', 'time' => '09:00-11:00'],
+        ['name' => 'Session 2', 'time' => '15:00-17:00'],
+        ['name' => 'Session 3', 'time' => '17:00-19:00'],
+        ['name' => 'Session 4', 'time' => '19:00-21:00'],
     ];
+
+    $spotsLeftByDay = [
+        [0, 3, 0, 6],
+        [14, 3, 0, 8],
+        [12, 9, 4, 0],
+        [16, 11, 7, 2],
+        [15, 6, 0, 0],
+        [15, 13, 10, 5],
+        [17, 15, 12, 9],
+    ];
+
+    $days = [];
+    $pickedDay = null;
+    foreach ($spotsLeftByDay as $i => $spotsLeft) {
+        $date = $now->copy()->addDays($i);
+
+        $past = [];
+        $open = [];
+        foreach ($sessions as $s => $session) {
+            $past[$s] = $i === 0 && (int) substr($session['time'], 0, 2) <= $now->hour;
+            if ($spotsLeft[$s] > 0 && ! $past[$s]) {
+                $open[] = $s;
+            }
+        }
+
+        if ($open) {
+            $status = count($open) . ' open';
+        } else {
+            $status = 'Full';
+        }
+
+        if ($pickedDay === null && $open) {
+            $pickedDay = $i;
+        }
+
+        $days[] = [
+            'name' => $i === 0 ? 'Today' : $date->format('D'),
+            'date' => $date->format('j M'),
+            'label' => $date->format('D j M'),
+            'status' => $status,
+            'spotsLeft' => $spotsLeft,
+            'past' => $past,
+            'open' => $open,
+        ];
+    }
+    $pickedSession = $days[$pickedDay]['open'][0];
+    $pickedLeft = $days[$pickedDay]['spotsLeft'][$pickedSession];
 
     $priceRows = [
         ['Gym spot · Alumni', 'RM0.00'],
@@ -31,29 +77,47 @@
         <div class="col-lg-7">
             <section class="card h-100" aria-labelledby="sessions-title">
                 <div class="card-body">
-                    <h2 id="sessions-title" class="h3 mb-3">Sessions on {{ $pickedDay }} Nov</h2>
-                    <nav class="d-flex gap-2 overflow-x-auto pb-2 mb-3" aria-label="Day">
-                        @foreach ($days as $day)
-                            <a href="{{ route('booking.book-shared') }}" class="btn btn-sm chip flex-shrink-0 {{ $day === $pickedDay ? 'active' : '' }}"
-                               @if ($day === $pickedDay) aria-current="date" @endif>{{ $day }}</a>
+                    <h2 id="sessions-title" class="h3 mb-3">Sessions</h2>
+                    <div class="d-flex gap-2 overflow-x-auto pb-2 mb-3" role="group" aria-label="Date">
+                        @foreach ($days as $i => $day)
+                            <button type="button" class="btn chip m3-day" data-day-target="{{ $i }}" aria-pressed="{{ $i === $pickedDay ? 'true' : 'false' }}">
+                                <span class="d-block small">{{ $day['name'] }}</span>
+                                <span class="d-block fw-semibold">{{ $day['date'] }}</span>
+                                <span class="d-block small">{{ $day['status'] }}</span>
+                            </button>
                         @endforeach
-                    </nav>
+                    </div>
 
-                    @foreach ($sessions as $session)
-                        <div class="{{ $session['picked'] ? 'border border-primary rounded-3 bg-body-secondary my-2' : ($loop->last ? '' : 'border-bottom') }} px-3 py-3">
-                            <div class="money-row">
-                                <div>
-                                    <p class="fw-semibold mb-0">{{ $session['name'] }}</p>
-                                    <p class="font-monospace small text-body-secondary mb-0">{{ $session['time'] }}</p>
-                                </div>
-                                <span class="money-row-amount {{ $session['left'] === 0 ? 'text-body-secondary' : ($session['left'] <= 3 ? 'text-warning' : '') }}">{{ $session['left'] }} of 20 left</span>
-                            </div>
-                            <div class="progress m3-bar mt-2" role="progressbar" aria-label="{{ $session['name'] }} booked" aria-valuenow="{{ $session['bar'] }}" aria-valuemin="0" aria-valuemax="100">
-                                <div class="progress-bar {{ $session['left'] <= 3 ? 'bg-warning' : 'bg-success' }} w-{{ $session['bar'] }}"></div>
-                            </div>
-                            @if ($session['note'])
-                                <p class="small text-body-secondary mt-2 mb-0">{{ $session['note'] }}</p>
-                            @endif
+                    @foreach ($days as $i => $day)
+                        <div aria-label="Sessions on {{ $day['label'] }}" role="group" data-day-panel="{{ $i }}" @if ($i !== $pickedDay) hidden @endif>
+                            @foreach ($sessions as $s => $session)
+                                @php
+                                    $left = $day['spotsLeft'][$s];
+                                    $barWidth = (int) round((20 - $left) / 20 * 100);
+                                    $isPast = $day['past'][$s];
+                                @endphp
+                                <input type="radio" class="btn-check" name="session" id="session-{{ $i }}-{{ $s }}" value="{{ $day['label'] }} {{ $session['name'] }}" form="spot-form"
+                                       data-name="{{ $session['name'] }}" data-date="{{ $day['label'] }}" data-time="{{ $session['time'] }}" data-left="{{ $left }}"
+                                       @checked($i === $pickedDay && $s === $pickedSession) @disabled($left === 0 || $isPast)>
+                                <label class="m3-session rounded-3 px-3 py-3 mb-2" for="session-{{ $i }}-{{ $s }}">
+                                    <span class="money-row">
+                                        <span>
+                                            <span class="d-block fw-semibold">{{ $session['name'] }} <i class="bi bi-check-lg m3-session-check" aria-hidden="true"></i></span>
+                                            <span class="d-block font-monospace small text-body-secondary">{{ $session['time'] }}</span>
+                                        </span>
+                                        <span class="money-row-amount {{ $isPast || $left === 0 ? 'text-body-secondary' : ($left <= 3 ? 'text-warning' : '') }}">{{ $left }} of 20 left</span>
+                                    </span>
+                                    @if ($isPast)
+                                        <span class="d-block small text-body-secondary mt-2">Past</span>
+                                    @elseif ($left === 0)
+                                        <span class="d-block small text-body-secondary mt-2">Full · join the waitlist</span>
+                                    @else
+                                        <span class="progress m3-bar mt-2" role="progressbar" aria-label="{{ $session['name'] }} booked" aria-valuenow="{{ $barWidth }}" aria-valuemin="0" aria-valuemax="100">
+                                            <span class="progress-bar {{ $left <= 3 ? 'bg-warning' : 'bg-success' }}" style="width: {{ $barWidth }}%"></span>
+                                        </span>
+                                    @endif
+                                </label>
+                            @endforeach
                         </div>
                     @endforeach
                 </div>
@@ -61,18 +125,18 @@
         </div>
 
         <div class="col-lg-5">
-            <form action="{{ route('booking.ticket') }}" method="get" class="card h-100" aria-labelledby="spot-title">
+            <form action="{{ route('booking.ticket') }}" method="get" id="spot-form" class="card" aria-labelledby="spot-title" data-spot-card>
                 <div class="card-body d-flex flex-column">
                     <h2 id="spot-title" class="h3 mb-1">Your spot</h2>
-                    <p class="text-body-secondary mb-3">Session 2 · Tue 24 Nov · <span class="font-monospace">15:00-17:00</span></p>
-                    <p class="text-warning fw-medium mb-3">Only 3 spots left</p>
+                    <p class="text-body-secondary mb-3" role="status" data-spot-text>{{ $sessions[$pickedSession]['name'] }} · {{ $days[$pickedDay]['label'] }} · {{ $sessions[$pickedSession]['time'] }}</p>
+                    <p class="fw-medium mb-3 {{ $pickedLeft <= 3 ? 'text-warning' : '' }}" data-spot-left>{{ $pickedLeft }} of 20 spots left</p>
 
                     <div class="money-row py-2 border-top mb-3">
                         <span class="text-body-secondary">Booking for</span>
                         <span>Daniel Wong</span>
                     </div>
 
-                    <dl class="mb-0 mt-auto">
+                    <dl class="mb-0">
                         @foreach ($priceRows as $row)
                             <div class="money-row py-2">
                                 <dt class="fw-normal text-body-secondary">{{ $row[0] }}</dt>
@@ -86,7 +150,7 @@
                     </dl>
                 </div>
                 <div class="card-footer px-4 py-3">
-                    <button type="submit" class="btn btn-primary w-100 mb-2">Book my spot</button>
+                    <button type="submit" class="btn btn-primary w-100 mb-2" data-spot-book>Book my spot</button>
                     <p class="small text-body-secondary text-center mb-0">Free bookings confirm at once.</p>
                 </div>
             </form>

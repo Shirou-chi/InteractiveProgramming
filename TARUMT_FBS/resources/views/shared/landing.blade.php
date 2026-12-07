@@ -116,7 +116,7 @@
 
     <footer class="d-flex flex-wrap gap-3 justify-content-between px-3 px-md-5 py-4 border-top small text-body-secondary">
         <span>TAR UMT Sports &amp; Recreation Office · Jalan Genting Kelang, 53300 KL</span>
-        <span>Open 09:00-21:00 · Peak 19:00-21:00</span>
+        <span>Open 09:00-21:00</span>
     </footer>
 </body>
 </html>

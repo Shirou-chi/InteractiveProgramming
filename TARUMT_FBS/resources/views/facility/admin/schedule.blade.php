@@ -1,35 +1,32 @@
 @extends('layouts.admin')
 
-@section('title', 'Schedule & peak')
+@section('title', 'Opening hours')
 
 @php
-    $weekday = [['open', 10, 'Non-peak 09:00-19:00'], ['peak', 2, 'Peak 19-21']];
+    $weekday = [['open', 12, 'Open 09:00-21:00']];
     $days = [
         'Mon' => $weekday,
         'Tue' => $weekday,
         'Wed' => $weekday,
         'Thu' => $weekday,
         'Fri' => $weekday,
-        'Sat' => [['open', 3, 'Non-peak 09-12'], ['closed', 3, 'Closed'], ['peak', 4, 'Peak 15:00-19:00'], ['closed', 2, 'Closed']],
-        'Sun' => [['closed', 6, 'Closed 09:00-15:00'], ['open', 2, '15-17'], ['peak', 2, 'Peak 17-19'], ['closed', 2, 'Closed']],
+        'Sat' => [['open', 3, 'Open 09-12'], ['closed', 3, 'Closed'], ['open', 4, 'Open 15:00-19:00'], ['closed', 2, 'Closed']],
+        'Sun' => [['closed', 6, 'Closed 09:00-15:00'], ['open', 4, 'Open 15:00-19:00'], ['closed', 2, 'Closed']],
         'Public hol.' => [['closed', 12, 'Set per holiday: Closed, Weekend rates or Normal hours']],
     ];
 
     $bandClasses = [
         'open'   => 'bg-body-secondary border',
-        'peak'   => 'bg-warning-subtle text-warning fw-medium',
         'closed' => 'm2-dashed text-body-secondary',
     ];
 
     $facilities = ['Badminton Hall', 'Pickleball', 'Futsal Court', 'Gymnasium', 'Swimming Pool'];
 
     $bands = [
-        ['days' => 'Mon-Fri', 'start' => '09:00', 'end' => '19:00', 'peak' => false],
-        ['days' => 'Mon-Fri', 'start' => '19:00', 'end' => '21:00', 'peak' => true],
-        ['days' => 'Sat', 'start' => '09:00', 'end' => '12:00', 'peak' => false],
-        ['days' => 'Sat', 'start' => '15:00', 'end' => '19:00', 'peak' => true],
-        ['days' => 'Sun', 'start' => '15:00', 'end' => '17:00', 'peak' => false],
-        ['days' => 'Sun', 'start' => '17:00', 'end' => '19:00', 'peak' => true],
+        ['days' => 'Mon-Fri', 'start' => '09:00', 'end' => '21:00'],
+        ['days' => 'Sat', 'start' => '09:00', 'end' => '12:00'],
+        ['days' => 'Sat', 'start' => '15:00', 'end' => '19:00'],
+        ['days' => 'Sun', 'start' => '15:00', 'end' => '19:00'],
     ];
 
     $holidays = [
@@ -49,8 +46,8 @@
 @section('content')
     <header class="d-flex flex-wrap align-items-end justify-content-between gap-3 mb-4 mb-md-5">
         <div>
-            <h1 class="mb-2">Schedule: Badminton Hall</h1>
-            <p class="text-body-secondary mb-0">Opening hours and peak bands. Peak hours use the peak price. Changes apply from the next 21:30 release.</p>
+            <h1 class="mb-2">Opening hours: Badminton Hall</h1>
+            <p class="text-body-secondary mb-0">Opening hours. Changes apply from the next 21:30 release.</p>
         </div>
         <div class="d-flex flex-wrap gap-2">
             <button type="button" class="btn btn-secondary">Copy to another facility</button>
@@ -71,7 +68,7 @@
         <div class="col-xl-7 card-stack">
             <section class="card" aria-labelledby="bands-title">
                 <div class="card-body">
-                    <h2 id="bands-title" class="h3 mb-2">Peak bands</h2>
+                    <h2 id="bands-title" class="h3 mb-2">Open times</h2>
                     <div class="table-responsive position-relative">
                         <table class="table align-middle text-nowrap mb-0">
                             <thead>
@@ -89,11 +86,7 @@
                                         <td class="font-monospace">{{ $band['start'] }}</td>
                                         <td class="font-monospace">{{ $band['end'] }}</td>
                                         <td class="text-end">
-                                            @if ($band['peak'])
-                                                <x-status-badge type="warning" label="Peak" />
-                                            @else
-                                                <x-status-badge type="neutral" label="Non-peak" />
-                                            @endif
+                                            <x-status-badge type="success" label="Open" />
                                         </td>
                                     </tr>
                                 @endforeach
@@ -108,7 +101,7 @@
                             <x-dropdown label="Days" name="band_days" id="band-days" :options="['Mon-Fri', 'Sat', 'Sun', 'Every day', 'Public holidays']" />
                         </div>
                         <div class="col-md-6">
-                            <x-dropdown label="Band" name="band_type" id="band-type" :options="['Peak', 'Non-peak', 'Closed']" />
+                            <x-dropdown label="Band" name="band_type" id="band-type" :options="['Open', 'Closed']" />
                         </div>
                         <div class="col-6 col-md-4">
                             <label for="band-start" class="form-label">Start</label>
