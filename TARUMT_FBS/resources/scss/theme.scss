@@ -378,9 +378,11 @@ h2, .h2, h3, .h3 { letter-spacing: -0.02em; }
 .rail-link.active { color: var(--fbs-ink); }
 .rail-link.active .bi { background: var(--fbs-lime); color: var(--fbs-on-lime); }
 
-.app-main { min-height: 100vh; padding-bottom: 5.5rem; }
+.app-main { min-height: 100vh; padding-bottom: calc(5rem + env(safe-area-inset-bottom, 0px)); }
+html:has(.bottom-nav) { scroll-padding-bottom: calc(5rem + env(safe-area-inset-bottom, 0px)); }
 @include media-breakpoint-up(md) {
     .app-main { flex-grow: 1; min-width: 0; padding-bottom: 0; }
+    html:has(.bottom-nav) { scroll-padding-bottom: 0; }
 }
 
 .bottom-nav {
@@ -390,13 +392,13 @@ h2, .h2, h3, .h3 { letter-spacing: -0.02em; }
     left: 0;
     z-index: 1030;
     display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    gap: .5rem;
-    padding: .5rem .75rem;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: .25rem;
+    padding: .5rem .5rem calc(.5rem + env(safe-area-inset-bottom, 0px));
     background: var(--fbs-sidebar);
     border-top: 1px solid var(--fbs-border);
 }
-.bottom-nav .rail-link { border-radius: .75rem; }
+.bottom-nav .rail-link { border-radius: .75rem; font-size: .6875rem; line-height: 1rem; white-space: nowrap; }
 .bottom-nav .rail-link .bi { width: auto; height: 1.75rem; }
 .bottom-nav .rail-link.active { background: var(--fbs-accent-soft); }
 .bottom-nav .rail-link.active .bi { background: none; color: var(--fbs-accent); }
@@ -615,6 +617,23 @@ h2, .h2, h3, .h3 { letter-spacing: -0.02em; }
     --bs-btn-active-bg: var(--fbs-lime); --bs-btn-active-color: var(--fbs-on-lime); --bs-btn-active-border-color: var(--fbs-lime);
     --bs-btn-padding-x: .75rem; --bs-btn-padding-y: .3125rem; --bs-btn-font-weight: 500;
     border-radius: 50rem;
+}
+
+.btn:focus-visible,
+.chip:focus-visible,
+.btn-check:focus-visible + .btn,
+.slot:focus-visible,
+a:focus-visible,
+[role="button"]:focus-visible,
+.form-check-input:focus-visible {
+    outline: 2px solid var(--fbs-accent);
+    outline-offset: 2px;
+    box-shadow: none;
+}
+
+@media (pointer: coarse) {
+    .chip, .btn-sm, .icon-btn { min-height: 44px; align-content: center; }
+    .icon-btn { min-width: 44px; }
 }
 
 .index-row-id { min-width: 1.5rem; color: var(--fbs-muted); font-family: $font-family-monospace; font-size: .875rem; }
