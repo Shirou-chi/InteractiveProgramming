@@ -375,7 +375,7 @@ class BookingController extends Controller
 
     private function member()
     {
-        $member = Member::current();
+        $member = auth()->user()?->member;
 
         if (! $member) {
             abort(404);
