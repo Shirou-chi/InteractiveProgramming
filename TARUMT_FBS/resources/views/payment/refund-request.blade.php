@@ -26,9 +26,10 @@
 
                     <div class="mb-4">
                         <label for="reason" class="form-label">What happened</label>
-                        <textarea id="reason" name="reason" class="form-control @error('reason') is-invalid @enderror" rows="4" maxlength="255" required>{{ old('reason') }}</textarea>
+                        <textarea id="reason" name="reason" class="form-control @error('reason') is-invalid @enderror" rows="4" maxlength="255"
+                                  @error('reason') aria-invalid="true" aria-describedby="reason-error" @enderror>{{ old('reason') }}</textarea>
                         @error('reason')
-                            <div class="invalid-feedback">{{ $message }}</div>
+                            <div id="reason-error" class="invalid-feedback">{{ $message }}</div>
                         @enderror
                     </div>
 
@@ -41,16 +42,17 @@
                     </div>
 
                     <div class="form-check mt-3">
-                        <input class="form-check-input @error('confirm') is-invalid @enderror" type="checkbox" name="confirm" id="confirm" value="1" required>
+                        <input class="form-check-input @error('confirm') is-invalid @enderror" type="checkbox" name="confirm" id="confirm" value="1"
+                               @error('confirm') aria-invalid="true" aria-describedby="confirm-error" @enderror>
                         <label class="form-check-label" for="confirm">I confirm I want to ask for {{ $amount }} back.</label>
                         @error('confirm')
-                            <div class="invalid-feedback">{{ $message }}</div>
+                            <div id="confirm-error" class="invalid-feedback">{{ $message }}</div>
                         @enderror
                     </div>
                 </div>
-                <div class="card-footer d-flex flex-wrap gap-2 px-4 py-3">
-                    <button type="submit" class="btn btn-primary">Send refund request</button>
+                <div class="card-footer d-flex flex-column-reverse flex-sm-row justify-content-sm-end gap-2 px-4 py-3">
                     <a href="{{ route('payment.history') }}" class="btn btn-secondary">Cancel</a>
+                    <button type="submit" class="btn btn-primary" data-busy-label="Sending…">Send refund request</button>
                 </div>
             </form>
         </div>

@@ -12,8 +12,17 @@
         <div class="alert alert-success" role="status">{{ session('status') }}</div>
     @endif
 
+    @if (session('warning'))
+        <div class="alert alert-warning" role="alert">{{ session('warning') }}</div>
+    @endif
+
+    @if (session('error'))
+        <div class="alert alert-danger" role="alert">{{ session('error') }}</div>
+    @endif
+
     @if ($months->isEmpty())
-        <p class="text-body-secondary">No payments yet.</p>
+        <p class="text-body-secondary mb-3">No payments yet. Book a court to get started.</p>
+        <a href="{{ route('facility.browse') }}" class="btn btn-primary">Find a court</a>
     @endif
 
     <div class="d-flex flex-column gap-4">
@@ -24,12 +33,13 @@
                     @foreach ($rows as $payment)
                         @php
                             $openRefund = $payment->refunds->whereIn('status', ['pending', 'approved'])->first();
+                            $type = $payment->shares_count ? 'Split' : ucfirst($payment->type);
                         @endphp
                         <div class="money-row money-row-3 py-3 {{ $loop->last ? '' : 'border-bottom' }}">
                             <div>
                                 <span class="d-block fw-medium">{{ $payment->booking->unit->facility->name }} {{ $payment->booking->unit->name }}</span>
                                 <small class="text-body-secondary">
-                                    <span class="font-monospace">{{ $payment->created_at->format('j M') }}</span> · {{ $payment->methodLabel() }}
+                                    {{ $type }} · <span class="font-monospace">{{ $payment->booking->starts_at->format('D j M, H:i') }}-{{ $payment->booking->ends_at->format('H:i') }}</span> · {{ $payment->methodLabel() }}
                                     @if ($payment->status === 'paid')
                                         · <a href="{{ route('payment.receipt', $payment) }}" class="fw-medium text-body">Receipt</a>
                                         @if ($openRefund)

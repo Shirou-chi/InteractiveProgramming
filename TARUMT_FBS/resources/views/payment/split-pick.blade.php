@@ -38,9 +38,10 @@
                     @for ($i = 0; $i < $slots; $i++)
                         <div class="py-3 border-top">
                             <label for="email-{{ $i }}" class="form-label">Player {{ $i + 2 }} email</label>
-                            <input type="email" id="email-{{ $i }}" name="emails[]" value="{{ old('emails.' . $i) }}" class="form-control @error('emails.' . $i) is-invalid @enderror" placeholder="name@student.tarc.edu.my">
+                            <input type="email" id="email-{{ $i }}" name="emails[]" value="{{ old('emails.' . $i) }}" class="form-control @error('emails.' . $i) is-invalid @enderror" placeholder="name@student.tarc.edu.my"
+                                   @error('emails.' . $i) aria-invalid="true" aria-describedby="email-{{ $i }}-error" @enderror>
                             @error('emails.' . $i)
-                                <div class="invalid-feedback">{{ $message }}</div>
+                                <div id="email-{{ $i }}-error" class="invalid-feedback">{{ $message }}</div>
                             @enderror
                         </div>
                     @endfor
@@ -69,7 +70,7 @@
                     <p class="form-text mt-3 mb-0">The court is held until then. After that you pay the rest.</p>
                 </div>
                 <div class="card-footer px-4 py-3">
-                    <button type="submit" class="btn btn-primary w-100">Split and send requests</button>
+                    <button type="submit" class="btn btn-primary w-100" data-busy-label="Splitting…">Split and send requests</button>
                 </div>
             </section>
         </div>

@@ -127,7 +127,7 @@ class SplitPaymentTest extends TestCase
             ->assertSee('Pay my share RM5.98');
 
         $this->post('/split', ['payment_id' => $payment->id, 'emails' => ['aisyah@student.tarc.edu.my']])
-            ->assertSessionHas('status', 'This bill is already split.');
+            ->assertSessionHas('warning', 'This bill is already split.');
         $this->assertCount(3, $payment->shares()->get());
 
         $this->get('/checkout/gateway?payment=' . $payment->id)->assertRedirect(route('payment.split-status', ['payment' => $payment->id]));
@@ -145,7 +145,8 @@ class SplitPaymentTest extends TestCase
         $this->post('/split', ['payment_id' => $payment->id, 'emails' => ['nobody@student.tarc.edu.my']])->assertSessionHasErrors('emails');
         $this->post('/split', ['payment_id' => $payment->id, 'emails' => ['demo@student.tarc.edu.my']])->assertSessionHasErrors('emails');
         $this->post('/split', ['payment_id' => $payment->id, 'emails' => ['admin@tarc.edu.my']])->assertSessionHasErrors('emails');
-        $this->post('/split', ['payment_id' => $payment->id, 'emails' => ['aisyah@student.tarc.edu.my', 'Aisyah@student.tarc.edu.my']])->assertSessionHasErrors('emails.1');
+        $this->post('/split', ['payment_id' => $payment->id, 'emails' => ['aisyah@student.tarc.edu.my', 'Aisyah@student.tarc.edu.my']])->assertSessionHasErrors(['emails.1' => 'Player 3 email is the same as another player.']);
+        $this->post('/split', ['payment_id' => $payment->id, 'emails' => [null, 'not-an-email']])->assertSessionHasErrors(['emails.1' => 'Player 3 email must be a valid email address.']);
         $this->post('/split', ['payment_id' => $payment->id, 'emails' => [null, null]])->assertSessionHasErrors('emails');
         $this->post('/split', ['payment_id' => $payment->id, 'emails' => [
             'aisyah@student.tarc.edu.my', 'limwj@student.tarc.edu.my', 'tanjw@student.tarc.edu.my', 'aina@student.tarc.edu.my',
@@ -175,6 +176,27 @@ class SplitPaymentTest extends TestCase
 
         $this->post('/split/shares/' . $friendShare->id . '/pay', ['method' => 'card'])->assertNotFound();
         $this->assertNull($friendShare->fresh()->reference);
+    }
+
+    public function test_status_copy_fits_the_booker_and_a_player_who_paid(): void
+    {
+        $payment = $this->pendingPayment();
+        $payment->update(['due_at' => now()->addDay()]);
+        $friend = $this->member('Aisyah Rahman', 'aisyah@student.tarc.edu.my', 'M0002');
+        $this->share($payment, $this->demoMember(), 8.95);
+        $this->share($payment, $friend, 8.95, 'paid');
+
+        $this->get('/split/status?payment=' . $payment->id)
+            ->assertOk()
+            ->assertSee("If someone doesn't pay by the deadline, you pay the rest.")
+            ->assertDontSee("You've paid your share.");
+
+        $this->actingAs($friend->user)
+            ->get('/split/status?payment=' . $payment->id)
+            ->assertOk()
+            ->assertSee("You've paid your share.")
+            ->assertDontSee('Pay my share')
+            ->assertDontSee('Pay your share before the deadline');
     }
 
     public function test_paying_the_last_share_marks_the_payment_paid(): void
@@ -269,7 +291,7 @@ class SplitPaymentTest extends TestCase
 
         $this->post('/split/pay-rest?payment=' . $payment->id)
             ->assertRedirect(route('payment.split-status', ['payment' => $payment->id]))
-            ->assertSessionHas('status', 'You can pay the rest after the deadline.');
+            ->assertSessionHas('warning', 'You can pay the rest after the deadline.');
 
         $this->assertSame('pending', $limShare->fresh()->status);
         $this->assertSame('8.95', $mine->fresh()->amount);
@@ -366,7 +388,7 @@ class SplitPaymentTest extends TestCase
 
         $this->get('/checkout/success?session_id=cs_test_share')
             ->assertRedirect(route('payment.history'))
-            ->assertSessionHas('status', CheckoutController::OLD_SESSION_REFUNDED_MESSAGE);
+            ->assertSessionHas('warning', CheckoutController::OLD_SESSION_REFUNDED_MESSAGE);
 
         $refunds = $this->refundCalls($client);
         $this->assertCount(1, $refunds);
@@ -392,7 +414,7 @@ class SplitPaymentTest extends TestCase
 
         $this->get('/checkout/success?session_id=cs_test_old')
             ->assertRedirect(route('payment.history'))
-            ->assertSessionHas('status', CheckoutController::OLD_SESSION_REFUNDED_MESSAGE);
+            ->assertSessionHas('warning', CheckoutController::OLD_SESSION_REFUNDED_MESSAGE);
 
         $refunds = $this->refundCalls($client);
         $this->assertCount(1, $refunds);
@@ -451,7 +473,7 @@ class SplitPaymentTest extends TestCase
 
         $this->post('/split', ['payment_id' => $payment->id, 'emails' => ['aisyah@student.tarc.edu.my']])
             ->assertRedirect(route('payment.history'))
-            ->assertSessionHas('status', 'This bill is already split.');
+            ->assertSessionHas('warning', 'This bill is already split.');
 
         $this->assertTrue($raced);
         $this->assertCount(1, $payment->shares()->get());
@@ -475,7 +497,7 @@ class SplitPaymentTest extends TestCase
 
         $this->post('/split', ['payment_id' => $payment->id, 'emails' => ['aisyah@student.tarc.edu.my']])
             ->assertRedirect(route('payment.history'))
-            ->assertSessionHas('status', 'This payment changed while you were splitting it. Please check it again.');
+            ->assertSessionHas('warning', 'This payment changed while you were splitting it. Please check it again.');
 
         $this->assertTrue($raced);
         $this->assertCount(0, $payment->shares()->get());
@@ -536,7 +558,7 @@ class SplitPaymentTest extends TestCase
 
         $this->post('/split/shares/' . $mine->id . '/pay', ['method' => 'card'])
             ->assertRedirect(route('payment.split-status', ['payment' => $payment->id]))
-            ->assertSessionHas('status', 'The deadline has passed, so the booker pays the rest.');
+            ->assertSessionHas('warning', 'The deadline has passed, so the booker pays the rest.');
 
         $this->assertSame('pending', $mine->fresh()->status);
         $this->assertNull($mine->fresh()->reference);
@@ -555,7 +577,8 @@ class SplitPaymentTest extends TestCase
         $this->followingRedirects()
             ->post('/split/shares/' . $mine->id . '/pay', ['method' => 'card'])
             ->assertOk()
-            ->assertSee('Stripe keys are not set');
+            ->assertSee(CheckoutController::PAYMENT_START_FAILED_MESSAGE)
+            ->assertDontSee('STRIPE_KEY');
     }
 
     public function test_paying_the_last_share_confirms_the_booking(): void
@@ -641,11 +664,11 @@ class SplitPaymentTest extends TestCase
 
         $this->get('/checkout/success?session_id=cs_test_share')
             ->assertRedirect(route('payment.history'))
-            ->assertSessionHas('status', 'Sorry, this time slot was taken while you were paying, so your booking is not confirmed. Your payment is being refunded.');
+            ->assertSessionHas('error', 'Sorry, this time slot was taken while you were paying, so your booking is not confirmed. Your payment is being refunded.');
 
         $this->get('/checkout/success?session_id=cs_test_share')
             ->assertRedirect(route('payment.history'))
-            ->assertSessionHas('status', CheckoutController::CANCELLED_MESSAGE);
+            ->assertSessionHas('warning', CheckoutController::CANCELLED_MESSAGE);
 
         $this->assertSame('cancelled', $payment->booking->fresh()->status);
         $this->assertSame(1, $payment->refunds()->count());
@@ -673,7 +696,7 @@ class SplitPaymentTest extends TestCase
 
         $this->post('/split/pay-rest?payment=' . $payment->id)
             ->assertRedirect(route('payment.history'))
-            ->assertSessionHas('status', 'Sorry, this time slot was taken while you were paying, so your booking is not confirmed. Your payment is being refunded.');
+            ->assertSessionHas('error', 'Sorry, this time slot was taken while you were paying, so your booking is not confirmed. Your payment is being refunded.');
 
         $this->assertSame('cancelled', $payment->booking->fresh()->status);
         $this->assertSame(1, $payment->refunds()->count());
@@ -699,7 +722,7 @@ class SplitPaymentTest extends TestCase
 
         $this->get('/checkout/success?session_id=cs_test_share')
             ->assertRedirect(route('payment.history'))
-            ->assertSessionHas('status', CheckoutController::CANCELLED_WHILE_PAYING_MESSAGE);
+            ->assertSessionHas('warning', CheckoutController::CANCELLED_WHILE_PAYING_MESSAGE);
 
         $this->assertSame('refunded', $mine->fresh()->status);
         $this->assertSame('pi_test_share', $mine->fresh()->reference);
@@ -710,7 +733,7 @@ class SplitPaymentTest extends TestCase
 
         $this->get('/checkout/success?session_id=cs_test_share')
             ->assertRedirect(route('payment.history'))
-            ->assertSessionHas('status', CheckoutController::CANCELLED_MESSAGE);
+            ->assertSessionHas('warning', CheckoutController::CANCELLED_MESSAGE);
 
         $this->assertSame(1, $payment->refunds()->count());
     }

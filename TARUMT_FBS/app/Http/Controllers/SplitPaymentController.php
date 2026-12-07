@@ -9,6 +9,7 @@ use App\Services\EmailService;
 use App\Strategies\PaymentContext;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Stripe\Exception\ApiErrorException;
 use Stripe\StripeClient;
 
@@ -52,13 +53,26 @@ class SplitPaymentController extends CheckoutController
 
         if ($payment->shares()->exists()) {
             return redirect()->route('payment.split-status', ['payment' => $payment->id])
-                ->with('status', 'This bill is already split.');
+                ->with('warning', 'This bill is already split.');
+        }
+
+        $slots = $payment->booking->unit->max_pax - 1;
+        $names = [];
+
+        for ($i = 0; $i < $slots; $i++) {
+            $names['emails.' . $i] = 'Player ' . ($i + 2) . ' email';
         }
 
         $data = $request->validate([
-            'emails' => ['required', 'array', 'max:' . ($payment->booking->unit->max_pax - 1)],
+            'emails' => ['required', 'array', 'max:' . $slots],
             'emails.*' => ['nullable', 'email', 'distinct:ignore_case'],
-        ]);
+        ], [
+            'emails.required' => 'Add at least one player.',
+            'emails.array' => 'Add at least one player.',
+            'emails.max' => 'You can add up to :max players.',
+            'emails.*.email' => ':attribute must be a valid email address.',
+            'emails.*.distinct' => ':attribute is the same as another player.',
+        ], $names);
 
         $emails = array_values(array_filter($data['emails']));
         $booker = $payment->booking->member_id;
@@ -113,7 +127,7 @@ class SplitPaymentController extends CheckoutController
         });
 
         if ($refused) {
-            return redirect()->route('payment.history')->with('status', $refused);
+            return redirect()->route('payment.history')->with('warning', $refused);
         }
 
         $payment->refresh();
@@ -173,7 +187,7 @@ class SplitPaymentController extends CheckoutController
 
         if ($payment->due_at && $payment->due_at->isPast() && $share->member_id !== $payment->booking->member_id) {
             return redirect()->route('payment.split-status', ['payment' => $payment->id])
-                ->with('status', 'The deadline has passed, so the booker pays the rest.');
+                ->with('warning', 'The deadline has passed, so the booker pays the rest.');
         }
 
         $notAllowed = $this->eligibilityError();
@@ -183,8 +197,10 @@ class SplitPaymentController extends CheckoutController
         }
 
         if (! config('services.stripe.secret')) {
+            Log::warning('Stripe secret key is not set, so share ' . $share->id . ' could not start.');
+
             return redirect()->route('payment.split-status', ['payment' => $payment->id])
-                ->withErrors(['stripe' => 'Stripe keys are not set. Add STRIPE_KEY and STRIPE_SECRET to local-dev/.env and restart the web container.']);
+                ->withErrors(['stripe' => self::PAYMENT_START_FAILED_MESSAGE]);
         }
 
         $stop = $this->expireSession($share->reference);
@@ -198,8 +214,10 @@ class SplitPaymentController extends CheckoutController
         try {
             $session = $context->executePayment((float) $share->amount, 'Share of booking #' . $payment->booking_id, ['share_id' => $share->id]);
         } catch (ApiErrorException $e) {
+            Log::warning('Stripe could not start share ' . $share->id . ': ' . $e->getMessage());
+
             return redirect()->route('payment.split-status', ['payment' => $payment->id])
-                ->withErrors(['stripe' => $e->getMessage()]);
+                ->withErrors(['stripe' => self::PAYMENT_START_FAILED_MESSAGE]);
         }
 
         $share->update(['reference' => $session->id]);
@@ -217,7 +235,7 @@ class SplitPaymentController extends CheckoutController
 
         if (! $payment->due_at || $payment->due_at->isFuture()) {
             return redirect()->route('payment.split-status', ['payment' => $payment->id])
-                ->with('status', 'You can pay the rest after the deadline.');
+                ->with('warning', 'You can pay the rest after the deadline.');
         }
 
         $booker = $payment->booking->member_id;
@@ -275,7 +293,7 @@ class SplitPaymentController extends CheckoutController
         $slotTaken = $this->markSplitPaid($payment);
 
         if ($slotTaken) {
-            return redirect()->route('payment.history')->with('status', $slotTaken);
+            return redirect()->route('payment.history')->with('error', $slotTaken);
         }
 
         if ($rest > 0) {

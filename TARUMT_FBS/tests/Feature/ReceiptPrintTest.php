@@ -64,6 +64,20 @@ class ReceiptPrintTest extends TestCase
             ->assertDontSee('Booking #' . $payment->booking_id);
     }
 
+    public function test_receipt_page_reads_as_a_receipt_not_a_payment_confirmation(): void
+    {
+        $payment = $this->paidPayment();
+
+        $this->get('/payments/' . $payment->id . '/receipt')
+            ->assertOk()
+            ->assertSee('<title>Receipt RCP-20261207-00001', false)
+            ->assertSee('<h1 class="mb-2">Receipt RCP-20261207-00001</h1>', false)
+            ->assertSee('Print or save PDF')
+            ->assertDontSee('is yours')
+            ->assertDontSee('sent to')
+            ->assertDontSee('sample SST');
+    }
+
     public function test_receipt_shows_the_booking_qr_only_when_confirmed(): void
     {
         $payment = $this->paidPayment();
