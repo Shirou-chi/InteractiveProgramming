@@ -218,6 +218,24 @@ class BookingTest extends TestCase
         $this->book($this->court(1), '2026-12-08 09:00')->assertRedirectContains('/ticket');
     }
 
+    public function test_appealed_ban_blocks_but_a_fine_does_not(): void
+    {
+        $penalty = Penalty::create([
+            'member_id' => $this->demoMember()->user_id,
+            'amount' => 0,
+            'reason' => 'No-show on Sat 5 Dec',
+            'type' => 'ban',
+            'ends_at' => '2026-12-10 00:00:00',
+            'status' => 'appealed',
+        ]);
+
+        $this->book($this->court(1), '2026-12-08 09:00')->assertRedirectContains('/book/banned');
+
+        $penalty->update(['type' => 'fine', 'amount' => 12, 'status' => 'active']);
+
+        $this->book($this->court(1), '2026-12-08 09:00')->assertRedirectContains('/ticket');
+    }
+
     public function test_role_not_allowed_on_facility_cannot_book(): void
     {
         $this->demoMember()->studentProfile()->delete();
