@@ -158,6 +158,7 @@ class BookingServiceClientTest extends TestCase
             ->assertSee('Payment received. Your booking is confirmed.');
 
         $this->assertSame('confirmed', $booking->fresh()->status);
+        $this->assertDatabaseHas('notifications', ['user_id' => $booking->member_id, 'type' => 'booking_reminder']);
     }
 
     public function test_ticket_confirms_when_the_real_m4_service_says_free(): void

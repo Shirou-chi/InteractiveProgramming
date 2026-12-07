@@ -120,6 +120,11 @@ class BookingTest extends TestCase
         $this->assertSame($this->demoMember()->user_id, $booking->member_id);
         $this->assertSame('2026-12-08 11:00', $booking->ends_at->format('Y-m-d H:i'));
         $this->assertSame(32, strlen($booking->qr_token));
+        $this->assertDatabaseHas('notifications', [
+            'user_id' => $booking->member_id,
+            'type' => 'booking_reminder',
+            'message' => 'Your booking at Badminton Court 1 on Tue 8 Dec, 09:00 is confirmed.',
+        ]);
     }
 
     public function test_alumni_with_a_paid_price_stays_pending_and_goes_to_checkout(): void

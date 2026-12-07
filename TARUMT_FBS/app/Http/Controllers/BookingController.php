@@ -6,6 +6,7 @@ use App\Models\Booking;
 use App\Models\Facility;
 use App\Models\Member;
 use App\Models\Unit;
+use App\Observers\NotificationCenter;
 use App\Services\BookingRules;
 use App\Services\FacilityServiceClient;
 use App\Services\PaymentStatusClient;
@@ -163,6 +164,7 @@ class BookingController extends Controller
 
         if ($price !== null && (float) $price === 0.0) {
             (new BookingContext($booking))->confirm();
+            $this->tellConfirmed($booking);
 
             return redirect()->route('booking.show-ticket', ['booking' => $booking->id])->with('status', 'Booked');
         }
@@ -438,9 +440,20 @@ class BookingController extends Controller
 
         if ($confirmed) {
             session()->now('status', 'Payment received. Your booking is confirmed.');
+            $this->tellConfirmed($booking);
         }
 
         return null;
+    }
+
+    private function tellConfirmed(Booking $booking)
+    {
+        NotificationCenter::send(
+            $booking->member->user,
+            'booking_reminder',
+            'Your booking at ' . $booking->unit->facility->name . ' ' . $booking->unit->name . ' on ' . $booking->starts_at->format('D j M, H:i') . ' is confirmed.',
+            route('booking.show-ticket', ['booking' => $booking->id])
+        );
     }
 
     private function findBooking($id, $canBeParticipant = false)

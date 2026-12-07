@@ -2,13 +2,18 @@
 
 namespace Tests\Feature;
 
+use App\Http\Controllers\PaymentApiController;
 use App\Mail\BasicMail;
 use App\Models\Booking;
+use App\Models\Notification;
+use App\Models\NotificationPreference;
 use App\Models\Penalty;
 use App\Models\Unit;
 use App\Models\User;
 use Database\Seeders\DemoSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
 use Tests\TestCase;
@@ -149,6 +154,7 @@ class EventRequestTest extends TestCase
 
     public function test_admin_approves_and_member_is_emailed(): void
     {
+        Http::fake();
         $event = $this->myRequest();
 
         $this->asAdmin()->post('/admin/events/' . $event->id . '/approve')->assertRedirect(route('booking.admin.event-approval'));
@@ -160,10 +166,53 @@ class EventRequestTest extends TestCase
         Mail::assertSent(BasicMail::class, function ($mail) {
             return $mail->hasTo('demo@student.tarc.edu.my') && $mail->hasSubject('Your event request was approved');
         });
+        Mail::assertSentCount(1);
+        $this->assertDatabaseHas('notifications', ['user_id' => $event->member_id, 'type' => 'event_decision']);
 
         $this->asMember()->get('/events')
             ->assertSee('Approved')
             ->assertSee(route('payment.event-deposit', ['booking' => $event->id]), false);
+    }
+
+    public function test_member_with_event_emails_on_gets_one_email_from_the_notification_center(): void
+    {
+        $event = $this->myRequest();
+        NotificationPreference::create(['user_id' => $event->member_id, 'type' => 'event_decision', 'send_email' => true]);
+
+        $this->asAdmin()->post('/admin/events/' . $event->id . '/approve');
+
+        Mail::assertSentCount(1);
+        Mail::assertSent(BasicMail::class, fn ($mail) => $mail->hasTo('demo@student.tarc.edu.my') && $mail->hasSubject('TAR UMT FBS: Event decisions'));
+    }
+
+    public function test_approved_event_is_confirmed_once_m4_says_the_deposit_is_paid(): void
+    {
+        Http::fake(function ($request) {
+            $response = app(PaymentApiController::class)->status(Request::create($request->url()));
+
+            return Http::response($response->getData(true), $response->status());
+        });
+        $event = $this->myRequest();
+        $event->update(['approved_by' => $this->demoAdmin()->user_id]);
+        $parts = ['subtotal' => 100, 'sst' => 6, 'fee' => 0, 'amount' => 106];
+        $deposit = $event->payments()->create($parts + ['type' => 'deposit', 'status' => 'pending', 'due_at' => now()->addDays(5)]);
+        $event->payments()->create($parts + ['type' => 'balance', 'status' => 'pending', 'due_at' => now()->addDays(10)]);
+
+        $this->get('/events')->assertOk()->assertSee('Pay deposit');
+        $this->assertSame('pending', $event->fresh()->status);
+
+        $deposit->update(['status' => 'paid', 'receipt_no' => 'RCP-20261207-00009', 'paid_at' => now()]);
+
+        $this->get('/events')->assertOk()->assertSee(route('booking.show-ticket', ['booking' => $event->id]), false);
+        $this->assertSame('confirmed', $event->fresh()->status);
+        $this->assertDatabaseHas('notifications', [
+            'user_id' => $event->member_id,
+            'type' => 'event_decision',
+            'message' => 'Club welcome day on Sat 19 Dec 2026, 09:00-12:00 is confirmed. We received your deposit.',
+        ]);
+
+        $this->get('/events')->assertOk();
+        $this->assertSame(1, Notification::where('type', 'event_decision')->count());
     }
 
     public function test_approved_event_blocks_the_court(): void
@@ -218,6 +267,7 @@ class EventRequestTest extends TestCase
         Mail::assertSent(BasicMail::class, function ($mail) {
             return $mail->hasTo('demo@student.tarc.edu.my') && $mail->hasSubject('Your event request was rejected');
         });
+        $this->assertDatabaseHas('notifications', ['user_id' => $event->member_id, 'type' => 'event_decision']);
 
         $this->asMember()->get('/events')
             ->assertSee('Rejected')
