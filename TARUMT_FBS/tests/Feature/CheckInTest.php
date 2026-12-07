@@ -191,4 +191,19 @@ class CheckInTest extends TestCase
         $this->get('/admin/check-in')->assertForbidden();
         $this->post('/admin/check-in/no-shows')->assertForbidden();
     }
+
+    public function test_page_counts_late_bookings_and_keeps_a_wrong_code(): void
+    {
+        $this->get('/admin/check-in')->assertOk()->assertSee('No late bookings')->assertDontSee('no-show-modal');
+
+        $this->travelTo('2026-12-08 19:16:00');
+        $this->get('/admin/check-in')
+            ->assertOk()
+            ->assertSee('Mark 1 no-show…')
+            ->assertSee('Mark 1 booking as no-show?');
+
+        $this->followingRedirects()->checkIn('not-a-real-code')
+            ->assertSee('value="not-a-real-code"', false)
+            ->assertSee('aria-describedby="checkin-error"', false);
+    }
 }

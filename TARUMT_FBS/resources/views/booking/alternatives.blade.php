@@ -3,7 +3,13 @@
 @section('title', 'Slot taken')
 
 @php
-    $price = $rate !== null ? 'RM' . number_format($rate * $hours, 2) : '';
+    if ($rate === null) {
+        $price = '';
+    } elseif ((float) $rate === 0.0) {
+        $price = 'Free';
+    } else {
+        $price = 'RM' . number_format($rate * $hours, 2);
+    }
 
     $sameOptions = [];
     foreach ($sameUnit as $startsAt) {
@@ -61,7 +67,7 @@
                                     <p class="small text-body-secondary mb-0">{{ $facility->name }} {{ $option['unit']->name }} · {{ $option['why'] }}</p>
                                 </div>
                                 <span class="money-row-amount">{{ $price }}</span>
-                                <button type="submit" class="btn btn-sm {{ $loop->parent->first && $loop->first ? 'btn-primary' : 'btn-secondary' }}">Book</button>
+                                <button type="submit" data-busy-label="Booking…" class="btn btn-sm {{ $loop->parent->first && $loop->first ? 'btn-primary' : 'btn-secondary' }}">Book</button>
                             </form>
                         @empty
                             <p class="text-body-secondary py-3 mb-0">Nothing free in the next 7 days.</p>

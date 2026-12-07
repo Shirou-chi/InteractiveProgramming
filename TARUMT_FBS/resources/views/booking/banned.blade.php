@@ -35,11 +35,11 @@
                 <section class="card h-100" aria-labelledby="view-title">
                     <div class="card-body">
                         <h2 id="view-title" class="h3 mb-1">{{ $facility->name }}</h2>
-                        <p class="text-body-secondary mb-3">{{ $nextHour->format('D j M') }} · <span class="font-monospace">{{ $nextHour->format('H:i') }}</span> · view only</p>
+                        <p class="text-body-secondary mb-3">Next open hour: {{ $nextHour->format('D j M') }} · <span class="font-monospace">{{ $nextHour->format('H:i') }}</span> · view only</p>
                         <div class="row row-cols-2 row-cols-sm-3 g-2 opacity-75">
                             @foreach ($courts as $court)
                                 <div class="col">
-                                    <x-slot-cell :state="$court['state']" :time="$nextHour->format('H:i')" :label="$court['unit']->name" disabled />
+                                    <x-slot-cell :state="$court['state']" :time="$court['unit']->name" :label="$court['label']" disabled />
                                 </div>
                             @endforeach
                         </div>

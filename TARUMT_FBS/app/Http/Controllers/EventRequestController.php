@@ -36,6 +36,17 @@ class EventRequestController extends Controller
             'from' => ['required', 'date_format:H:i', 'regex:/:00$/'],
             'to' => ['required', 'date_format:H:i', 'regex:/:00$/', 'after:from'],
             'purpose' => ['required', 'string', 'max:255'],
+        ], [
+            'purpose.required' => 'Add the event name and what it is for.',
+            'purpose.max' => 'Keep the event name and purpose under 255 characters.',
+            'date.required' => 'Pick the event date.',
+            'date.after' => 'Pick a date from tomorrow onwards.',
+            'date.before_or_equal' => 'Pick a date within the next 12 months.',
+            'from.required' => 'Pick a start time.',
+            'to.required' => 'Pick an end time.',
+            'from.regex' => 'Use whole hours, like 09:00.',
+            'to.regex' => 'Use whole hours, like 12:00.',
+            'to.after' => 'Pick an end time after the start time.',
         ]);
 
         BookingRules::expireOverdueEvents();
@@ -61,7 +72,7 @@ class EventRequestController extends Controller
         $endsAt = Carbon::parse($data['date'] . ' ' . $data['to']);
 
         if ($data['from'] < substr($unit->facility->opens_at, 0, 5) || $data['to'] > substr($unit->facility->closes_at, 0, 5)) {
-            return back()->withInput()->withErrors(['from' => $unit->facility->name . ' is open ' . substr($unit->facility->opens_at, 0, 5) . '-' . substr($unit->facility->closes_at, 0, 5) . '.']);
+            return back()->withInput()->withErrors(['from' => 'Pick a time between ' . substr($unit->facility->opens_at, 0, 5) . ' and ' . substr($unit->facility->closes_at, 0, 5) . '.']);
         }
 
         $booking = DB::transaction(function () use ($unit, $member, $role, $startsAt, $endsAt, $data) {
@@ -83,7 +94,7 @@ class EventRequestController extends Controller
         });
 
         if (! $booking) {
-            return back()->withInput()->withErrors(['from' => 'That venue is already booked or closed at that time. Please pick another time.']);
+            return back()->withInput()->withErrors(['from' => 'That venue is booked or closed at that time. Pick another time.']);
         }
 
         return redirect()->route('booking.event-status')->with('status', 'Request sent. The Sports Office will reply here.');
@@ -159,6 +170,9 @@ class EventRequestController extends Controller
 
         $data = $request->validate([
             'reason' => ['required', 'string', 'max:255'],
+        ], [
+            'reason.required' => 'Add a reason so the member knows why.',
+            'reason.max' => 'Keep the reason under 255 characters.',
         ]);
 
         try {

@@ -18,16 +18,6 @@
     <div class="row g-4 g-xl-5">
         @forelse ($events as $event)
             @php
-                if ($event->status === 'cancelled') {
-                    $badge = $event->reject_reason ? ['failed', 'Rejected'] : ['cancelled', null];
-                } elseif ($event->status === 'pending' && ! $event->approved_by) {
-                    $badge = ['pending', null];
-                } elseif ($event->status === 'pending') {
-                    $badge = ['confirmed', 'Approved'];
-                } else {
-                    $badge = [str_replace('_', '-', $event->status), null];
-                }
-
                 $deposit = $event->payments->firstWhere('type', 'deposit');
             @endphp
             <div class="col-lg-6">
@@ -38,7 +28,7 @@
                                 <h2 id="event-{{ $event->id }}-title" class="h3 mb-1">{{ $event->purpose }}</h2>
                                 <p class="text-body-secondary mb-0">{{ $event->unit->facility->name }} {{ $event->unit->name }} · {{ $event->starts_at->format('D j M Y') }} · <span class="font-monospace text-nowrap">{{ $event->starts_at->format('H:i') }}-{{ $event->ends_at->format('H:i') }}</span></p>
                             </div>
-                            <x-status-badge :type="$badge[0]" :label="$badge[1]" />
+                            <x-event-badge :event="$event" />
                         </div>
                         @if ($event->status === 'cancelled' && $event->reject_reason)
                             <p class="small mb-0"><span class="text-danger">Reason:</span> {{ $event->reject_reason }}</p>

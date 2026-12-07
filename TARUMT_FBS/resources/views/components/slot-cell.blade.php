@@ -1,7 +1,7 @@
 @props(['state' => 'free', 'time', 'label' => null])
 @php
     $defaultLabels = [
-        'free'       => 'Free',
+        'free'       => 'Open',
         'selected'   => 'Selected',
         'booked'     => 'Booked',
         'closed'     => 'Closed',

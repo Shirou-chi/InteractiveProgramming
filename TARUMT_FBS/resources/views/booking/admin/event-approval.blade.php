@@ -22,9 +22,9 @@
         <div class="alert alert-success" role="status">{{ session('status') }}</div>
     @endif
 
-    @if ($errors->any())
-        <div class="alert alert-danger" role="alert">{{ $errors->first() }}</div>
-    @endif
+    @error('booking')
+        <div class="alert alert-danger" role="alert">{{ $message }}</div>
+    @enderror
 
     <div class="row g-4 g-xl-5">
         <div class="col-xl-4">
@@ -65,15 +65,18 @@
                         <form id="reject-form" action="{{ route('booking.admin.event-reject', ['booking' => $picked->id]) }}" method="post">
                             @csrf
                             <label for="reason" class="form-label">Reason (needed to reject)</label>
-                            <input type="text" id="reason" name="reason" class="form-control" maxlength="255" value="{{ old('reason') }}">
+                            <input type="text" id="reason" name="reason" class="form-control @error('reason') is-invalid @enderror" maxlength="255" value="{{ old('reason') }}" @error('reason') aria-describedby="reason-error" autofocus @enderror>
+                            @error('reason')
+                                <div id="reason-error" class="invalid-feedback">{{ $message }}</div>
+                            @enderror
                         </form>
                     </div>
                     <div class="card-footer d-flex flex-wrap gap-2 px-4 py-3">
                         <form action="{{ route('booking.admin.event-approve', ['booking' => $picked->id]) }}" method="post">
                             @csrf
-                            <button type="submit" class="btn btn-primary">Approve</button>
+                            <button type="submit" class="btn btn-primary" data-busy-label="Approving…">Approve</button>
                         </form>
-                        <button type="submit" form="reject-form" class="btn btn-secondary">Reject with reason</button>
+                        <button type="submit" form="reject-form" class="btn btn-secondary" data-busy-label="Rejecting…">Reject with reason</button>
                     </div>
                 </section>
             </div>

@@ -28,7 +28,7 @@
             <section class="card h-100" aria-labelledby="sessions-title">
                 <div class="card-body">
                     <h2 id="sessions-title" class="h3 mb-3">Sessions</h2>
-                    <div class="d-flex gap-2 overflow-x-auto pb-2 mb-3" role="group" aria-label="Date">
+                    <div class="d-flex flex-md-wrap gap-2 overflow-x-auto pb-2 mb-3" role="group" aria-label="Date">
                         @foreach ($days as $i => $day)
                             <button type="button" class="btn chip m3-day" data-day-target="{{ $i }}" aria-pressed="{{ $i === $pickedDay ? 'true' : 'false' }}">
                                 <span class="d-block small">{{ $day['name'] }}</span>
@@ -50,7 +50,7 @@
                                     $sessionTime = $cell['time'] . '-' . $cell['ends'];
                                 @endphp
                                 <input type="radio" class="btn-check" name="session" id="session-{{ $i }}-{{ $s }}" value="{{ $cell['startsAt'] }}" form="spot-form"
-                                       data-name="{{ $sessionName }}" data-date="{{ $day['label'] }}" data-time="{{ $sessionTime }}" data-left="{{ $left }}"
+                                       data-name="{{ $sessionName }}" data-date="{{ $day['label'] }}" data-time="{{ $sessionTime }}" data-left="{{ $left }}" data-max="{{ $max }}"
                                        @checked($picked && $i === $pickedDay && $cell['startsAt'] === $picked['startsAt']) @disabled($cell['state'] !== 'free')>
                                 <label class="m3-session rounded-3 px-3 py-3 mb-2" for="session-{{ $i }}-{{ $s }}">
                                     <span class="money-row">
@@ -75,6 +75,10 @@
                             @endforeach
                         </div>
                     @endforeach
+                </div>
+                <div class="card-footer m3-sticky-bar d-flex d-lg-none align-items-center gap-3 px-3 py-2">
+                    <span class="small me-auto" data-bar-text aria-hidden="true">{{ $picked ? $days[$pickedDay]['label'] . ' · ' . $picked['time'] . '-' . $picked['ends'] : 'Pick a session' }}</span>
+                    <button type="submit" form="spot-form" class="btn btn-primary text-nowrap" data-bar-book data-busy-label="Booking…" @disabled(! $picked)>{{ $free ? 'Confirm booking' : 'Book my spot' }}</button>
                 </div>
             </section>
         </div>
@@ -102,16 +106,18 @@
                     <dl class="mb-0">
                         <div class="money-row py-2">
                             <dt class="fw-normal text-body-secondary">Spot · per session</dt>
-                            <dd class="money-row-amount mb-0">{{ $rate !== null ? 'RM' . number_format($rate, 2) : 'Price unavailable' }}</dd>
+                            <dd class="money-row-amount mb-0">{{ $free ? 'Free' : ($rate !== null ? 'RM' . number_format($rate, 2) : 'Price unavailable') }}</dd>
                         </div>
-                        <div class="money-row py-2">
-                            <dt class="fw-normal text-body-secondary">SST 6% and platform fee</dt>
-                            <dd class="money-row-amount mb-0">At checkout</dd>
-                        </div>
+                        @unless ($free)
+                            <div class="money-row py-2">
+                                <dt class="fw-normal text-body-secondary">SST 6% and platform fee</dt>
+                                <dd class="money-row-amount mb-0">At checkout</dd>
+                            </div>
+                        @endunless
                     </dl>
                 </div>
                 <div class="card-footer px-4 py-3">
-                    <button type="submit" class="btn btn-primary w-100 mb-2" data-spot-book @disabled(! $picked)>{{ $free ? 'Confirm booking' : 'Book my spot' }}</button>
+                    <button type="submit" class="btn btn-primary w-100 mb-2" data-spot-book data-busy-label="Booking…" @disabled(! $picked)>{{ $free ? 'Confirm booking' : 'Book my spot' }}</button>
                     <p class="small text-body-secondary text-center mb-0">{{ $free ? 'Your spot is confirmed straight away.' : 'Your spot stays pending until it is paid.' }}</p>
                 </div>
             </form>
@@ -122,9 +128,23 @@
 @push('scripts')
     <script>
         document.addEventListener('DOMContentLoaded', function () {
+            var barText = document.querySelector('[data-bar-text]');
+            var barBook = document.querySelector('[data-bar-book]');
+
             document.querySelectorAll('input[name="session"]').forEach(function (radio) {
                 radio.addEventListener('change', function () {
                     document.getElementById('starts-at').value = radio.value;
+                    barText.textContent = radio.dataset.date + ' · ' + radio.dataset.time;
+                    barBook.disabled = false;
+                });
+            });
+
+            document.querySelectorAll('[data-day-target]').forEach(function (day) {
+                day.addEventListener('click', function () {
+                    if (! document.querySelector('input[name="session"]:checked')) {
+                        barText.textContent = 'Pick a session';
+                        barBook.disabled = true;
+                    }
                 });
             });
         });

@@ -18,7 +18,7 @@
         <div class="ticket-body">
             <div class="d-flex flex-wrap align-items-center gap-3 mb-2">
                 <span class="text-body-secondary small me-auto">{{ $facility }} · {{ $venue }}</span>
-                <x-status-badge :type="$status" class="d-none d-md-inline-flex" />
+                <x-status-badge :type="$status" />
             </div>
             <div class="d-flex flex-wrap align-items-end column-gap-3 mb-2">
                 <span class="ticket-time">{{ $start }}</span>
@@ -31,7 +31,7 @@
             @if ($qr)
                 <x-qr :value="$qr" role="img" aria-label="QR code for {{ $code }}" />
             @else
-                <i class="bi bi-qr-code ticket-qr" role="img" aria-label="QR code for {{ $code }}"></i>
+                <i class="bi bi-qr-code ticket-qr" aria-hidden="true"></i>
             @endif
             <span class="font-monospace">{{ $code }}</span>
             <span>Check in by {{ $checkInBy }}</span>
@@ -42,7 +42,7 @@
         <div class="ticket-body">
             <div class="d-flex flex-wrap align-items-center gap-3 mb-3">
                 <span class="text-body-secondary small">{{ $facility }} · {{ $venue }}</span>
-                <x-status-badge :type="$status" class="d-none d-md-inline-flex" />
+                <x-status-badge :type="$status" />
             </div>
 
             <div class="d-flex align-items-end gap-3 mb-3 mb-md-4">
@@ -79,7 +79,7 @@
         </div>
 
         <div class="ticket-stub">
-            <i class="bi bi-qr-code ticket-qr d-none d-md-block" role="img" aria-label="QR code for {{ $code }}"></i>
+            <i class="bi bi-qr-code ticket-qr d-none d-md-block" aria-hidden="true"></i>
             <span class="d-none d-md-block small">Show at the counter</span>
             <span class="d-none d-md-block font-monospace small">{{ $code }}</span>
             <span class="d-md-none">Show QR at the counter</span>

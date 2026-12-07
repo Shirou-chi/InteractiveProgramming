@@ -12,7 +12,7 @@
     $cards = [];
     foreach ($shown as $booking) {
         $isOwner = $booking->member_id == $member->user_id;
-        $canChange = $isOwner && in_array($booking->status, ['pending', 'confirmed']) && $booking->starts_at->isFuture();
+        $canChange = $isOwner && in_array($booking->status, ['pending', 'confirmed']) && $booking->starts_at->copy()->subHours(2)->isFuture();
 
         if ($booking->status === 'pending' && $isOwner) {
             $main = ['Pay now', route('payment.checkout', ['booking' => $booking->id])];
@@ -35,10 +35,6 @@
 @endphp
 
 @section('content')
-    @if (session('status'))
-        <div class="alert alert-success" role="status">{{ session('status') }}</div>
-    @endif
-
     <header class="d-flex flex-wrap align-items-end justify-content-between gap-3 mb-4 mb-md-5">
         <div>
             <h1 class="mb-2">My bookings</h1>
@@ -46,6 +42,10 @@
         </div>
         <a href="{{ route('facility.browse') }}" class="btn btn-primary">Book a court</a>
     </header>
+
+    @if (session('status'))
+        <div class="alert alert-success" role="status">{{ session('status') }}</div>
+    @endif
 
     <nav class="d-flex flex-wrap gap-2 mb-4" aria-label="Filter bookings">
         @foreach ($filters as $key => $text)
@@ -92,8 +92,14 @@
     <div class="d-md-none">
         @if ($filter === 'upcoming' && $next)
             <x-ticket layout="vertical" :facility="$next->unit->facility->name" :venue="$next->unit->facility->building" :start="$next->starts_at->format('H:i')" :end="$next->ends_at->format('H:i')"
-                      :court="Str::after($next->unit->name, 'Court ')" :check-in-by="$next->starts_at->copy()->addMinutes(15)->format('H:i')"
-                      :code="'BK-' . str_pad($next->id, 5, '0', STR_PAD_LEFT)" :status="str_replace('_', '-', $next->status)" class="mb-3" />
+                      :court="Str::after($next->unit->name, 'Court ')" :date="$next->starts_at->format('D j M')" :check-in-by="$next->starts_at->copy()->addMinutes(15)->format('H:i')"
+                      :code="$cards[0]['code']" :status="$cards[0]['status']" :qr="$next->status === 'confirmed' ? $next->qr_token : null" class="mb-2" />
+            <div class="d-flex flex-wrap gap-2 mb-3">
+                <a href="{{ $cards[0]['main'][1] }}" class="btn btn-secondary flex-grow-1">{{ $cards[0]['main'][0] === 'Show QR' ? 'Open ticket' : $cards[0]['main'][0] }}</a>
+                @if ($cards[0]['second'])
+                    <a href="{{ $cards[0]['second'][1] }}" class="btn btn-secondary flex-grow-1">{{ $cards[0]['second'][0] }}</a>
+                @endif
+            </div>
         @endif
 
         @foreach ($cards as $card)
@@ -117,27 +123,18 @@
         <div class="card">
             <div class="card-body py-2">
                 @forelse ($events as $event)
-                    @php
-                        if ($event->status === 'cancelled') {
-                            $badge = ['cancelled', 'Rejected'];
-                        } elseif ($event->approved_by) {
-                            $badge = ['confirmed', 'Approved'];
-                        } else {
-                            $badge = ['pending', null];
-                        }
-                    @endphp
                     <div class="money-row money-row-3 py-3 {{ $loop->last ? '' : 'border-bottom' }}">
                         <div>
                             <p class="fw-semibold mb-0">{{ $event->purpose }}</p>
                             <p class="small text-body-secondary mb-0">
                                 {{ $event->unit->facility->name }} · {{ $event->starts_at->format('D j M') }}
-                                @if ($event->approved_by && $event->status !== 'cancelled')
+                                @if ($event->approved_by && $event->status === 'pending')
                                     · <a href="{{ route('payment.event-deposit', ['booking' => $event->id]) }}" class="link-light">Pay deposit</a>
                                 @endif
                             </p>
                         </div>
                         <span class="money-row-amount"></span>
-                        <x-status-badge :type="$badge[0]" :label="$badge[1]" />
+                        <x-event-badge :event="$event" />
                     </div>
                 @empty
                     <p class="text-body-secondary py-3 mb-0">No event requests yet.</p>

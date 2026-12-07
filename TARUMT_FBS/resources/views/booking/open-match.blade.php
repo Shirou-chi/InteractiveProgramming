@@ -41,14 +41,15 @@
                     </div>
                     <div class="m3-match-players">
                         <div class="d-flex flex-wrap gap-1 mb-2" aria-hidden="true">
-                            @foreach ($initials as $letters)
-                                <span class="avatar">{{ $letters }}</span>
+                            @foreach ($names as $k => $name)
+                                <span class="avatar" title="{{ $name }}">{{ $initials[$k] }}</span>
                             @endforeach
                             @for ($i = $names->count(); $i < $match->target_pax; $i++)
                                 <span class="avatar avatar-empty"></span>
                             @endfor
                         </div>
                         <span class="font-monospace small text-body-secondary">{{ $names->count() }} of {{ $match->target_pax }} players</span>
+                        <span class="visually-hidden">: {{ $names->implode(', ') }}</span>
                     </div>
                     <span class="money-row-amount text-start text-xl-end">{{ $match->target_pax - $names->count() }} left</span>
                     @if ($isMine)
@@ -58,7 +59,7 @@
                     @else
                         <form action="{{ route('booking.open-match.join', ['match' => $match->id]) }}" method="post">
                             @csrf
-                            <button type="submit" class="btn btn-secondary btn-sm" aria-label="Join {{ $court }}, {{ $booking->starts_at->format('D j M H:i') }}">Join</button>
+                            <button type="submit" class="btn btn-secondary btn-sm" data-busy-label="Joining…" aria-label="Join {{ $court }}, {{ $booking->starts_at->format('D j M H:i') }}">Join</button>
                         </form>
                     @endif
                 </article>
@@ -66,9 +67,11 @@
                 <p class="text-body-secondary py-4 mb-0">No open matches right now.</p>
             @endforelse
         </div>
-        <div class="card-footer small text-body-secondary px-4 py-3">
-            <i class="bi bi-people me-1" aria-hidden="true"></i>
-            That's all for now. Post spare places on your own booking and others can join.
-        </div>
+        @if ($matches->isNotEmpty())
+            <div class="card-footer small text-body-secondary px-4 py-3">
+                <i class="bi bi-people me-1" aria-hidden="true"></i>
+                That's all for now. Post spare places on your own booking and others can join.
+            </div>
+        @endif
     </section>
 @endsection

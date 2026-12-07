@@ -53,7 +53,7 @@ class BookingRules
             return ['state' => 'booked', 'label' => $room === 1 ? 'Booked' : 'Full', 'left' => 0];
         }
 
-        return ['state' => 'free', 'label' => 'Free', 'left' => $room - $taken];
+        return ['state' => 'free', 'label' => 'Open', 'left' => $room - $taken];
     }
 
     public static function bookingsBetween(Facility $facility, Carbon $from, Carbon $to)
