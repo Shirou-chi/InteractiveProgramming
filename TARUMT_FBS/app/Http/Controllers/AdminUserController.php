@@ -19,7 +19,7 @@ class AdminUserController extends Controller
         $filters = $request->validate([
             'q' => ['nullable', 'string', 'max:100'],
             'role' => ['nullable', Rule::in(['student', 'staff', 'alumni', 'public'])],
-            'status' => ['nullable', Rule::in(['active', 'suspended', 'pending-alumni'])],
+            'status' => ['nullable', Rule::in(['active', 'suspended', 'pending-alumni', 'verified-alumni', 'rejected-alumni'])],
         ]);
 
         $query = User::query()->whereHas('member')->with([
@@ -49,7 +49,11 @@ class AdminUserController extends Controller
         }
 
         if (($filters['status'] ?? null) === 'pending-alumni') {
-            $query->whereHas('member.alumniProfile', fn ($profile) => $profile->whereNull('verified_at'));
+            $query->whereHas('member.alumniProfile', fn ($profile) => $profile->whereNull('verified_at')->whereNull('rejected_at'));
+        } elseif (($filters['status'] ?? null) === 'verified-alumni') {
+            $query->whereHas('member.alumniProfile', fn ($profile) => $profile->whereNotNull('verified_at'));
+        } elseif (($filters['status'] ?? null) === 'rejected-alumni') {
+            $query->whereHas('member.alumniProfile', fn ($profile) => $profile->whereNotNull('rejected_at'));
         } elseif (isset($filters['status'])) {
             $query->where('status', $filters['status']);
         }
@@ -59,7 +63,7 @@ class AdminUserController extends Controller
             'filters' => $filters,
             'counts' => [
                 'total' => User::whereHas('member')->count(),
-                'pending' => AlumniProfile::whereNull('verified_at')->count(),
+                'pending' => AlumniProfile::whereNull('verified_at')->whereNull('rejected_at')->count(),
                 'suspended' => User::whereHas('member')->where('status', 'suspended')->count(),
                 'new' => User::whereHas('member')->whereHas('member', fn ($member) => $member->where('joined_at', '>=', now()->startOfMonth()))->count(),
             ],
@@ -70,7 +74,7 @@ class AdminUserController extends Controller
     {
         abort_unless($user->member()->exists(), 404);
 
-        $user->load(['member.studentProfile', 'member.staffProfile', 'member.alumniProfile', 'member.publicProfile', 'admin']);
+        $user->load(['member.studentProfile', 'member.staffProfile', 'member.alumniProfile.verifier.user', 'member.alumniProfile.rejecter.user', 'member.publicProfile', 'admin']);
         $user->member->loadCount('bookings');
 
         return view('member.admin.user-detail', compact('user'));
@@ -123,7 +127,7 @@ class AdminUserController extends Controller
     {
         $filters = $request->validate([
             'q' => ['nullable', 'string', 'max:100'],
-            'action' => ['nullable', Rule::in(['Suspended account', 'Restored account'])],
+            'action' => ['nullable', Rule::in(['Suspended account', 'Restored account', 'Approved Alumni ID', 'Rejected Alumni ID', 'Resubmitted Alumni ID', 'Updated profile'])],
         ]);
 
         $query = AuditLog::query()->with('user');

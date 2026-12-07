@@ -67,7 +67,7 @@
                     <label for="former-programme" class="form-label">Former programme</label>
                     <input type="text" id="former-programme" name="former_programme" class="form-control" value="{{ old('former_programme') }}" maxlength="150" required>
                 </div>
-                <p class="small text-body-secondary">The Sports Office will review your Alumni ID before granting alumni booking rates.</p>
+                <p class="small text-body-secondary">The Sports Office will review your Alumni ID after registration. You can check the result on your profile page.</p>
             @endif
 
             <div class="mb-3">

@@ -5,7 +5,7 @@
 @section('content')
     <header class="mb-4 mb-md-5">
         <h1 class="mb-2">Audit log</h1>
-        <p class="text-body-secondary mb-0">Recorded account changes and their reasons.</p>
+        <p class="text-body-secondary mb-0">Recorded account and Alumni ID review actions with their reasons.</p>
     </header>
 
     <form class="row g-2 align-items-end mb-4" action="{{ route('member.admin.audit-log') }}" method="get" role="search">
@@ -17,7 +17,7 @@
             <label for="action-filter" class="form-label">Action</label>
             <select id="action-filter" name="action" class="form-select">
                 <option value="">All actions</option>
-                @foreach (['Suspended account', 'Restored account'] as $action)
+                @foreach (['Suspended account', 'Restored account', 'Approved Alumni ID', 'Rejected Alumni ID', 'Resubmitted Alumni ID', 'Updated profile'] as $action)
                     <option value="{{ $action }}" @selected(($filters['action'] ?? '') === $action)>{{ $action }}</option>
                 @endforeach
             </select>
@@ -32,7 +32,7 @@
         <table class="table align-middle small mb-0">
             <thead><tr>
                 <th scope="col" class="overline ps-4 py-3">When</th>
-                <th scope="col" class="overline py-3">Admin</th>
+                <th scope="col" class="overline py-3">Actor</th>
                 <th scope="col" class="overline py-3">Action</th>
                 <th scope="col" class="overline py-3">Record</th>
                 <th scope="col" class="overline pe-4 py-3">Reason</th>

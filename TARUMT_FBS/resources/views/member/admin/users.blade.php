@@ -43,6 +43,8 @@
                 <option value="active" @selected(($filters['status'] ?? '') === 'active')>Active</option>
                 <option value="suspended" @selected(($filters['status'] ?? '') === 'suspended')>Suspended</option>
                 <option value="pending-alumni" @selected(($filters['status'] ?? '') === 'pending-alumni')>Alumni ID pending</option>
+                <option value="verified-alumni" @selected(($filters['status'] ?? '') === 'verified-alumni')>Alumni ID verified</option>
+                <option value="rejected-alumni" @selected(($filters['status'] ?? '') === 'rejected-alumni')>Alumni ID rejected</option>
             </select>
         </div>
         <div class="col-md-2 d-flex gap-2">
@@ -73,7 +75,9 @@
                             <td><x-status-badge :type="$role" /></td>
                             <td>
                                 @if ($user->member->alumniProfile)
-                                    <x-status-badge :type="$user->member->alumniProfile->verified_at ? 'confirmed' : 'pending'" :label="$user->member->alumniProfile->verified_at ? 'Verified' : 'Pending'" />
+                                    @php $alumniStatus = $user->member->alumniProfile->reviewStatus(); @endphp
+                                    <x-status-badge :type="$alumniStatus === 'verified' ? 'confirmed' : ($alumniStatus === 'rejected' ? 'danger' : 'pending')" :label="ucfirst($alumniStatus)" />
+                                    <small class="d-block text-body-secondary mt-1 font-monospace">{{ $user->member->alumniProfile->alumni_id }}</small>
                                 @else
                                     <span class="text-body-secondary">—</span>
                                 @endif
