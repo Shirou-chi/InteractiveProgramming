@@ -22,12 +22,12 @@ class DemoSeederTest extends TestCase
     {
         $this->seed(DemoSeeder::class);
 
-        $member = Member::current();
+        $member = $this->demoMember();
 
         $this->assertNotNull($member);
         $this->assertNotNull($member->studentProfile);
         $this->assertCount(5, $member->bookings);
-        $this->assertNotNull(Admin::current());
+        $this->assertNotNull($this->demoAdmin());
         $this->assertSame(2, PromoCode::count());
     }
 
