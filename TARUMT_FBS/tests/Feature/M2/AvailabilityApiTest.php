@@ -73,7 +73,7 @@ class AvailabilityApiTest extends TestCase
     private function fakeMember(array $data): void
     {
         Http::fake([
-            '*/api/stub/member-eligibility*' => Http::response(['status' => 200, 'status_message' => 'Member Found', 'data' => $data]),
+            '*/api/member/eligibility*' => Http::response(['status' => 200, 'status_message' => 'Member Found', 'data' => $data]),
         ]);
     }
 

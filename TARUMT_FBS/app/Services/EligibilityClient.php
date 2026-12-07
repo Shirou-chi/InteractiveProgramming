@@ -10,7 +10,7 @@ class EligibilityClient
 {
     public static function check($userId)
     {
-        $url = config('services.member_service.url') ?: rtrim(config('app.url'), '/') . '/api/stub/member-eligibility';
+        $url = config('services.member_service.url') ?: rtrim(config('app.url'), '/') . '/api/member/eligibility';
 
         try {
             $response = Http::timeout(5)->get($url, [
