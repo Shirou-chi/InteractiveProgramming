@@ -292,7 +292,7 @@
                             @enderror
                         </div>
                         <div class="col-md-6">
-                            <x-dropdown label="Venue" name="building" id="new-building" :options="\App\Models\Facility::VENUES" :selected="$fromNew ? old('building') : null" />
+                            <x-dropdown label="Venue" name="building" id="new-building" :options="\App\Models\Facility::VENUES" :selected="$fromNew ? (string) old('building') : ''" />
                             @error('building', 'newFacility')
                                 <div class="text-danger small mt-1">{{ $message }}</div>
                             @enderror

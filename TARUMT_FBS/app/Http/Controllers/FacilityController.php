@@ -38,8 +38,10 @@ class FacilityController extends Controller
 
         if ($mine) {
             $member = $request->user() ? Member::current() : null;
-            $role = $member ? (EligibilityClient::check($member->user_id)['role'] ?? $member->accountType()) : 'public';
-            $facilities = $facilities->filter(fn ($facility) => in_array($role, $facility->bookableRoles()))->values();
+            $eligibility = $member ? EligibilityClient::check($member->user_id) : null;
+            $role = $eligibility['role'] ?? ($member ? $member->accountType() : 'public');
+            $blocked = ! empty($eligibility['banned']) || ($eligibility['accountStatus'] ?? 'active') !== 'active';
+            $facilities = $blocked ? collect() : $facilities->filter(fn ($facility) => in_array($role, $facility->bookableRoles()))->values();
         }
 
         $venues = $facilities->groupBy('building')->map(function ($items) {

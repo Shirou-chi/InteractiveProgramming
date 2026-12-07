@@ -113,6 +113,21 @@ class FacilityCatalogueTest extends TestCase
             ->assertDontSee('Track');
     }
 
+    public function test_only_what_i_can_book_is_empty_for_a_banned_or_inactive_member(): void
+    {
+        $student = User::where('email', 'demo@student.tarc.edu.my')->firstOrFail();
+
+        foreach ([['banned' => true, 'accountStatus' => 'active'], ['banned' => false, 'accountStatus' => 'suspended']] as $state) {
+            Http::swap(new \Illuminate\Http\Client\Factory());
+            Http::fake(['*/api/member/eligibility*' => Http::response(['data' => ['role' => 'student'] + $state])]);
+
+            $this->actingAs($student)->get('/facilities?mine=1')
+                ->assertOk()
+                ->assertSee('No facilities match your search.')
+                ->assertDontSee('Tennis');
+        }
+    }
+
     public function test_only_what_i_can_book_must_be_a_boolean(): void
     {
         $this->get('/facilities?mine=yes')

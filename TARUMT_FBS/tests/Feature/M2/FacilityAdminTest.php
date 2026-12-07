@@ -163,6 +163,23 @@ class FacilityAdminTest extends TestCase
         $this->assertSame('Skyfield Arena', $tennis->fresh()->building);
     }
 
+    public function test_add_facility_form_starts_without_a_venue_and_requires_one(): void
+    {
+        $this->seedAll();
+
+        $this->get('/admin/facilities')->assertOk()
+            ->assertSee('<input type="hidden" name="building" value="">', false);
+
+        $this->post('/admin/facilities', [
+            'category_id' => Category::first()->id,
+            'name' => 'Table Tennis',
+            'building' => '',
+            'booking_mode' => 'unit',
+            'opens_at' => '09:00',
+            'closes_at' => '21:00',
+        ])->assertSessionHasErrors('building', null, 'newFacility');
+    }
+
     public function test_every_seeded_venue_is_in_the_venue_list(): void
     {
         $this->seedAll();
