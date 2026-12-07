@@ -114,7 +114,7 @@ class BookingController extends Controller
             'unit_id' => ['required', 'integer'],
             'starts_at' => ['required', 'date_format:Y-m-d H:i', 'regex:/:00$/', 'after:now', 'before:' . today()->addDays(self::DAYS_AHEAD)->toDateString()],
             'hours' => ['nullable', 'integer', 'in:1,2'],
-        ]);
+        ], $this->timeMessages());
 
         BookingRules::expireOverdueEvents();
 
@@ -141,7 +141,7 @@ class BookingController extends Controller
         $endsAt = $startsAt->copy()->addHours($hours);
 
         if (! in_array($startsAt->hour, $this->startHours($facility, $hours))) {
-            return back()->withErrors(['starts_at' => $facility->name . ' is open ' . substr($facility->opens_at, 0, 5) . '-' . substr($facility->closes_at, 0, 5) . '.']);
+            return back()->withErrors(['starts_at' => 'Pick a time between ' . substr($facility->opens_at, 0, 5) . ' and ' . substr($facility->closes_at, 0, 5) . '.']);
         }
 
         $price = BookingRules::priceFor($facility, $role, $startsAt);
@@ -264,6 +264,14 @@ class BookingController extends Controller
         $courts = [];
 
         if ($facility) {
+            $hours = $this->startHours($facility, 1);
+
+            if ($hours && $nextHour->hour > max($hours)) {
+                $nextHour->addDay()->setTime(min($hours), 0);
+            } elseif ($hours && $nextHour->hour < min($hours)) {
+                $nextHour->setTime(min($hours), 0);
+            }
+
             $bookings = BookingRules::bookingsBetween($facility, $nextHour, $nextHour->copy()->addHour());
             $closures = BookingRules::closuresBetween($facility, $nextHour, $nextHour->copy()->addHour());
 
@@ -385,7 +393,7 @@ class BookingController extends Controller
 
         $data = $request->validate([
             'starts_at' => ['required', 'date_format:Y-m-d H:i', 'regex:/:00$/', 'after:now', 'before:' . today()->addDays(self::DAYS_AHEAD)->toDateString()],
-        ]);
+        ], $this->timeMessages());
 
         if ($this->tooLate($booking)) {
             return back()->withErrors(['booking' => $this->tooLateMessage()]);
@@ -612,6 +620,17 @@ class BookingController extends Controller
         return now()->gt($booking->starts_at->copy()->subHours(self::CUT_OFF_HOURS));
     }
 
+    private function timeMessages()
+    {
+        return [
+            'unit_id.required' => 'Pick a court first.',
+            'starts_at.required' => 'Pick a time first.',
+            'starts_at.regex' => 'Pick a time on the hour, like 09:00.',
+            'starts_at.after' => 'That time has already started. Pick a later one.',
+            'starts_at.before' => 'You can book up to ' . self::DAYS_AHEAD . ' days ahead. Pick an earlier date.',
+        ];
+    }
+
     private function tooLateMessage()
     {
         return 'Changes close ' . self::CUT_OFF_HOURS . ' hours before the start time.';
@@ -639,7 +658,7 @@ class BookingController extends Controller
                 'name' => $i === 0 ? 'Today' : $date->format('D'),
                 'short' => $date->format('j M'),
                 'label' => $date->format('D j M'),
-                'status' => $open > 0 ? $open . ' free' : 'Full',
+                'status' => $open > 0 ? $open . ' open' : 'Full',
                 'cells' => $cells,
             ];
         }
@@ -660,7 +679,7 @@ class BookingController extends Controller
         ];
 
         if ($left > 0) {
-            return $cell + ['state' => 'free', 'label' => $left . ' free'];
+            return $cell + ['state' => 'free', 'label' => $left . ' open'];
         }
 
         if ($slots->isNotEmpty() && $slots->every(fn ($slot) => $slot['state'] === 'closed')) {

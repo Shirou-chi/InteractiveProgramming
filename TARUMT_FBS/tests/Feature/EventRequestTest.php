@@ -418,4 +418,35 @@ class EventRequestTest extends TestCase
     {
         $this->asAdmin()->get('/admin/events')->assertOk()->assertSee('Pending · 1')->assertSee('Inter-faculty badminton friendly');
     }
+
+    public function test_form_errors_show_under_their_fields(): void
+    {
+        $this->from('/events/new')->followingRedirects()->send(['from' => '07:00'])
+            ->assertSee('Pick a time between 08:00 and 22:00.')
+            ->assertSee('aria-describedby="time-help"', false);
+
+        $this->from('/events/new')->followingRedirects()->send(['purpose' => ''])
+            ->assertSee('Add the event name and what it is for.')
+            ->assertSee('aria-describedby="purpose-error"', false);
+    }
+
+    public function test_reject_without_a_reason_explains_why_next_to_the_field(): void
+    {
+        $event = $this->myRequest();
+
+        $this->asAdmin()->from('/admin/events')->followingRedirects()
+            ->post('/admin/events/' . $event->id . '/reject', ['reason' => ''])
+            ->assertSee('Add a reason so the member knows why.')
+            ->assertSee('aria-describedby="reason-error"', false);
+    }
+
+    public function test_cancelled_event_is_not_called_rejected_and_has_no_deposit_link(): void
+    {
+        $event = $this->myRequest();
+        $event->update(['approved_by' => $this->demoAdmin()->user_id, 'status' => 'cancelled']);
+        $deposit = route('payment.event-deposit', ['booking' => $event->id]);
+
+        $this->get('/bookings')->assertOk()->assertSee('Club welcome day')->assertDontSee('Rejected')->assertDontSee($deposit, false);
+        $this->get('/events')->assertOk()->assertSee('Club welcome day')->assertDontSee('Rejected')->assertDontSee($deposit, false);
+    }
 }

@@ -8,9 +8,9 @@
         <p class="text-body-secondary mb-0">Let other members join your court. They show up on Open matches.</p>
     </header>
 
-    @if ($errors->any())
-        <div class="alert alert-danger" role="alert">{{ $errors->first() }}</div>
-    @endif
+    @error('booking_id')
+        <div class="alert alert-danger" role="alert">{{ $message }}</div>
+    @enderror
 
     @if (! $picked)
         <div class="card">
@@ -36,7 +36,7 @@
                             <nav class="d-flex flex-wrap gap-2 mb-3" aria-label="Your bookings">
                                 @foreach ($bookings as $booking)
                                     <a href="{{ route('booking.post-spare', ['booking' => $booking->id]) }}" class="btn btn-sm chip {{ $booking->id === $picked->id ? 'active' : '' }}"
-                                       @if ($booking->id === $picked->id) aria-current="page" @endif>{{ $booking->unit->name }} · {{ $booking->starts_at->format('D j M H:i') }}</a>
+                                       @if ($booking->id === $picked->id) aria-current="page" @endif>{{ $booking->unit->facility->name }} {{ $booking->unit->name }} · {{ $booking->starts_at->format('D j M H:i') }}</a>
                                 @endforeach
                             </nav>
                         @endif
@@ -44,7 +44,7 @@
                         @if ($spare < 1)
                             <p class="text-body-secondary mb-0">{{ $court }} is already at its limit of {{ $picked->unit->max_pax }} players.</p>
                         @else
-                            <fieldset class="mb-0">
+                            <fieldset class="mb-0" aria-describedby="@error('target_pax') places-error @enderror places-help">
                                 <legend class="form-label">Spare places</legend>
                                 <div class="d-flex flex-wrap gap-2 mb-1">
                                     @for ($places = 1; $places <= $spare; $places++)
@@ -52,13 +52,16 @@
                                         <label class="btn btn-secondary m3-pick px-4" for="places-{{ $places }}">{{ $places }}</label>
                                     @endfor
                                 </div>
-                                <div class="form-text">{{ $players }} {{ Str::plural('player', $players) }} already. {{ $spare }} {{ Str::plural('place', $spare) }} left before the limit.</div>
+                                @error('target_pax')
+                                    <p class="small text-danger mt-2 mb-0" id="places-error">{{ $message }}</p>
+                                @enderror
+                                <div class="form-text" id="places-help">{{ $players }} {{ Str::plural('player', $players) }} already. {{ $spare }} {{ Str::plural('place', $spare) }} left before the limit.</div>
                             </fieldset>
                         @endif
                     </div>
                     <div class="card-footer d-flex flex-wrap gap-2 px-4 py-3">
-                        <button type="submit" class="btn btn-primary" @disabled($spare < 1)>Post places</button>
-                        <a href="{{ route('booking.open-match') }}" class="btn btn-secondary">Cancel</a>
+                        <button type="submit" class="btn btn-primary" data-busy-label="Posting…" @disabled($spare < 1)>Post places</button>
+                        <a href="{{ route('booking.open-match') }}" class="btn btn-secondary">Back to matches</a>
                     </div>
                 </form>
             </div>

@@ -2,14 +2,19 @@
 
 @section('title', $facility->name . ' times')
 
+@php
+    $free = $rate !== null && (float) $rate === 0.0;
+    $rateText = $free ? 'Free' : 'RM' . number_format((float) $rate, 2) . '/h';
+@endphp
+
 @section('content')
     <header class="mb-4 mb-md-5">
         <h1 class="mb-2">{{ $facility->name }}</h1>
-        <p class="text-body-secondary mb-0">{{ $facility->building }} · {{ $units->count() }} {{ Str::plural('court', $units->count()) }}@if ($rate !== null) · RM{{ number_format($rate, 2) }}/h for you ({{ ucfirst($role) }})@endif. Pick a date, a time, then a court.</p>
+        <p class="text-body-secondary mb-0">{{ $facility->building }} · {{ $units->count() }} {{ Str::plural('court', $units->count()) }}@if ($rate !== null) · {{ $rateText }} for you ({{ ucfirst($role) }})@endif. Pick a date, a time, then a court.</p>
     </header>
 
     <h2 class="h5 mb-3">1. Pick a date</h2>
-    <div class="d-flex gap-2 overflow-x-auto pb-2 mb-4" role="group" aria-label="Date">
+    <div class="d-flex flex-md-wrap gap-2 overflow-x-auto pb-2 mb-4" role="group" aria-label="Date">
         @foreach ($days as $i => $day)
             <button type="button" class="btn chip m3-day" data-day-target="{{ $i }}" aria-pressed="{{ $i === $pickedDay ? 'true' : 'false' }}">
                 <span class="d-block small">{{ $day['name'] }}</span>
@@ -31,7 +36,7 @@
                                 $state = 'selected';
                             }
                         @endphp
-                        <x-slot-cell :state="$state" :time="$cell['time']" :label="$cell['label']" data-text="{{ $day['date'] }}" data-time="{{ $cell['time'] }}" />
+                        <x-slot-cell :state="$state" :time="$cell['time']" :label="$cell['label']" data-text="{{ $day['date'] }}" data-label="{{ $day['label'] }}" data-time="{{ $cell['time'] }}" />
                     @endforeach
                 </div>
             </section>
@@ -43,8 +48,10 @@
             <div class="d-flex flex-wrap align-items-center gap-3 gap-md-4 me-auto" role="status">
                 <span class="font-heading fs-2 fw-bold lh-1" data-summary-time>{{ $pickedTime ?? '--:--' }}</span>
                 <div>
-                    <div><span data-summary-text>{{ $pickedTime ? $days[$pickedDay]['date'] : 'Pick a time' }}</span> · pick a court next</div>
-                    <small class="text-body-secondary">SST 6% and RM2.00 fee are added at checkout</small>
+                    <div><span data-summary-text>{{ $pickedTime ? $days[$pickedDay]['label'] : 'Pick a time' }}</span> · pick a court next</div>
+                    @if (! $free)
+                        <small class="text-body-secondary">SST 6% and RM2.00 fee are added at checkout</small>
+                    @endif
                 </div>
             </div>
             @if ($pickedTime)

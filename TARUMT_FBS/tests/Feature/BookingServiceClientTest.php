@@ -101,6 +101,8 @@ class BookingServiceClientTest extends TestCase
         $this->get('/book/unit/' . $facility->id . '?date=2026-12-08&time=19:00')
             ->assertOk()
             ->assertSee('Confirm booking')
+            ->assertSee('Free')
+            ->assertDontSee('SST 6%')
             ->assertDontSee('Continue to payment')
             ->assertDontSee('pending');
 
@@ -118,6 +120,7 @@ class BookingServiceClientTest extends TestCase
         $this->get('/book/unit/' . $facility->id . '?date=2026-12-08&time=19:00')
             ->assertOk()
             ->assertSee('Continue to payment')
+            ->assertSee('SST 6%')
             ->assertDontSee('Confirm booking');
 
         $this->get('/book/session')

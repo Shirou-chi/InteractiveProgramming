@@ -88,6 +88,8 @@ class OpenMatchController extends Controller
         $data = $request->validate([
             'booking_id' => ['required', 'integer'],
             'target_pax' => ['required', 'integer'],
+        ], [
+            'target_pax.required' => 'Pick how many spare places to post.',
         ]);
 
         $booking = $this->shareableBookings()->with('unit')->find($data['booking_id']);
@@ -100,6 +102,9 @@ class OpenMatchController extends Controller
 
         $request->validate([
             'target_pax' => ['integer', 'min:' . ($players + 1), 'max:' . $booking->unit->max_pax],
+        ], [
+            'target_pax.min' => 'Pick at least 1 spare place.',
+            'target_pax.max' => 'That is more players than ' . $booking->unit->name . ' allows. Pick fewer places.',
         ]);
 
         $posted = DB::transaction(function () use ($booking, $data) {
