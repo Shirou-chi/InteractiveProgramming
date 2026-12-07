@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Member;
 use App\Models\Payment;
+use App\Models\PromoCode;
 use App\Models\Refund;
 use App\Models\User;
 use Database\Seeders\DemoSeeder;
@@ -56,6 +57,58 @@ class AdminGuardTest extends TestCase
             'status' => 'pending',
             'requested_at' => now(),
         ]);
+    }
+
+    private function promoCode(): PromoCode
+    {
+        return PromoCode::create([
+            'code' => 'GUARD10',
+            'discount_type' => 'percent',
+            'discount_value' => 10,
+            'starts_at' => now()->subDay(),
+            'ends_at' => now()->addMonth()->startOfSecond(),
+        ]);
+    }
+
+    private function assertPromoCodeUntouched(PromoCode $promo): void
+    {
+        $fresh = $promo->fresh();
+
+        $this->assertSame('GUARD10', $fresh->code);
+        $this->assertSame('10.00', $fresh->discount_value);
+        $this->assertTrue($promo->ends_at->equalTo($fresh->ends_at));
+    }
+
+    private function promoUpdatePayload(PromoCode $promo): array
+    {
+        return [
+            'code' => 'HACKED50',
+            'discount_type' => 'percent',
+            'discount_value' => 50,
+            'starts_at' => $promo->starts_at->toDateTimeString(),
+            'ends_at' => now()->addYear()->toDateTimeString(),
+        ];
+    }
+
+    public function test_guest_cannot_update_or_deactivate_a_promo_code(): void
+    {
+        $promo = $this->promoCode();
+
+        $this->put('/admin/promo-codes/' . $promo->id, $this->promoUpdatePayload($promo))->assertRedirect(route('admin-login'));
+        $this->post('/admin/promo-codes/' . $promo->id . '/deactivate')->assertRedirect(route('admin-login'));
+
+        $this->assertPromoCodeUntouched($promo);
+    }
+
+    public function test_member_cannot_update_or_deactivate_a_promo_code(): void
+    {
+        $promo = $this->promoCode();
+        $this->actingAs(User::where('email', 'demo@student.tarc.edu.my')->first());
+
+        $this->put('/admin/promo-codes/' . $promo->id, $this->promoUpdatePayload($promo))->assertRedirect(route('admin-login'));
+        $this->post('/admin/promo-codes/' . $promo->id . '/deactivate')->assertRedirect(route('admin-login'));
+
+        $this->assertPromoCodeUntouched($promo);
     }
 
     public function test_guest_cannot_approve_a_refund(): void
