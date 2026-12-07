@@ -13,6 +13,7 @@ use App\Models\User;
 use Database\Seeders\DemoSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use Tests\TestCase;
@@ -346,8 +347,19 @@ class BookingTest extends TestCase
             ->assertOk()
             ->assertSee('Your ticket: Badminton Court 2')
             ->assertSee('data-qr="' . $booking->qr_token . '"', false)
-            ->assertSee('qrcodejs/1.0.0/qrcode.min.js', false)
+            ->assertSee('src="' . asset('js/qrcode.min.js') . '"', false)
+            ->assertDontSee('cdnjs', false)
+            ->assertDontSee('qrcodejs', false)
             ->assertDontSee('api.qrserver.com', false);
+    }
+
+    public function test_qr_component_escapes_its_value(): void
+    {
+        $html = Blade::render('<x-qr :value="$value" :size="200" />', ['value' => 'a"b<c>']);
+
+        $this->assertStringContainsString('data-qr="a&quot;b&lt;c&gt;"', $html);
+        $this->assertStringContainsString('data-qr-size="200"', $html);
+        $this->assertStringNotContainsString('a"b<c>', $html);
     }
 
     public function test_cancel_more_than_two_hours_before_start_works(): void
