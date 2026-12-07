@@ -29,7 +29,17 @@
 
         <div class="ticket-stub">
             @if ($qr)
-                <img src="{{ $qr }}" class="ticket-qr" width="180" height="180" alt="QR code for {{ $code }}">
+                <div class="ticket-qr" data-qr="{{ $qr }}" role="img" aria-label="QR code for {{ $code }}"></div>
+                @once
+                    @push('scripts')
+                        <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js" integrity="sha512-CNgIRecGo7nphbeZ04Sc13ka07paqdeTu0WR1IM4kNcpmBAUSHSQX0FslNhTDadL4O5SAGapGt4FodqL8My0mA==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+                        <script>
+                            document.querySelectorAll('[data-qr]').forEach(function (el) {
+                                new QRCode(el, { text: el.dataset.qr, width: 160, height: 160 });
+                            });
+                        </script>
+                    @endpush
+                @endonce
             @else
                 <i class="bi bi-qr-code ticket-qr" role="img" aria-label="QR code for {{ $code }}"></i>
             @endif

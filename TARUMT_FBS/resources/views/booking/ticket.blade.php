@@ -6,7 +6,6 @@
     $facility = $booking->unit->facility;
     $code = 'BK-' . str_pad($booking->id, 5, '0', STR_PAD_LEFT);
     $checkInBy = $booking->starts_at->copy()->addMinutes(15)->format('H:i');
-    $qr = 'https://api.qrserver.com/v1/create-qr-code/?' . http_build_query(['size' => '180x180', 'data' => $booking->qr_token]);
 
     if ($paid > 0) {
         $paidText = 'RM' . number_format($paid, 2);
@@ -44,7 +43,7 @@
         <div class="col-lg-5">
             <x-ticket layout="vertical" :facility="$facility->name" :venue="$facility->building" :start="$booking->starts_at->format('H:i')" :end="$booking->ends_at->format('H:i')"
                       :court="Str::after($booking->unit->name, 'Court ')" :date="$booking->starts_at->format('D j M Y')" :check-in-by="$checkInBy" :code="$code"
-                      :status="str_replace('_', '-', $booking->status)" :qr="$qr" class="h-100" />
+                      :status="str_replace('_', '-', $booking->status)" :qr="$booking->qr_token" class="h-100" />
         </div>
 
         <div class="col-lg-7 card-stack">

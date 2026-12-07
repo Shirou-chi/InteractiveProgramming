@@ -260,8 +260,9 @@ class BookingTest extends TestCase
         $this->get('/bookings/' . $booking->id . '/ticket')
             ->assertOk()
             ->assertSee('Your ticket: Badminton Court 2')
-            ->assertSee('api.qrserver.com', false)
-            ->assertSee($booking->qr_token, false);
+            ->assertSee('data-qr="' . $booking->qr_token . '"', false)
+            ->assertSee('qrcodejs/1.0.0/qrcode.min.js', false)
+            ->assertDontSee('api.qrserver.com', false);
     }
 
     public function test_cancel_more_than_two_hours_before_start_works(): void
