@@ -42,7 +42,7 @@ class ReportTest extends TestCase
         $court = Unit::where('name', 'Court 1')->first();
 
         $played = $this->booking($court, '2026-11-02 20:00:00', '2026-11-02 22:00:00', 'confirmed');
-        $missed = $this->booking($court, '2026-11-03 20:00:00', '2026-11-03 21:00:00', 'no-show');
+        $missed = $this->booking($court, '2026-11-03 20:00:00', '2026-11-03 21:00:00', 'no_show');
         $sang = $this->booking($room, '2026-11-04 10:00:00', '2026-11-04 11:30:00', 'confirmed');
         $this->booking($court, '2026-11-05 20:00:00', '2026-11-05 21:00:00', 'cancelled');
         $this->booking($court, '2026-12-07 15:00:00', '2026-12-07 16:00:00', 'confirmed');
