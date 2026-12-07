@@ -13,6 +13,7 @@ class EmailNotificationObserver implements Observer
 
         $wantsEmail = $subject->getType() === 'ban' || NotificationPreference::where('user_id', $user->id)
             ->where('type', $subject->getType())
+            ->orderBy('id')
             ->value('send_email');
 
         if (! $wantsEmail) {

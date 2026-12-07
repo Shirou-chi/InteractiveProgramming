@@ -7,6 +7,7 @@
     foreach ($bookings as $item) {
         $bookingOptions[$item->id] = $item->unit->facility->name . ' ' . $item->unit->name . ' · ' . $item->starts_at->format('D j M · H:i');
     }
+    $savedTotal = $booking ? $booking->rentals->sum(fn ($rental) => $rental->quantity * $rental->equipment->rental_price) : 0;
 @endphp
 
 @section('content')
@@ -85,7 +86,10 @@
                                 <h3 class="h4 mt-4 mb-2">Already added</h3>
                                 <ul class="list-unstyled mb-0">
                                     @foreach ($booking->rentals as $rental)
-                                        <li class="small text-body-secondary">{{ $rental->quantity }} × {{ $rental->equipment->name }}</li>
+                                        <li class="money-row small text-body-secondary py-1">
+                                            <span>{{ $rental->quantity }} × {{ $rental->equipment->name }}</span>
+                                            <span class="money-row-amount">RM{{ number_format($rental->quantity * $rental->equipment->rental_price, 2) }}</span>
+                                        </li>
                                     @endforeach
                                 </ul>
                             @endif
@@ -99,13 +103,18 @@
                             <h2 id="total-title" class="h3 mb-3">Equipment total</h2>
                             <div class="money-row">
                                 <span>Added to your court booking</span>
-                                <span class="money-row-amount fs-3" id="equipment-total">RM0.00</span>
+                                <span class="money-row-amount fs-3">RM{{ number_format($savedTotal, 2) }}</span>
                             </div>
+                            <div class="money-row text-body-secondary mt-2">
+                                <span>Picked, not added yet</span>
+                                <span class="money-row-amount" id="equipment-total">RM0.00</span>
+                            </div>
+                            <p class="small text-warning mt-3 mb-0" id="equipment-unsaved" role="status" hidden></p>
                             <p class="small text-body-secondary mt-3 mb-0">Return by {{ $booking->ends_at->copy()->addMinutes(\App\Models\Rental::RETURN_GRACE_MINUTES)->format('H:i') }}. Late or damaged returns add a fee to your profile.</p>
                         </div>
                         <div class="card-footer d-flex flex-wrap gap-2 px-4 py-3">
                             <button type="submit" class="btn btn-primary" id="equipment-add" disabled>Add items</button>
-                            <a href="{{ route('payment.checkout', ['booking' => $booking->id]) }}" class="btn btn-secondary">Continue to payment</a>
+                            <a href="{{ route('payment.checkout', ['booking' => $booking->id]) }}" class="btn btn-secondary" id="equipment-pay" data-href="{{ route('payment.checkout', ['booking' => $booking->id]) }}">Continue to payment</a>
                         </div>
                     </section>
                 </div>
@@ -134,6 +143,18 @@
                     document.getElementById('equipment-total').textContent = 'RM' + total.toFixed(2);
                     document.getElementById('equipment-add').textContent = count === 0 ? 'Add items' : 'Add ' + count + (count === 1 ? ' item' : ' items');
                     document.getElementById('equipment-add').disabled = count === 0;
+                    var unsaved = document.getElementById('equipment-unsaved');
+                    unsaved.hidden = count === 0;
+                    unsaved.textContent = count === 0 ? '' : 'Add the picked items, or set them back to 0, before you pay.';
+                    var pay = document.getElementById('equipment-pay');
+                    pay.classList.toggle('disabled', count > 0);
+                    if (count > 0) {
+                        pay.removeAttribute('href');
+                        pay.setAttribute('aria-disabled', 'true');
+                    } else {
+                        pay.href = pay.dataset.href;
+                        pay.removeAttribute('aria-disabled');
+                    }
                 });
             });
         });

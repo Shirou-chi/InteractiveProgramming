@@ -35,6 +35,11 @@ class ScheduleController extends Controller
         $data = $request->validate([
             'opens_at' => ['required', 'date_format:H:i'],
             'closes_at' => ['required', 'date_format:H:i', 'after:opens_at'],
+        ], [
+            'closes_at.after' => 'Pick a closing time after the opening time.',
+        ], [
+            'opens_at' => 'opening time',
+            'closes_at' => 'closing time',
         ]);
 
         $clashes = $this->bookingsOutside($facility, $data['opens_at'], $data['closes_at']);

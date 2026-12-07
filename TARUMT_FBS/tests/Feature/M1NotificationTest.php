@@ -98,9 +98,53 @@ class M1NotificationTest extends TestCase
         $this->actingAs($me)->post('/notifications/' . $theirs->id . '/read')->assertNotFound();
         $this->assertNull($theirs->fresh()->read_at);
 
-        $this->actingAs($me)->from('/notifications')->post('/notifications/' . $mine->id . '/read')->assertRedirect('/notifications');
+        $this->actingAs($me)->get('/notifications')
+            ->assertSee('id="n' . $mine->id . '"', false)
+            ->assertSee('text-nowrap">Mark read', false);
+
+        $this->actingAs($me)->from('/notifications?page=1')->post('/notifications/' . $mine->id . '/read')->assertRedirect('/notifications?page=1#n' . $mine->id);
         $this->assertNotNull($mine->fresh()->read_at);
     }
+
+    public function test_each_notification_links_to_its_page(): void
+    {
+        $user = $this->member();
+        $pages = [
+            'booking_reminder' => route('booking.my-bookings'),
+            'event_decision' => route('booking.event-status'),
+            'open_match' => route('booking.open-match'),
+            'split_request' => route('payment.history'),
+            'ban' => route('member.penalty'),
+            'account' => route('member.profile'),
+        ];
+
+        foreach ($pages as $type => $url) {
+            NotificationCenter::send($user, $type, 'Notice about ' . $type);
+            $this->assertSame($url, Notification::where('type', $type)->first()->link());
+        }
+
+        $this->actingAs($user)->get('/notifications')
+            ->assertSee('<a href="' . route('member.penalty') . '" class="link-body-emphasis">Notice about ban</a>', false)
+            ->assertSee('<a href="' . route('payment.history') . '" class="link-body-emphasis">Notice about split_request</a>', false);
+
+        $this->actingAs($user)->get('/home')
+            ->assertOk()
+            ->assertSee('<a href="' . route('member.profile') . '" class="d-block fw-medium link-body-emphasis">Notice about account</a>', false);
+
+        $this->assertNull((new Notification(['type' => 'something_new']))->link());
+    }
+
+    public function test_page_and_email_read_the_same_preference_row(): void
+    {
+        $user = $this->member();
+        NotificationPreference::create(['user_id' => $user->id, 'type' => 'split_request', 'send_email' => true]);
+        NotificationPreference::create(['user_id' => $user->id, 'type' => 'split_request', 'send_email' => false]);
+
+        $this->actingAs($user)->get('/notifications')->assertViewHas('emailOn', fn ($emailOn) => $emailOn['split_request'] === true);
+        NotificationCenter::send($user, 'split_request', 'Pay your share');
+        Mail::assertSent(BasicMail::class, fn ($mail) => $mail->hasTo($user->email));
+    }
+
 
     public function test_mark_all_read_only_touches_my_notifications(): void
     {

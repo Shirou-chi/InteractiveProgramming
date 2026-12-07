@@ -53,15 +53,20 @@
                                 $look = $looks[$item->type] ?? ['icon' => 'bi-bell', 'colour' => 'secondary'];
                                 $unread = $item->read_at === null;
                                 $time = $item->created_at->timezone('Asia/Kuala_Lumpur');
+                                $link = $item->link();
                             @endphp
-                            <div class="d-flex align-items-start gap-3 py-3 {{ $loop->last ? '' : 'border-bottom' }}">
+                            <div id="n{{ $item->id }}" class="d-flex align-items-start gap-3 py-3 {{ $loop->last ? '' : 'border-bottom' }}">
                                 <span class="font-monospace small text-body-secondary m1-time pt-1">{{ $group === 'Today' ? $time->format('H:i') : $time->format('j M') }}</span>
                                 <span class="d-none d-md-inline-flex rounded-3 p-2 bg-{{ $look['colour'] }}-subtle text-{{ $look['colour'] }}" aria-hidden="true">
                                     <i class="bi {{ $look['icon'] }} fs-5"></i>
                                 </span>
                                 <div class="flex-grow-1">
                                     <div class="{{ $unread ? 'fw-medium' : '' }}">
-                                        {{ $item->message }}
+                                        @if ($link)
+                                            <a href="{{ $link }}" class="link-body-emphasis">{{ $item->message }}</a>
+                                        @else
+                                            {{ $item->message }}
+                                        @endif
                                         @if ($unread)
                                             <span class="dot text-info ms-2 d-none d-md-inline-block"></span><span class="visually-hidden">(unread)</span>
                                         @endif
@@ -71,7 +76,7 @@
                                 @if ($unread)
                                     <form action="{{ route('member.notifications.read', $item->id) }}" method="post">
                                         @csrf
-                                        <button type="submit" class="btn btn-link btn-sm p-0">Mark read</button>
+                                        <button type="submit" class="btn btn-link btn-sm p-0 text-nowrap">Mark read</button>
                                     </form>
                                 @endif
                             </div>

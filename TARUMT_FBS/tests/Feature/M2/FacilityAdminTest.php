@@ -541,4 +541,24 @@ class FacilityAdminTest extends TestCase
         $this->put('/admin/units/' . $gym->id, $this->unitForm($gym, 3))->assertSessionMissing('error');
         $this->assertSame(3, $gym->fresh()->max_pax);
     }
+
+    public function test_admin_errors_use_the_field_labels(): void
+    {
+        $this->seedAll();
+
+        $this->post('/admin/facilities', ['name' => 'Table Tennis', 'opens_at' => '09:00', 'closes_at' => '21:00'])
+            ->assertSessionHasErrors(['building' => 'Pick a venue.', 'category_id' => 'Pick a category.', 'booking_mode' => 'Pick a booking mode.'], null, 'newFacility');
+
+        $this->post('/admin/closures', ['reason' => 'Maintenance'])
+            ->assertSessionHasErrors(['facility_id' => 'Pick a facility.', 'starts_at' => 'The From field is required.', 'ends_at' => 'The To field is required.']);
+
+        $pool = $this->facility('Swimming Pool', 'Club House');
+        $this->put('/admin/units/' . $pool->units()->first()->id, ['name' => 'Pool 1', 'floor' => 'G', 'min_pax' => 5, 'max_pax' => 2])
+            ->assertSessionHasErrors(['max_pax' => 'The max players field must be greater than or equal to 5.'], null, 'unit');
+
+        $this->from('/admin/closures')->followingRedirects()->post('/admin/closures', ['reason' => 'Maintenance'])
+            ->assertOk()
+            ->assertSee('aria-describedby="closure-facility-error"', false)
+            ->assertSee('data-focus-error', false);
+    }
 }

@@ -4,10 +4,12 @@ namespace App\Http\Controllers;
 
 use App\Models\Notification;
 use App\Models\NotificationPreference;
+use App\Models\User;
 use App\Observers\NotificationCenter;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 
 class NotificationController extends Controller
 {
@@ -29,7 +31,7 @@ class NotificationController extends Controller
         $totalCount = Notification::where('user_id', Auth::id())->count();
         $unreadCount = Notification::where('user_id', Auth::id())->whereNull('read_at')->count();
 
-        $emailOn = NotificationPreference::where('user_id', Auth::id())->pluck('send_email', 'type');
+        $emailOn = NotificationPreference::where('user_id', Auth::id())->orderBy('id')->get()->unique('type')->pluck('send_email', 'type');
         $types = NotificationCenter::TYPES;
         $emailTypes = Arr::except($types, 'ban');
 
@@ -44,7 +46,7 @@ class NotificationController extends Controller
             $notification->update(['read_at' => now()]);
         }
 
-        return back();
+        return redirect(url()->previous(route('member.notifications')) . '#n' . $notification->id);
     }
 
     public function markAllRead()
@@ -61,12 +63,16 @@ class NotificationController extends Controller
             'email.*' => ['boolean'],
         ]);
 
-        foreach (array_keys(Arr::except(NotificationCenter::TYPES, 'ban')) as $type) {
-            NotificationPreference::updateOrCreate(
-                ['user_id' => Auth::id(), 'type' => $type],
-                ['send_email' => $request->boolean('email.' . $type)],
-            );
-        }
+        DB::transaction(function () use ($request) {
+            User::whereKey(Auth::id())->lockForUpdate()->first();
+
+            foreach (array_keys(Arr::except(NotificationCenter::TYPES, 'ban')) as $type) {
+                NotificationPreference::updateOrCreate(
+                    ['user_id' => Auth::id(), 'type' => $type],
+                    ['send_email' => $request->boolean('email.' . $type)],
+                );
+            }
+        });
 
         return back()->with('status', 'Email preferences saved.');
     }

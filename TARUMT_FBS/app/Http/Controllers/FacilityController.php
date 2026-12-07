@@ -36,8 +36,9 @@ class FacilityController extends Controller
             ->orderBy('id')
             ->get();
 
+        $member = $request->user() ? Member::current() : null;
+
         if ($mine) {
-            $member = $request->user() ? Member::current() : null;
             $eligibility = $member ? EligibilityClient::check($member->user_id) : null;
             $role = $eligibility['role'] ?? ($member ? $member->accountType() : 'public');
             $blocked = ! empty($eligibility['banned']) || ($eligibility['accountStatus'] ?? 'active') !== 'active';
@@ -55,6 +56,7 @@ class FacilityController extends Controller
             'q' => $q,
             'category' => $category,
             'mine' => $mine,
+            'viewerRole' => $member ? $member->accountType() : 'public',
         ]);
     }
 
