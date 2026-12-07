@@ -75,7 +75,10 @@
                             <div class="fw-medium">@yield('admin-name', 'Nurul Huda')</div>
                             <small class="text-body-secondary">Sports Office admin</small>
                         </div>
-                        <a href="{{ route('login') }}" class="ms-auto text-body-secondary" aria-label="Sign out"><i class="bi bi-box-arrow-right" aria-hidden="true"></i></a>
+                        <button type="button" class="ms-auto p-0 bg-transparent border-0 text-body-secondary" data-theme-toggle aria-label="Switch to light mode">
+                            <i class="bi bi-sun" aria-hidden="true"></i>
+                        </button>
+                        <a href="{{ route('login') }}" class="ms-2 text-body-secondary" aria-label="Sign out"><i class="bi bi-box-arrow-right" aria-hidden="true"></i></a>
                     </div>
                 </div>
             </div>

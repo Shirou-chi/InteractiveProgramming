@@ -148,3 +148,58 @@ if (photoInput) {
         showUserPhoto(user, null);
     });
 }
+
+const lightQuery = window.matchMedia('(prefers-color-scheme: light)');
+let themeChoice = 'system';
+try {
+    const savedChoice = localStorage.getItem('theme');
+    if (savedChoice === 'light' || savedChoice === 'dark') {
+        themeChoice = savedChoice;
+    }
+} catch (error) {
+}
+
+function showTheme() {
+    let theme = themeChoice;
+    if (theme === 'system') {
+        theme = lightQuery.matches ? 'light' : 'dark';
+    }
+    document.documentElement.setAttribute('data-bs-theme', theme);
+
+    document.querySelectorAll('[data-theme-toggle]').forEach((button) => {
+        const nextTheme = theme === 'dark' ? 'light' : 'dark';
+        button.setAttribute('aria-label', 'Switch to ' + nextTheme + ' mode');
+        button.querySelector('.bi').className = theme === 'dark' ? 'bi bi-sun' : 'bi bi-moon';
+    });
+
+    document.querySelectorAll('[data-theme-choice]').forEach((radio) => {
+        radio.checked = radio.value === themeChoice;
+    });
+}
+
+function setThemeChoice(choice) {
+    themeChoice = choice;
+    try {
+        if (choice === 'system') {
+            localStorage.removeItem('theme');
+        } else {
+            localStorage.setItem('theme', choice);
+        }
+    } catch (error) {
+    }
+    showTheme();
+}
+
+document.querySelectorAll('[data-theme-toggle]').forEach((button) => {
+    button.addEventListener('click', () => {
+        const currentTheme = document.documentElement.getAttribute('data-bs-theme');
+        setThemeChoice(currentTheme === 'dark' ? 'light' : 'dark');
+    });
+});
+
+document.querySelectorAll('[data-theme-choice]').forEach((radio) => {
+    radio.addEventListener('change', () => setThemeChoice(radio.value));
+});
+
+lightQuery.addEventListener('change', showTheme);
+showTheme();

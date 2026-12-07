@@ -1,25 +1,35 @@
 import Chart from 'chart.js/auto';
 
-const lime = '#C8F031';
-const border = '#262B33';
-const muted = '#A9B0BA';
+function themeColours() {
+    const styles = getComputedStyle(document.documentElement);
+    const read = (name) => styles.getPropertyValue(name).trim();
+
+    return {
+        lime: read('--fbs-lime'),
+        accent: read('--fbs-accent'),
+        border: read('--fbs-border'),
+        muted: read('--fbs-muted'),
+        accentFill: 'rgba(' + read('--bs-primary-rgb') + ', 0.08)',
+        otherBars: 'rgba(' + read('--bs-body-color-rgb') + ', 0.25)',
+    };
+}
 
 const canvas = document.getElementById('revenue-chart');
 
-if (canvas) {
+function drawRevenueChart(colours) {
     const days = JSON.parse(canvas.dataset.labels);
     const revenue = JSON.parse(canvas.dataset.values);
 
-    new Chart(canvas, {
+    return new Chart(canvas, {
         type: 'line',
         data: {
             labels: days.map((day) => day + ' Nov'),
             datasets: [{
                 label: 'Revenue (RM)',
                 data: revenue,
-                borderColor: lime,
+                borderColor: colours.accent,
                 borderWidth: 2,
-                backgroundColor: 'rgba(200, 240, 49, 0.08)',
+                backgroundColor: colours.accentFill,
                 fill: true,
                 pointRadius: 0,
                 pointHoverRadius: 4,
@@ -37,9 +47,9 @@ if (canvas) {
             scales: {
                 x: {
                     grid: { display: false },
-                    border: { color: border },
+                    border: { color: colours.border },
                     ticks: {
-                        color: muted,
+                        color: colours.muted,
                         font: { family: 'Geist Mono' },
                         maxRotation: 0,
                         autoSkip: false,
@@ -49,7 +59,7 @@ if (canvas) {
                 },
                 y: {
                     beginAtZero: true,
-                    grid: { color: border },
+                    grid: { color: colours.border },
                     border: { display: false },
                     ticks: { display: false, maxTicksLimit: 4 },
                 },
@@ -60,18 +70,18 @@ if (canvas) {
 
 const categoryCanvas = document.getElementById('category-chart');
 
-if (categoryCanvas) {
+function drawCategoryChart(colours) {
     const categories = JSON.parse(categoryCanvas.dataset.labels);
     const amounts = JSON.parse(categoryCanvas.dataset.values);
 
-    document.fonts.ready.then(() => new Chart(categoryCanvas, {
+    return new Chart(categoryCanvas, {
         type: 'bar',
         data: {
             labels: categories,
             datasets: [{
                 label: 'Revenue (RM)',
                 data: amounts,
-                backgroundColor: amounts.map((amount, index) => (index === 0 ? lime : 'rgba(243, 245, 247, 0.25)')),
+                backgroundColor: amounts.map((amount, index) => (index === 0 ? colours.lime : colours.otherBars)),
                 borderRadius: 4,
                 barThickness: 20,
             }],
@@ -88,16 +98,41 @@ if (categoryCanvas) {
             scales: {
                 x: {
                     beginAtZero: true,
-                    grid: { color: border },
+                    grid: { color: colours.border },
                     border: { display: false },
                     ticks: { display: false, maxTicksLimit: 4 },
                 },
                 y: {
                     grid: { display: false },
-                    border: { color: border },
-                    ticks: { color: muted, font: { family: 'Geist', size: 13 } },
+                    border: { color: colours.border },
+                    ticks: { color: colours.muted, font: { family: 'Geist', size: 13 } },
                 },
             },
         },
-    }));
+    });
 }
+
+let revenueChart = null;
+let categoryChart = null;
+
+if (canvas) {
+    revenueChart = drawRevenueChart(themeColours());
+}
+
+if (categoryCanvas) {
+    document.fonts.ready.then(() => {
+        categoryChart = drawCategoryChart(themeColours());
+    });
+}
+
+new MutationObserver(() => {
+    const colours = themeColours();
+    if (revenueChart) {
+        revenueChart.destroy();
+        revenueChart = drawRevenueChart(colours);
+    }
+    if (categoryChart) {
+        categoryChart.destroy();
+        categoryChart = drawCategoryChart(colours);
+    }
+}).observe(document.documentElement, { attributes: true, attributeFilter: ['data-bs-theme'] });
