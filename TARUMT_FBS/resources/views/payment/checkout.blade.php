@@ -22,6 +22,18 @@
             <h1 class="mb-2">Check and pay</h1>
             <p class="text-body-secondary mb-0">You have no booking waiting for payment.</p>
         </header>
+    @elseif ($breakdown['amount'] <= 0)
+        <header class="mb-4 mb-md-5">
+            <h1 class="mb-2">Check and pay</h1>
+            <p class="text-body-secondary mb-0">{{ $booking->unit->facility->name }} {{ $booking->unit->name }} · {{ $booking->starts_at->format('D j M, H:i') }}-{{ $booking->ends_at->format('H:i') }}</p>
+        </header>
+
+        <section class="card">
+            <div class="card-body">
+                <p class="mb-3">Free booking for students and staff, no payment needed</p>
+                <a href="{{ route('booking.my-bookings') }}" class="btn btn-secondary">Back to My Bookings</a>
+            </div>
+        </section>
     @else
         @php
             $place = $booking->unit->facility->name . ' ' . $booking->unit->name;

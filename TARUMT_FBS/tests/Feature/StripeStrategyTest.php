@@ -33,6 +33,7 @@ class StripeStrategyTest extends TestCase
     private function pendingPayment(): Payment
     {
         $booking = Member::current()->bookings()->first();
+        $booking->update(['booking_as' => 'alumni']);
 
         return Payment::create([
             'booking_id' => $booking->id,

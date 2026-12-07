@@ -20,6 +20,10 @@ class SplitPaymentController extends CheckoutController
             abort(404);
         }
 
+        if ((float) $payment->amount <= 0) {
+            return $this->freeBooking($payment->booking_id);
+        }
+
         if ($payment->shares()->exists()) {
             return redirect()->route('payment.split-status', ['payment' => $payment->id]);
         }
@@ -38,6 +42,10 @@ class SplitPaymentController extends CheckoutController
 
         if ($payment->status !== 'pending' || $payment->type !== 'booking') {
             abort(404);
+        }
+
+        if ((float) $payment->amount <= 0) {
+            return $this->freeBooking($payment->booking_id);
         }
 
         if ($payment->shares()->exists()) {

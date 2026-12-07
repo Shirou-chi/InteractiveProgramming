@@ -49,6 +49,7 @@ class PaymentApiTest extends TestCase
     public function test_paid_payment_is_found(): void
     {
         $booking = Booking::first();
+        $booking->update(['booking_as' => 'alumni']);
         Payment::where('booking_id', $booking->id)->delete();
         Payment::create([
             'booking_id' => $booking->id,
@@ -72,6 +73,36 @@ class PaymentApiTest extends TestCase
             ->assertJsonPath('data.amount', '17.90')
             ->assertJsonPath('data.receiptNo', 'RCP-20261207-00001')
             ->assertJsonPath('data.paidAt', '2026-12-07 10:15:00');
+    }
+
+    public function test_free_student_booking_reports_free(): void
+    {
+        $booking = Booking::whereNull('purpose')->where('booking_as', 'student')->first();
+        $url = '/api/payment-status?requestID=M3-free&timeStamp=2026-12-07 10:00:00&bookingID=' . $booking->id;
+
+        $this->getJson($url)
+            ->assertOk()
+            ->assertJsonStructure(['status', 'status_message', 'requestID', 'timeStamp', 'data'])
+            ->assertJsonPath('status_message', 'Payment Found')
+            ->assertJsonPath('requestID', 'M3-free')
+            ->assertJsonPath('data.bookingID', $booking->id)
+            ->assertJsonPath('data.paymentStatus', 'free')
+            ->assertJsonPath('data.amount', '0.00')
+            ->assertJsonPath('data.receiptNo', null)
+            ->assertJsonPath('data.paidAt', null);
+
+        $booking->update(['booking_as' => 'alumni']);
+
+        $this->getJson($url)
+            ->assertOk()
+            ->assertJsonPath('status_message', 'Payment Not Found')
+            ->assertJsonPath('data', null);
+
+        $event = Booking::whereNotNull('purpose')->first();
+
+        $this->getJson('/api/payment-status?requestID=M3-ev&timeStamp=2026-12-07 10:00:00&bookingID=' . $event->id)
+            ->assertOk()
+            ->assertJsonPath('status_message', 'Payment Not Found');
     }
 
     public function test_event_booking_reports_both_parts_together(): void

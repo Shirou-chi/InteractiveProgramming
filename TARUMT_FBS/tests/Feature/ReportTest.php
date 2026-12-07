@@ -61,7 +61,7 @@ class ReportTest extends TestCase
         return Booking::create([
             'member_id' => Member::current()->user_id,
             'unit_id' => $unit->id,
-            'booking_as' => 'student',
+            'booking_as' => 'alumni',
             'starts_at' => $startsAt,
             'ends_at' => $endsAt,
             'status' => $status,
