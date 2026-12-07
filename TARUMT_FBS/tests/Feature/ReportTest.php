@@ -5,7 +5,6 @@ namespace Tests\Feature;
 use App\Models\Booking;
 use App\Models\Category;
 use App\Models\Facility;
-use App\Models\Member;
 use App\Models\Payment;
 use App\Models\Refund;
 use App\Models\Unit;
@@ -61,7 +60,7 @@ class ReportTest extends TestCase
     private function booking(Unit $unit, string $startsAt, string $endsAt, string $status): Booking
     {
         return Booking::create([
-            'member_id' => Member::current()->user_id,
+            'member_id' => $this->demoMember()->user_id,
             'unit_id' => $unit->id,
             'booking_as' => 'alumni',
             'starts_at' => $startsAt,
