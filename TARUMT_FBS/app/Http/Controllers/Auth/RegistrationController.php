@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Auth;
 use App\Http\Controllers\Controller;
 use App\Models\EmailOtp;
 use App\Models\User;
+use App\Observers\NotificationCenter;
 use App\Services\EmailService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -165,6 +166,12 @@ class RegistrationController extends Controller
         $request->session()->forget('registration');
         Auth::login($user);
         $request->session()->regenerate();
+
+        try {
+            NotificationCenter::send($user, 'account', 'Welcome to TAR UMT FBS, '.$user->name.'. Your account is ready.');
+        } catch (\Throwable $e) {
+            report($e);
+        }
 
         return redirect()->route('home');
     }
