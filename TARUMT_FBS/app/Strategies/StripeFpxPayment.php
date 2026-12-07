@@ -13,7 +13,7 @@ class StripeFpxPayment implements PaymentStrategy
         $session = $stripe->checkout->sessions->create([
             'mode' => 'payment',
             'currency' => 'myr',
-            'payment_method_types' => ['fpx'],
+            'allowed_payment_method_types' => ['fpx'],
             'line_items' => [
                 [
                     'quantity' => 1,
