@@ -3,94 +3,13 @@
 @section('title', 'Notifications')
 
 @php
-    $filters = [
-        ['id' => 'all', 'label' => 'All · 12'],
-        ['id' => 'unread', 'label' => 'Unread · 3'],
-        ['id' => 'payments', 'label' => 'Payments'],
-        ['id' => 'events', 'label' => 'Events'],
-        ['id' => 'penalties', 'label' => 'Penalties'],
-    ];
-
-    $groups = [
-        'Today' => [
-            [
-                'when' => '18:40', 'icon' => 'bi-credit-card', 'colour' => 'warning', 'unread' => true,
-                'title' => 'Pay your share · RM4.48',
-                'text' => 'Chong Mei Ling split Badminton Court 1 (Tue 24 Nov, 20:00). Pay by Tue 12:00 or she pays the rest.',
-                'pay' => 'RM4.48',
-            ],
-            [
-                'when' => '18:22', 'icon' => 'bi-people', 'colour' => 'primary', 'unread' => true,
-                'title' => 'Lim Wei Jie joined your open match',
-                'text' => 'Pickleball Court 2 · Wed 25 Nov, 18:00 · 3 of 4 players',
-            ],
-            [
-                'when' => '17:00', 'icon' => 'bi-clock', 'colour' => 'info', 'unread' => true,
-                'title' => 'Badminton Court 2 in 2 hours',
-                'text' => 'Sports Complex GF · check in by 19:15',
-            ],
-            [
-                'when' => '09:00', 'icon' => 'bi-hourglass-split', 'colour' => 'warning', 'unread' => false,
-                'title' => 'Event balance due Sat 12 Dec · RM450.00',
-                'text' => 'Inter-faculty Futsal Cup (Sat 19 Dec) · the other 50% is due 7 days before the event',
-                'link' => ['Pay balance', 'payment.event-deposit'],
-            ],
-        ],
-        'Earlier' => [
-            [
-                'when' => 'Sun', 'icon' => 'bi-calendar-check', 'colour' => 'success', 'unread' => false,
-                'title' => 'Event request approved',
-                'text' => 'Inter-faculty Futsal Cup · Sat 19 Dec · 50% deposit RM450.00 by Mon 7 Dec',
-            ],
-            [
-                'when' => 'Sat', 'icon' => 'bi-slash-circle', 'colour' => 'danger', 'unread' => false,
-                'title' => 'Booking paused until Tue 24 Nov, 23:59',
-                'text' => 'No-show at Badminton Court 3, Sat 21 Nov 19:00 · 3-day ban. You can appeal.',
-                'link' => ['View penalty', 'member.penalty'],
-            ],
-            [
-                'when' => 'Sat', 'icon' => 'bi-arrow-counterclockwise', 'colour' => 'info', 'unread' => false,
-                'title' => 'Refund sent · RM134.50',
-                'text' => 'Futsal Court 1 closed for Tarcian Run · Visa 4421',
-            ],
-            [
-                'when' => 'Sep', 'icon' => 'bi-chat-left-text', 'colour' => 'danger', 'unread' => false,
-                'title' => 'Appeal rejected · late racket return',
-                'text' => 'The racket came back 40 min late, so the penalty stays.',
-                'link' => ['View penalty', 'member.penalty'],
-            ],
-        ],
-        'Older' => [
-            [
-                'when' => 'Sep', 'icon' => 'bi-exclamation-circle', 'colour' => 'warning', 'unread' => false,
-                'title' => 'Late equipment return',
-                'text' => 'Badminton racket returned 40 min late · you can appeal',
-            ],
-            [
-                'when' => 'Aug', 'icon' => 'bi-calendar-x', 'colour' => 'danger', 'unread' => false,
-                'title' => 'Event request not approved',
-                'text' => 'Football Field · Sat 15 Aug · the field is closed for turf repair that week',
-            ],
-            [
-                'when' => 'Mar', 'icon' => 'bi-check-circle', 'colour' => 'success', 'unread' => false,
-                'title' => 'Appeal approved · ban lifted',
-                'text' => 'No-show at Gym Session 2 · the 3-day ban is off your record',
-            ],
-            [
-                'when' => 'Mar', 'icon' => 'bi-slash-circle', 'colour' => 'danger', 'unread' => false,
-                'title' => 'Booking paused for 3 days',
-                'text' => 'No-show at Gym Session 2 · you can appeal',
-            ],
-        ],
-    ];
-
-    $emailPrefs = [
-        ['id' => 'pref-reminders', 'label' => 'Booking reminders', 'on' => true],
-        ['id' => 'pref-events', 'label' => 'Event decisions', 'on' => true],
-        ['id' => 'pref-matches', 'label' => 'Open-match joins', 'on' => false],
-        ['id' => 'pref-split', 'label' => 'Split-payment requests', 'on' => true],
-        ['id' => 'pref-refunds', 'label' => 'Refunds and receipts', 'on' => true],
-        ['id' => 'pref-facilities', 'label' => 'New facilities', 'on' => false],
+    $looks = [
+        'booking_reminder' => ['icon' => 'bi-clock', 'colour' => 'info'],
+        'event_decision' => ['icon' => 'bi-calendar-check', 'colour' => 'success'],
+        'open_match' => ['icon' => 'bi-people', 'colour' => 'primary'],
+        'split_request' => ['icon' => 'bi-credit-card', 'colour' => 'warning'],
+        'ban' => ['icon' => 'bi-slash-circle', 'colour' => 'danger'],
+        'account' => ['icon' => 'bi-person-check', 'colour' => 'secondary'],
     ];
 @endphp
 
@@ -100,66 +19,77 @@
         <p class="text-body-secondary mb-0">Booking reminders, event decisions, open-match joins, split payments and ban notices.</p>
     </header>
 
+    @if (session('status'))
+        <div class="alert alert-success" role="status">{{ session('status') }}</div>
+    @endif
+
+    @if ($errors->any())
+        <div class="alert alert-danger" role="alert">{{ $errors->first() }}</div>
+    @endif
+
     <div class="row g-4 g-xl-5">
         <div class="col-lg-8 card-stack">
             <section class="card" aria-label="Notification list">
                 <div class="card-body">
-                    <div class="d-flex flex-wrap gap-2 mb-2" role="group" aria-label="Filter notifications">
-                        @foreach ($filters as $filter)
-                            <input type="radio" class="btn-check" name="filter" id="filter-{{ $filter['id'] }}" @checked($loop->first)>
-                            <label class="btn btn-sm chip" for="filter-{{ $filter['id'] }}">{{ $filter['label'] }}</label>
-                        @endforeach
+                    <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+                        <nav class="d-flex flex-wrap gap-2" aria-label="Filter notifications">
+                            <a href="{{ route('member.notifications') }}" class="btn btn-sm chip {{ $unreadOnly ? '' : 'active' }}"
+                               @if (! $unreadOnly) aria-current="page" @endif>All · {{ $totalCount }}</a>
+                            <a href="{{ route('member.notifications', ['filter' => 'unread']) }}" class="btn btn-sm chip {{ $unreadOnly ? 'active' : '' }}"
+                               @if ($unreadOnly) aria-current="page" @endif>Unread · {{ $unreadCount }}</a>
+                        </nav>
+                        @if ($unreadCount > 0)
+                            <form action="{{ route('member.notifications.read-all') }}" method="post" class="ms-auto">
+                                @csrf
+                                <button type="submit" class="btn btn-secondary btn-sm">Mark all read</button>
+                            </form>
+                        @endif
                     </div>
 
-                    @foreach ($groups as $group => $items)
-                        <div @if ($group === 'Older') id="older-notifications" class="collapse" @endif>
-                            <h2 class="overline mt-4 mb-1">{{ $group }}</h2>
-                            @foreach ($items as $item)
-                                @isset($item['pay'])
-                                    <div class="d-md-none border border-warning rounded-4 bg-warning-subtle p-3 my-2">
-                                        <div class="d-flex gap-3 mb-3">
-                                            <span class="font-monospace text-warning">{{ $item['when'] }}</span>
-                                            <div>
-                                                <div class="fw-medium">{{ $item['title'] }}</div>
-                                                <small class="text-body-secondary">{{ $item['text'] }}</small>
-                                            </div>
-                                        </div>
-                                        <a href="{{ route('payment.split-status') }}" class="btn btn-primary btn-sm w-100">Pay {{ $item['pay'] }}</a>
+                    @forelse ($groups as $group => $items)
+                        <h2 class="overline mt-4 mb-1">{{ $group }}</h2>
+                        @foreach ($items as $item)
+                            @php
+                                $look = $looks[$item->type] ?? ['icon' => 'bi-bell', 'colour' => 'secondary'];
+                                $unread = $item->read_at === null;
+                                $time = $item->created_at->timezone('Asia/Kuala_Lumpur');
+                            @endphp
+                            <div class="d-flex align-items-start gap-3 py-3 {{ $loop->last ? '' : 'border-bottom' }}">
+                                <span class="font-monospace small text-body-secondary m1-time pt-1">{{ $group === 'Today' ? $time->format('H:i') : $time->format('j M') }}</span>
+                                <span class="d-none d-md-inline-flex rounded-3 p-2 bg-{{ $look['colour'] }}-subtle text-{{ $look['colour'] }}" aria-hidden="true">
+                                    <i class="bi {{ $look['icon'] }} fs-5"></i>
+                                </span>
+                                <div class="flex-grow-1">
+                                    <div class="{{ $unread ? 'fw-medium' : '' }}">
+                                        {{ $item->message }}
+                                        @if ($unread)
+                                            <span class="dot text-info ms-2 d-none d-md-inline-block"></span><span class="visually-hidden">(unread)</span>
+                                        @endif
                                     </div>
-                                @endisset
-
-                                <div class="{{ isset($item['pay']) ? 'd-none d-md-flex' : 'd-flex' }} align-items-start gap-3 py-3 {{ $loop->last ? '' : 'border-bottom' }}">
-                                    <span class="font-monospace small text-body-secondary m1-time pt-1">{{ $item['when'] }}</span>
-                                    <span class="d-none d-md-inline-flex rounded-3 p-2 bg-{{ $item['colour'] }}-subtle text-{{ $item['colour'] }}" aria-hidden="true">
-                                        <i class="bi {{ $item['icon'] }} fs-5"></i>
-                                    </span>
-                                    <div>
-                                        <div class="fw-medium">
-                                            {{ $item['title'] }}
-                                            @if ($item['unread'])
-                                                <span class="dot text-info ms-2 d-none d-md-inline-block"></span><span class="visually-hidden">(unread)</span>
-                                            @endif
-                                        </div>
-                                        <small class="text-body-secondary">{{ $item['text'] }}</small>
-                                        @isset($item['link'])
-                                            <div class="mt-1"><a href="{{ route($item['link'][1]) }}" class="small">{{ $item['link'][0] }}</a></div>
-                                        @endisset
-                                        @isset($item['pay'])
-                                            <div class="d-flex gap-2 mt-3">
-                                                <a href="{{ route('payment.split-status') }}" class="btn btn-primary btn-sm">Pay {{ $item['pay'] }}</a>
-                                                <a href="{{ route('booking.my-bookings') }}" class="btn btn-secondary btn-sm">View booking</a>
-                                            </div>
-                                        @endisset
-                                    </div>
+                                    <small class="text-body-secondary">{{ $types[$item->type] ?? $item->type }}</small>
                                 </div>
-                            @endforeach
-                        </div>
-                    @endforeach
+                                @if ($unread)
+                                    <form action="{{ route('member.notifications.read', $item->id) }}" method="post">
+                                        @csrf
+                                        <button type="submit" class="btn btn-link btn-sm p-0">Mark read</button>
+                                    </form>
+                                @endif
+                            </div>
+                        @endforeach
+                    @empty
+                        <p class="text-body-secondary mt-4 mb-0">{{ $unreadOnly ? 'No unread notifications.' : 'No notifications yet.' }}</p>
+                    @endforelse
 
-                    <button class="btn btn-secondary btn-sm mt-3" type="button" data-bs-toggle="collapse" data-bs-target="#older-notifications"
-                            aria-expanded="false" aria-controls="older-notifications">
-                        Show older
-                    </button>
+                    @if ($notifications->hasPages())
+                        <div class="d-flex gap-2 mt-3">
+                            @if ($notifications->previousPageUrl())
+                                <a href="{{ $notifications->previousPageUrl() }}" class="btn btn-secondary btn-sm">Newer</a>
+                            @endif
+                            @if ($notifications->nextPageUrl())
+                                <a href="{{ $notifications->nextPageUrl() }}" class="btn btn-secondary btn-sm">Show older</a>
+                            @endif
+                        </div>
+                    @endif
                 </div>
             </section>
         </div>
@@ -169,15 +99,16 @@
                 <i class="bi bi-envelope me-1" aria-hidden="true"></i> Email preferences
             </button>
             <div class="collapse d-md-flex flex-column" id="email-prefs">
-                <form class="card flex-grow-1" action="{{ route('member.notifications') }}" method="get" aria-labelledby="email-title">
+                <form class="card flex-grow-1" action="{{ route('member.notifications.preferences') }}" method="post" aria-labelledby="email-title">
+                    @csrf
                     <div class="card-body">
                         <h2 id="email-title" class="h3 mb-1">Email me about</h2>
                         <p class="small text-body-secondary mb-2">Everything shows here. Pick what also goes to your inbox.</p>
-                        @foreach ($emailPrefs as $pref)
+                        @foreach ($emailTypes as $type => $label)
                             <div class="d-flex align-items-center justify-content-between py-3 border-bottom">
-                                <label for="{{ $pref['id'] }}">{{ $pref['label'] }}</label>
+                                <label for="pref-{{ $type }}">{{ $label }}</label>
                                 <div class="form-check form-switch mb-0">
-                                    <input class="form-check-input fs-4" type="checkbox" role="switch" id="{{ $pref['id'] }}" @checked($pref['on'])>
+                                    <input class="form-check-input fs-4" type="checkbox" role="switch" id="pref-{{ $type }}" name="email[{{ $type }}]" value="1" @checked($emailOn[$type] ?? false)>
                                 </div>
                             </div>
                         @endforeach

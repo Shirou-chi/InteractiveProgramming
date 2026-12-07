@@ -27,6 +27,35 @@ class Penalty extends Model
         ];
     }
 
+    public function isOver()
+    {
+        return $this->ends_at !== null && $this->ends_at->isPast();
+    }
+
+    public function days()
+    {
+        if ($this->ends_at === null) {
+            return 0;
+        }
+
+        return (int) round($this->created_at->diffInDays($this->ends_at));
+    }
+
+    public function badge()
+    {
+        if (in_array($this->status, ['active', 'appealed']) && $this->isOver()) {
+            return ['neutral', 'Ended'];
+        }
+
+        $badges = [
+            'active' => ['no-show', 'Active'],
+            'appealed' => ['pending', 'Appeal pending'],
+            'lifted' => ['confirmed', 'Lifted'],
+        ];
+
+        return $badges[$this->status] ?? ['neutral', ucfirst($this->status)];
+    }
+
     public function member(): BelongsTo
     {
         return $this->belongsTo(Member::class, 'member_id', 'user_id');

@@ -17,6 +17,7 @@
     $now = now('Asia/Kuala_Lumpur');
     $displayName = auth()->user()?->name ?? 'Member';
     $displayInitials = strtoupper(mb_substr($displayName, 0, 2));
+    $bellUnread = auth()->check() ? auth()->user()->notifications()->whereNull('read_at')->count() : 0;
 @endphp
 <!DOCTYPE html>
 <html lang="en" data-bs-theme="dark">
@@ -49,9 +50,11 @@
             <i class="bi bi-sun" aria-hidden="true"></i>
             <i class="bi bi-moon" aria-hidden="true"></i>
         </button>
-        <a href="{{ route('member.notifications') }}" class="rail-link position-relative" aria-label="Notifications">
+        <a href="{{ route('member.notifications') }}" class="rail-link position-relative" aria-label="Notifications{{ $bellUnread > 0 ? ', ' . $bellUnread . ' unread' : '' }}">
             <i class="bi bi-bell" aria-hidden="true"></i>
-            <span class="dot text-primary position-absolute top-0 end-0 me-3 mt-3"></span>
+            @if ($bellUnread > 0)
+                <span class="dot text-primary position-absolute top-0 end-0 me-3 mt-3"></span>
+            @endif
         </a>
         <a href="{{ route('member.profile') }}" class="avatar mt-2" aria-label="Profile: @yield('user-name', $displayName)" data-user-avatar="@yield('user-initials', $displayInitials)">
             @hasSection('user-photo')

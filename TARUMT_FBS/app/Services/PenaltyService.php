@@ -1,0 +1,154 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\AuditLog;
+use App\Models\Penalty;
+use App\Models\PenaltyAppeal;
+use App\Observers\NotificationCenter;
+use Illuminate\Support\Facades\DB;
+use InvalidArgumentException;
+
+class PenaltyService
+{
+    public const TYPES = [
+        'ban' => 'Booking ban',
+        'fine' => 'Fine',
+    ];
+
+    public const APPEAL_REASONS = [
+        "I was there but couldn't check in",
+        'The facility was closed or unsafe',
+        'The equipment was already damaged',
+        'Medical or family emergency',
+        'Something else',
+    ];
+
+    public static function create($member, $type, $reason, $amount = 0, $days = null, $bookingId = null, $rentalId = null)
+    {
+        if (! array_key_exists($type, self::TYPES)) {
+            throw new InvalidArgumentException('Unknown penalty type: ' . $type);
+        }
+
+        $endsAt = null;
+
+        if ($type === 'ban') {
+            $endsAt = now()->addDays($days ?? 3);
+        } elseif ($days) {
+            $endsAt = now()->addDays($days);
+        }
+
+        $penalty = Penalty::create([
+            'member_id' => $member->user_id,
+            'booking_id' => $bookingId,
+            'rental_id' => $rentalId,
+            'type' => $type,
+            'reason' => $reason,
+            'amount' => $amount,
+            'ends_at' => $endsAt,
+            'status' => 'active',
+        ]);
+
+        if ($type === 'ban') {
+            $message = 'You have a ' . $penalty->days() . '-day booking ban: ' . $reason . '. Ends ' . $endsAt->format('d M Y H:i') . '.';
+        } else {
+            $message = 'You have a RM' . number_format($amount, 2) . ' fine: ' . $reason . '.';
+        }
+
+        self::notify($penalty, $message);
+
+        return $penalty;
+    }
+
+    public static function activeBan($member)
+    {
+        return Penalty::where('member_id', $member->user_id)
+            ->where('type', 'ban')
+            ->whereIn('status', ['active', 'appealed'])
+            ->where(function ($query) {
+                $query->whereNull('ends_at')->orWhere('ends_at', '>', now());
+            })
+            ->latest('ends_at')
+            ->first();
+    }
+
+    public static function canAppeal(Penalty $penalty)
+    {
+        return $penalty->status === 'active' && ! $penalty->isOver() && ! $penalty->appeals()->exists();
+    }
+
+    public static function appeal(Penalty $penalty, $explanation)
+    {
+        $sent = DB::transaction(function () use ($penalty, $explanation) {
+            $penalty = Penalty::lockForUpdate()->find($penalty->id);
+
+            if (! self::canAppeal($penalty)) {
+                return false;
+            }
+
+            $penalty->appeals()->create(['explanation' => $explanation, 'status' => 'pending']);
+            $penalty->update(['status' => 'appealed']);
+
+            return true;
+        });
+
+        if ($sent) {
+            self::notify($penalty, 'Your appeal was sent. An admin will review it soon.');
+        }
+
+        return $sent;
+    }
+
+    public static function decideAppeal(PenaltyAppeal $appeal, $approve, $adminId, $reply = null)
+    {
+        $decided = DB::transaction(function () use ($appeal, $approve, $adminId, $reply) {
+            $appeal = PenaltyAppeal::lockForUpdate()->find($appeal->id);
+
+            if ($appeal->status !== 'pending') {
+                return false;
+            }
+
+            $appeal->update(['status' => $approve ? 'approved' : 'rejected', 'reviewed_by' => $adminId]);
+            $appeal->penalty->update(['status' => $approve ? 'lifted' : 'active']);
+
+            AuditLog::create([
+                'user_id' => $adminId,
+                'action' => $approve ? 'Approved appeal' : 'Rejected appeal',
+                'target' => 'Member #' . $appeal->penalty->member_id,
+                'reason' => $reply,
+            ]);
+
+            return true;
+        });
+
+        if (! $decided) {
+            return false;
+        }
+
+        $penalty = $appeal->penalty;
+        $what = $penalty->type === 'ban' ? 'booking ban' : 'fine';
+
+        if ($approve) {
+            $message = 'Your appeal was approved. Your ' . $what . ' is lifted.';
+        } else {
+            $message = 'Your appeal was rejected. Your ' . $what . ' stays in place.';
+        }
+
+        if ($reply) {
+            $message .= ' Admin note: ' . $reply;
+        }
+
+        self::notify($penalty, $message);
+
+        return true;
+    }
+
+    private static function notify(Penalty $penalty, $message)
+    {
+        try {
+            NotificationCenter::send($penalty->member->user, 'ban', $message, route('member.penalty'));
+        } catch (\Throwable $e) {
+            report($e);
+        }
+    }
+}

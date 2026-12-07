@@ -6,6 +6,10 @@
     <h1 class="mb-3">Welcome back.</h1>
     <p class="text-body-secondary mb-4">Students and Staff use their TAR UMT email. Alumni and Public guests use the email they registered with.</p>
 
+    @if (session('status'))
+        <div class="alert alert-success" role="status">{{ session('status') }}</div>
+    @endif
+
     @if ($errors->any())
         <div class="alert alert-danger" role="alert">{{ $errors->first() }}</div>
     @endif
@@ -25,6 +29,7 @@
                 <input class="form-check-input" type="checkbox" id="remember" name="remember" value="1" @checked(old('remember'))>
                 <label class="form-check-label" for="remember">Keep me signed in</label>
             </div>
+            <a href="{{ route('forgot-password') }}" class="small ms-auto">Forgot password?</a>
         </div>
         <button type="submit" class="btn btn-primary w-100 mb-3">Sign in</button>
     </form>
