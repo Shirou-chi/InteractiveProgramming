@@ -21,7 +21,16 @@
         <div class="alert alert-danger" role="alert">{{ session('error') }}</div>
     @endif
 
-    <div class="d-flex flex-wrap gap-2 mb-4 mb-md-5" role="group" aria-label="Facility">
+    <form method="get" action="{{ route('facility.admin.schedule') }}" class="row g-2 align-items-end d-md-none mb-4">
+        <div class="col">
+            <x-dropdown label="Facility" name="facility" id="facility-picker" :options="$facilities->mapWithKeys(fn ($item) => [$item->id => $item->name . ' · ' . $item->building])->all()" :selected="$facility->id" />
+        </div>
+        <div class="col-auto">
+            <button type="submit" class="btn btn-secondary">Show</button>
+        </div>
+    </form>
+
+    <div class="d-none d-md-flex flex-wrap gap-2 mb-4 mb-md-5" role="group" aria-label="Facility">
         @foreach ($facilities as $item)
             @php $active = $item->id === $facility->id; @endphp
             <a href="{{ route('facility.admin.schedule', ['facility' => $item->id]) }}" class="btn btn-sm chip {{ $active ? 'active' : '' }}"
@@ -31,7 +40,7 @@
 
     <div class="row g-4 g-xl-5">
         <div class="col-xl-5">
-            <form id="schedule-form" class="card h-100" method="post" action="{{ route('facility.admin.schedule.update', $facility) }}" aria-labelledby="hours-title">
+            <form id="schedule-form" class="card h-100" data-focus-error method="post" action="{{ route('facility.admin.schedule.update', $facility) }}" aria-labelledby="hours-title">
                 @csrf
                 @method('PUT')
                 <div class="card-body">
@@ -39,16 +48,16 @@
                     <div class="row g-3">
                         <div class="col-6">
                             <label for="opens-at" class="form-label">Opens</label>
-                            <input type="time" id="opens-at" name="opens_at" class="form-control @error('opens_at') is-invalid @enderror" value="{{ old('opens_at', substr($facility->opens_at, 0, 5)) }}">
+                            <input type="time" id="opens-at" name="opens_at" class="form-control @error('opens_at') is-invalid @enderror" value="{{ old('opens_at', substr($facility->opens_at, 0, 5)) }}" @error('opens_at') aria-invalid="true" aria-describedby="opens-at-error" @enderror>
                             @error('opens_at')
-                                <div class="invalid-feedback">{{ $message }}</div>
+                                <div id="opens-at-error" class="invalid-feedback">{{ $message }}</div>
                             @enderror
                         </div>
                         <div class="col-6">
                             <label for="closes-at" class="form-label">Closes</label>
-                            <input type="time" id="closes-at" name="closes_at" class="form-control @error('closes_at') is-invalid @enderror" value="{{ old('closes_at', substr($facility->closes_at, 0, 5)) }}">
+                            <input type="time" id="closes-at" name="closes_at" class="form-control @error('closes_at') is-invalid @enderror" value="{{ old('closes_at', substr($facility->closes_at, 0, 5)) }}" @error('closes_at') aria-invalid="true" aria-describedby="closes-at-error" @enderror>
                             @error('closes_at')
-                                <div class="invalid-feedback">{{ $message }}</div>
+                                <div id="closes-at-error" class="invalid-feedback">{{ $message }}</div>
                             @enderror
                         </div>
                     </div>

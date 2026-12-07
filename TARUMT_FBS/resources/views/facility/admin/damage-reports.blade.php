@@ -55,7 +55,7 @@
 
         <div class="col-xl-7">
             @if ($selected)
-                <form class="card h-100" method="post" action="{{ route('facility.admin.damage-reports.assign', $selected) }}" aria-labelledby="report-title">
+                <form class="card h-100" method="post" action="{{ route('facility.admin.damage-reports.assign', $selected) }}" aria-labelledby="report-title" data-focus-error>
                     @csrf
                     @method('PUT')
                     <div class="card-body">
@@ -65,8 +65,8 @@
 
                         @if ($selected->photo)
                             <div class="d-flex flex-wrap gap-3 mb-4">
-                                <a href="{{ route('facility.admin.damage-reports.photo', $selected) }}" target="_blank" rel="noopener" class="m2-file d-flex align-items-end gap-2 p-3 rounded-2 bg-body-secondary small text-body-secondary text-decoration-none">
-                                    <i class="bi bi-file-earmark-image fs-5" aria-hidden="true"></i><span class="text-truncate">View photo</span>
+                                <a href="{{ route('facility.admin.damage-reports.photo', $selected) }}" target="_blank" rel="noopener" class="d-inline-block rounded-2">
+                                    <img src="{{ route('facility.admin.damage-reports.photo', $selected) }}" alt="Photo of the damage, opens full size in a new tab" class="m2-file object-fit-cover rounded-2 bg-body-secondary">
                                 </a>
                             </div>
                         @endif
@@ -82,17 +82,16 @@
 
                         @if ($selected->status !== 'resolved')
                             <div class="col-md-8">
-                                <x-dropdown label="Assign to" name="assigned_to" id="assign" :options="$adminOptions" :selected="old('assigned_to', $selected->assigned_to)" />
-                                @error('assigned_to')
-                                    <div class="text-danger small mt-1">{{ $message }}</div>
-                                @enderror
+                                <x-dropdown label="Assign to" name="assigned_to" id="assign" :options="$adminOptions" :selected="old('assigned_to', $selected->assigned_to)"
+                                            placeholder="Pick an admin" :error="$errors->first('assigned_to')" />
                             </div>
                         @endif
                     </div>
                     @if ($selected->status !== 'resolved')
                         <div class="card-footer d-flex flex-wrap gap-2 px-4 py-3">
-                            <button type="submit" class="btn btn-primary" formaction="{{ route('facility.admin.damage-reports.resolve', $selected) }}">Mark resolved</button>
-                            <button type="submit" class="btn btn-secondary">Assign</button>
+                            <button type="submit" class="btn btn-primary">Assign</button>
+                            <button type="submit" class="btn btn-secondary" formaction="{{ route('facility.admin.damage-reports.resolve', $selected) }}"
+                                    onclick="return confirm(@js('Mark ' . $selected->code() . ' resolved? ' . $selected->unit->name . ' can be booked again.'))">Mark resolved</button>
                         </div>
                     @endif
                 </form>

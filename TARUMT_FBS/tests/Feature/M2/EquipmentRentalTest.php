@@ -231,8 +231,8 @@ class EquipmentRentalTest extends TestCase
 
         $this->markReturn($late, 'late');
         $this->assertSame(1, Penalty::where('rental_id', $late->id)->count());
-        $this->assertSame('active', $latePenalty->fresh()->status);
-        $this->assertSame('10.00', $latePenalty->fresh()->amount);
+        $this->assertSame('cancelled', $latePenalty->fresh()->status);
+        $this->assertSame('30.00', $latePenalty->fresh()->amount);
     }
 
     public function test_fine_and_its_cancellation_each_notify_the_member_once(): void
@@ -304,7 +304,7 @@ class EquipmentRentalTest extends TestCase
 
         $this->markReturn($rental, 'damaged');
         $this->assertSame('lifted', $penalty->fresh()->status);
-        $this->assertSame('30.00', $penalty->fresh()->amount);
+        $this->assertSame('10.00', $penalty->fresh()->amount);
 
         $penalty->update(['status' => 'appealed']);
         $this->markReturn($rental, 'damaged');

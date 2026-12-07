@@ -264,7 +264,7 @@ class AvailabilityApiTest extends TestCase
             ->assertOk()
             ->assertSee('Your price: RM20.00 per hour')
             ->assertSee(route('booking.grid', $this->tennis))
-            ->assertDontSee('Member service unavailable');
+            ->assertDontSee("We can't load your price right now.", false);
     }
 
     public function test_detail_page_reads_m1_eligibility_response(): void
@@ -313,7 +313,7 @@ class AvailabilityApiTest extends TestCase
 
         $this->actingAs($this->member)->get('/facilities/' . $this->tennis->id)
             ->assertOk()
-            ->assertSee('Member service unavailable')
+            ->assertSee("We can't load your price right now.", false)
             ->assertSee('id="all-prices" class="collapse show"', false)
             ->assertSee('RM20.00')
             ->assertSee('RM30.00')
@@ -333,7 +333,7 @@ class AvailabilityApiTest extends TestCase
             ->assertSee('RM20.00')
             ->assertSee('RM30.00')
             ->assertDontSee('Your price:')
-            ->assertDontSee('Member service unavailable');
+            ->assertDontSee("We can't load your price right now.", false);
 
         Http::assertNothingSent();
     }

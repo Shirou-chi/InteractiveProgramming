@@ -38,11 +38,59 @@ document.querySelectorAll('.form-dropdown').forEach((dropdown) => {
             item.classList.add('active');
             item.setAttribute('aria-current', 'true');
             button.querySelector('.form-dropdown-text').textContent = item.textContent.trim();
+            button.querySelector('.form-dropdown-text').classList.remove('text-body-secondary');
             input.value = item.dataset.value;
             button.focus();
         });
     });
 });
+
+document.querySelectorAll('.form-dropdown[data-filter-by]').forEach((dropdown) => {
+    const source = document.getElementById(dropdown.dataset.filterBy).closest('.form-dropdown');
+    const sourceInput = source.querySelector('input[type="hidden"]');
+    const input = dropdown.querySelector('input[type="hidden"]');
+    const text = dropdown.querySelector('.form-dropdown-text');
+
+    function applyFilter() {
+        let lostPick = false;
+        dropdown.querySelectorAll('.dropdown-item[data-filter]').forEach((item) => {
+            const hide = sourceInput.value !== '' && item.dataset.filter !== sourceInput.value;
+            item.parentElement.hidden = hide;
+            if (hide && item.classList.contains('active')) {
+                item.classList.remove('active');
+                item.setAttribute('aria-current', 'false');
+                lostPick = true;
+            }
+        });
+        if (!lostPick) {
+            return;
+        }
+        const fallback = dropdown.querySelector('.dropdown-item:not([data-filter])');
+        if (fallback) {
+            fallback.classList.add('active');
+            fallback.setAttribute('aria-current', 'true');
+            input.value = fallback.dataset.value;
+            text.textContent = fallback.textContent.trim();
+        } else {
+            input.value = '';
+            text.textContent = dropdown.dataset.placeholder || '';
+            text.classList.add('text-body-secondary');
+        }
+    }
+
+    source.querySelector('.dropdown-menu').addEventListener('click', applyFilter);
+    applyFilter();
+});
+
+const firstInvalid = document.querySelector('[data-focus-error] .is-invalid');
+if (firstInvalid) {
+    const modal = firstInvalid.closest('.modal');
+    if (modal) {
+        modal.addEventListener('shown.bs.modal', () => firstInvalid.focus(), { once: true });
+    } else {
+        firstInvalid.focus();
+    }
+}
 
 function unpickSlot(grid) {
     const old = grid.querySelector('.slot-selected');

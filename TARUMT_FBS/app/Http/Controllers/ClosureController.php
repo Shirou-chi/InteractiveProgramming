@@ -40,7 +40,14 @@ class ClosureController extends Controller
             'starts_at' => ['required', 'date'],
             'ends_at' => ['required', 'date', 'after:starts_at'],
         ], [
+            'facility_id.required' => 'Pick a facility.',
             'unit_id.exists' => 'Pick a unit that belongs to the chosen facility.',
+            'ends_at.after' => 'Pick a To time after the From time.',
+        ], [
+            'facility_id' => 'facility',
+            'unit_id' => 'unit',
+            'starts_at' => 'From',
+            'ends_at' => 'To',
         ]);
 
         $data['unit_id'] ??= null;

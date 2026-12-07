@@ -40,6 +40,10 @@ class DamageReportAdminController extends Controller
     {
         $data = $request->validate([
             'assigned_to' => ['required', 'integer', Rule::exists('admins', 'user_id')->whereNull('revoked_at')],
+        ], [
+            'assigned_to.required' => 'Pick an admin to assign.',
+        ], [
+            'assigned_to' => 'admin',
         ]);
 
         if ($damageReport->status === DamageReport::RESOLVED) {
