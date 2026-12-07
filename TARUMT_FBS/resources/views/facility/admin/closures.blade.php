@@ -4,8 +4,12 @@
 
 @php
     $facilityOptions = [];
+    $unitOptions = ['' => 'All units'];
     foreach ($facilities as $facility) {
         $facilityOptions[$facility->id] = $facility->name . ' · ' . $facility->building;
+        foreach ($facility->units as $unit) {
+            $unitOptions[$unit->id] = $facility->name . ' · ' . $facility->building . ' · ' . $unit->name;
+        }
     }
 @endphp
 
@@ -61,19 +65,9 @@
                             @enderror
                         </div>
                         <div class="col-sm-6 col-xl-12 col-xxl-6">
-                            <label for="closure-unit" class="form-label">Units</label>
-                            <select id="closure-unit" name="unit_id" class="form-select @error('unit_id') is-invalid @enderror">
-                                <option value="">All units</option>
-                                @foreach ($facilities as $facility)
-                                    <optgroup label="{{ $facility->name }} · {{ $facility->building }}">
-                                        @foreach ($facility->units as $unit)
-                                            <option value="{{ $unit->id }}" @selected((string) old('unit_id') === (string) $unit->id)>{{ $unit->name }}</option>
-                                        @endforeach
-                                    </optgroup>
-                                @endforeach
-                            </select>
+                            <x-dropdown label="Units" name="unit_id" id="closure-unit" :options="$unitOptions" :selected="old('unit_id')" />
                             @error('unit_id')
-                                <div class="invalid-feedback">{{ $message }}</div>
+                                <div class="text-danger small mt-1">{{ $message }}</div>
                             @enderror
                         </div>
                         <div class="col-6">

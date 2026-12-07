@@ -53,7 +53,7 @@ class FacilityAdminTest extends TestCase
         $this->get('/admin/facilities?facility=' . $pool->id . '&unit=' . $pool->units()->first()->id)->assertOk()->assertSee('Edit Pool 1');
         $this->get('/admin/schedule?facility=' . $pool->id)->assertOk()->assertSee('07:00-09:00')->assertSee('40 spots');
         $this->get('/admin/pricing?facility=' . $pool->id)->assertOk()->assertSee('value="8.00"', false);
-        $this->get('/admin/closures')->assertOk()->assertSee('No upcoming closures');
+        $this->get('/admin/closures')->assertOk()->assertSee('No upcoming closures')->assertSee('Swimming Pool · Club House · Pool 1')->assertDontSee('<select', false);
     }
 
     public function test_admin_can_create_a_facility(): void
@@ -197,7 +197,7 @@ class FacilityAdminTest extends TestCase
     {
         $this->seedAll();
         $tennis = $this->facility('Tennis', 'Sports Complex');
-        $prices = ['prices' => ['alumni' => ['weekday' => '22', 'weekend' => '25'], 'public' => ['weekday' => '30', 'weekend' => '35.50']]];
+        $prices = ['members_can_book' => '1', 'prices' => ['alumni' => ['weekday' => '22', 'weekend' => '25'], 'public' => ['weekday' => '30', 'weekend' => '35.50']]];
 
         $this->put('/admin/pricing/' . $tennis->id, $prices)->assertSessionHasNoErrors();
         $this->put('/admin/pricing/' . $tennis->id, $prices)->assertSessionHasNoErrors();
@@ -212,11 +212,54 @@ class FacilityAdminTest extends TestCase
         $this->seedAll();
         $tennis = $this->facility('Tennis', 'Sports Complex');
 
-        $this->put('/admin/pricing/' . $tennis->id, ['prices' => ['alumni' => ['weekday' => '20', 'weekend' => '20'], 'public' => ['weekday' => '', 'weekend' => '']]])
+        $this->put('/admin/pricing/' . $tennis->id, ['members_can_book' => '1', 'prices' => ['alumni' => ['weekday' => '20', 'weekend' => '20'], 'public' => ['weekday' => '', 'weekend' => '']]])
             ->assertSessionHasNoErrors();
 
         $this->assertSame(0, Price::where(['facility_id' => $tennis->id, 'role' => 'public'])->count());
         $this->assertSame(2, Price::where(['facility_id' => $tennis->id, 'role' => 'alumni'])->count());
+    }
+
+    public function test_members_checkbox_shows_whether_students_and_staff_can_book(): void
+    {
+        $this->seedAll();
+        $tennis = $this->facility('Tennis', 'Sports Complex');
+        $football = $this->facility('Football Field', 'Skyfield Arena');
+
+        $this->get('/admin/pricing?facility=' . $tennis->id)->assertOk()->assertSee('name="members_can_book" value="1" checked', false);
+        $this->get('/admin/pricing?facility=' . $football->id)->assertOk()->assertDontSee('name="members_can_book" value="1" checked', false);
+    }
+
+    public function test_unchecking_members_deletes_student_and_staff_rows(): void
+    {
+        $this->seedAll();
+        $tennis = $this->facility('Tennis', 'Sports Complex');
+
+        $this->put('/admin/pricing/' . $tennis->id, ['prices' => ['alumni' => ['weekday' => '20', 'weekend' => '20']]])->assertSessionHasNoErrors();
+
+        $this->assertSame(0, Price::where('facility_id', $tennis->id)->whereIn('role', ['student', 'staff'])->count());
+        $this->assertSame(2, Price::where(['facility_id' => $tennis->id, 'role' => 'alumni'])->count());
+    }
+
+    public function test_events_only_facility_stays_events_only_after_saving(): void
+    {
+        $this->seedAll();
+        $football = $this->facility('Football Field', 'Skyfield Arena');
+
+        $this->put('/admin/pricing/' . $football->id, ['prices' => ['alumni' => ['weekday' => '', 'weekend' => ''], 'public' => ['weekday' => '', 'weekend' => '']]])
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame(0, Price::where('facility_id', $football->id)->count());
+    }
+
+    public function test_checking_members_adds_free_student_and_staff_rows(): void
+    {
+        $this->seedAll();
+        $football = $this->facility('Football Field', 'Skyfield Arena');
+
+        $this->put('/admin/pricing/' . $football->id, ['members_can_book' => '1'])->assertSessionHasNoErrors();
+
+        $this->assertSame(4, Price::where('facility_id', $football->id)->whereIn('role', ['student', 'staff'])->where('amount', 0)->count());
+        $this->assertSame(0, Price::where('facility_id', $football->id)->whereIn('role', ['alumni', 'public'])->count());
     }
 
     public function test_negative_or_huge_price_is_rejected(): void

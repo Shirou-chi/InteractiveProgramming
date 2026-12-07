@@ -33,7 +33,7 @@ class PricingController extends Controller
 
     public function update(Request $request, Facility $facility)
     {
-        $rules = [];
+        $rules = ['members_can_book' => ['nullable', 'boolean']];
         $names = [];
 
         foreach (self::PAID_ROLES as $role) {
@@ -45,9 +45,11 @@ class PricingController extends Controller
 
         $data = $request->validate($rules, [], $names);
 
+        $freeAmount = $request->boolean('members_can_book') ? 0 : null;
+
         foreach (self::FREE_ROLES as $role) {
             foreach (self::DAY_TYPES as $dayType) {
-                $this->savePrice($facility, $role, $dayType, 0);
+                $this->savePrice($facility, $role, $dayType, $freeAmount);
             }
         }
 

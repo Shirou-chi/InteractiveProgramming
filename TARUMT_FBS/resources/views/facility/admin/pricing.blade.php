@@ -33,6 +33,11 @@
                 @method('PUT')
                 <div class="card-body">
                     <h2 id="matrix-title" class="h3 mb-3">Price per role (RM)</h2>
+                    @php $membersCanBook = $facility->prices->whereIn('role', ['student', 'staff'])->isNotEmpty(); @endphp
+                    <div class="form-check mb-3">
+                        <input class="form-check-input" type="checkbox" id="members-can-book" name="members_can_book" value="1" @checked($errors->any() ? old('members_can_book') : $membersCanBook)>
+                        <label class="form-check-label" for="members-can-book">Students &amp; staff can book (free)</label>
+                    </div>
                     <div class="table-responsive position-relative">
                         <table class="table align-middle m2-wide mb-3">
                             <thead>
