@@ -9,4 +9,6 @@ interface FacilityType
     public function slotsFor(Facility $facility, string $date): array;
 
     public function bookingLabel(): string;
+
+    public function slotMinutes(): int;
 }

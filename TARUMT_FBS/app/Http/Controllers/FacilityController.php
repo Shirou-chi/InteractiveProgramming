@@ -4,7 +4,10 @@ namespace App\Http\Controllers;
 
 use App\Models\Category;
 use App\Models\Facility;
+use App\Models\Member;
 use App\Patterns\Facility\FacilityTypeService;
+use App\Services\AvailabilityService;
+use App\Services\EligibilityClient;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 
@@ -43,17 +46,32 @@ class FacilityController extends Controller
         ]);
     }
 
-    public function show(Facility $facility)
+    public function show(Request $request, Facility $facility)
     {
+        $data = $request->validate([
+            'date' => 'nullable|date_format:Y-m-d|after_or_equal:today|before_or_equal:' . today()->addDays(7)->toDateString(),
+        ]);
+
+        $date = $data['date'] ?? today()->toDateString();
+
         $facility->load(['units', 'prices', 'equipment']);
 
-        $creator = FacilityTypeService::creatorFor($facility);
-        $bookingLabel = $creator->bookingLabel();
+        $bookingLabel = FacilityTypeService::creatorFor($facility)->bookingLabel();
+
+        $eligibility = EligibilityClient::check(Member::current()?->user_id);
+        $yourPrice = null;
+
+        if ($eligibility) {
+            $yourPrice = AvailabilityService::priceFor($facility, $eligibility['role'] ?? '', AvailabilityService::dayType($date));
+        }
 
         return view('facility.detail', [
             'facility' => $facility,
             'bookingLabel' => $bookingLabel,
-            'slots' => $creator->slotsFor($facility, today()->toDateString()),
+            'date' => $date,
+            'slots' => AvailabilityService::slotsFor($facility, $date),
+            'eligibility' => $eligibility,
+            'yourPrice' => $yourPrice,
             'prices' => $this->priceRows($facility),
             'rules' => $this->rules($facility, $bookingLabel),
         ]);

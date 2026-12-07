@@ -33,4 +33,9 @@ class UnitFacility implements FacilityType
     {
         return '1-hour slots';
     }
+
+    public function slotMinutes(): int
+    {
+        return 60;
+    }
 }

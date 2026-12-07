@@ -9,6 +9,7 @@ use App\Patterns\Facility\UnitFacility;
 use Database\Seeders\DemoSeeder;
 use Database\Seeders\FacilitySeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
 class FacilityCatalogueTest extends TestCase
@@ -22,6 +23,7 @@ class FacilityCatalogueTest extends TestCase
         $this->withoutVite();
         $this->seed(DemoSeeder::class);
         $this->seed(FacilitySeeder::class);
+        Http::fake();
     }
 
     public function test_browse_lists_facilities_grouped_by_venue(): void

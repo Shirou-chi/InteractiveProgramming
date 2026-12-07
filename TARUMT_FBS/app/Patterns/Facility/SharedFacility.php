@@ -37,4 +37,9 @@ class SharedFacility implements FacilityType
     {
         return '2-hour shared sessions';
     }
+
+    public function slotMinutes(): int
+    {
+        return 120;
+    }
 }
