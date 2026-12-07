@@ -213,7 +213,7 @@ class EquipmentRentalTest extends TestCase
         $latePenalty = Penalty::where('rental_id', $late->id)->first();
         $this->assertEquals($owner->user_id, $latePenalty->member_id);
         $this->assertSame('10.00', $latePenalty->amount);
-        $this->assertSame('rental', $latePenalty->type);
+        $this->assertSame('fine', $latePenalty->type);
         $this->assertSame('active', $latePenalty->status);
         $this->assertSame('30.00', Penalty::where('rental_id', $damaged->id)->first()->amount);
 

@@ -60,7 +60,7 @@ class Rental extends Model
                 'member_id' => $this->booking->member_id,
                 'amount' => $this->penaltyAmount(),
                 'reason' => ucfirst($this->return_status) . ' equipment return: ' . $this->quantity . ' x ' . $this->equipment->name,
-                'type' => 'rental',
+                'type' => 'fine',
                 'status' => 'active',
             ]
         );
