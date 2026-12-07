@@ -58,6 +58,64 @@
     </div>
 
     <div class="row g-4 g-xl-5">
+        <div class="col-lg-5 card-stack order-lg-last">
+            <section class="card" aria-labelledby="today-title">
+                <div class="card-body">
+                    <h2 id="today-title" class="h3 mb-2">{{ $isToday ? "Today's times" : 'Times on ' . date('D j M', strtotime($date)) }}</h2>
+                    <form method="get" action="{{ route('facility.detail', $facility) }}" class="d-flex flex-wrap align-items-end gap-2 mb-3">
+                        <div>
+                            <label for="date" class="form-label">Date</label>
+                            <input type="date" id="date" name="date" class="form-control" value="{{ $date }}" min="{{ today()->toDateString() }}" max="{{ today()->addDays(7)->toDateString() }}" required>
+                        </div>
+                        <button type="submit" class="btn btn-secondary">Show</button>
+                    </form>
+                    @forelse ($slotsByUnit as $unit => $unitSlots)
+                        <div class="py-2 {{ $loop->last ? '' : 'border-bottom' }}">
+                            <p class="fw-semibold mb-2">{{ $unit }}</p>
+                            <ul class="list-unstyled d-flex flex-wrap column-gap-3 row-gap-1 small font-monospace mb-0">
+                                @foreach ($unitSlots as $slot)
+                                    <li class="{{ $slot['available'] ? 'text-body' : 'text-warning' }}">{{ substr($slot['startsAt'], 11, 5) }}-{{ substr($slot['endsAt'], 11, 5) }}{{ $slot['available'] && $slot['spotsLeft'] !== null ? ' · ' . $slot['spotsLeft'] . ' spots' : '' }}{{ $slot['reason'] ? ' · ' . $slot['reason'] : '' }}</li>
+                                @endforeach
+                            </ul>
+                        </div>
+                    @empty
+                        <p class="text-body-secondary mb-0">No times on this day.</p>
+                    @endforelse
+                </div>
+                @if (! $banned && $facility->prices->isNotEmpty())
+                    <div class="card-footer small px-4 py-3">
+                        <a href="{{ route('booking.grid', ['facility' => $facility, 'date' => $date]) }}" class="text-body">Book a time on {{ date('D j M', strtotime($date)) }}</a>
+                    </div>
+                @endif
+            </section>
+
+            <section class="card" aria-labelledby="rules-title">
+                <div class="card-body">
+                    <h2 id="rules-title" class="h3 mb-2">Rules</h2>
+                    <ul class="list-unstyled mb-0">
+                        @foreach (array_slice($rules, 0, 5) as $rule)
+                            <li class="d-flex align-items-start gap-3 py-2">
+                                <i class="bi {{ $rule['icon'] }} text-body-secondary" aria-hidden="true"></i>
+                                <span>{{ $rule['text'] }}</span>
+                            </li>
+                        @endforeach
+                    </ul>
+                    <ul id="more-rules" class="collapse list-unstyled mb-0">
+                        @foreach (array_slice($rules, 5) as $rule)
+                            <li class="d-flex align-items-start gap-3 py-2">
+                                <i class="bi {{ $rule['icon'] }} text-body-secondary" aria-hidden="true"></i>
+                                <span>{{ $rule['text'] }}</span>
+                            </li>
+                        @endforeach
+                    </ul>
+                    <button class="btn btn-link p-0 mt-2 text-body text-decoration-underline" type="button"
+                            data-bs-toggle="collapse" data-bs-target="#more-rules" aria-expanded="false" aria-controls="more-rules">
+                        More rules ({{ count($rules) - 5 }})
+                    </button>
+                </div>
+            </section>
+        </div>
+
         <div class="col-lg-7 card-stack">
             <section class="card" aria-labelledby="price-title">
                 <div class="card-body">
@@ -67,7 +125,7 @@
                     @elseif (auth()->guest())
                         <p class="small text-body-secondary mb-3"><a href="{{ route('login') }}">Log in</a> to see your own price. See all prices below.</p>
                     @else
-                        <p class="small text-body-secondary mb-3">Member service unavailable, so your own price can't be shown. See all prices below.</p>
+                        <p class="small text-body-secondary mb-3">We can't load your price right now. See all prices below.</p>
                     @endif
                     <div class="money-row">
                         <span>Students and staff</span>
@@ -115,7 +173,7 @@
                 </div>
             </section>
 
-            <section class="card" aria-labelledby="rent-title">
+            <section class="card flex-grow-0" aria-labelledby="rent-title">
                 <div class="card-body">
                     <h2 id="rent-title" class="h3 mb-2">Rent at the counter</h2>
                     @forelse ($facility->equipment as $item)
@@ -129,60 +187,7 @@
                     @endforelse
                 </div>
                 <div class="card-footer small text-body-secondary px-4 py-3">
-                    Something broken? <a href="{{ route('facility.report-damage') }}" class="text-body">Report damage</a>
-                </div>
-            </section>
-        </div>
-
-        <div class="col-lg-5 card-stack">
-            <section class="card" aria-labelledby="today-title">
-                <div class="card-body">
-                    <h2 id="today-title" class="h3 mb-2">{{ $isToday ? "Today's times" : 'Times on ' . date('D j M', strtotime($date)) }}</h2>
-                    <form method="get" action="{{ route('facility.detail', $facility) }}" class="d-flex flex-wrap align-items-end gap-2 mb-3">
-                        <div>
-                            <label for="date" class="form-label">Date</label>
-                            <input type="date" id="date" name="date" class="form-control" value="{{ $date }}" min="{{ today()->toDateString() }}" max="{{ today()->addDays(7)->toDateString() }}" required>
-                        </div>
-                        <button type="submit" class="btn btn-secondary">Show</button>
-                    </form>
-                    @forelse ($slotsByUnit as $unit => $unitSlots)
-                        <div class="py-2 {{ $loop->last ? '' : 'border-bottom' }}">
-                            <p class="fw-semibold mb-2">{{ $unit }}</p>
-                            <div class="d-flex flex-wrap gap-2">
-                                @foreach ($unitSlots as $slot)
-                                    <span class="pill {{ $slot['available'] ? 'pill-neutral' : 'pill-warning' }} font-monospace">{{ substr($slot['startsAt'], 11, 5) }}-{{ substr($slot['endsAt'], 11, 5) }}{{ $slot['available'] && $slot['spotsLeft'] !== null ? ' · ' . $slot['spotsLeft'] . ' spots' : '' }}{{ $slot['reason'] ? ' · ' . $slot['reason'] : '' }}</span>
-                                @endforeach
-                            </div>
-                        </div>
-                    @empty
-                        <p class="text-body-secondary mb-0">No times on this day.</p>
-                    @endforelse
-                </div>
-            </section>
-
-            <section class="card" aria-labelledby="rules-title">
-                <div class="card-body">
-                    <h2 id="rules-title" class="h3 mb-2">Rules</h2>
-                    <ul class="list-unstyled mb-0">
-                        @foreach (array_slice($rules, 0, 5) as $rule)
-                            <li class="d-flex align-items-start gap-3 py-2">
-                                <i class="bi {{ $rule['icon'] }} text-body-secondary" aria-hidden="true"></i>
-                                <span>{{ $rule['text'] }}</span>
-                            </li>
-                        @endforeach
-                    </ul>
-                    <ul id="more-rules" class="collapse list-unstyled mb-0">
-                        @foreach (array_slice($rules, 5) as $rule)
-                            <li class="d-flex align-items-start gap-3 py-2">
-                                <i class="bi {{ $rule['icon'] }} text-body-secondary" aria-hidden="true"></i>
-                                <span>{{ $rule['text'] }}</span>
-                            </li>
-                        @endforeach
-                    </ul>
-                    <button class="btn btn-link p-0 mt-2 text-body text-decoration-underline" type="button"
-                            data-bs-toggle="collapse" data-bs-target="#more-rules" aria-expanded="false" aria-controls="more-rules">
-                        More rules ({{ count($rules) - 5 }})
-                    </button>
+                    Something broken? <a href="{{ route('facility.report-damage', ['facility' => $facility->id]) }}" class="text-body">Report damage</a>
                 </div>
             </section>
         </div>

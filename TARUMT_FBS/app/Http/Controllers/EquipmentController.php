@@ -56,7 +56,7 @@ class EquipmentController extends Controller
     {
         $data = $request->validateWithBag('newItem', $this->rules() + [
             'facility_id' => ['required', 'integer', 'exists:facilities,id'],
-        ]);
+        ], ['facility_id.required' => 'Pick a facility.'], ['facility_id' => 'facility', 'stock' => 'stock count', 'rental_price' => 'rental price']);
 
         $item = Equipment::create($data);
 
@@ -65,7 +65,7 @@ class EquipmentController extends Controller
 
     public function update(Request $request, Equipment $equipment)
     {
-        $data = $request->validate($this->rules());
+        $data = $request->validate($this->rules(), [], ['stock' => 'stock count', 'rental_price' => 'rental price']);
 
         $equipment->update($data);
 
