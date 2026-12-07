@@ -4,6 +4,7 @@ use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\RegistrationController;
 use App\Http\Controllers\AdminUserController;
 use App\Http\Controllers\AdminAlumniReviewController;
+use App\Http\Controllers\AdminAppealController;
 use App\Http\Controllers\MemberProfileController;
 use App\Http\Controllers\BookingLookupController;
 use App\Http\Controllers\BookingServiceStubController;
@@ -13,6 +14,7 @@ use App\Http\Controllers\MemberServiceStubController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\PaymentApiController;
 use App\Http\Controllers\PaymentHistoryController;
+use App\Http\Controllers\PenaltyController;
 use App\Http\Controllers\PromoCodeController;
 use App\Http\Controllers\RefundController;
 use App\Http\Controllers\ReportController;
@@ -40,8 +42,9 @@ Route::view('/screens', 'shared.screens')->name('screens');
 Route::get('/profile', [MemberProfileController::class, 'show'])->middleware(['auth', 'can:access-member'])->name('member.profile');
 Route::patch('/profile', [MemberProfileController::class, 'update'])->middleware(['auth', 'can:access-member'])->name('member.profile.update');
 Route::post('/profile/alumni/resubmit', [MemberProfileController::class, 'resubmitAlumni'])->middleware(['auth', 'can:access-member'])->name('member.profile.alumni.resubmit');
-Route::view('/penalties', 'member.penalty')->middleware(['auth', 'can:access-member'])->name('member.penalty');
 Route::middleware(['auth', 'can:access-member'])->group(function (): void {
+    Route::get('/penalties', [PenaltyController::class, 'index'])->name('member.penalty');
+    Route::post('/penalties/{id}/appeal', [PenaltyController::class, 'appeal'])->whereNumber('id')->name('member.penalty.appeal');
     Route::get('/notifications', [NotificationController::class, 'index'])->name('member.notifications');
     Route::post('/notifications/read-all', [NotificationController::class, 'markAllRead'])->name('member.notifications.read-all');
     Route::post('/notifications/preferences', [NotificationController::class, 'savePreferences'])->name('member.notifications.preferences');
@@ -55,7 +58,11 @@ Route::middleware(['auth', 'can:access-admin'])->group(function (): void {
     Route::post('/admin/users/{user}/alumni/approve', [AdminAlumniReviewController::class, 'approve'])->name('member.admin.alumni.approve');
     Route::post('/admin/users/{user}/alumni/reject', [AdminAlumniReviewController::class, 'reject'])->name('member.admin.alumni.reject');
 });
-Route::view('/admin/appeals', 'member.admin.appeals')->middleware(['auth', 'can:access-admin'])->name('member.admin.appeals');
+Route::middleware(['auth', 'can:access-admin'])->group(function (): void {
+    Route::get('/admin/appeals', [AdminAppealController::class, 'index'])->name('member.admin.appeals');
+    Route::post('/admin/appeals/{appeal}/approve', [AdminAppealController::class, 'approve'])->name('member.admin.appeals.approve');
+    Route::post('/admin/appeals/{appeal}/reject', [AdminAppealController::class, 'reject'])->name('member.admin.appeals.reject');
+});
 Route::get('/admin/audit-log', [AdminUserController::class, 'auditLog'])->middleware(['auth', 'can:access-admin'])->name('member.admin.audit-log');
 
 Route::view('/facilities', 'facility.browse')->name('facility.browse');
