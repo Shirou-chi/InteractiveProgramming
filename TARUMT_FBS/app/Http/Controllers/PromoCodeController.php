@@ -12,7 +12,7 @@ class PromoCodeController extends Controller
     {
         $codes = PromoCode::withCount('payments')->orderByDesc('id')->get();
         $activeCount = PromoCode::where('starts_at', '<=', now())->where('ends_at', '>', now())->count();
-        $editing = PromoCode::find($request->query('edit'));
+        $editing = PromoCode::find($request->integer('edit'));
 
         return view('payment.admin.promo-codes', compact('codes', 'activeCount', 'editing'));
     }
@@ -37,7 +37,12 @@ class PromoCodeController extends Controller
 
     public function deactivate(PromoCode $promoCode)
     {
-        $promoCode->update(['ends_at' => now()]);
+        if ($promoCode->starts_at > now()) {
+            $promoCode->starts_at = now();
+        }
+
+        $promoCode->ends_at = now();
+        $promoCode->save();
 
         return redirect()->route('payment.admin.promo-codes')->with('status', 'Promo code ' . $promoCode->code . ' deactivated.');
     }

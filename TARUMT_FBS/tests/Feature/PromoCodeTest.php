@@ -98,4 +98,20 @@ class PromoCodeTest extends TestCase
 
         $this->assertTrue($promo->fresh()->ends_at->lte(now()));
     }
+
+    public function test_deactivate_a_scheduled_code_keeps_start_before_end(): void
+    {
+        $promo = PromoCode::where('code', 'WELCOME10')->first();
+        $promo->update(['starts_at' => now()->addMonth(), 'ends_at' => now()->addMonths(2)]);
+
+        $this->post('/admin/promo-codes/' . $promo->id . '/deactivate');
+
+        $promo = $promo->fresh();
+        $this->assertTrue($promo->starts_at->lte($promo->ends_at));
+    }
+
+    public function test_edit_with_a_bad_id_still_loads_the_page(): void
+    {
+        $this->get('/admin/promo-codes?edit[]=1')->assertOk();
+    }
 }
