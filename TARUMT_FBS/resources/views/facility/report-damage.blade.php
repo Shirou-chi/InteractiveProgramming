@@ -5,15 +5,19 @@
 @section('user-name', 'Daniel Wong')
 
 @php
-    $facilities = ['Badminton Hall', 'Squash', 'Gymnasium', 'Tennis', 'Pickleball'];
-    $units = ['Court 1', 'Court 2', 'Court 3', 'Court 4', 'Court 5'];
-    $damageTypes = ['Net or posts', 'Floor or lines', 'Lights', 'Equipment', 'Something else'];
-    $photos = ['net_tear_1.jpg', 'net_tear_2.jpg'];
+    $facilityOptions = [];
+    $unitOptions = [];
+    foreach ($facilities as $facility) {
+        $facilityOptions[$facility->id] = $facility->name . ' · ' . $facility->building;
+        foreach ($facility->units as $unit) {
+            $unitOptions[$unit->id] = $facility->name . ' · ' . $unit->name;
+        }
+    }
 
     $nextSteps = [
-        ['when' => 'Now', 'title' => 'Court 3 is blocked', 'text' => "New bookings can't pick it."],
-        ['when' => 'Within 1 day', 'title' => 'An admin is assigned', 'text' => 'You get a notification.'],
-        ['when' => 'When fixed', 'title' => 'Court 3 reopens', 'text' => 'Bookings that were moved stay where they are.'],
+        ['when' => 'Now', 'title' => 'The unit is blocked', 'text' => "New bookings can't pick it."],
+        ['when' => 'Within 1 day', 'title' => 'An admin is assigned', 'text' => 'You can follow the status below.'],
+        ['when' => 'When fixed', 'title' => 'The unit reopens', 'text' => 'Bookings that were moved stay where they are.'],
     ];
 @endphp
 
@@ -23,49 +27,53 @@
         <p class="text-body-secondary mb-0">The unit stays blocked until the Sports Office marks it fixed. Reporting never costs you anything.</p>
     </header>
 
+    @if (session('status'))
+        <div class="alert alert-success" role="status">{{ session('status') }}</div>
+    @endif
+
     <div class="row g-4 g-xl-5">
         <div class="col-lg-7">
-            <form class="card h-100" method="get" action="{{ route('booking.my-bookings') }}" aria-labelledby="form-title">
+            <form class="card h-100" method="post" action="{{ route('facility.report-damage.store') }}" enctype="multipart/form-data" aria-labelledby="form-title">
+                @csrf
                 <div class="card-body">
                     <h2 id="form-title" class="h3 mb-3">What's broken?</h2>
                     <div class="row g-3 mb-3">
                         <div class="col-sm-6">
-                            <x-dropdown label="Facility" name="facility" :options="$facilities" />
+                            <x-dropdown label="Facility" name="facility_id" id="facility" :options="$facilityOptions" :selected="old('facility_id')" />
+                            @error('facility_id')
+                                <div class="text-danger small mt-1">{{ $message }}</div>
+                            @enderror
                         </div>
                         <div class="col-sm-6">
-                            <x-dropdown label="Unit" name="unit" :options="$units" selected="Court 3" />
-                        </div>
-                        <div class="col-12">
-                            <x-dropdown label="What's damaged" name="damage" :options="$damageTypes" />
+                            <x-dropdown label="Unit" name="unit_id" id="unit" :options="$unitOptions" :selected="old('unit_id')" />
+                            @error('unit_id')
+                                <div class="text-danger small mt-1">{{ $message }}</div>
+                            @enderror
                         </div>
                     </div>
 
                     <div class="mb-3">
                         <label for="description" class="form-label">Describe it</label>
-                        <textarea id="description" name="description" class="form-control" rows="4">Net on Court 3 is torn near the left post, about 30 cm. The shuttle goes through it.</textarea>
+                        <textarea id="description" name="description" class="form-control @error('description') is-invalid @enderror" rows="4" maxlength="255" placeholder="e.g. Net is torn near the left post, about 30 cm.">{{ old('description') }}</textarea>
+                        @error('description')
+                            <div class="invalid-feedback">{{ $message }}</div>
+                        @enderror
                     </div>
 
-                    <p class="form-label">Photos</p>
-                    <div class="d-flex flex-wrap gap-3 mb-4">
-                        @foreach ($photos as $photo)
-                            <div class="m2-file d-flex align-items-end gap-2 p-3 rounded-2 bg-body-secondary small text-body-secondary">
-                                <i class="bi bi-file-earmark-text fs-5" aria-hidden="true"></i><span class="text-truncate">{{ $photo }}</span>
-                            </div>
-                        @endforeach
+                    <p class="form-label">Photo (optional, JPG, PNG or WebP, up to 2 MB)</p>
+                    <div class="d-flex flex-wrap gap-3 mb-2">
                         <label class="dropzone m2-file d-flex flex-column align-items-center justify-content-center gap-1 small text-body-secondary">
-                            <input type="file" name="photo" accept="image/*" class="visually-hidden">
-                            <i class="bi bi-upload fs-5 text-body" aria-hidden="true"></i>Add photo
+                            <input type="file" name="photo" accept=".jpg,.jpeg,.png,.webp" class="visually-hidden" data-photo-input>
+                            <i class="bi bi-upload fs-5 text-body" aria-hidden="true"></i><span class="text-truncate mw-100 px-2" data-photo-name>Add photo</span>
                         </label>
                     </div>
-
-                    <div class="form-check mb-0">
-                        <input class="form-check-input" type="checkbox" id="block-now" name="block" checked>
-                        <label class="form-check-label" for="block-now">Not safe to play: block the court now</label>
-                    </div>
+                    @error('photo')
+                        <div class="text-danger small">{{ $message }}</div>
+                    @enderror
                 </div>
                 <div class="card-footer d-flex flex-wrap gap-2 px-4 py-3">
                     <button type="submit" class="btn btn-primary">Send report</button>
-                    <a href="{{ route('facility.detail') }}" class="btn btn-secondary">Cancel</a>
+                    <a href="{{ route('facility.browse') }}" class="btn btn-secondary">Cancel</a>
                 </div>
             </form>
         </div>
@@ -87,4 +95,33 @@
             </section>
         </div>
     </div>
+
+    <section class="card mt-4 mt-xl-5" aria-labelledby="mine-title">
+        <div class="card-body">
+            <h2 id="mine-title" class="h3 mb-2">Your recent reports</h2>
+            @forelse ($reports as $report)
+                <div class="d-flex align-items-center gap-3 py-3 {{ $loop->last ? '' : 'border-bottom' }}">
+                    <div class="flex-grow-1">
+                        <p class="fw-medium mb-0">{{ $report->unit->facility->name }} · {{ $report->unit->name }}</p>
+                        <p class="small text-body-secondary mb-0">{{ $report->description }}</p>
+                        <p class="small text-body-secondary mb-0"><span class="font-monospace">{{ $report->code() }}</span> · {{ $report->created_at->diffForHumans() }}</p>
+                    </div>
+                    <x-status-badge :type="\App\Models\DamageReport::BADGES[$report->status][0]" :label="\App\Models\DamageReport::BADGES[$report->status][1]" />
+                </div>
+            @empty
+                <p class="text-body-secondary mb-0">You haven't reported anything yet.</p>
+            @endforelse
+        </div>
+    </section>
 @endsection
+
+@push('scripts')
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            var input = document.querySelector('[data-photo-input]');
+            input.addEventListener('change', function () {
+                document.querySelector('[data-photo-name]').textContent = input.files.length ? input.files[0].name : 'Add photo';
+            });
+        });
+    </script>
+@endpush

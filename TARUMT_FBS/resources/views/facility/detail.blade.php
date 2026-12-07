@@ -1,53 +1,61 @@
 @extends('layouts.member')
 
-@section('title', 'Badminton Hall')
+@section('title', $facility->name)
 @section('user-initials', 'DW')
 @section('user-name', 'Daniel Wong')
 
 @php
-    $prices = [
-        ['role' => 'student', 'weekday' => 'Free', 'weekend' => 'Free'],
-        ['role' => 'staff', 'weekday' => 'Free', 'weekend' => 'Free'],
-        ['role' => 'alumni', 'weekday' => 'RM15.00', 'weekend' => 'RM15.00', 'mine' => true],
-        ['role' => 'public', 'weekday' => 'Not open', 'weekend' => 'RM25.00'],
-        ['role' => 'Guest of Staff / Alumni', 'weekday' => 'RM15.00', 'weekend' => 'RM25.00'],
-    ];
+    $lowest = $facility->lowestPaidPrice();
+    $per = $facility->booking_mode === 'shared' ? 'session' : 'hour';
+    $activeUnits = $facility->units->where('is_active', true);
+    $slotsByUnit = collect($slots)->groupBy('unit');
+    $isToday = $date === today()->toDateString();
+    $banned = $eligibility && ! empty($eligibility['banned']);
 
-    $rules = [
-        ['icon' => 'bi-clock', 'text' => 'Open 09:00-21:00.'],
-        ['icon' => 'bi-calendar', 'text' => 'Book up to 7 days ahead. New days open at 21:30.'],
-        ['icon' => 'bi-arrow-counterclockwise', 'text' => 'Cancel before 17:00 on the day for a full refund.'],
-        ['icon' => 'bi-activity', 'text' => '1 or 2 hours, one booking per person per day.'],
-        ['icon' => 'bi-people', 'text' => '2 to 8 players.'],
-        ['icon' => 'bi-qr-code-scan', 'text' => 'Check in at the Sports Complex counter. After 15 minutes the court is released.'],
-        ['icon' => 'bi-slash-circle', 'text' => 'No-show: 3-day ban for Students. You can appeal once.'],
-    ];
-
-    $rentals = [
-        ['name' => 'Yonex racket', 'price' => 'RM3.00', 'left' => 14],
-        ['name' => 'Shuttle tube (6)', 'price' => 'RM12.00', 'left' => 30],
-    ];
+    if ($yourPrice === null) {
+        $yourPriceLabel = 'Not open to your role';
+    } elseif ($yourPrice > 0) {
+        $yourPriceLabel = 'RM' . $yourPrice . ' per ' . $per;
+    } else {
+        $yourPriceLabel = 'Free';
+    }
 @endphp
 
 @section('content')
     <header class="d-flex flex-wrap align-items-end justify-content-between gap-3 mb-4 mb-md-5">
         <div>
-            <h1 class="mb-2">Badminton Hall</h1>
-            <p class="text-body-secondary mb-0">Sports Complex, Ground Floor · 5 courts · 1-2 hours per booking · 2-8 players</p>
+            <h1 class="mb-2">{{ $facility->name }}</h1>
+            <p class="text-body-secondary mb-0">{{ $facility->building }}, {{ $facility->floorName() }} · {{ $facility->sizeLabel() }} · {{ $bookingLabel }} · {{ $activeUnits->min('min_pax') }}-{{ $activeUnits->max('max_pax') }} players</p>
         </div>
         <div class="d-flex flex-wrap gap-2">
-            <a href="{{ route('booking.event-request') }}" class="btn btn-secondary">Request for an event</a>
-            <a href="{{ route('booking.grid') }}" class="btn btn-primary">See times and book</a>
+            @if ($banned)
+                <span class="btn btn-secondary disabled" aria-disabled="true">Request for an event</span>
+                <span class="btn btn-primary disabled" aria-disabled="true">See times and book</span>
+            @else
+                <a href="{{ route('booking.event-request') }}" class="btn btn-secondary">Request for an event</a>
+                <a href="{{ route('booking.grid') }}" class="btn btn-primary">See times and book</a>
+            @endif
         </div>
     </header>
 
-    <div class="row g-2 g-md-3 mb-4 mb-md-5">
-        <div class="col-md-8">
-            <img src="{{ asset('images/facilities/badminton1.jpg') }}" alt="Badminton Hall courts with nets set up" class="m2-photo-lg rounded-4">
+    @if ($banned)
+        <div class="alert alert-danger" role="alert">
+            You are banned from booking
+            @if ($eligibility['banUntil'] ?? null)
+                until {{ date('j M Y, H:i', strtotime($eligibility['banUntil'])) }}.
+            @else
+                until further notice.
+            @endif
         </div>
-        <div class="col-md-4 d-none d-md-flex flex-column gap-3">
-            <img src="{{ asset('images/facilities/badminton2.jpg') }}" alt="Badminton Hall floor and court lines" class="m2-photo-sm rounded-4">
-            <img src="{{ asset('images/facilities/badminton3.jpg') }}" alt="Badminton Hall seen from the entrance" class="m2-photo-sm rounded-4">
+    @endif
+
+    <div class="row g-2 g-md-3 mb-4 mb-md-5">
+        <div class="col-12">
+            @if ($facility->photoUrl())
+                <img src="{{ $facility->photoUrl() }}" alt="{{ $facility->name }}, {{ $facility->building }}" class="m2-photo-lg rounded-4">
+            @else
+                <div class="m2-photo-lg rounded-4 photo-tile-placeholder m2-dashed" role="img" aria-label="No photo yet"></div>
+            @endif
         </div>
     </div>
 
@@ -55,18 +63,33 @@
         <div class="col-lg-7 card-stack">
             <section class="card" aria-labelledby="price-title">
                 <div class="card-body">
-                    <h2 id="price-title" class="h3 mb-3">Your price</h2>
+                    <h2 id="price-title" class="h3 mb-3">Price</h2>
+                    @if ($eligibility)
+                        <p class="fs-5 fw-semibold mb-3">Your price: {{ $yourPriceLabel }}</p>
+                    @elseif (auth()->guest())
+                        <p class="small text-body-secondary mb-3"><a href="{{ route('login') }}">Log in</a> to see your own price. See all prices below.</p>
+                    @else
+                        <p class="small text-body-secondary mb-3">Member service unavailable, so your own price can't be shown. See all prices below.</p>
+                    @endif
                     <div class="money-row">
-                        <span>Alumni, any day</span>
-                        <span class="money-row-amount fs-3">RM15.00 <span class="fs-6 text-body-secondary">/ hour</span></span>
+                        <span>Students and staff</span>
+                        <span class="money-row-amount fs-3">Free</span>
                     </div>
+                    @if ($facility->prices->isEmpty())
+                        <p class="mt-2 mb-0">Events only. Request an event for a quote.</p>
+                    @elseif ($lowest)
+                        <div class="money-row">
+                            <span>Alumni and public, from</span>
+                            <span class="money-row-amount fs-3">RM{{ $lowest }} <span class="fs-6 text-body-secondary">/ {{ $per }}</span></span>
+                        </div>
+                    @endif
                     <p class="small text-body-secondary mt-2 mb-3">Before SST 6% and the RM2.00 platform fee. Checkout shows the full total first.</p>
 
                     <button class="btn btn-link p-0 text-body text-decoration-underline" type="button"
-                            data-bs-toggle="collapse" data-bs-target="#all-prices" aria-expanded="false" aria-controls="all-prices">
+                            data-bs-toggle="collapse" data-bs-target="#all-prices" aria-expanded="{{ $eligibility ? 'false' : 'true' }}" aria-controls="all-prices">
                         All prices
                     </button>
-                    <div id="all-prices" class="collapse">
+                    <div id="all-prices" class="collapse {{ $eligibility ? '' : 'show' }}">
                         <div class="table-responsive mt-3">
                             <table class="table align-middle text-nowrap mb-0">
                                 <thead>
@@ -78,17 +101,12 @@
                                 </thead>
                                 <tbody>
                                     @foreach ($prices as $row)
-                                        @php $cell = ! empty($row['mine']) ? 'bg-primary-subtle' : ''; @endphp
                                         <tr>
-                                            <th scope="row" class="fw-normal {{ $cell }}">
-                                                @if (in_array($row['role'], ['student', 'staff', 'alumni', 'public']))
-                                                    <x-status-badge :type="$row['role']" />
-                                                @else
-                                                    {{ $row['role'] }}
-                                                @endif
+                                            <th scope="row" class="fw-normal">
+                                                <x-status-badge :type="$row['role']" />
                                             </th>
                                             @foreach (['weekday', 'weekend'] as $band)
-                                                <td class="text-end {{ $cell }} {{ $row[$band] === 'Not open' ? 'text-body-secondary' : 'font-monospace' }}">{{ $row[$band] }}</td>
+                                                <td class="text-end {{ $row[$band] === 'Not open' ? 'text-body-secondary' : 'font-monospace' }}">{{ $row[$band] }}</td>
                                             @endforeach
                                         </tr>
                                     @endforeach
@@ -102,13 +120,15 @@
             <section class="card" aria-labelledby="rent-title">
                 <div class="card-body">
                     <h2 id="rent-title" class="h3 mb-2">Rent at the counter</h2>
-                    @foreach ($rentals as $item)
+                    @forelse ($facility->equipment as $item)
                         <div class="money-row money-row-3 py-3 {{ $loop->last ? '' : 'border-bottom' }}">
-                            <span>{{ $item['name'] }}</span>
-                            <span class="money-row-amount">{{ $item['price'] }}</span>
-                            <span class="small text-body-secondary">{{ $item['left'] }} left</span>
+                            <span>{{ $item->name }}</span>
+                            <span class="money-row-amount">RM{{ $item->rental_price }}</span>
+                            <span class="small text-body-secondary">{{ $item->stock }} left</span>
                         </div>
-                    @endforeach
+                    @empty
+                        <p class="text-body-secondary mb-0">Nothing to rent here.</p>
+                    @endforelse
                 </div>
                 <div class="card-footer small text-body-secondary px-4 py-3">
                     Something broken? <a href="{{ route('facility.report-damage') }}" class="text-body">Report damage</a>
@@ -117,13 +137,30 @@
         </div>
 
         <div class="col-lg-5 card-stack">
-            <div class="alert alert-warning d-flex gap-3 mb-0">
-                <i class="bi bi-exclamation-triangle fs-5" aria-hidden="true"></i>
-                <div>
-                    <p class="fw-semibold mb-0">Court 3 closed Sat 28 Nov</p>
-                    <p class="text-body mb-0">CoQ Badminton class, 17:30-19:30.</p>
+            <section class="card" aria-labelledby="today-title">
+                <div class="card-body">
+                    <h2 id="today-title" class="h3 mb-2">{{ $isToday ? "Today's times" : 'Times on ' . date('D j M', strtotime($date)) }}</h2>
+                    <form method="get" action="{{ route('facility.detail', $facility) }}" class="d-flex flex-wrap align-items-end gap-2 mb-3">
+                        <div>
+                            <label for="date" class="form-label">Date</label>
+                            <input type="date" id="date" name="date" class="form-control" value="{{ $date }}" min="{{ today()->toDateString() }}" max="{{ today()->addDays(7)->toDateString() }}" required>
+                        </div>
+                        <button type="submit" class="btn btn-secondary">Show</button>
+                    </form>
+                    @forelse ($slotsByUnit as $unit => $unitSlots)
+                        <div class="py-2 {{ $loop->last ? '' : 'border-bottom' }}">
+                            <p class="fw-semibold mb-2">{{ $unit }}</p>
+                            <div class="d-flex flex-wrap gap-2">
+                                @foreach ($unitSlots as $slot)
+                                    <span class="pill {{ $slot['available'] ? 'pill-neutral' : 'pill-warning' }} font-monospace">{{ substr($slot['startsAt'], 11, 5) }}-{{ substr($slot['endsAt'], 11, 5) }}{{ $slot['available'] && $slot['spotsLeft'] !== null ? ' · ' . $slot['spotsLeft'] . ' spots' : '' }}{{ $slot['reason'] ? ' · ' . $slot['reason'] : '' }}</span>
+                                @endforeach
+                            </div>
+                        </div>
+                    @empty
+                        <p class="text-body-secondary mb-0">No times on this day.</p>
+                    @endforelse
                 </div>
-            </div>
+            </section>
 
             <section class="card" aria-labelledby="rules-title">
                 <div class="card-body">
