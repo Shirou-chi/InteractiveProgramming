@@ -35,6 +35,9 @@ docker run --rm -p 8000:8000 -v "$PWD/TARUMT_FBS":/app -w /app php:8.3-cli php a
 
 Run the tests the same way: `docker run --rm -v "$PWD/TARUMT_FBS":/app -w /app php:8.3-cli php artisan test`. `ScreensTest` checks that every route returns 200.
 
+Payment reminders (M4): run `CACHE_STORE=file php artisan schedule:work` to send them automatically every hour (the scheduler needs a cache, and we have no cache table).
+Or send them once by hand with `php artisan payments:remind`.
+
 ## Where things are
 
 Views are split into one folder per module, so each person mostly works in their own folder:

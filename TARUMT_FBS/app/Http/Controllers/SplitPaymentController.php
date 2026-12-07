@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Member;
 use App\Models\Payment;
 use App\Models\PaymentShare;
+use App\Services\EmailService;
 use App\Strategies\PaymentContext;
 use Illuminate\Http\Request;
 use Stripe\Exception\ApiErrorException;
@@ -82,6 +83,10 @@ class SplitPaymentController extends CheckoutController
 
         $this->expireSession($payment->reference);
         $payment->update(['due_at' => $deadline]);
+
+        foreach ($players as $player) {
+            $this->emailShareRequest($payment, $player, $eachSen / 100);
+        }
 
         return redirect()->route('payment.split-status', ['payment' => $payment->id])
             ->with('status', 'Bill split. Ask your friends to open Split status to pay.');
@@ -259,6 +264,18 @@ class SplitPaymentController extends CheckoutController
         }
 
         return $session;
+    }
+
+    private function emailShareRequest(Payment $payment, Member $player, $amount)
+    {
+        $booking = $payment->booking;
+
+        $message = $booking->member->user->name . ' asked you to pay your share of a booking.' . "\n\n"
+            . 'Booking: ' . $booking->unit->facility->name . ' ' . $booking->unit->name . ', ' . $booking->starts_at->format('D j M, H:i') . '-' . $booking->ends_at->format('H:i') . "\n"
+            . 'Your share: RM' . number_format($amount, 2) . "\n"
+            . 'Pay by: ' . $payment->due_at->format('D j M, H:i');
+
+        EmailService::send($player->user->email, 'Split payment request', $message, 'Pay my share', url('/split/status?payment=' . $payment->id));
     }
 
     private function deadline(Payment $payment)
