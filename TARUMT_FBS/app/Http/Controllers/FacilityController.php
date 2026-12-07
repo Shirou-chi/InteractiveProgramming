@@ -6,6 +6,7 @@ use App\Models\Category;
 use App\Models\Facility;
 use App\Patterns\Facility\FacilityTypeService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
 
 class FacilityController extends Controller
 {
@@ -56,6 +57,17 @@ class FacilityController extends Controller
             'prices' => $this->priceRows($facility),
             'rules' => $this->rules($facility, $bookingLabel),
         ]);
+    }
+
+    public function photo(Facility $facility)
+    {
+        $path = $facility->photo;
+
+        if ($path === null || ! str_starts_with($path, 'facility-photos/') || ! Storage::disk('local')->exists($path)) {
+            abort(404);
+        }
+
+        return Storage::disk('local')->response($path, null, ['X-Content-Type-Options' => 'nosniff']);
     }
 
     private function priceRows(Facility $facility): array
