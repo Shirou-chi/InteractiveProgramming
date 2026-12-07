@@ -200,6 +200,8 @@ $progress-bg:                 var(--fbs-surface-2);
     --fbs-on-lime:                #{$on-lime};
     --fbs-secondary-active:       #{shade-color($surface-2, $btn-active-bg-shade-amount)};
     --fbs-secondary-active-border: #{shade-color($surface-2, $btn-active-border-shade-amount)};
+    --fbs-slot:                   #{$surface-2};
+    --fbs-slot-booked:            #{$bg};
     --fbs-success:      #{$success};      --fbs-success-soft:      #{$success-soft};
     --fbs-warning:      #{$warning};      --fbs-warning-soft:      #{$warning-soft};
     --fbs-danger:       #{$danger};       --fbs-danger-soft:       #{$danger-soft};
@@ -226,6 +228,8 @@ $progress-bg:                 var(--fbs-surface-2);
     --fbs-on-lime:                #{$on-lime};
     --fbs-secondary-active:       #{$border-light};
     --fbs-secondary-active-border: #{$border-strong-light};
+    --fbs-slot:                   #{$surface-light};
+    --fbs-slot-booked:            #{$surface-2-light};
     --fbs-success:      #{$success-light};      --fbs-success-soft:      #{$success-soft-light};
     --fbs-warning:      #{$warning-light};      --fbs-warning-soft:      #{$warning-soft-light};
     --fbs-danger:       #{$danger-light};       --fbs-danger-soft:       #{$danger-soft-light};
@@ -252,6 +256,14 @@ $progress-bg:                 var(--fbs-surface-2);
     .btn-outline-danger { @include button-outline-variant($danger-light); }
     .btn-outline-light { @include button-outline-variant($ink-light); }
     .link-light { color: $ink-light !important; text-decoration-color: $ink-light !important; }
+
+    .progress { --bs-progress-bar-bg: #{$accent-light}; }
+    .m4-bar-muted { background-color: var(--fbs-border-strong); }
+    .m4-heatmap-cell.bg-opacity-10 { --bs-bg-opacity: .2; }
+    .m4-heatmap-cell.bg-opacity-25 { --bs-bg-opacity: .4; }
+    .m4-heatmap-cell.bg-opacity-50 { --bs-bg-opacity: .6; }
+    .m4-heatmap-cell.bg-opacity-75 { --bs-bg-opacity: .8; }
+    .receipt { background-color: var(--fbs-surface) !important; border: 1px solid var(--fbs-border) !important; box-shadow: var(--bs-box-shadow); }
 }
 
 .font-heading { font-family: $headings-font-family; }
@@ -557,7 +569,7 @@ h2, .h2, h3, .h3 { letter-spacing: -0.02em; }
     padding: .625rem .75rem;
     border: 1px solid var(--fbs-border);
     border-radius: .75rem;
-    background: var(--fbs-surface-2);
+    background: var(--fbs-slot);
     color: var(--fbs-ink);
     font-size: .75rem;
     line-height: 1.35;
@@ -567,7 +579,7 @@ h2, .h2, h3, .h3 { letter-spacing: -0.02em; }
 .slot-free .slot-label { color: var(--fbs-success); }
 .slot-free:hover { border-color: var(--fbs-border-strong); }
 .slot-selected { background: var(--fbs-lime); border-color: var(--fbs-lime); color: var(--fbs-on-lime); }
-.slot-booked { background: var(--fbs-bg); color: var(--fbs-subtle); }
+.slot-booked { background: var(--fbs-slot-booked); color: var(--fbs-subtle); }
 .slot-closed { background: var(--fbs-warning-soft); border-color: var(--fbs-warning); color: var(--fbs-warning); }
 .slot-unreleased { background: transparent; border-style: dashed; border-color: var(--fbs-border-strong); color: var(--fbs-subtle); }
 .slot-shared .slot-label { color: var(--fbs-warning); }

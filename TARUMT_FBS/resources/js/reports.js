@@ -5,7 +5,6 @@ function themeColours() {
     const read = (name) => styles.getPropertyValue(name).trim();
 
     return {
-        lime: read('--fbs-lime'),
         accent: read('--fbs-accent'),
         border: read('--fbs-border'),
         muted: read('--fbs-muted'),
@@ -81,7 +80,7 @@ function drawCategoryChart(colours) {
             datasets: [{
                 label: 'Revenue (RM)',
                 data: amounts,
-                backgroundColor: amounts.map((amount, index) => (index === 0 ? colours.lime : colours.otherBars)),
+                backgroundColor: amounts.map((amount, index) => (index === 0 ? colours.accent : colours.otherBars)),
                 borderRadius: 4,
                 barThickness: 20,
             }],

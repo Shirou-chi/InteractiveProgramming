@@ -147,7 +147,7 @@
                         </div>
                     </div>
                 </div>
-                <div class="card-footer small text-body-secondary px-4 py-3">Brighter = fuller. Grey = closed.</div>
+                <div class="card-footer small text-body-secondary px-4 py-3">Stronger colour = fuller. Grey = closed.</div>
             </section>
         </div>
 
