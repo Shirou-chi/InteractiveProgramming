@@ -26,14 +26,9 @@ class BookingServiceClientTest extends TestCase
         $this->actingAs(User::where('email', 'demo@student.tarc.edu.my')->first());
     }
 
-    private function member(): Member
-    {
-        return User::where('email', 'demo@student.tarc.edu.my')->first()->member;
-    }
-
     private function pendingBooking(): Booking
     {
-        return $this->member()->bookings()->where('status', 'pending')->whereNull('purpose')->first();
+        return $this->demoMember()->bookings()->where('status', 'pending')->whereNull('purpose')->first();
     }
 
     private function paymentStatus(string $status)
@@ -176,7 +171,7 @@ class BookingServiceClientTest extends TestCase
     public function test_confirmed_booking_does_not_call_the_payment_service(): void
     {
         Http::fake();
-        $booking = $this->member()->bookings()->where('status', 'confirmed')->whereNull('purpose')->first();
+        $booking = $this->demoMember()->bookings()->where('status', 'confirmed')->whereNull('purpose')->first();
 
         $this->get('/bookings/' . $booking->id . '/ticket')->assertOk();
 
