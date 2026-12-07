@@ -229,7 +229,7 @@ class StripeStrategyTest extends TestCase
                 (new PaymentContext($strategy))->executePayment($payment);
 
                 $this->assertSame([$method], $client->params['allowed_payment_method_types']);
-                $this->assertArrayNotHasKey('payment_method_types', $client->params);
+                $this->assertArrayNotHasKey("payment_method_types", $client->params);
             }
         } finally {
             ApiRequestor::setHttpClient(null);
