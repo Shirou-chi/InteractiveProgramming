@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\BookingApiController;
 use App\Http\Controllers\BookingController;
 use App\Http\Controllers\BookingLookupController;
 use App\Http\Controllers\BookingServiceStubController;
@@ -71,6 +72,8 @@ Route::post('/admin/check-in/no-shows', [CheckInController::class, 'noShows'])->
 Route::get('/admin/events', [EventRequestController::class, 'pending'])->name('booking.admin.event-approval');
 Route::post('/admin/events/{booking}/approve', [EventRequestController::class, 'approve'])->whereNumber('booking')->name('booking.admin.event-approve');
 Route::post('/admin/events/{booking}/reject', [EventRequestController::class, 'reject'])->whereNumber('booking')->name('booking.admin.event-reject');
+Route::get('/api/booking-details', [BookingApiController::class, 'details'])->name('booking.api.details');
+Route::get('/api/no-shows', [BookingApiController::class, 'noShows'])->name('booking.api.no-shows');
 
 Route::get('/checkout', [CheckoutController::class, 'show'])->name('payment.checkout');
 Route::post('/checkout', [CheckoutController::class, 'store'])->name('payment.checkout.store');
