@@ -1,0 +1,125 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Booking;
+use App\Models\Unit;
+use App\Models\User;
+use Database\Seeders\DemoSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+class CheckInTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->withoutVite();
+        $this->travelTo('2026-12-07 10:00:00');
+        $this->seed(DemoSeeder::class);
+        $this->actingAs(User::where('email', 'admin@tarc.edu.my')->first());
+    }
+
+    private function courtOneBooking(): Booking
+    {
+        return $this->demoMember()->bookings()->where('unit_id', Unit::where('name', 'Court 1')->first()->id)->first();
+    }
+
+    private function checkIn(string $token)
+    {
+        return $this->from('/admin/check-in')->post('/admin/check-in', ['qr_token' => $token]);
+    }
+
+    public function test_check_in_inside_the_window_works(): void
+    {
+        $booking = $this->courtOneBooking();
+        $this->travelTo('2026-12-08 18:50:00');
+
+        $this->checkIn($booking->qr_token)->assertRedirect(route('booking.admin.check-in'));
+
+        $booking->refresh();
+        $this->assertSame('checked_in', $booking->status);
+        $this->assertSame('2026-12-08 18:50', $booking->checked_in_at->format('Y-m-d H:i'));
+
+        $this->followingRedirects()->checkIn($booking->qr_token)->assertSee('already checked in');
+
+        $this->get('/admin/check-in')->assertOk()->assertSee('Today · Tue 8 Dec')->assertSee('Demo Student')->assertSee('Checked-in');
+    }
+
+    public function test_check_in_by_ticket_number_works(): void
+    {
+        $booking = $this->courtOneBooking();
+        $this->travelTo('2026-12-08 18:50:00');
+
+        $this->checkIn('BK-' . str_pad($booking->id, 5, '0', STR_PAD_LEFT))->assertRedirect(route('booking.admin.check-in'));
+
+        $this->assertSame('checked_in', $booking->fresh()->status);
+    }
+
+    public function test_check_in_at_the_wrong_time_is_refused(): void
+    {
+        $booking = $this->courtOneBooking();
+
+        $this->checkIn($booking->qr_token)->assertSessionHasErrors(['qr_token']);
+        $this->assertSame('confirmed', $booking->fresh()->status);
+
+        $this->travelTo('2026-12-08 19:16:00');
+        $this->followingRedirects()->checkIn($booking->qr_token)->assertSee('Wrong time: BK-')->assertSee('Tue 8 Dec, 19:00');
+
+        $this->assertNull($booking->fresh()->checked_in_at);
+    }
+
+    public function test_unpaid_booking_cannot_check_in(): void
+    {
+        $booking = $this->courtOneBooking();
+        $booking->update(['status' => 'pending']);
+        $this->travelTo('2026-12-08 19:00:00');
+
+        $this->checkIn($booking->qr_token)->assertSessionHasErrors(['qr_token' => 'This booking is not paid yet, so it cannot be checked in.']);
+        $this->assertSame('pending', $booking->fresh()->status);
+    }
+
+    public function test_bad_codes_are_refused(): void
+    {
+        $this->checkIn('')->assertSessionHasErrors('qr_token');
+        $this->checkIn(str_repeat('a', 65))->assertSessionHasErrors('qr_token');
+        $this->checkIn('not-a-real-code')->assertSessionHasErrors(['qr_token' => 'No booking matches this code.']);
+    }
+
+    public function test_mark_no_shows_only_touches_late_confirmed_bookings(): void
+    {
+        $late = $this->courtOneBooking();
+        $future = $this->demoMember()->bookings()->where('status', 'confirmed')->whereNull('purpose')->where('id', '!=', $late->id)->first();
+        $this->travelTo('2026-12-08 19:16:00');
+
+        $this->post('/admin/check-in/no-shows')->assertRedirect(route('booking.admin.check-in'));
+
+        $this->assertSame('no_show', $late->fresh()->status);
+        $this->assertSame('confirmed', $future->fresh()->status);
+
+        $this->followingRedirects()->post('/admin/check-in/no-shows')->assertSee('Marked 0 bookings as no-show.');
+    }
+
+    public function test_checked_in_booking_is_not_marked_as_no_show(): void
+    {
+        $booking = $this->courtOneBooking();
+        $this->travelTo('2026-12-08 19:05:00');
+        $this->checkIn($booking->qr_token);
+
+        $this->travelTo('2026-12-08 20:30:00');
+        $this->post('/admin/check-in/no-shows');
+
+        $this->assertSame('checked_in', $booking->fresh()->status);
+    }
+
+    public function test_member_cannot_open_the_check_in_page(): void
+    {
+        $this->actingAs(User::where('email', 'demo@student.tarc.edu.my')->first());
+
+        $this->get('/admin/check-in')->assertForbidden();
+        $this->post('/admin/check-in/no-shows')->assertForbidden();
+    }
+}

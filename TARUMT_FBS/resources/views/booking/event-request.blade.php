@@ -3,22 +3,18 @@
 @section('title', 'Event request')
 
 @php
-    $organisers = ['TAR UMT Futsal Club (FOCS)', 'FOCS Badminton Club', 'Chinese Society', 'Sports Office'];
-    $venues = ['Football Field (Outdoor)', 'Badminton Hall · all 5 courts', 'Multipurpose Hall', 'Martial Art Foyer', 'Track'];
-    $setups = ['Goals, 2 tents, PA system', 'Goals only', 'Tables and chairs', 'No setup'];
-
     $steps = [
         ['You send it', 'Status: Pending'],
         ['Sports Office reviews', 'About 3 working days'],
-        ['Approved or rejected', 'You get a notification and an email'],
+        ['Approved or rejected', 'You get an email'],
         ['Pay the 50% deposit', 'Within 14 days'],
         ['Pay the balance', '7 days before the event'],
     ];
 
     $prices = [
-        ['Estimated price · student club rate', 'RM900.00'],
-        ['50% deposit · 14 days after approval', 'RM450.00'],
-        ['Balance · by Sat 12 Dec', 'RM450.00'],
+        ['Price', 'Your hourly rate × hours'],
+        ['50% deposit', 'Within 14 days of approval'],
+        ['Balance', '7 days before the event'],
     ];
 @endphp
 
@@ -30,66 +26,45 @@
 
     <div class="row g-4 g-xl-5">
         <div class="col-lg-7">
-            <form action="{{ route('booking.event-status') }}" method="get" class="card h-100" aria-labelledby="form-title">
+            <form action="{{ route('booking.event-request.store') }}" method="post" class="card h-100" aria-labelledby="form-title">
+                @csrf
                 <div class="card-body">
                     <h2 id="form-title" class="h3 mb-3">Your event</h2>
-                    <div class="mb-3">
-                        <label for="event-name" class="form-label">Event name</label>
-                        <input type="text" id="event-name" name="name" class="form-control" value="Inter-faculty Futsal Cup 2026" required>
-                    </div>
-                    <div class="row g-3 mb-3">
-                        <div class="col-sm-6">
-                            <x-dropdown label="Organiser" name="organiser" :options="$organisers" />
-                        </div>
-                        <div class="col-sm-6">
-                            <label for="person" class="form-label">Person in charge</label>
-                            <input type="text" id="person" name="person" class="form-control" value="Aisyah Rahman · 012-778 5521">
-                        </div>
-                    </div>
+
+                    @if ($errors->any())
+                        <div class="alert alert-danger" role="alert">{{ $errors->first() }}</div>
+                    @endif
+
                     <div class="mb-4">
-                        <label for="purpose" class="form-label">Purpose</label>
-                        <textarea id="purpose" name="purpose" class="form-control" rows="2">Knock-out futsal tournament for 8 faculty teams. Free entry, no ticket sales.</textarea>
+                        <label for="purpose" class="form-label">Event name and purpose</label>
+                        <textarea id="purpose" name="purpose" class="form-control" rows="2" maxlength="255" required>{{ old('purpose') }}</textarea>
                     </div>
 
                     <h3 class="h4 mb-3">Venue and time</h3>
+                    @if (empty($venues))
+                        <p class="text-body-secondary">No venues are open for events right now.</p>
+                    @else
+                        <x-dropdown label="Venue" name="unit_id" :options="$venues" :selected="old('unit_id')" class="mb-3" />
+                    @endif
                     <div class="row g-3 mb-3">
-                        <div class="col-sm-6">
-                            <x-dropdown label="Venue" name="venue" :options="$venues" />
-                        </div>
-                        <div class="col-sm-6">
-                            <x-dropdown label="Setup" name="setup" :options="$setups" />
-                        </div>
-                    </div>
-                    <div class="row g-3 mb-3">
-                        <div class="col-6 col-sm-3">
+                        <div class="col-sm-4">
                             <label for="event-date" class="form-label">Date</label>
-                            <input type="text" id="event-date" name="date" class="form-control" value="19 Dec 2026">
+                            <input type="date" id="event-date" name="date" class="form-control" value="{{ old('date') }}" min="{{ today()->addDay()->toDateString() }}" required>
                         </div>
-                        <div class="col-6 col-sm-3">
+                        <div class="col-6 col-sm-4">
                             <label for="time-from" class="form-label">From</label>
-                            <input type="text" id="time-from" name="from" class="form-control" value="08:00">
+                            <input type="time" id="time-from" name="from" class="form-control" value="{{ old('from', '09:00') }}" step="3600" required>
                         </div>
-                        <div class="col-6 col-sm-3">
+                        <div class="col-6 col-sm-4">
                             <label for="time-to" class="form-label">To</label>
-                            <input type="text" id="time-to" name="to" class="form-control" value="18:00">
-                        </div>
-                        <div class="col-6 col-sm-3">
-                            <label for="people" class="form-label">People</label>
-                            <input type="number" id="people" name="people" class="form-control" value="160" min="1">
+                            <input type="time" id="time-to" name="to" class="form-control" value="{{ old('to', '12:00') }}" step="3600" required>
                         </div>
                     </div>
-                    <div class="alert alert-success d-flex gap-2 mb-3">
-                        <i class="bi bi-check-lg" aria-hidden="true"></i>
-                        <span class="text-body">Sat 19 Dec is free: no closures or other events on the Football Field.</span>
-                    </div>
-                    <div class="form-check">
-                        <input class="form-check-input" type="checkbox" id="agree" name="agree" checked required>
-                        <label class="form-check-label" for="agree">I agree to the venue rules and cancellation terms</label>
-                    </div>
+                    <p class="small text-body-secondary mb-0">Whole hours only. We check closures and other bookings when you send it.</p>
                 </div>
                 <div class="card-footer d-flex flex-wrap gap-2 px-4 py-3">
-                    <button type="submit" class="btn btn-primary">Send request</button>
-                    <a href="{{ route('booking.event-status') }}" class="btn btn-secondary">Save draft</a>
+                    <button type="submit" class="btn btn-primary" @disabled(empty($venues))>Send request</button>
+                    <a href="{{ route('booking.event-status') }}" class="btn btn-secondary">My requests</a>
                 </div>
             </form>
         </div>

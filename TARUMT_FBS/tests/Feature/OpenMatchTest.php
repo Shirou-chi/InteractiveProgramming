@@ -1,0 +1,197 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Booking;
+use App\Models\BookingParticipant;
+use App\Models\Member;
+use App\Models\OpenMatch;
+use App\Models\Penalty;
+use App\Models\Unit;
+use App\Models\User;
+use Database\Seeders\DemoSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Str;
+use Tests\TestCase;
+
+class OpenMatchTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->withoutVite();
+        $this->travelTo('2026-12-07 10:00:00');
+        $this->seed(DemoSeeder::class);
+        $this->actingAs(User::where('email', 'demo@student.tarc.edu.my')->first());
+    }
+
+    private function seededMatch(): OpenMatch
+    {
+        return OpenMatch::first();
+    }
+
+    private function secondMember(): Member
+    {
+        return Member::whereHas('user', function ($query) {
+            $query->where('email', 'demo2@student.tarc.edu.my');
+        })->first();
+    }
+
+    private function thirdMember(): Member
+    {
+        $user = User::create(['name' => 'Third Player', 'email' => 'third@student.tarc.edu.my', 'password' => 'password', 'status' => 'active']);
+
+        return Member::create(['user_id' => $user->id, 'member_no' => 'M9003', 'joined_at' => now(), 'email' => $user->email]);
+    }
+
+    private function myBooking(string $startsAt = '2026-12-10 09:00:00'): Booking
+    {
+        return Booking::create([
+            'member_id' => $this->demoMember()->user_id,
+            'unit_id' => Unit::where('name', 'Court 3')->first()->id,
+            'booking_as' => 'student',
+            'starts_at' => $startsAt,
+            'ends_at' => date('Y-m-d H:i:s', strtotime($startsAt) + 3600),
+            'status' => 'confirmed',
+            'qr_token' => Str::random(32),
+        ]);
+    }
+
+    public function test_browse_lists_the_seeded_match(): void
+    {
+        $this->get('/matches')
+            ->assertOk()
+            ->assertSee('Badminton Court 4')
+            ->assertSee('host Demo Student Two')
+            ->assertSee('1 of 4 players')
+            ->assertSee('3 left');
+    }
+
+    public function test_join_adds_the_member_once(): void
+    {
+        $match = $this->seededMatch();
+
+        $this->post('/matches/' . $match->id . '/join')->assertRedirect(route('booking.open-match'));
+        $this->assertTrue($match->booking->bookingParticipants()->where('member_id', $this->demoMember()->user_id)->exists());
+
+        $this->get('/matches')->assertSee('Joined')->assertSee('2 of 4 players');
+
+        $this->post('/matches/' . $match->id . '/join')->assertSessionHasErrors(['match' => 'You are already playing in this match.']);
+        $this->assertSame(1, $match->booking->bookingParticipants()->count());
+    }
+
+    public function test_banned_member_cannot_join(): void
+    {
+        $match = $this->seededMatch();
+        Penalty::create([
+            'member_id' => $this->demoMember()->user_id,
+            'amount' => 0,
+            'reason' => 'Two no-shows',
+            'type' => 'ban',
+            'ends_at' => '2026-12-14 00:00:00',
+            'status' => 'active',
+        ]);
+
+        $this->post('/matches/' . $match->id . '/join')->assertRedirectContains('/book/banned');
+        $this->assertSame(0, $match->booking->bookingParticipants()->count());
+    }
+
+    public function test_role_not_allowed_on_facility_cannot_join(): void
+    {
+        $match = $this->seededMatch();
+        $this->demoMember()->studentProfile()->delete();
+
+        $this->post('/matches/' . $match->id . '/join')->assertSessionHasErrors('match');
+        $this->assertSame(0, $match->booking->bookingParticipants()->count());
+    }
+
+    public function test_owner_cannot_join_their_own_match(): void
+    {
+        $booking = $this->myBooking();
+        $match = OpenMatch::create(['booking_id' => $booking->id, 'status' => 'open', 'target_pax' => 4]);
+
+        $this->post('/matches/' . $match->id . '/join')->assertSessionHasErrors('match');
+        $this->assertSame(0, $booking->bookingParticipants()->count());
+    }
+
+    public function test_full_match_refuses_new_players(): void
+    {
+        $match = $this->seededMatch();
+        $match->update(['target_pax' => 2]);
+        BookingParticipant::create(['booking_id' => $match->booking_id, 'member_id' => $this->thirdMember()->user_id]);
+
+        $this->post('/matches/' . $match->id . '/join')->assertSessionHasErrors(['match' => 'This match is full.']);
+        $this->assertSame(1, $match->booking->bookingParticipants()->count());
+    }
+
+    public function test_taking_the_last_place_closes_the_match(): void
+    {
+        $match = $this->seededMatch();
+        $match->update(['target_pax' => 2]);
+
+        $this->post('/matches/' . $match->id . '/join')->assertRedirect(route('booking.open-match'));
+
+        $this->assertSame('closed', $match->fresh()->status);
+        $this->get('/matches')->assertDontSee('Badminton Court 4');
+        $this->post('/matches/' . $match->id . '/join')->assertNotFound();
+    }
+
+    public function test_past_or_cancelled_match_cannot_be_joined(): void
+    {
+        $match = $this->seededMatch();
+        $match->booking->update(['status' => 'cancelled']);
+
+        $this->post('/matches/' . $match->id . '/join')->assertNotFound();
+
+        $match->booking->update(['status' => 'confirmed', 'starts_at' => '2026-12-06 20:00:00', 'ends_at' => '2026-12-06 21:00:00']);
+
+        $this->post('/matches/' . $match->id . '/join')->assertNotFound();
+        $this->post('/matches/999999/join')->assertNotFound();
+    }
+
+    public function test_owner_posts_spare_places_on_their_booking(): void
+    {
+        $booking = $this->myBooking();
+
+        $this->get('/matches/post?booking=' . $booking->id)->assertOk()->assertSee('Badminton Court 3')->assertSee('Court limit');
+
+        $this->post('/matches', ['booking_id' => $booking->id, 'target_pax' => 3])->assertRedirect(route('booking.open-match'));
+
+        $match = OpenMatch::where('booking_id', $booking->id)->first();
+        $this->assertSame('open', $match->status);
+        $this->assertSame(3, $match->target_pax);
+
+        $this->post('/matches', ['booking_id' => $booking->id, 'target_pax' => 4])->assertSessionHasErrors('booking_id');
+        $this->assertSame(1, OpenMatch::where('booking_id', $booking->id)->count());
+    }
+
+    public function test_spare_places_must_fit_the_court(): void
+    {
+        $booking = $this->myBooking();
+
+        $this->post('/matches', ['booking_id' => $booking->id, 'target_pax' => 1])->assertSessionHasErrors('target_pax');
+        $this->post('/matches', ['booking_id' => $booking->id, 'target_pax' => 5])->assertSessionHasErrors('target_pax');
+        $this->post('/matches', ['booking_id' => $booking->id])->assertSessionHasErrors('target_pax');
+
+        $this->assertNull($booking->openMatch);
+    }
+
+    public function test_cannot_post_spare_places_on_someone_elses_booking(): void
+    {
+        $other = $this->secondMember()->bookings()->whereNull('purpose')->first();
+
+        $this->post('/matches', ['booking_id' => $other->id, 'target_pax' => 3])->assertNotFound();
+        $this->post('/matches', ['booking_id' => 999999, 'target_pax' => 3])->assertNotFound();
+        $this->get('/matches/post?booking=' . $other->id)->assertOk()->assertDontSee('Badminton Court 4');
+    }
+
+    public function test_post_page_without_bookings_says_so(): void
+    {
+        Booking::where('member_id', $this->demoMember()->user_id)->update(['status' => 'cancelled']);
+
+        $this->get('/matches/post')->assertOk()->assertSee('You have no upcoming court booking to share.');
+    }
+}
