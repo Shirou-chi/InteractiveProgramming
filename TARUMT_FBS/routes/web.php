@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\PromoCodeController;
 use Illuminate\Support\Facades\Route;
 
 Route::view('/', 'shared.landing')->name('landing');
@@ -54,6 +55,9 @@ Route::view('/split/status', 'payment.split-status')->name('payment.split-status
 Route::view('/events/payment', 'payment.event-deposit')->name('payment.event-deposit');
 Route::view('/payments', 'payment.history')->name('payment.history');
 Route::view('/payments/refund', 'payment.refund-request')->name('payment.refund-request');
-Route::view('/admin/promo-codes', 'payment.admin.promo-codes')->name('payment.admin.promo-codes');
+Route::get('/admin/promo-codes', [PromoCodeController::class, 'index'])->name('payment.admin.promo-codes');
+Route::post('/admin/promo-codes', [PromoCodeController::class, 'store'])->name('payment.admin.promo-codes.store');
+Route::put('/admin/promo-codes/{promoCode}', [PromoCodeController::class, 'update'])->name('payment.admin.promo-codes.update');
+Route::post('/admin/promo-codes/{promoCode}/deactivate', [PromoCodeController::class, 'deactivate'])->name('payment.admin.promo-codes.deactivate');
 Route::view('/admin/refunds', 'payment.admin.refunds')->name('payment.admin.refunds');
 Route::view('/admin/reports', 'payment.admin.reports')->name('payment.admin.reports');
