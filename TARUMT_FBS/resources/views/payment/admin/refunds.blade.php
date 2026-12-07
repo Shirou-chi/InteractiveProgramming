@@ -5,7 +5,7 @@
 @section('content')
     <header class="mb-4 mb-md-5">
         <h1 class="mb-2">Refunds</h1>
-        <p class="text-body-secondary mb-0">{{ $pending->count() }} requests waiting.</p>
+        <p class="text-body-secondary mb-0">{{ $pending->count() }} {{ Str::plural('request', $pending->count()) }} waiting.</p>
     </header>
 
     @if (session('status'))
@@ -17,7 +17,7 @@
     @endif
 
     @if (! $selected)
-        <p class="text-body-secondary">No refund requests yet.</p>
+        <p class="text-body-secondary">No refund requests yet. Members can ask for a refund from their payment history.</p>
     @else
         @php
             $selectedPayment = $selected->payment;
@@ -46,19 +46,13 @@
                                     </span>
                                     <span class="text-end">
                                         <span class="money-row-amount d-block">RM{{ number_format($refund->amount, 2) }}</span>
-                                        @if ($refund->status !== 'pending')
-                                            <x-status-badge :type="$refund->status" />
-                                        @endif
+                                        <x-status-badge :type="$refund->status" />
                                     </span>
                                 </a>
                             @endforeach
                         </div>
 
-                        <button class="btn btn-link p-0 mt-3 text-body text-decoration-underline" type="button"
-                                data-bs-toggle="collapse" data-bs-target="#refund-stats" aria-expanded="false" aria-controls="refund-stats">
-                            More details
-                        </button>
-                        <dl id="refund-stats" class="collapse small mt-2 mb-0">
+                        <dl class="small mt-3 mb-0">
                             <div class="money-row py-2">
                                 <dt class="fw-normal text-body-secondary">Approved requests</dt>
                                 <dd class="money-row-amount mb-0">RM{{ number_format($approvedTotal, 2) }}</dd>
@@ -87,14 +81,14 @@
                         </blockquote>
                     </div>
                     @if ($selected->status === 'pending')
-                        <div class="card-footer d-flex flex-wrap gap-2 px-4 py-3">
-                            <form action="{{ route('payment.admin.refunds.approve', $selected) }}" method="post" onsubmit="return confirm('Refund {{ $amount }} to the member through Stripe?')">
+                        <div class="card-footer d-grid gap-2 d-sm-flex flex-sm-row-reverse px-4 py-3">
+                            <form action="{{ route('payment.admin.refunds.approve', $selected) }}" method="post" onsubmit="return confirm(@js('Send ' . $amount . ' back to ' . $selectedBooking->member->user->name . ' through Stripe?'))">
                                 @csrf
-                                <button type="submit" class="btn btn-primary">Approve {{ $amount }}</button>
+                                <button type="submit" class="btn btn-primary w-100">Approve {{ $amount }}</button>
                             </form>
-                            <form action="{{ route('payment.admin.refunds.reject', $selected) }}" method="post">
+                            <form action="{{ route('payment.admin.refunds.reject', $selected) }}" method="post" onsubmit="return confirm(@js('Reject this ' . $amount . ' refund for ' . $selectedBooking->member->user->name . '?'))">
                                 @csrf
-                                <button type="submit" class="btn btn-secondary">Reject</button>
+                                <button type="submit" class="btn btn-secondary w-100">Reject</button>
                             </form>
                         </div>
                     @endif

@@ -19,8 +19,13 @@ class ReportController extends Controller
 
         $validator = $this->checkDates($request, []);
 
+        $range = [
+            'from' => is_string($request->input('from')) ? $request->input('from') : '',
+            'to' => is_string($request->input('to')) ? $request->input('to') : '',
+        ];
+
         if ($validator->fails()) {
-            return redirect()->route('payment.admin.reports')->withErrors($validator);
+            return view('payment.admin.reports', ['range' => $range, 'from' => null])->withErrors($validator);
         }
 
         $from = Carbon::parse($request->input('from'))->startOfDay();
@@ -44,9 +49,11 @@ class ReportController extends Controller
             $busiestHour = array_search(max($peak), $peak);
         }
 
+        $empty = $bookings->isEmpty() && array_sum(array_column($categories, 'paid')) == 0;
+
         return view('payment.admin.reports', compact(
-            'from', 'to', 'categories', 'bookings', 'facilities', 'peak', 'week',
-            'total', 'refundedTotal', 'hoursTotal', 'noShowCount', 'noShowRate', 'busiestHour'
+            'range', 'from', 'to', 'categories', 'bookings', 'facilities', 'peak', 'week',
+            'total', 'refundedTotal', 'hoursTotal', 'noShowCount', 'noShowRate', 'busiestHour', 'empty'
         ));
     }
 
@@ -57,7 +64,7 @@ class ReportController extends Controller
         $validator = $this->checkDates($request, ['type' => ['required', 'in:revenue,usage,peak,noshow']]);
 
         if ($validator->fails()) {
-            return redirect()->route('payment.admin.reports')->withErrors($validator);
+            return redirect()->route('payment.admin.reports', $request->only('from', 'to'))->withErrors($validator);
         }
 
         $from = Carbon::parse($request->input('from'))->startOfDay();
@@ -127,7 +134,19 @@ class ReportController extends Controller
         return Validator::make($request->all(), array_merge([
             'from' => ['required', 'date_format:Y-m-d'],
             'to' => ['required', 'date_format:Y-m-d', 'after_or_equal:from'],
-        ], $rules));
+        ], $rules), [
+            'from.required' => 'Pick a from date.',
+            'from.date_format' => 'Pick a real from date.',
+            'to.required' => 'Pick a to date.',
+            'to.date_format' => 'Pick a real to date.',
+            'to.after_or_equal' => 'The end date must be on or after the start date.',
+            'type.required' => 'Pick a report to download.',
+            'type.in' => 'Pick a report to download.',
+        ], [
+            'from' => 'from date',
+            'to' => 'to date',
+            'type' => 'report',
+        ]);
     }
 
     private function revenue($from, $to)

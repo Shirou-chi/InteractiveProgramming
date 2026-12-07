@@ -229,12 +229,38 @@ class HistoryRefundTest extends TestCase
         $this->signInAsAdmin();
         $this->pendingRefund($this->paidPayment());
 
-        $this->get('/admin/refunds')
+        $response = $this->get('/admin/refunds')
             ->assertOk()
-            ->assertSee('1 requests waiting.')
+            ->assertSee('1 request waiting.')
             ->assertSee('Court was flooded')
             ->assertSee('RM17.90')
-            ->assertSee($this->demoMember()->user->name);
+            ->assertSee($this->demoMember()->user->name)
+            ->assertSee('Approved requests')
+            ->assertDontSee('More details');
+
+        $this->assertSame(2, substr_count($response->getContent(), '>Pending</span>'));
+    }
+
+    public function test_admin_refund_buttons_ask_a_specific_question(): void
+    {
+        $this->signInAsAdmin();
+        $this->pendingRefund($this->paidPayment());
+        $name = $this->demoMember()->user->name;
+
+        $this->get('/admin/refunds')
+            ->assertOk()
+            ->assertSee("Reject this RM17.90 refund for " . $name . "?", false)
+            ->assertSee("Send RM17.90 back to " . $name . " through Stripe?", false);
+    }
+
+    public function test_admin_list_explains_where_requests_come_from_when_empty(): void
+    {
+        $this->signInAsAdmin();
+
+        $this->get('/admin/refunds')
+            ->assertOk()
+            ->assertSee('0 requests waiting.')
+            ->assertSee('No refund requests yet. Members can ask for a refund from their payment history.');
     }
 
     public function test_reject_marks_refund_rejected(): void
@@ -263,7 +289,7 @@ class HistoryRefundTest extends TestCase
             ->followingRedirects()
             ->post('/admin/refunds/' . $refund->id . '/approve')
             ->assertOk()
-            ->assertSee('Stripe keys are not set');
+            ->assertSee("Stripe isn't set up on this server, so refunds can't be sent yet.");
 
         $this->assertSame('pending', $refund->fresh()->status);
         $this->assertNull($refund->fresh()->reviewed_by);

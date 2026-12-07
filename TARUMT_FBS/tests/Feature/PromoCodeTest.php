@@ -77,7 +77,19 @@ class PromoCodeTest extends TestCase
     public function test_store_rejects_a_lowercase_code(): void
     {
         $this->post('/admin/promo-codes', $this->validData(['code' => 'raya20']))
-            ->assertSessionHasErrors('code');
+            ->assertSessionHasErrors(['code' => 'Use capital letters and numbers only, like SPRING10.']);
+    }
+
+    public function test_errors_are_plain_and_linked_to_their_inputs(): void
+    {
+        $this->from('/admin/promo-codes')
+            ->followingRedirects()
+            ->post('/admin/promo-codes', $this->validData(['discount_value' => 150, 'ends_at' => '2027-03-01 00:00:00']))
+            ->assertSee("A percent discount can't be more than 100.")
+            ->assertSee('The end must be after the start.')
+            ->assertSee('aria-invalid="true" aria-describedby="value-error"', false)
+            ->assertSee('aria-invalid="true" aria-describedby="ends-error"', false)
+            ->assertDontSee('aria-describedby="new-code-error"', false);
     }
 
     public function test_update_changes_the_code_and_keeps_its_own_code_valid(): void
@@ -110,6 +122,41 @@ class PromoCodeTest extends TestCase
 
         $promo = $promo->fresh();
         $this->assertTrue($promo->starts_at->lte($promo->ends_at));
+    }
+
+    public function test_deactivate_asks_a_specific_question(): void
+    {
+        $this->get('/admin/promo-codes')
+            ->assertSee('Deactivate WELCOME10? Members can\u0027t use it from now.', false);
+    }
+
+    public function test_a_deactivated_code_is_labelled_deactivated_not_expired(): void
+    {
+        $promo = PromoCode::where('code', 'WELCOME10')->first();
+
+        $this->post('/admin/promo-codes/' . $promo->id . '/deactivate');
+        $this->travel(5)->minutes();
+
+        $this->get('/admin/promo-codes')
+            ->assertSee('Deactivated')
+            ->assertDontSee('Expired')
+            ->assertDontSee('Deactivate WELCOME10?');
+
+        PromoCode::where('code', 'RM5OFF')->first()->update(['starts_at' => now()->subWeek(), 'ends_at' => now()->subDay()]);
+
+        $this->get('/admin/promo-codes')->assertSee('Expired');
+    }
+
+    public function test_edit_link_jumps_to_the_form_and_marks_the_row(): void
+    {
+        $promo = PromoCode::where('code', 'WELCOME10')->first();
+
+        $response = $this->get('/admin/promo-codes?edit=' . $promo->id)
+            ->assertSee('edit=' . $promo->id . '#new-title', false)
+            ->assertSee('inputmode="decimal"', false)
+            ->assertSee('inputmode="numeric"', false);
+
+        $this->assertMatchesRegularExpression('/<tr class="table-active"\s+aria-current="true"\s*>/', $response->getContent());
     }
 
     public function test_edit_with_a_bad_id_still_loads_the_page(): void

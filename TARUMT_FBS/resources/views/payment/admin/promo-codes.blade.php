@@ -4,6 +4,7 @@
 
 @php
     $types = ['percent' => '% off court', 'fixed' => 'RM off'];
+    $selectedType = old('discount_type', $editing?->discount_type) ?? 'percent';
 @endphp
 
 @section('content')
@@ -29,24 +30,39 @@
                                     <th scope="col">Code</th>
                                     <th scope="col">Deal</th>
                                     <th scope="col">Status</th>
-                                    <th scope="col" class="text-end">Actions</th>
                                 </tr>
                             </thead>
                             <tbody>
                                 @foreach ($codes as $code)
                                     @php
-                                        if ($code->ends_at->isPast()) {
+                                        $endedEarly = $code->updated_at && abs($code->updated_at->diffInSeconds($code->ends_at)) < 60;
+
+                                        if ($code->ends_at->isPast() && $endedEarly) {
+                                            $status = 'Deactivated';
+                                        } elseif ($code->ends_at->isPast()) {
                                             $status = 'Expired';
                                         } elseif ($code->starts_at->isFuture()) {
                                             $status = 'Scheduled';
                                         } else {
                                             $status = 'Active';
                                         }
+
+                                        $isEditing = $editing?->id === $code->id;
                                     @endphp
-                                    <tr>
-                                        <td class="text-nowrap">
-                                            <span class="d-block font-monospace fw-medium {{ $status === 'Expired' ? 'text-body-secondary' : '' }}">{{ $code->code }}</span>
-                                            <small class="text-body-secondary">Used <span class="font-monospace">{{ $code->payments_count }} / {{ $code->max_uses ?? '∞' }}</span></small>
+                                    <tr @class(['table-active' => $isEditing]) @if ($isEditing) aria-current="true" @endif>
+                                        <td>
+                                            <span class="d-block font-monospace fw-medium {{ in_array($status, ['Expired', 'Deactivated']) ? 'text-body-secondary' : '' }}">{{ $code->code }}</span>
+                                            <small class="d-block text-body-secondary text-nowrap">Used <span class="font-monospace">{{ $code->payments_count }} / {{ $code->max_uses ?? '∞' }}</span></small>
+                                            <div class="d-flex flex-wrap gap-2 mt-2">
+                                                <a href="{{ route('payment.admin.promo-codes', ['edit' => $code->id]) }}#new-title" class="btn btn-sm btn-secondary">Edit</a>
+                                                @if (in_array($status, ['Active', 'Scheduled']))
+                                                    <form action="{{ route('payment.admin.promo-codes.deactivate', $code) }}" method="post"
+                                                          onsubmit="return confirm(@js('Deactivate ' . $code->code . "? Members can't use it from now."))">
+                                                        @csrf
+                                                        <button type="submit" class="btn btn-sm btn-secondary">Deactivate</button>
+                                                    </form>
+                                                @endif
+                                            </div>
                                         </td>
                                         <td>
                                             <span class="d-block">
@@ -64,16 +80,7 @@
                                             @elseif ($status === 'Scheduled')
                                                 <x-status-badge type="pending" label="Scheduled" />
                                             @else
-                                                <x-status-badge type="cancelled" label="Expired" />
-                                            @endif
-                                        </td>
-                                        <td class="text-end text-nowrap">
-                                            <a href="{{ route('payment.admin.promo-codes', ['edit' => $code->id]) }}" class="btn btn-sm btn-secondary">Edit</a>
-                                            @if ($status !== 'Expired')
-                                                <form action="{{ route('payment.admin.promo-codes.deactivate', $code) }}" method="post" class="d-inline">
-                                                    @csrf
-                                                    <button type="submit" class="btn btn-sm btn-secondary">Deactivate</button>
-                                                </form>
+                                                <x-status-badge type="cancelled" :label="$status" />
                                             @endif
                                         </td>
                                     </tr>
@@ -98,57 +105,70 @@
                     <h2 id="new-title" class="h3 mb-3">{{ $editing ? 'Edit code' : 'New code' }}</h2>
                     <div class="mb-3">
                         <label for="new-code" class="form-label">Code</label>
-                        <input type="text" id="new-code" name="code" class="form-control @error('code') is-invalid @enderror" value="{{ old('code', $editing?->code) }}" aria-describedby="new-code-error">
+                        <input type="text" id="new-code" name="code" class="form-control @error('code') is-invalid @enderror" value="{{ old('code', $editing?->code) }}"
+                               @error('code') aria-invalid="true" aria-describedby="new-code-error" @enderror>
                         @error('code')
                             <div id="new-code-error" class="invalid-feedback">{{ $message }}</div>
                         @enderror
                     </div>
                     <div class="row g-3 mb-3">
-                        <div class="col-12 col-xl-7">
-                            <x-dropdown label="Type" name="discount_type" :options="$types" :selected="old('discount_type', $editing?->discount_type)" />
-                            @error('discount_type')
-                                <div class="text-danger small mt-1">{{ $message }}</div>
-                            @enderror
+                        <div class="col-12">
+                            <x-dropdown label="Type" name="discount_type" :options="$types" :selected="$selectedType" :error="$errors->first('discount_type')" />
                         </div>
-                        <div class="col-12 col-xl-5">
+                        <div class="col-12">
                             <label for="value" class="form-label">Value</label>
-                            <input type="text" id="value" name="discount_value" class="form-control @error('discount_value') is-invalid @enderror" value="{{ old('discount_value', $editing ? (float) $editing->discount_value : '') }}">
-                            @error('discount_value')
-                                <div class="invalid-feedback">{{ $message }}</div>
-                            @enderror
-                        </div>
-                    </div>
-                    <div class="row g-3 mb-3">
-                        <div class="col-6">
-                            <label for="starts" class="form-label">Starts</label>
-                            <input type="datetime-local" id="starts" name="starts_at" class="form-control @error('starts_at') is-invalid @enderror" value="{{ old('starts_at', $editing?->starts_at->format('Y-m-d\TH:i')) }}">
-                            @error('starts_at')
-                                <div class="invalid-feedback">{{ $message }}</div>
-                            @enderror
-                        </div>
-                        <div class="col-6">
-                            <label for="ends" class="form-label">Ends</label>
-                            <input type="datetime-local" id="ends" name="ends_at" class="form-control @error('ends_at') is-invalid @enderror" value="{{ old('ends_at', $editing?->ends_at->format('Y-m-d\TH:i')) }}">
-                            @error('ends_at')
-                                <div class="invalid-feedback">{{ $message }}</div>
-                            @enderror
+                            <div class="input-group has-validation">
+                                <input type="text" inputmode="decimal" id="value" name="discount_value" class="form-control @error('discount_value') is-invalid @enderror" value="{{ old('discount_value', $editing ? (float) $editing->discount_value : '') }}"
+                                       @error('discount_value') aria-invalid="true" aria-describedby="value-error" @enderror>
+                                <span id="value-unit" class="input-group-text">{{ $selectedType === 'fixed' ? 'RM' : '%' }}</span>
+                                @error('discount_value')
+                                    <div id="value-error" class="invalid-feedback">{{ $message }}</div>
+                                @enderror
+                            </div>
                         </div>
                     </div>
                     <div class="mb-3">
+                        <label for="starts" class="form-label">Starts</label>
+                        <input type="datetime-local" id="starts" name="starts_at" class="form-control @error('starts_at') is-invalid @enderror" value="{{ old('starts_at', $editing?->starts_at->format('Y-m-d\TH:i')) }}"
+                               @error('starts_at') aria-invalid="true" aria-describedby="starts-error" @enderror>
+                        @error('starts_at')
+                            <div id="starts-error" class="invalid-feedback">{{ $message }}</div>
+                        @enderror
+                    </div>
+                    <div class="mb-3">
+                        <label for="ends" class="form-label">Ends</label>
+                        <input type="datetime-local" id="ends" name="ends_at" class="form-control @error('ends_at') is-invalid @enderror" value="{{ old('ends_at', $editing?->ends_at->format('Y-m-d\TH:i')) }}"
+                               @error('ends_at') aria-invalid="true" aria-describedby="ends-error" @enderror>
+                        @error('ends_at')
+                            <div id="ends-error" class="invalid-feedback">{{ $message }}</div>
+                        @enderror
+                    </div>
+                    <div class="mb-3">
                         <label for="max-uses" class="form-label">Max uses (leave empty for no limit)</label>
-                        <input type="text" id="max-uses" name="max_uses" class="form-control @error('max_uses') is-invalid @enderror" value="{{ old('max_uses', $editing?->max_uses) }}">
+                        <input type="text" inputmode="numeric" id="max-uses" name="max_uses" class="form-control @error('max_uses') is-invalid @enderror" value="{{ old('max_uses', $editing?->max_uses) }}"
+                               @error('max_uses') aria-invalid="true" aria-describedby="max-uses-error" @enderror>
                         @error('max_uses')
-                            <div class="invalid-feedback">{{ $message }}</div>
+                            <div id="max-uses-error" class="invalid-feedback">{{ $message }}</div>
                         @enderror
                     </div>
                 </div>
-                <div class="card-footer px-4 py-3">
-                    <button type="submit" class="btn btn-primary w-100">{{ $editing ? 'Save changes' : 'Create code' }}</button>
+                <div class="card-footer d-grid gap-2 d-sm-flex flex-sm-row-reverse px-4 py-3">
+                    <button type="submit" class="btn btn-primary">{{ $editing ? 'Save changes' : 'Create code' }}</button>
                     @if ($editing)
-                        <a href="{{ route('payment.admin.promo-codes') }}" class="btn btn-link w-100 mt-2">Cancel</a>
+                        <a href="{{ route('payment.admin.promo-codes') }}" class="btn btn-secondary">Cancel</a>
                     @endif
                 </div>
             </form>
         </div>
     </div>
 @endsection
+
+@push('scripts')
+    <script>
+        document.querySelectorAll('#discount_type ~ .dropdown-menu .dropdown-item').forEach(function (item) {
+            item.addEventListener('click', function () {
+                document.getElementById('value-unit').textContent = item.dataset.value === 'fixed' ? 'RM' : '%';
+            });
+        });
+    </script>
+@endpush

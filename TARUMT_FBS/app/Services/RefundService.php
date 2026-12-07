@@ -6,6 +6,7 @@ use App\Models\Booking;
 use App\Models\Member;
 use App\Models\Payment;
 use App\Models\Refund;
+use Illuminate\Support\Facades\Log;
 use Stripe\Exception\ApiErrorException;
 use Stripe\StripeClient;
 
@@ -14,7 +15,9 @@ class RefundService
     public static function refundPayment(Payment $payment)
     {
         if (! config('services.stripe.secret')) {
-            return ['ok' => false, 'message' => 'Stripe keys are not set. Add STRIPE_KEY and STRIPE_SECRET to local-dev/.env and restart the web container.'];
+            Log::warning('Refund not sent: STRIPE_SECRET is empty. Add STRIPE_KEY and STRIPE_SECRET to local-dev/.env and restart the web container.');
+
+            return ['ok' => false, 'message' => "Stripe isn't set up on this server, so refunds can't be sent yet."];
         }
 
         $stripe = new StripeClient(config('services.stripe.secret'));
