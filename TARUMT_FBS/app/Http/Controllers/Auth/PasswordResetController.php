@@ -24,9 +24,13 @@ class PasswordResetController extends Controller
         $data = $request->validate(['email' => ['required', 'email', 'max:254']]);
         $email = $data['email'];
 
-        $user = User::where('email', $email)->where('status', 'active')->first();
+        defer(function () use ($email) {
+            $user = User::where('email', $email)->where('status', 'active')->first();
 
-        if ($user && ($user->member()->exists() || $user->admin()->exists())) {
+            if (! $user || (! $user->member()->exists() && ! $user->admin()->exists())) {
+                return;
+            }
+
             $token = Str::random(64);
 
             EmailOtp::where('email', $email)->where('expires_at', '<=', now())->delete();
@@ -47,7 +51,7 @@ class PasswordResetController extends Controller
             if (! $sent) {
                 $row->delete();
             }
-        }
+        });
 
         return back()->with('status', 'If that email has an account, we sent a reset link.');
     }
@@ -78,6 +82,8 @@ class PasswordResetController extends Controller
         if (! $row || EmailOtp::whereKey($row->id)->delete() !== 1) {
             return back()->withErrors(['token' => 'This reset link is invalid or has expired.']);
         }
+
+        EmailOtp::where('email', $data['email'])->delete();
 
         $user->password = $data['password'];
         $user->setRememberToken(Str::random(60));

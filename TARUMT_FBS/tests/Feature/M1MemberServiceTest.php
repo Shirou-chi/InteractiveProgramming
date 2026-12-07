@@ -180,7 +180,7 @@ class M1MemberServiceTest extends TestCase
     {
         $member = $this->demoMember();
         $booking = $member->bookings()->whereNull('purpose')->orderBy('id')->first();
-        $booking->update(['starts_at' => '2026-12-05 19:00:00']);
+        $booking->update(['starts_at' => '2026-12-05 19:00:00', 'status' => 'no_show']);
         $records = [
             ['bookingID' => $booking->id, 'memberID' => $member->user_id, 'facility' => 'Badminton', 'unit' => $booking->unit->name, 'startsAt' => '2026-12-05 19:00:00', 'markedAt' => '2026-12-05 19:16:00'],
             ['bookingID' => $booking->id + 1000, 'memberID' => $member->user_id, 'facility' => 'Badminton', 'unit' => 'Court 9', 'startsAt' => '2026-12-05 19:00:00', 'markedAt' => '2026-12-05 19:16:00'],
@@ -203,6 +203,22 @@ class M1MemberServiceTest extends TestCase
 
         $this->actingAs($admin)->post('/admin/appeals/import-no-shows')->assertSessionHas('status', 'Imported 0, skipped 3.');
         $this->assertSame(1, Penalty::count());
+    }
+
+    public function test_import_skips_a_booking_that_is_not_a_no_show_locally(): void
+    {
+        $member = $this->demoMember();
+        $booking = $member->bookings()->whereNull('purpose')->orderBy('id')->first();
+        $booking->update(['status' => 'checked_in', 'checked_in_at' => now()]);
+        Http::fake(['*' => Http::response(['status' => 200, 'status_message' => 'No-Shows Found', 'data' => [
+            ['bookingID' => $booking->id, 'memberID' => $member->user_id, 'facility' => 'Badminton', 'unit' => $booking->unit->name, 'startsAt' => $booking->starts_at->format('Y-m-d H:i:s'), 'markedAt' => '2026-12-05 19:16:00'],
+        ]])]);
+
+        $this->actingAs($this->demoAdmin()->user)->post('/admin/appeals/import-no-shows')
+            ->assertSessionHas('status', 'Imported 0, skipped 1.');
+
+        $this->assertSame(0, Penalty::count());
+        $this->assertNull(PenaltyService::activeBan($member));
     }
 
     public function test_import_shows_an_error_when_the_booking_service_is_down(): void

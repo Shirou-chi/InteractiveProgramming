@@ -63,7 +63,7 @@ class AdminAppealController extends Controller
                 continue;
             }
 
-            $booking = Booking::with('member.user')->where('id', $record['bookingID'])->where('member_id', $record['memberID'])->first();
+            $booking = Booking::with('member.user')->where('id', $record['bookingID'])->where('member_id', $record['memberID'])->where('status', 'no_show')->first();
 
             if (! $booking) {
                 $skipped++;

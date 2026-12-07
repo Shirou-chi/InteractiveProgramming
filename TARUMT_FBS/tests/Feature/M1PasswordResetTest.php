@@ -7,7 +7,9 @@ use App\Models\Admin;
 use App\Models\EmailOtp;
 use App\Models\Member;
 use App\Models\User;
+use Closure;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Defer\DeferredCallbackCollection;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
@@ -93,9 +95,43 @@ class M1PasswordResetTest extends TestCase
         $this->assertSame(3, EmailOtp::where('email', 'aisyah@example.com')->count());
 
         $this->resetWith($first)->assertRedirect(route('login'));
-        $this->assertNotNull($live->fresh());
-        $this->assertSame(2, EmailOtp::count());
-        $this->resetWith($second, 'Another12345')->assertRedirect(route('login'));
+        $this->assertSame(0, EmailOtp::where('email', 'aisyah@example.com')->count());
+    }
+
+    public function test_older_reset_links_stop_working_after_a_reset(): void
+    {
+        $user = $this->member('aisyah@example.com');
+        $tokenA = $this->requestLink('aisyah@example.com');
+        Mail::fake();
+        $tokenB = $this->requestLink('aisyah@example.com');
+
+        $this->resetWith($tokenA)->assertRedirect(route('login'));
+        $this->resetWith($tokenB, 'Another12345')->assertSessionHasErrors('token');
+
+        $this->assertTrue(Hash::check('NewPassword123', $user->fresh()->password));
+        $this->assertSame(0, EmailOtp::count());
+    }
+
+    public function test_reset_link_work_runs_after_the_response_for_every_email(): void
+    {
+        $deferred = new class extends DeferredCallbackCollection
+        {
+            public function invokeWhen(?Closure $when = null): void
+            {
+            }
+        };
+        $this->app->instance(DeferredCallbackCollection::class, $deferred);
+        $this->member('aisyah@example.com');
+
+        foreach (['aisyah@example.com', 'nobody@example.com'] as $email) {
+            $this->from(route('forgot-password'))->post(route('password.email'), ['email' => $email])
+                ->assertRedirect(route('forgot-password'))
+                ->assertSessionHas('status', $this->message);
+        }
+
+        $this->assertCount(2, $deferred);
+        $this->assertSame(0, EmailOtp::count());
+        Mail::assertNothingSent();
     }
 
     public function test_expired_link_is_rejected(): void
