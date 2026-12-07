@@ -41,7 +41,9 @@ class DemoSeederTest extends TestCase
         $this->assertSame(1, Member::count());
         $this->assertSame(1, Admin::count());
         $this->assertSame(4, Unit::count());
-        $this->assertSame(4, Price::count());
+        $this->assertSame(6, Price::count());
+        $this->assertSame(0, Price::whereIn('role', ['student', 'staff'])->where('amount', '>', 0)->count());
+        $this->assertSame(2, Price::where('role', 'alumni')->where('amount', '>', 0)->count());
         $this->assertSame(4, Booking::count());
         $this->assertSame(2, PromoCode::count());
     }
