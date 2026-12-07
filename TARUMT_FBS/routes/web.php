@@ -11,7 +11,9 @@ use App\Http\Controllers\BookingLookupController;
 use App\Http\Controllers\BookingServiceStubController;
 use App\Http\Controllers\CheckoutController;
 use App\Http\Controllers\EventPaymentController;
+use App\Http\Controllers\MemberApiController;
 use App\Http\Controllers\MemberServiceStubController;
+use App\Http\Controllers\NoShowServiceStubController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\PaymentApiController;
 use App\Http\Controllers\PaymentHistoryController;
@@ -68,6 +70,7 @@ Route::middleware(['auth', 'can:access-admin'])->group(function (): void {
     Route::get('/admin/appeals', [AdminAppealController::class, 'index'])->name('member.admin.appeals');
     Route::post('/admin/appeals/{appeal}/approve', [AdminAppealController::class, 'approve'])->name('member.admin.appeals.approve');
     Route::post('/admin/appeals/{appeal}/reject', [AdminAppealController::class, 'reject'])->name('member.admin.appeals.reject');
+    Route::post('/admin/appeals/import-no-shows', [AdminAppealController::class, 'importNoShows'])->name('member.admin.appeals.import-no-shows');
 });
 Route::get('/admin/audit-log', [AdminUserController::class, 'auditLog'])->middleware(['auth', 'can:access-admin'])->name('member.admin.audit-log');
 
@@ -131,3 +134,5 @@ Route::middleware(['auth', 'can:access-admin'])->group(function (): void {
 Route::get('/api/payment-status', [PaymentApiController::class, 'status'])->name('payment.api.status');
 Route::get('/api/stub/booking-details', [BookingServiceStubController::class, 'details'])->name('payment.api.stub-booking-details');
 Route::get('/api/stub/member-eligibility', [MemberServiceStubController::class, 'eligibility'])->name('payment.api.stub-member-eligibility');
+Route::get('/api/member/eligibility', [MemberApiController::class, 'eligibility'])->name('member.api.eligibility');
+Route::get('/api/stub/no-shows', [NoShowServiceStubController::class, 'index'])->name('member.api.stub-no-shows');

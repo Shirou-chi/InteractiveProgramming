@@ -22,6 +22,15 @@
 
     <div class="row g-4 g-xl-5">
         <div class="col-xl-4 card-stack">
+            <form class="card" action="{{ route('member.admin.appeals.import-no-shows') }}" method="post" aria-labelledby="no-show-title">
+                @csrf
+                <div class="card-body">
+                    <h2 id="no-show-title" class="h3 mb-1">No-shows</h2>
+                    <p class="small text-body-secondary mb-3">Get no-shows from the Booking module. Each new one becomes a 3-day booking ban.</p>
+                    <button type="submit" class="btn btn-secondary w-100">Import no-shows</button>
+                </div>
+            </form>
+
             @foreach (['Waiting' => $pending, 'Decided' => $decided] as $group => $items)
                 <section class="card" aria-labelledby="{{ Str::lower($group) }}-title">
                     <div class="card-body">
