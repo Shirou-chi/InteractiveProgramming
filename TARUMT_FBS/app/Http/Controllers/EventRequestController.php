@@ -3,9 +3,12 @@
 namespace App\Http\Controllers;
 
 use App\Models\Booking;
+use App\Models\NotificationPreference;
 use App\Models\Unit;
+use App\Observers\NotificationCenter;
 use App\Services\BookingRules;
 use App\Services\EmailService;
+use App\Services\PaymentStatusClient;
 use App\States\BookingContext;
 use App\States\BookingStateException;
 use Illuminate\Http\Request;
@@ -93,6 +96,12 @@ class EventRequestController extends Controller
             ->orderByDesc('starts_at')
             ->get();
 
+        foreach ($events as $event) {
+            if ($event->status === 'pending' && $event->approved_by) {
+                $this->confirmIfDepositPaid($event);
+            }
+        }
+
         return view('booking.event-status', compact('events'));
     }
 
@@ -127,8 +136,8 @@ class EventRequestController extends Controller
             return back()->withErrors(['booking' => 'This request clashes with another booking or a closure, so it cannot be approved.']);
         }
 
-        EmailService::send(
-            $booking->member->user->email,
+        $this->tell(
+            $booking,
             'Your event request was approved',
             $booking->purpose . ' on ' . $this->when($booking) . ' was approved. Please pay the 50% deposit within 14 days.',
             'Pay deposit',
@@ -154,8 +163,8 @@ class EventRequestController extends Controller
             return back()->withErrors(['booking' => $e->getMessage()]);
         }
 
-        EmailService::send(
-            $booking->member->user->email,
+        $this->tell(
+            $booking,
             'Your event request was rejected',
             $booking->purpose . ' on ' . $this->when($booking) . ' was rejected. Reason: ' . $data['reason'],
             'Send a new request',
@@ -163,6 +172,51 @@ class EventRequestController extends Controller
         );
 
         return redirect()->route('booking.admin.event-approval')->with('status', 'Rejected: ' . $booking->purpose);
+    }
+
+    private function confirmIfDepositPaid(Booking $event)
+    {
+        $payment = PaymentStatusClient::status($event->id);
+
+        if (! $payment || ! in_array($payment['paymentStatus'] ?? null, ['partially_paid', 'paid'])) {
+            return;
+        }
+
+        $confirmed = DB::transaction(function () use ($event) {
+            $fresh = Booking::lockForUpdate()->find($event->id);
+
+            if (! $fresh || $fresh->status !== 'pending' || ! $fresh->approved_by) {
+                return false;
+            }
+
+            (new BookingContext($fresh))->confirm();
+
+            return true;
+        });
+
+        $event->refresh();
+
+        if ($confirmed) {
+            NotificationCenter::send(
+                $event->member->user,
+                'event_decision',
+                $event->purpose . ' on ' . $this->when($event) . ' is confirmed. We received your deposit.',
+                route('booking.event-status')
+            );
+        }
+    }
+
+    private function tell(Booking $booking, $subject, $message, $button, $link)
+    {
+        $user = $booking->member->user;
+
+        NotificationCenter::send($user, 'event_decision', $message, $link);
+
+        $emailed = NotificationPreference::where('user_id', $user->id)->where('type', 'event_decision')->value('send_email');
+
+        if (! $emailed) {
+            EmailService::send($user->email, $subject, $message, $button, $link);
+        }
     }
 
     private function pendingEvents()

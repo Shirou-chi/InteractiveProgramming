@@ -2,11 +2,17 @@
 
 namespace Tests\Feature;
 
+use App\Http\Controllers\BookingApiController;
+use App\Mail\BasicMail;
 use App\Models\Booking;
+use App\Models\Penalty;
 use App\Models\Unit;
 use App\Models\User;
 use Database\Seeders\DemoSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Mail;
 use Tests\TestCase;
 
 class CheckInTest extends TestCase
@@ -101,6 +107,32 @@ class CheckInTest extends TestCase
         $this->assertSame('confirmed', $future->fresh()->status);
 
         $this->followingRedirects()->post('/admin/check-in/no-shows')->assertSee('Marked 0 bookings as no-show.');
+    }
+
+    public function test_no_show_sends_a_notice_and_m1_import_makes_exactly_one_ban(): void
+    {
+        Mail::fake();
+        Http::fake(function ($request) {
+            $response = app(BookingApiController::class)->noShows(Request::create($request->url()));
+
+            return Http::response($response->getData(true), $response->status());
+        });
+        $late = $this->courtOneBooking();
+        $this->travelTo('2026-12-08 19:16:00');
+
+        $this->post('/admin/check-in/no-shows');
+
+        $this->assertDatabaseHas('notifications', ['user_id' => $late->member_id, 'type' => 'ban']);
+        Mail::assertSent(BasicMail::class, fn ($mail) => $mail->hasTo('demo@student.tarc.edu.my'));
+        $this->assertSame(0, Penalty::count());
+
+        $this->post('/admin/appeals/import-no-shows')->assertRedirect(route('member.admin.appeals'));
+        $this->post('/admin/appeals/import-no-shows');
+
+        $penalty = Penalty::sole();
+        $this->assertSame($late->id, $penalty->booking_id);
+        $this->assertSame($late->member_id, $penalty->member_id);
+        $this->assertSame('ban', $penalty->type);
     }
 
     public function test_checked_in_booking_is_not_marked_as_no_show(): void

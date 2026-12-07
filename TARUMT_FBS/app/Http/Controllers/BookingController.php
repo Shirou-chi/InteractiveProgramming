@@ -6,9 +6,11 @@ use App\Models\Booking;
 use App\Models\Facility;
 use App\Models\Member;
 use App\Models\Unit;
+use App\Observers\NotificationCenter;
 use App\Services\BookingRules;
 use App\Services\FacilityServiceClient;
 use App\Services\PaymentStatusClient;
+use App\Services\RefundService;
 use App\States\BookingContext;
 use App\States\BookingStateException;
 use Illuminate\Http\Request;
@@ -162,6 +164,7 @@ class BookingController extends Controller
 
         if ($price !== null && (float) $price === 0.0) {
             (new BookingContext($booking))->confirm();
+            $this->tellConfirmed($booking);
 
             return redirect()->route('booking.show-ticket', ['booking' => $booking->id])->with('status', 'Booked');
         }
@@ -233,7 +236,7 @@ class BookingController extends Controller
             }
         }
 
-        $daysLeft = (int) ceil(now()->diffInDays($ban->ends_at));
+        $daysLeft = $ban->ends_at ? (int) ceil(now()->diffInDays($ban->ends_at)) : null;
 
         return view('booking.banned', compact('ban', 'daysLeft', 'facility', 'nextHour', 'courts'));
     }
@@ -308,18 +311,34 @@ class BookingController extends Controller
     {
         $booking = $this->findBooking($booking);
 
-        if ($this->tooLate($booking)) {
-            return back()->withErrors(['booking' => $this->tooLateMessage()]);
+        try {
+            $error = DB::transaction(function () use ($booking) {
+                $fresh = Booking::lockForUpdate()->find($booking->id);
+
+                if (! $fresh || $fresh->member_id != $this->member()->user_id) {
+                    abort(404);
+                }
+
+                if ($this->tooLate($fresh)) {
+                    return $this->tooLateMessage();
+                }
+
+                (new BookingContext($fresh))->cancel();
+
+                return null;
+            });
+        } catch (BookingStateException $e) {
+            $error = $e->getMessage();
         }
 
-        try {
-            (new BookingContext($booking))->cancel();
-        } catch (BookingStateException $e) {
-            return back()->withErrors(['booking' => $e->getMessage()]);
+        if ($error) {
+            return back()->withErrors(['booking' => $error]);
         }
+
+        $booking->refresh();
 
         return redirect()->route('booking.my-bookings')
-            ->with('status', 'Booking cancelled. ' . $booking->unit->name . ' is free for others now.');
+            ->with('status', 'Booking cancelled. ' . $booking->unit->name . ' is free for others now.' . $this->refund($booking));
     }
 
     public function reschedule(Request $request, $booking)
@@ -368,6 +387,35 @@ class BookingController extends Controller
             ->with('status', 'Moved to ' . $startsAt->format('D j M, H:i') . '.');
     }
 
+    private function refund(Booking $booking)
+    {
+        $paid = $booking->payments()
+            ->where(function ($query) {
+                $query->where('status', 'paid')->orWhereHas('shares', function ($query) {
+                    $query->where('status', 'paid');
+                });
+            })
+            ->exists();
+
+        if (! $paid) {
+            return '';
+        }
+
+        try {
+            $refunded = RefundService::refundBooking($booking, 'Booking cancelled before cut-off');
+        } catch (\Throwable $e) {
+            report($e);
+
+            return ' We could not start your refund. Please request one from your payment history.';
+        }
+
+        if ($refunded > 0) {
+            return ' Your payment is being refunded to your original payment method.';
+        }
+
+        return ' We could not refund you automatically. The Sports Office will review your refund.';
+    }
+
     private function confirmIfPaid(Booking $booking)
     {
         $payment = PaymentStatusClient::status($booking->id);
@@ -376,7 +424,7 @@ class BookingController extends Controller
             return PaymentStatusClient::$message;
         }
 
-        if (! $payment || ($payment['paymentStatus'] ?? null) !== 'paid') {
+        if (! $payment || ! in_array($payment['paymentStatus'] ?? null, ['paid', 'free'])) {
             return null;
         }
 
@@ -408,9 +456,20 @@ class BookingController extends Controller
 
         if ($confirmed) {
             session()->now('status', 'Payment received. Your booking is confirmed.');
+            $this->tellConfirmed($booking);
         }
 
         return null;
+    }
+
+    private function tellConfirmed(Booking $booking)
+    {
+        NotificationCenter::send(
+            $booking->member->user,
+            'booking_reminder',
+            'Your booking at ' . $booking->unit->facility->name . ' ' . $booking->unit->name . ' on ' . $booking->starts_at->format('D j M, H:i') . ' is confirmed.',
+            route('booking.show-ticket', ['booking' => $booking->id])
+        );
     }
 
     private function findBooking($id, $canBeParticipant = false)
