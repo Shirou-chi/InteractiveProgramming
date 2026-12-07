@@ -182,19 +182,19 @@ class SplitPaymentTest extends TestCase
     {
         $payment = $this->pendingPayment();
         $payment->update(['due_at' => now()->addDay()]);
-        $friend = $this->member('Aisyah Rahman', 'aisyah@student.tarc.edu.my', 'M0002');
+        $friend = User::where('email', 'demo2@student.tarc.edu.my')->firstOrFail();
         $this->share($payment, $this->demoMember(), 8.95);
-        $this->share($payment, $friend, 8.95, 'paid');
+        $this->share($payment, $friend->member, 8.95, 'paid');
 
         $this->get('/split/status?payment=' . $payment->id)
             ->assertOk()
-            ->assertSee("If someone doesn't pay by the deadline, you pay the rest.")
-            ->assertDontSee("You've paid your share.");
+            ->assertSee("If someone doesn't pay by the deadline, you pay the rest.", false)
+            ->assertDontSee("You've paid your share.", false);
 
-        $this->actingAs($friend->user)
+        $this->actingAs($friend)
             ->get('/split/status?payment=' . $payment->id)
             ->assertOk()
-            ->assertSee("You've paid your share.")
+            ->assertSee("You've paid your share.", false)
             ->assertDontSee('Pay my share')
             ->assertDontSee('Pay your share before the deadline');
     }
