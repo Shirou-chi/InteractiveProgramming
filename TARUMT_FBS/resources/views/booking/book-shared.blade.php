@@ -15,7 +15,12 @@
     </header>
 
     @if ($errors->any())
-        <div class="alert alert-danger" role="alert">{{ $errors->first() }}</div>
+        <div class="alert alert-danger" role="alert">
+            {{ $errors->first() }}
+            @foreach (session('unpaid_holds', []) as $hold)
+                <div>{{ $hold['label'] }} (<a href="{{ $hold['pay'] }}">Pay now</a> / <a href="{{ $hold['cancel'] }}">Cancel</a>)</div>
+            @endforeach
+        </div>
     @endif
 
     <div class="row g-4 g-xl-5">

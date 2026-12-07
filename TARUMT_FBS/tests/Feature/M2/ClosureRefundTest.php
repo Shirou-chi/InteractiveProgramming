@@ -14,7 +14,7 @@ use Database\Seeders\FacilitySeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
-use RuntimeException;
+use Stripe\Exception\ApiConnectionException;
 use Stripe\ApiRequestor;
 use Stripe\HttpClient\ClientInterface;
 use Stripe\HttpClient\CurlClient;
@@ -72,7 +72,7 @@ class ClosureRefundTest extends TestCase
 
                 if (preg_match('#^/v1/checkout/sessions/([^/]+)(/expire)?$#', $path, $match)) {
                     if (($this->sessions[$match[1]] ?? null) === 'down') {
-                        throw new RuntimeException('Stripe is down');
+                        throw new ApiConnectionException('Stripe is down');
                     }
 
                     $session = ['id' => $match[1], 'object' => 'checkout.session'] + ($this->sessions[$match[1]] ?? ['status' => 'expired', 'payment_status' => 'unpaid']);
@@ -85,7 +85,7 @@ class ClosureRefundTest extends TestCase
                 }
 
                 if ($params['payment_intent'] === 'pi_fail') {
-                    throw new RuntimeException('Stripe is down');
+                    throw new \RuntimeException('Stripe is down');
                 }
 
                 return [json_encode(['id' => 're_' . count($this->calls), 'object' => 'refund', 'status' => 'succeeded']), 200, []];

@@ -28,6 +28,8 @@ class BookingController extends Controller
     {
         $request->validate(['date' => ['nullable', 'date_format:Y-m-d']]);
 
+        BookingRules::expireOverdueEvents();
+
         $facility = $facility ?? Facility::where('booking_mode', '!=', 'shared')->firstOrFail();
 
         if ($this->isShared($facility)) {
@@ -114,6 +116,8 @@ class BookingController extends Controller
             'hours' => ['nullable', 'integer', 'in:1,2'],
         ]);
 
+        BookingRules::expireOverdueEvents();
+
         $member = $this->member();
         $unit = Unit::with('facility')->where('is_active', true)->find($data['unit_id']);
 
@@ -140,9 +144,33 @@ class BookingController extends Controller
             return back()->withErrors(['starts_at' => $facility->name . ' is open ' . substr($facility->opens_at, 0, 5) . '-' . substr($facility->closes_at, 0, 5) . '.']);
         }
 
-        $booking = DB::transaction(function () use ($unit, $member, $role, $startsAt, $endsAt) {
+        $price = BookingRules::priceFor($facility, $role, $startsAt);
+        $free = $price !== null && (float) $price === 0.0;
+        $holds = collect();
+
+        $booking = DB::transaction(function () use ($unit, $member, $role, $startsAt, $endsAt, $free, &$holds) {
+            Member::lockForUpdate()->find($member->user_id);
+
             if (! BookingRules::hasRoom($unit, $startsAt, $endsAt)) {
                 return null;
+            }
+
+            $clash = BookingRules::activeBookings()
+                ->where('member_id', $member->user_id)
+                ->where('starts_at', '<', $endsAt)
+                ->where('ends_at', '>', $startsAt)
+                ->exists();
+
+            if ($clash) {
+                return 'You already have a booking at this time.';
+            }
+
+            if (! $free) {
+                $holds = BookingRules::unpaidHolds($member);
+
+                if ($holds->count() >= BookingRules::MAX_UNPAID_HOLDS) {
+                    return 'Finish paying or cancel these first:';
+                }
             }
 
             return Booking::create([
@@ -160,9 +188,17 @@ class BookingController extends Controller
             return redirect()->route('booking.alternatives', ['unit' => $unit->id, 'starts_at' => $data['starts_at'], 'hours' => $hours]);
         }
 
-        $price = BookingRules::priceFor($facility, $role, $startsAt);
+        if (is_string($booking)) {
+            $links = $holds->map(fn ($hold) => [
+                'label' => $hold->unit->facility->name . ' ' . $hold->unit->name . ' · ' . $hold->starts_at->format('D j M H:i'),
+                'pay' => route('payment.checkout', ['booking' => $hold->id]),
+                'cancel' => route('booking.manage', ['booking' => $hold->id]),
+            ])->all();
 
-        if ($price !== null && (float) $price === 0.0) {
+            return back()->withErrors(['starts_at' => $booking])->with('unpaid_holds', $links);
+        }
+
+        if ($free) {
             (new BookingContext($booking))->confirm();
             $this->tellConfirmed($booking);
 
@@ -289,6 +325,8 @@ class BookingController extends Controller
 
         if ($booking->status === 'pending' && ! $booking->purpose) {
             $paymentNote = $this->confirmIfPaid($booking);
+        } elseif ($booking->status === 'pending' && $booking->approved_by) {
+            $paymentNote = $this->confirmIfDepositPaid($booking);
         }
 
         $isOwner = $booking->member_id == $this->member()->user_id;
@@ -366,21 +404,31 @@ class BookingController extends Controller
         }
 
         try {
-            $moved = DB::transaction(function () use ($booking, $startsAt, $endsAt) {
-                if (! BookingRules::hasRoom($booking->unit, $startsAt, $endsAt, $booking->id)) {
-                    return false;
+            $error = DB::transaction(function () use ($booking, $startsAt, $endsAt) {
+                $fresh = Booking::lockForUpdate()->find($booking->id);
+
+                if (! $fresh || $fresh->member_id != $this->member()->user_id || $fresh->purpose) {
+                    abort(404);
                 }
 
-                (new BookingContext($booking))->reschedule($startsAt, $endsAt);
+                if ($this->tooLate($fresh)) {
+                    return ['booking' => $this->tooLateMessage()];
+                }
 
-                return true;
+                if (! BookingRules::hasRoom($booking->unit, $startsAt, $endsAt, $fresh->id)) {
+                    return ['starts_at' => 'That time was just taken. Please pick another.'];
+                }
+
+                (new BookingContext($fresh))->reschedule($startsAt, $endsAt);
+
+                return null;
             });
         } catch (BookingStateException $e) {
-            return back()->withErrors(['booking' => $e->getMessage()]);
+            $error = ['booking' => $e->getMessage()];
         }
 
-        if (! $moved) {
-            return back()->withErrors(['starts_at' => 'That time was just taken. Please pick another.']);
+        if ($error) {
+            return back()->withErrors($error);
         }
 
         return redirect()->route('booking.show-ticket', ['booking' => $booking->id])
@@ -457,6 +505,46 @@ class BookingController extends Controller
         if ($confirmed) {
             session()->now('status', 'Payment received. Your booking is confirmed.');
             $this->tellConfirmed($booking);
+        }
+
+        return null;
+    }
+
+    private function confirmIfDepositPaid(Booking $event)
+    {
+        $payment = PaymentStatusClient::status($event->id);
+
+        if (PaymentStatusClient::$message) {
+            return PaymentStatusClient::$message;
+        }
+
+        if (! $payment || ! in_array($payment['paymentStatus'] ?? null, ['partially_paid', 'paid'])) {
+            return null;
+        }
+
+        $confirmed = DB::transaction(function () use ($event) {
+            $fresh = Booking::lockForUpdate()->find($event->id);
+
+            if (! $fresh || $fresh->status !== 'pending' || ! $fresh->approved_by) {
+                return false;
+            }
+
+            (new BookingContext($fresh))->confirm();
+
+            return true;
+        });
+
+        $event->refresh();
+
+        if ($confirmed) {
+            session()->now('status', 'Deposit received. Your event is confirmed.');
+
+            NotificationCenter::send(
+                $event->member->user,
+                'event_decision',
+                $event->purpose . ' on ' . $event->starts_at->format('D j M Y, H:i') . '-' . $event->ends_at->format('H:i') . ' is confirmed. We received your deposit.',
+                route('booking.event-status')
+            );
         }
 
         return null;

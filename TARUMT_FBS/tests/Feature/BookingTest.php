@@ -14,6 +14,7 @@ use Database\Seeders\DemoSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Blade;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use Tests\TestCase;
@@ -311,7 +312,7 @@ class BookingTest extends TestCase
         $this->book($floor, '2026-12-08 09:00', 2)->assertRedirectContains('/checkout');
         $this->assertSame('2026-12-08 10:00', Booking::latest('id')->first()->ends_at->format('Y-m-d H:i'));
 
-        $this->book($floor, '2026-12-08 09:00')->assertRedirectContains('/checkout');
+        $this->actingAs($this->secondUser())->book($floor, '2026-12-08 09:00')->assertRedirectContains('/checkout');
         $this->book($floor, '2026-12-08 09:00')->assertRedirectContains('/book/full');
     }
 
@@ -499,6 +500,96 @@ class BookingTest extends TestCase
 
         $this->assertNotNull($alumni->alumniProfile);
         $this->assertSame(1, $alumni->bookings()->where('status', 'pending')->where('booking_as', 'alumni')->count());
+    }
+
+    public function test_member_cannot_book_two_courts_at_the_same_time(): void
+    {
+        $this->myBooking('2026-12-09 09:00:00');
+        $count = Booking::count();
+
+        $this->book($this->court(1), '2026-12-09 09:00')
+            ->assertSessionHasErrors(['starts_at' => 'You already have a booking at this time.']);
+
+        $this->assertSame($count, Booking::count());
+    }
+
+    public function test_free_student_is_not_stopped_by_unpaid_holds(): void
+    {
+        $this->myBooking('2026-12-09 09:00:00', 'pending');
+        $this->myBooking('2026-12-09 12:00:00', 'pending');
+
+        $this->book($this->court(1), '2026-12-10 09:00')->assertRedirectContains('/ticket');
+        $this->assertSame('confirmed', Booking::latest('id')->first()->status);
+    }
+
+    public function test_alumni_with_two_unpaid_holds_is_refused_and_sees_both_links(): void
+    {
+        $this->actingAs(User::where('email', 'demo.alumni@example.com')->first());
+        $seeded = Booking::where('booking_as', 'alumni')->where('status', 'pending')->sole();
+
+        $this->book($this->court(1), '2026-12-09 09:00')->assertRedirectContains('/checkout');
+        $second = Booking::latest('id')->first();
+        $count = Booking::count();
+
+        $page = '/book/unit/' . $this->court(1)->facility_id . '?date=2026-12-10&time=09:00';
+        $this->from($page)->book($this->court(1), '2026-12-10 09:00')
+            ->assertRedirect($page)
+            ->assertSessionHasErrors(['starts_at' => 'Finish paying or cancel these first:']);
+        $this->assertSame($count, Booking::count());
+
+        $this->from($page)->followingRedirects()->book($this->court(1), '2026-12-10 09:00')
+            ->assertSee('Finish paying or cancel these first:')
+            ->assertSee('Badminton Court 1 · Wed 9 Dec 09:00')
+            ->assertSee('Badminton Court 2 · Sat 12 Dec 10:00')
+            ->assertSee(route('payment.checkout', ['booking' => $seeded->id]), false)
+            ->assertSee(route('booking.manage', ['booking' => $seeded->id]), false)
+            ->assertSee(route('payment.checkout', ['booking' => $second->id]), false)
+            ->assertSee(route('booking.manage', ['booking' => $second->id]), false);
+
+        $second->payments()->create(['type' => 'booking', 'status' => 'paid', 'subtotal' => 10, 'sst' => 0, 'fee' => 0, 'amount' => 10, 'paid_at' => now()]);
+
+        $this->book($this->court(1), '2026-12-10 09:00')->assertRedirectContains('/checkout');
+    }
+
+    public function test_booking_form_is_rate_limited(): void
+    {
+        for ($i = 0; $i < 20; $i++) {
+            $this->post('/book')->assertRedirect();
+        }
+
+        $this->post('/book')->assertStatus(429);
+    }
+
+    public function test_reschedule_rechecks_the_status_under_the_lock(): void
+    {
+        $booking = $this->myBooking('2026-12-09 09:00:00');
+        $this->changeOnFirstLoad($booking, ['status' => 'cancelled']);
+
+        $this->post('/bookings/' . $booking->id . '/reschedule', ['starts_at' => '2026-12-09 12:00'])
+            ->assertSessionHasErrors(['booking' => 'This booking is cancelled, so it cannot be changed.']);
+        $this->assertSame('2026-12-09 09:00', $booking->fresh()->starts_at->format('Y-m-d H:i'));
+    }
+
+    public function test_reschedule_rechecks_the_cut_off_under_the_lock(): void
+    {
+        $booking = $this->myBooking('2026-12-09 09:00:00');
+        $this->changeOnFirstLoad($booking, ['starts_at' => '2026-12-07 11:00:00', 'ends_at' => '2026-12-07 12:00:00']);
+
+        $this->post('/bookings/' . $booking->id . '/reschedule', ['starts_at' => '2026-12-09 12:00'])
+            ->assertSessionHasErrors(['booking' => 'Changes close 2 hours before the start time.']);
+        $this->assertSame('2026-12-07 11:00', $booking->fresh()->starts_at->format('Y-m-d H:i'));
+    }
+
+    private function changeOnFirstLoad(Booking $booking, array $changes)
+    {
+        $done = false;
+
+        Booking::retrieved(function ($loaded) use ($booking, $changes, &$done) {
+            if (! $done && $loaded->id === $booking->id) {
+                $done = true;
+                DB::table('bookings')->where('id', $booking->id)->update($changes);
+            }
+        });
     }
 
     public function test_guest_is_sent_to_login(): void
