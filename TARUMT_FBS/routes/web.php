@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Auth\LoginController;
+use App\Http\Controllers\Auth\PasswordResetController;
 use App\Http\Controllers\Auth\RegistrationController;
 use App\Http\Controllers\AdminUserController;
 use App\Http\Controllers\AdminAlumniReviewController;
@@ -32,7 +33,12 @@ Route::post('/register/verify', [RegistrationController::class, 'verifyCode'])->
 Route::post('/register/resend', [RegistrationController::class, 'resendCode'])->middleware('throttle:registration')->name('register.resend');
 Route::view('/register/details', 'shared.register-details')->name('register-details');
 Route::post('/register/details', [RegistrationController::class, 'complete'])->middleware('throttle:registration')->name('register.complete');
-Route::view('/forgot-password', 'shared.forgot-password')->name('forgot-password');
+Route::middleware('guest')->group(function (): void {
+    Route::get('/forgot-password', [PasswordResetController::class, 'create'])->name('forgot-password');
+    Route::post('/forgot-password', [PasswordResetController::class, 'store'])->middleware('throttle:password-forgot')->name('password.email');
+    Route::get('/reset-password/{token}', [PasswordResetController::class, 'edit'])->name('password.reset');
+    Route::post('/reset-password', [PasswordResetController::class, 'update'])->middleware('throttle:password-reset')->name('password.update');
+});
 Route::view('/admin/login', 'shared.admin-login')->name('admin-login');
 Route::post('/admin/login', [LoginController::class, 'admin'])->middleware('throttle:login')->name('admin-login.submit');
 Route::view('/admin', 'shared.admin-home')->middleware(['auth', 'can:access-admin'])->name('admin-home');

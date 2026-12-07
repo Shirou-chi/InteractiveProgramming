@@ -48,6 +48,10 @@ class AppServiceProvider extends ServiceProvider
 
         RateLimiter::for('verification', fn (Request $request): Limit => Limit::perMinutes(10, 5)->by('verification:'.Str::lower((string) $request->session()->get('registration.email'))));
 
+        RateLimiter::for('password-forgot', fn (Request $request): Limit => Limit::perMinutes(15, 3)->by('password-forgot:'.Str::lower(trim((string) $request->input('email'))).'|'.$request->ip()));
+
+        RateLimiter::for('password-reset', fn (Request $request): Limit => Limit::perMinutes(15, 5)->by('password-reset:'.$request->ip()));
+
         RateLimiter::for('login', function (Request $request): array {
             $email = hash('sha256', Str::lower(trim((string) $request->input('email'))));
 
