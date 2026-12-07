@@ -24,7 +24,7 @@ class PromoCodeController extends Controller
     {
         abort_unless(Admin::current(), 403);
 
-        $data = $request->validate($this->rules($request));
+        $data = $request->validate($this->rules($request), $this->messages($request), $this->attributes());
 
         PromoCode::create($data);
 
@@ -35,7 +35,7 @@ class PromoCodeController extends Controller
     {
         abort_unless(Admin::current(), 403);
 
-        $data = $request->validate($this->rules($request, $promoCode->id));
+        $data = $request->validate($this->rules($request, $promoCode->id), $this->messages($request), $this->attributes());
 
         $promoCode->update($data);
 
@@ -67,6 +67,47 @@ class PromoCodeController extends Controller
             'starts_at' => ['required', 'date'],
             'ends_at' => ['required', 'date', 'after:starts_at'],
             'max_uses' => ['nullable', 'integer', 'min:1'],
+        ];
+    }
+
+    private function messages(Request $request)
+    {
+        $tooBig = 'That amount is too large.';
+
+        if ($request->input('discount_type') === 'percent') {
+            $tooBig = "A percent discount can't be more than 100.";
+        }
+
+        return [
+            'code.required' => 'Enter a code.',
+            'code.regex' => 'Use capital letters and numbers only, like SPRING10.',
+            'code.max' => 'Keep the code to 32 characters or fewer.',
+            'code.unique' => 'That code already exists. Pick another one.',
+            'discount_type.required' => 'Pick a type.',
+            'discount_type.in' => 'Pick a type.',
+            'discount_value.required' => 'Enter how much the code takes off.',
+            'discount_value.numeric' => 'Enter a number, like 10 or 5.50.',
+            'discount_value.gt' => 'The value must be more than 0.',
+            'discount_value.max' => $tooBig,
+            'starts_at.required' => 'Pick when the code starts.',
+            'starts_at.date' => 'Pick a real start date and time.',
+            'ends_at.required' => 'Pick when the code ends.',
+            'ends_at.date' => 'Pick a real end date and time.',
+            'ends_at.after' => 'The end must be after the start.',
+            'max_uses.integer' => 'Enter a whole number, like 50.',
+            'max_uses.min' => 'Max uses must be at least 1.',
+        ];
+    }
+
+    private function attributes()
+    {
+        return [
+            'code' => 'code',
+            'discount_type' => 'type',
+            'discount_value' => 'value',
+            'starts_at' => 'start',
+            'ends_at' => 'end',
+            'max_uses' => 'max uses',
         ];
     }
 }

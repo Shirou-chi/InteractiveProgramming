@@ -192,15 +192,61 @@ class ReportTest extends TestCase
 
     public function test_bad_dates_are_rejected(): void
     {
-        $this->get('/admin/reports?from=2026-12-07&to=2026-11-01')
-            ->assertRedirect(route('payment.admin.reports'))
-            ->assertSessionHasErrors('to');
         $this->get('/admin/reports?from=yesterday&to=2026-11-01')
-            ->assertSessionHasErrors('from');
+            ->assertOk()
+            ->assertSee('Pick a real from date.');
         $this->get('/admin/reports/export.csv?type=revenue&from=2026-12-07&to=2026-11-01')
+            ->assertRedirect(route('payment.admin.reports', ['from' => '2026-12-07', 'to' => '2026-11-01']))
             ->assertSessionHasErrors('to');
         $this->get('/admin/reports/export.csv?type=everything&' . $this->range)
             ->assertSessionHasErrors('type');
+    }
+
+    public function test_bad_range_keeps_the_dates_and_hides_the_report(): void
+    {
+        $this->get('/admin/reports?from=2026-12-07&to=2026-11-01')
+            ->assertOk()
+            ->assertSee('The end date must be on or after the start date.')
+            ->assertSee('value="2026-12-07"', false)
+            ->assertSee('value="2026-11-01"', false)
+            ->assertSee('aria-invalid="true" aria-describedby="to-error"', false)
+            ->assertDontSee('Revenue per category')
+            ->assertDontSee('category-chart');
+    }
+
+    public function test_empty_range_says_so_instead_of_drawing_charts(): void
+    {
+        $this->get('/admin/reports?from=2026-01-01&to=2026-01-31')
+            ->assertOk()
+            ->assertSee('No paid bookings from 1 Jan 2026 to 31 Jan 2026.')
+            ->assertDontSee('category-chart');
+    }
+
+    public function test_stat_cards_use_the_right_plural(): void
+    {
+        $this->get('/admin/reports?' . $this->range)
+            ->assertSee('2 bookings start then');
+
+        $this->get('/admin/reports?from=2026-11-04&to=2026-11-04')
+            ->assertSee('1 booking starts then')
+            ->assertSee('<p class="small mb-0 text-body-secondary">0 no-shows</p>', false);
+    }
+
+    public function test_each_csv_link_names_its_report(): void
+    {
+        $this->get('/admin/reports?' . $this->range)
+            ->assertSee('Download revenue CSV')
+            ->assertSee('Download usage CSV')
+            ->assertSee('Download peak hours CSV')
+            ->assertSee('Download no-shows CSV')
+            ->assertDontSee('>Download CSV<', false);
+    }
+
+    public function test_peak_hours_have_a_table_for_screen_readers(): void
+    {
+        $this->get('/admin/reports?' . $this->range)
+            ->assertSee('<caption>Bookings by day and start hour, 07:00 to 22:00</caption>', false)
+            ->assertSee('Mon 20:00: 1 booking"', false);
     }
 
     public function test_default_range_is_the_last_30_days(): void
