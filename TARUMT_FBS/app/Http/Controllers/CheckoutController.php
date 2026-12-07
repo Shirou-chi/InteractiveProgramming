@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Booking;
 use App\Models\Member;
 use App\Models\Payment;
+use App\Models\PaymentShare;
 use App\Models\Price;
 use App\Models\PromoCode;
 use App\Strategies\PaymentContext;
@@ -80,6 +81,12 @@ class CheckoutController extends Controller
             }
         }
 
+        $split = $booking->payments()->where('status', 'pending')->has('shares')->first();
+
+        if ($split) {
+            return redirect()->route('payment.split-status', ['payment' => $split->id]);
+        }
+
         $breakdown = $this->breakdown($booking, $promo);
 
         $payment = Payment::updateOrCreate(
@@ -95,7 +102,7 @@ class CheckoutController extends Controller
             ]
         );
 
-        $this->expireSession($payment);
+        $this->expireSession($payment->reference);
 
         return redirect()->route('payment.gateway', ['payment' => $payment->id]);
     }
@@ -106,6 +113,10 @@ class CheckoutController extends Controller
 
         if ($payment->status !== 'pending') {
             abort(404);
+        }
+
+        if ($payment->shares()->exists()) {
+            return redirect()->route('payment.split-status', ['payment' => $payment->id]);
         }
 
         if ($payment->due_at && $payment->due_at->isPast()) {
@@ -129,6 +140,10 @@ class CheckoutController extends Controller
             abort(404);
         }
 
+        if ($payment->shares()->exists()) {
+            return redirect()->route('payment.split-status', ['payment' => $payment->id]);
+        }
+
         if ($payment->due_at && $payment->due_at->isPast()) {
             return redirect()->route('payment.checkout', ['booking' => $payment->booking_id])
                 ->with('status', 'Payment time ran out. Please check out again.');
@@ -139,12 +154,12 @@ class CheckoutController extends Controller
                 ->withErrors(['stripe' => 'Stripe keys are not set. Add STRIPE_KEY and STRIPE_SECRET to local-dev/.env and restart the web container.']);
         }
 
-        $this->expireSession($payment);
+        $this->expireSession($payment->reference);
 
         $context = new PaymentContext($this->strategyFor($data['method']));
 
         try {
-            $session = $context->executePayment($payment);
+            $session = $context->executePayment((float) $payment->amount, 'Booking #' . $payment->booking_id, ['payment_id' => $payment->id]);
         } catch (ApiErrorException $e) {
             return redirect()->route('payment.gateway', ['payment' => $payment->id])
                 ->withErrors(['stripe' => $e->getMessage()]);
@@ -169,6 +184,10 @@ class CheckoutController extends Controller
             ]);
         } catch (ApiErrorException $e) {
             abort(404);
+        }
+
+        if (isset($session->metadata->share_id)) {
+            return $this->shareSuccess($session);
         }
 
         $payment = $this->findPayment((int) $session->metadata->payment_id);
@@ -206,6 +225,40 @@ class CheckoutController extends Controller
         return view('payment.success', compact('payment'));
     }
 
+    private function shareSuccess($session)
+    {
+        $share = PaymentShare::with('payment')
+            ->where('member_id', Member::current()?->user_id)
+            ->find((int) $session->metadata->share_id);
+
+        if (! $share || $session->payment_status !== 'paid' || $session->amount_total !== (int) round($share->amount * 100)) {
+            abort(404);
+        }
+
+        if ($share->reference !== $session->id && $share->reference !== $session->payment_intent->id) {
+            return redirect()->route('payment.split-status', ['payment' => $share->payment_id])
+                ->with('status', 'That payment session is out of date. Please pay your share again.');
+        }
+
+        if ($share->status === 'pending') {
+            $share->update(['status' => 'paid', 'reference' => $session->payment_intent->id]);
+        }
+
+        $payment = $share->payment;
+
+        if ($payment->status === 'pending' && ! $payment->shares()->where('status', 'pending')->exists()) {
+            $payment->update([
+                'status' => 'paid',
+                'method' => 'split',
+                'receipt_no' => 'RCP-' . date('Ymd') . '-' . str_pad($payment->id, 5, '0', STR_PAD_LEFT),
+                'paid_at' => now(),
+            ]);
+        }
+
+        return redirect()->route('payment.split-status', ['payment' => $payment->id])
+            ->with('status', 'Your share is paid.');
+    }
+
     public function strategyFor($method)
     {
         if ($method === 'card') {
@@ -217,7 +270,7 @@ class CheckoutController extends Controller
         }
     }
 
-    private function findPayment($id)
+    protected function findPayment($id)
     {
         $payment = Payment::with('booking.unit.facility')
             ->whereHas('booking', function ($query) {
@@ -233,16 +286,16 @@ class CheckoutController extends Controller
         return $payment;
     }
 
-    private function expireSession(Payment $payment)
+    protected function expireSession($reference)
     {
-        if (! $payment->reference || ! config('services.stripe.secret')) {
+        if (! $reference || ! config('services.stripe.secret')) {
             return;
         }
 
         $stripe = new StripeClient(config('services.stripe.secret'));
 
         try {
-            $stripe->checkout->sessions->expire($payment->reference);
+            $stripe->checkout->sessions->expire($reference);
         } catch (ApiErrorException $e) {
         }
     }

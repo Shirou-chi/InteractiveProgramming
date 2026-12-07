@@ -2,9 +2,7 @@
 
 namespace App\Strategies;
 
-use App\Models\Payment;
-
 interface PaymentStrategy
 {
-    public function pay(Payment $payment);
+    public function pay(float $amount, string $name, array $metadata);
 }

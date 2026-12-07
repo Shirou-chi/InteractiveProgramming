@@ -73,6 +73,8 @@ class Payment extends Model
             return 'FPX';
         } elseif ($this->method === 'grabpay') {
             return 'GrabPay';
+        } elseif ($this->method === 'split') {
+            return 'Split';
         }
 
         return 'Not paid yet';

@@ -1,0 +1,269 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Member;
+use App\Models\Payment;
+use App\Models\PaymentShare;
+use App\Models\User;
+use Database\Seeders\DemoSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Stripe\ApiRequestor;
+use Stripe\HttpClient\ClientInterface;
+use Tests\TestCase;
+
+class SplitPaymentTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->withoutVite();
+        $this->seed(DemoSeeder::class);
+        config(['services.stripe.key' => null, 'services.stripe.secret' => null]);
+    }
+
+    private function pendingPayment(): Payment
+    {
+        $booking = Member::current()->bookings()->first();
+
+        return Payment::create([
+            'booking_id' => $booking->id,
+            'type' => 'booking',
+            'status' => 'pending',
+            'subtotal' => 15.00,
+            'discount' => 0,
+            'sst' => 0.90,
+            'fee' => 2.00,
+            'amount' => 17.90,
+        ]);
+    }
+
+    private function member(string $name, string $email, string $no): Member
+    {
+        $user = User::create(['name' => $name, 'email' => $email, 'password' => 'password', 'status' => 'active']);
+
+        return Member::create(['user_id' => $user->id, 'member_no' => $no, 'joined_at' => now(), 'email' => $email]);
+    }
+
+    private function share(Payment $payment, Member $member, float $amount, string $status = 'pending'): PaymentShare
+    {
+        return $payment->shares()->create(['member_id' => $member->user_id, 'amount' => $amount, 'status' => $status]);
+    }
+
+    private function fakeStripe(array $session): void
+    {
+        config(['services.stripe.secret' => 'sk_test_fake']);
+
+        ApiRequestor::setHttpClient(new class($session) implements ClientInterface {
+            public function __construct(private array $session)
+            {
+            }
+
+            public function request($method, $absUrl, $headers, $params, $hasFile, $apiMode = 'v1', $maxNetworkRetries = null)
+            {
+                return [json_encode($this->session), 200, []];
+            }
+        });
+    }
+
+    protected function tearDown(): void
+    {
+        ApiRequestor::setHttpClient(null);
+
+        parent::tearDown();
+    }
+
+    public function test_split_into_three_shares_adds_up_to_the_payment(): void
+    {
+        $payment = $this->pendingPayment();
+        $aisyah = $this->member('Aisyah Rahman', 'aisyah@student.tarc.edu.my', 'M0002');
+        $lim = $this->member('Lim Wei Jie', 'limwj@student.tarc.edu.my', 'M0003');
+
+        $this->get('/split/new?payment=' . $payment->id)->assertOk()->assertSee('Split RM17.90');
+
+        $this->post('/split', ['payment_id' => $payment->id, 'emails' => ['aisyah@student.tarc.edu.my', 'limwj@student.tarc.edu.my', null]])
+            ->assertRedirect(route('payment.split-status', ['payment' => $payment->id]));
+
+        $shares = $payment->shares()->get();
+        $this->assertCount(3, $shares);
+        $this->assertSame('5.98', $shares->firstWhere('member_id', Member::current()->user_id)->amount);
+        $this->assertSame('5.96', $shares->firstWhere('member_id', $aisyah->user_id)->amount);
+        $this->assertSame('5.96', $shares->firstWhere('member_id', $lim->user_id)->amount);
+        $this->assertSame(1790, $shares->sum(fn ($share) => (int) round($share->amount * 100)));
+        $this->assertTrue($payment->fresh()->due_at->isFuture());
+
+        $this->get('/split/status?payment=' . $payment->id)
+            ->assertOk()
+            ->assertSee('Aisyah Rahman')
+            ->assertSee('Lim Wei Jie')
+            ->assertSee('Pay my share RM5.98');
+
+        $this->post('/split', ['payment_id' => $payment->id, 'emails' => ['aisyah@student.tarc.edu.my']])
+            ->assertSessionHas('status', 'This bill is already split.');
+        $this->assertCount(3, $payment->shares()->get());
+
+        $this->get('/checkout/gateway?payment=' . $payment->id)->assertRedirect(route('payment.split-status', ['payment' => $payment->id]));
+        $this->post('/checkout/gateway', ['payment_id' => $payment->id, 'method' => 'card'])->assertRedirect(route('payment.split-status', ['payment' => $payment->id]));
+    }
+
+    public function test_invalid_emails_are_rejected(): void
+    {
+        $payment = $this->pendingPayment();
+        $this->member('Aisyah Rahman', 'aisyah@student.tarc.edu.my', 'M0002');
+        $this->member('Lim Wei Jie', 'limwj@student.tarc.edu.my', 'M0003');
+        $this->member('Tan Jia Wei', 'tanjw@student.tarc.edu.my', 'M0004');
+        $this->member('Nur Aina', 'aina@student.tarc.edu.my', 'M0005');
+
+        $this->post('/split', ['payment_id' => $payment->id, 'emails' => ['nobody@student.tarc.edu.my']])->assertSessionHasErrors('emails');
+        $this->post('/split', ['payment_id' => $payment->id, 'emails' => ['demo@student.tarc.edu.my']])->assertSessionHasErrors('emails');
+        $this->post('/split', ['payment_id' => $payment->id, 'emails' => ['admin@tarc.edu.my']])->assertSessionHasErrors('emails');
+        $this->post('/split', ['payment_id' => $payment->id, 'emails' => ['aisyah@student.tarc.edu.my', 'Aisyah@student.tarc.edu.my']])->assertSessionHasErrors('emails.1');
+        $this->post('/split', ['payment_id' => $payment->id, 'emails' => [null, null]])->assertSessionHasErrors('emails');
+        $this->post('/split', ['payment_id' => $payment->id, 'emails' => [
+            'aisyah@student.tarc.edu.my', 'limwj@student.tarc.edu.my', 'tanjw@student.tarc.edu.my', 'aina@student.tarc.edu.my',
+        ]])->assertSessionHasErrors('emails');
+
+        $this->assertCount(0, $payment->shares()->get());
+    }
+
+    public function test_other_member_cannot_see_or_pay_someone_elses_share(): void
+    {
+        $other = $this->member('Other Student', 'other@student.tarc.edu.my', 'M0002');
+        $third = $this->member('Third Student', 'third@student.tarc.edu.my', 'M0003');
+
+        $payment = $this->pendingPayment();
+        $payment->booking->update(['member_id' => $other->user_id]);
+        $share = $this->share($payment, $other, 8.95);
+        $this->share($payment, $third, 8.95);
+
+        $this->get('/split/status?payment=' . $payment->id)->assertNotFound();
+        $this->post('/split/shares/' . $share->id . '/pay', ['method' => 'card'])->assertNotFound();
+        $this->post('/split/pay-rest?payment=' . $payment->id)->assertNotFound();
+        $this->get('/split/new?payment=' . $payment->id)->assertNotFound();
+
+        $mine = $this->pendingPayment();
+        $this->share($mine, Member::current(), 8.95);
+        $friendShare = $this->share($mine, $other, 8.95);
+
+        $this->post('/split/shares/' . $friendShare->id . '/pay', ['method' => 'card'])->assertNotFound();
+        $this->assertNull($friendShare->fresh()->reference);
+    }
+
+    public function test_paying_the_last_share_marks_the_payment_paid(): void
+    {
+        $payment = $this->pendingPayment();
+        $friend = $this->member('Aisyah Rahman', 'aisyah@student.tarc.edu.my', 'M0002');
+        $this->share($payment, $friend, 8.95, 'paid');
+        $mine = $this->share($payment, Member::current(), 8.95);
+
+        $this->fakeStripe([
+            'id' => 'cs_test_share',
+            'object' => 'checkout.session',
+            'url' => 'https://checkout.stripe.test/cs_test_share',
+            'payment_status' => 'paid',
+            'amount_total' => 895,
+            'metadata' => ['share_id' => (string) $mine->id],
+            'payment_intent' => ['id' => 'pi_test_share', 'object' => 'payment_intent'],
+        ]);
+
+        $this->post('/split/shares/' . $mine->id . '/pay', ['method' => 'fpx'])
+            ->assertRedirect('https://checkout.stripe.test/cs_test_share');
+        $this->assertSame('cs_test_share', $mine->fresh()->reference);
+
+        $this->get('/checkout/success?session_id=cs_test_share')
+            ->assertRedirect(route('payment.split-status', ['payment' => $payment->id]))
+            ->assertSessionHas('status', 'Your share is paid.');
+
+        $this->assertSame('paid', $mine->fresh()->status);
+        $this->assertSame('pi_test_share', $mine->fresh()->reference);
+
+        $payment->refresh();
+        $this->assertSame('paid', $payment->status);
+        $this->assertSame('split', $payment->method);
+        $this->assertNotNull($payment->receipt_no);
+        $this->assertNotNull($payment->paid_at);
+    }
+
+    public function test_paying_a_share_while_others_are_unpaid_keeps_the_payment_pending(): void
+    {
+        $payment = $this->pendingPayment();
+        $friend = $this->member('Aisyah Rahman', 'aisyah@student.tarc.edu.my', 'M0002');
+        $this->share($payment, $friend, 8.95);
+        $mine = $this->share($payment, Member::current(), 8.95);
+        $mine->update(['reference' => 'cs_test_share']);
+
+        $this->fakeStripe([
+            'id' => 'cs_test_share',
+            'object' => 'checkout.session',
+            'payment_status' => 'paid',
+            'amount_total' => 895,
+            'metadata' => ['share_id' => (string) $mine->id],
+            'payment_intent' => ['id' => 'pi_test_share', 'object' => 'payment_intent'],
+        ]);
+
+        $this->get('/checkout/success?session_id=cs_test_share')->assertRedirect();
+
+        $this->assertSame('paid', $mine->fresh()->status);
+        $this->assertSame('pending', $payment->fresh()->status);
+    }
+
+    public function test_pay_rest_moves_unpaid_amounts_to_the_booker_share(): void
+    {
+        $payment = $this->pendingPayment();
+        $aisyah = $this->member('Aisyah Rahman', 'aisyah@student.tarc.edu.my', 'M0002');
+        $lim = $this->member('Lim Wei Jie', 'limwj@student.tarc.edu.my', 'M0003');
+        $mine = $this->share($payment, Member::current(), 5.98);
+        $this->share($payment, $aisyah, 5.96, 'paid');
+        $limShare = $this->share($payment, $lim, 5.96);
+
+        $this->post('/split/pay-rest?payment=' . $payment->id)
+            ->assertRedirect(route('payment.split-status', ['payment' => $payment->id]));
+
+        $this->assertSame('expired', $limShare->fresh()->status);
+        $this->assertSame('11.94', $mine->fresh()->amount);
+        $this->assertSame('pending', $mine->fresh()->status);
+        $this->assertSame('pending', $payment->fresh()->status);
+
+        $this->get('/split/status?payment=' . $payment->id)
+            ->assertOk()
+            ->assertSee('Pay my share RM11.94')
+            ->assertDontSee('Pay the rest myself');
+    }
+
+    public function test_deadline_passed_blocks_other_players_from_paying(): void
+    {
+        $booker = $this->member('Chong Mei Ling', 'chong@student.tarc.edu.my', 'M0002');
+
+        $payment = $this->pendingPayment();
+        $payment->booking->update(['member_id' => $booker->user_id]);
+        $payment->update(['due_at' => now()->subMinute()]);
+        $this->share($payment, $booker, 8.95);
+        $mine = $this->share($payment, Member::current(), 8.95);
+
+        $this->post('/split/shares/' . $mine->id . '/pay', ['method' => 'card'])
+            ->assertRedirect(route('payment.split-status', ['payment' => $payment->id]))
+            ->assertSessionHas('status', 'The deadline has passed, so the booker pays the rest.');
+
+        $this->assertSame('pending', $mine->fresh()->status);
+        $this->assertNull($mine->fresh()->reference);
+
+        $this->get('/split/status?payment=' . $payment->id)
+            ->assertOk()
+            ->assertDontSee('Pay my share')
+            ->assertSee('Chong Mei Ling pays the rest');
+    }
+
+    public function test_paying_a_share_without_stripe_keys_shows_an_error(): void
+    {
+        $payment = $this->pendingPayment();
+        $mine = $this->share($payment, Member::current(), 17.90);
+
+        $this->followingRedirects()
+            ->post('/split/shares/' . $mine->id . '/pay', ['method' => 'card'])
+            ->assertOk()
+            ->assertSee('Stripe keys are not set');
+    }
+}
