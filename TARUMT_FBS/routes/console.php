@@ -10,11 +10,9 @@ Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
 })->purpose('Display an inspiring quote');
 
-// M4: email members about payments that are due soon
 Artisan::command('payments:remind', function () {
     $sent = 0;
 
-    // Event bookings: the deposit and balance parts
     $parts = Payment::with('booking.unit.facility', 'booking.member.user')
         ->whereIn('type', ['deposit', 'balance'])
         ->where('status', 'pending')
@@ -51,7 +49,6 @@ Artisan::command('payments:remind', function () {
         }
     }
 
-    // Split bills: remind players who have not paid, 12 hours before the deadline
     $splits = Payment::with('booking.unit.facility', 'booking.member.user', 'shares.member.user')
         ->has('shares')
         ->where('status', 'pending')
