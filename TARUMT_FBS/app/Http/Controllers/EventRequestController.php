@@ -1,0 +1,207 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\Admin;
+use App\Models\Booking;
+use App\Models\Member;
+use App\Models\Unit;
+use App\Services\BookingRules;
+use App\Services\EmailService;
+use App\States\BookingContext;
+use App\States\BookingStateException;
+use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+
+class EventRequestController extends Controller
+{
+    public function create()
+    {
+        $venues = [];
+
+        foreach ($this->venueUnits() as $unit) {
+            $venues[$unit->id] = $unit->facility->name . ' · ' . $unit->name;
+        }
+
+        return view('booking.event-request', compact('venues'));
+    }
+
+    public function store(Request $request)
+    {
+        $data = $request->validate([
+            'unit_id' => ['required', 'integer'],
+            'date' => ['required', 'date_format:Y-m-d', 'after:today'],
+            'from' => ['required', 'date_format:H:i', 'regex:/:00$/'],
+            'to' => ['required', 'date_format:H:i', 'regex:/:00$/', 'after:from'],
+            'purpose' => ['required', 'string', 'max:255'],
+        ]);
+
+        $member = $this->member();
+        $unit = $this->venueUnits()->firstWhere('id', $data['unit_id']);
+
+        if (! $unit) {
+            abort(404);
+        }
+
+        $startsAt = Carbon::parse($data['date'] . ' ' . $data['from']);
+        $endsAt = Carbon::parse($data['date'] . ' ' . $data['to']);
+
+        if ($data['from'] < substr($unit->facility->opens_at, 0, 5) || $data['to'] > substr($unit->facility->closes_at, 0, 5)) {
+            return back()->withInput()->withErrors(['from' => $unit->facility->name . ' is open ' . substr($unit->facility->opens_at, 0, 5) . '-' . substr($unit->facility->closes_at, 0, 5) . '.']);
+        }
+
+        $booking = DB::transaction(function () use ($unit, $member, $startsAt, $endsAt, $data) {
+            if (! BookingRules::hasRoom($unit, $startsAt, $endsAt)) {
+                return null;
+            }
+
+            return Booking::create([
+                'member_id' => $member->user_id,
+                'approved_by' => null,
+                'unit_id' => $unit->id,
+                'booking_as' => BookingRules::roleOf($member),
+                'starts_at' => $startsAt,
+                'ends_at' => $endsAt,
+                'status' => 'pending',
+                'purpose' => $data['purpose'],
+                'qr_token' => Str::random(32),
+            ]);
+        });
+
+        if (! $booking) {
+            return back()->withInput()->withErrors(['from' => 'That venue is already booked or closed at that time. Please pick another time.']);
+        }
+
+        return redirect()->route('booking.event-status')->with('status', 'Request sent. The Sports Office will reply here.');
+    }
+
+    public function index()
+    {
+        $events = $this->member()->bookings()
+            ->with('unit.facility')
+            ->whereNotNull('purpose')
+            ->orderByDesc('starts_at')
+            ->get();
+
+        return view('booking.event-status', compact('events'));
+    }
+
+    public function pending(Request $request)
+    {
+        $this->admin();
+        $request->validate(['booking' => ['nullable', 'integer']]);
+
+        $requests = $this->pendingEvents()->get();
+        $picked = $requests->firstWhere('id', $request->integer('booking')) ?? $requests->first();
+
+        return view('booking.admin.event-approval', compact('requests', 'picked'));
+    }
+
+    public function approve($booking)
+    {
+        $admin = $this->admin();
+        $booking = $this->pendingEvents()->findOrFail($booking);
+
+        $approved = DB::transaction(function () use ($booking, $admin) {
+            if (! BookingRules::hasRoom($booking->unit, $booking->starts_at, $booking->ends_at, $booking->id)) {
+                return false;
+            }
+
+            $booking->approved_by = $admin->user_id;
+            $booking->save();
+
+            return true;
+        });
+
+        if (! $approved) {
+            return back()->withErrors(['booking' => 'This request clashes with another booking or a closure, so it cannot be approved.']);
+        }
+
+        EmailService::send(
+            $booking->member->user->email,
+            'Your event request was approved',
+            $booking->purpose . ' on ' . $this->when($booking) . ' was approved. Please pay the 50% deposit within 14 days.',
+            'Pay deposit',
+            route('payment.event-deposit', ['booking' => $booking->id])
+        );
+
+        return redirect()->route('booking.admin.event-approval')->with('status', 'Approved: ' . $booking->purpose);
+    }
+
+    public function reject(Request $request, $booking)
+    {
+        $this->admin();
+        $booking = $this->pendingEvents()->findOrFail($booking);
+
+        $data = $request->validate([
+            'reason' => ['required', 'string', 'max:255'],
+        ]);
+
+        try {
+            $booking->reject_reason = $data['reason'];
+            (new BookingContext($booking))->cancel();
+        } catch (BookingStateException $e) {
+            return back()->withErrors(['booking' => $e->getMessage()]);
+        }
+
+        EmailService::send(
+            $booking->member->user->email,
+            'Your event request was rejected',
+            $booking->purpose . ' on ' . $this->when($booking) . ' was rejected. Reason: ' . $data['reason'],
+            'Send a new request',
+            route('booking.event-request')
+        );
+
+        return redirect()->route('booking.admin.event-approval')->with('status', 'Rejected: ' . $booking->purpose);
+    }
+
+    private function pendingEvents()
+    {
+        return Booking::with('unit.facility', 'member.user')
+            ->whereNotNull('purpose')
+            ->where('status', 'pending')
+            ->whereNull('approved_by')
+            ->orderBy('starts_at');
+    }
+
+    private function venueUnits()
+    {
+        return Unit::with('facility')
+            ->where('is_active', true)
+            ->whereHas('facility', function ($query) {
+                $query->where('booking_mode', '!=', 'shared');
+            })
+            ->orderBy('facility_id')
+            ->orderBy('id')
+            ->get();
+    }
+
+    private function when(Booking $booking)
+    {
+        return $booking->starts_at->format('D j M Y, H:i') . '-' . $booking->ends_at->format('H:i');
+    }
+
+    private function member()
+    {
+        $member = Member::current();
+
+        if (! $member) {
+            abort(404);
+        }
+
+        return $member;
+    }
+
+    private function admin()
+    {
+        $admin = Admin::current();
+
+        if (! $admin) {
+            abort(404);
+        }
+
+        return $admin;
+    }
+}

@@ -5,6 +5,7 @@ use App\Http\Controllers\BookingLookupController;
 use App\Http\Controllers\BookingServiceStubController;
 use App\Http\Controllers\CheckoutController;
 use App\Http\Controllers\EventPaymentController;
+use App\Http\Controllers\EventRequestController;
 use App\Http\Controllers\PaymentApiController;
 use App\Http\Controllers\PaymentHistoryController;
 use App\Http\Controllers\PromoCodeController;
@@ -55,12 +56,15 @@ Route::get('/bookings/{booking}/ticket', [BookingController::class, 'ticket'])->
 Route::get('/bookings/{booking}/manage', [BookingController::class, 'manage'])->whereNumber('booking')->name('booking.manage');
 Route::post('/bookings/{booking}/cancel', [BookingController::class, 'cancel'])->whereNumber('booking')->name('booking.cancel');
 Route::post('/bookings/{booking}/reschedule', [BookingController::class, 'reschedule'])->whereNumber('booking')->name('booking.reschedule');
-Route::view('/events/new', 'booking.event-request')->name('booking.event-request');
-Route::view('/events', 'booking.event-status')->name('booking.event-status');
+Route::get('/events/new', [EventRequestController::class, 'create'])->name('booking.event-request');
+Route::post('/events', [EventRequestController::class, 'store'])->name('booking.event-request.store');
+Route::get('/events', [EventRequestController::class, 'index'])->name('booking.event-status');
 Route::view('/matches', 'booking.open-match')->name('booking.open-match');
 Route::view('/matches/post', 'booking.post-spare')->name('booking.post-spare');
 Route::view('/admin/check-in', 'booking.admin.check-in')->name('booking.admin.check-in');
-Route::view('/admin/events', 'booking.admin.event-approval')->name('booking.admin.event-approval');
+Route::get('/admin/events', [EventRequestController::class, 'pending'])->name('booking.admin.event-approval');
+Route::post('/admin/events/{booking}/approve', [EventRequestController::class, 'approve'])->whereNumber('booking')->name('booking.admin.event-approve');
+Route::post('/admin/events/{booking}/reject', [EventRequestController::class, 'reject'])->whereNumber('booking')->name('booking.admin.event-reject');
 
 Route::get('/checkout', [CheckoutController::class, 'show'])->name('payment.checkout');
 Route::post('/checkout', [CheckoutController::class, 'store'])->name('payment.checkout.store');

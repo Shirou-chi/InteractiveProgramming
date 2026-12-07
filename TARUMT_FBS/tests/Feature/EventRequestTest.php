@@ -1,0 +1,207 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Mail\BasicMail;
+use App\Models\Admin;
+use App\Models\Booking;
+use App\Models\Member;
+use App\Models\Unit;
+use Database\Seeders\DemoSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Str;
+use Tests\TestCase;
+
+class EventRequestTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->withoutVite();
+        $this->travelTo('2026-12-07 10:00:00');
+        $this->seed(DemoSeeder::class);
+        Mail::fake();
+    }
+
+    private function court(int $number): Unit
+    {
+        return Unit::where('name', 'Court ' . $number)->first();
+    }
+
+    private function send(array $changes = [])
+    {
+        return $this->post('/events', array_merge([
+            'unit_id' => $this->court(1)->id,
+            'date' => '2026-12-19',
+            'from' => '09:00',
+            'to' => '12:00',
+            'purpose' => 'FOCS Badminton Club day',
+        ], $changes));
+    }
+
+    private function myRequest(string $purpose = 'Club welcome day'): Booking
+    {
+        return Booking::create([
+            'member_id' => Member::current()->user_id,
+            'unit_id' => $this->court(2)->id,
+            'booking_as' => 'student',
+            'starts_at' => '2026-12-19 09:00:00',
+            'ends_at' => '2026-12-19 12:00:00',
+            'status' => 'pending',
+            'purpose' => $purpose,
+            'qr_token' => Str::random(32),
+        ]);
+    }
+
+    public function test_member_sends_an_event_request(): void
+    {
+        $this->get('/events/new')->assertOk()->assertSee('Badminton · Court 1')->assertDontSee('Gym floor');
+
+        $this->send()->assertRedirect(route('booking.event-status'));
+
+        $event = Booking::latest('id')->first();
+        $this->assertSame('pending', $event->status);
+        $this->assertNull($event->approved_by);
+        $this->assertSame('FOCS Badminton Club day', $event->purpose);
+        $this->assertSame('student', $event->booking_as);
+        $this->assertSame('2026-12-19 12:00', $event->ends_at->format('Y-m-d H:i'));
+        $this->assertSame(32, strlen($event->qr_token));
+
+        $this->get('/events')->assertOk()->assertSee('FOCS Badminton Club day')->assertSee('Pending');
+    }
+
+    public function test_bad_event_input_is_rejected(): void
+    {
+        $count = Booking::count();
+
+        $this->send(['purpose' => ''])->assertSessionHasErrors('purpose');
+        $this->send(['purpose' => str_repeat('a', 256)])->assertSessionHasErrors('purpose');
+        $this->send(['to' => '08:00'])->assertSessionHasErrors('to');
+        $this->send(['from' => '09:30'])->assertSessionHasErrors('from');
+        $this->send(['date' => '2026-12-07'])->assertSessionHasErrors('date');
+        $this->send(['from' => '07:00'])->assertSessionHasErrors('from');
+        $this->send(['unit_id' => Unit::where('name', 'Gym floor')->first()->id])->assertNotFound();
+
+        $this->assertSame($count, Booking::count());
+    }
+
+    public function test_event_request_that_clashes_is_refused(): void
+    {
+        $count = Booking::count();
+
+        $this->send(['date' => '2026-12-08', 'from' => '18:00', 'to' => '20:00'])->assertSessionHasErrors('from');
+
+        $this->assertSame($count, Booking::count());
+    }
+
+    public function test_admin_page_shows_purpose_escaped(): void
+    {
+        $this->send(['purpose' => '<script>alert(1)</script>']);
+        $event = Booking::latest('id')->first();
+
+        $this->get('/admin/events?booking=' . $event->id)
+            ->assertOk()
+            ->assertSee('&lt;script&gt;alert(1)&lt;/script&gt;', false)
+            ->assertDontSee('<script>alert(1)</script>', false);
+    }
+
+    public function test_admin_approves_and_member_is_emailed(): void
+    {
+        $event = $this->myRequest();
+
+        $this->post('/admin/events/' . $event->id . '/approve')->assertRedirect(route('booking.admin.event-approval'));
+
+        $event->refresh();
+        $this->assertSame(Admin::current()->user_id, $event->approved_by);
+        $this->assertSame('pending', $event->status);
+
+        Mail::assertSent(BasicMail::class, function ($mail) {
+            return $mail->hasTo('demo@student.tarc.edu.my') && $mail->hasSubject('Your event request was approved');
+        });
+
+        $this->get('/events')
+            ->assertSee('Approved')
+            ->assertSee(route('payment.event-deposit', ['booking' => $event->id]), false);
+    }
+
+    public function test_approved_event_blocks_the_court(): void
+    {
+        $event = $this->myRequest();
+        $event->update(['starts_at' => '2026-12-08 09:00:00', 'ends_at' => '2026-12-08 12:00:00', 'approved_by' => Admin::current()->user_id]);
+        $this->travel(20)->minutes();
+
+        $this->post('/book', ['unit_id' => $this->court(2)->id, 'starts_at' => '2026-12-08 10:00', 'hours' => 1])->assertRedirectContains('/book/full');
+    }
+
+    public function test_approve_is_refused_when_the_slot_is_taken(): void
+    {
+        $event = $this->myRequest();
+        Booking::create([
+            'member_id' => Member::current()->user_id,
+            'unit_id' => $this->court(2)->id,
+            'booking_as' => 'student',
+            'starts_at' => '2026-12-19 10:00:00',
+            'ends_at' => '2026-12-19 11:00:00',
+            'status' => 'confirmed',
+            'qr_token' => Str::random(32),
+        ]);
+
+        $this->post('/admin/events/' . $event->id . '/approve')->assertSessionHasErrors('booking');
+        $this->assertNull($event->fresh()->approved_by);
+    }
+
+    public function test_reject_needs_a_reason_and_cancels_the_request(): void
+    {
+        $event = $this->myRequest();
+
+        $this->post('/admin/events/' . $event->id . '/reject', ['reason' => ''])->assertSessionHasErrors('reason');
+        $this->post('/admin/events/' . $event->id . '/reject', ['reason' => str_repeat('a', 256)])->assertSessionHasErrors('reason');
+        $this->assertSame('pending', $event->fresh()->status);
+
+        $this->post('/admin/events/' . $event->id . '/reject', ['reason' => '<b>Hall is closed</b>'])->assertRedirect(route('booking.admin.event-approval'));
+
+        $event->refresh();
+        $this->assertSame('cancelled', $event->status);
+        $this->assertSame('<b>Hall is closed</b>', $event->reject_reason);
+
+        Mail::assertSent(BasicMail::class, function ($mail) {
+            return $mail->hasTo('demo@student.tarc.edu.my') && $mail->hasSubject('Your event request was rejected');
+        });
+
+        $this->get('/events')
+            ->assertSee('Rejected')
+            ->assertSee('&lt;b&gt;Hall is closed&lt;/b&gt;', false)
+            ->assertDontSee('<b>Hall is closed</b>', false);
+    }
+
+    public function test_rejected_event_no_longer_opens_the_deposit_page(): void
+    {
+        $event = $this->myRequest();
+        $this->get('/events/payment?booking=' . $event->id)->assertOk();
+
+        $this->post('/admin/events/' . $event->id . '/reject', ['reason' => 'Clashes with exams']);
+
+        $this->get('/events/payment?booking=' . $event->id)->assertNotFound();
+    }
+
+    public function test_decided_or_normal_bookings_cannot_be_approved(): void
+    {
+        $confirmed = Member::current()->bookings()->whereNotNull('purpose')->first();
+        $normal = Member::current()->bookings()->whereNull('purpose')->first();
+
+        $this->post('/admin/events/' . $confirmed->id . '/approve')->assertNotFound();
+        $this->post('/admin/events/' . $normal->id . '/reject', ['reason' => 'No'])->assertNotFound();
+        $this->post('/admin/events/999999/approve')->assertNotFound();
+
+        $this->assertSame('confirmed', $normal->fresh()->status);
+    }
+
+    public function test_seeded_request_shows_on_the_admin_page(): void
+    {
+        $this->get('/admin/events')->assertOk()->assertSee('Pending · 1')->assertSee('Inter-faculty badminton friendly');
+    }
+}
