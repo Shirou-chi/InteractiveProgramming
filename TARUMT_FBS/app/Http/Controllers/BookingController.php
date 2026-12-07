@@ -376,7 +376,7 @@ class BookingController extends Controller
             return PaymentStatusClient::$message;
         }
 
-        if (! $payment || ($payment['paymentStatus'] ?? null) !== 'paid') {
+        if (! $payment || ! in_array($payment['paymentStatus'] ?? null, ['paid', 'free'])) {
             return null;
         }
 

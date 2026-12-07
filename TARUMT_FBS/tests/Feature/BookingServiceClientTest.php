@@ -4,11 +4,15 @@ namespace Tests\Feature;
 
 use App\Models\Booking;
 use App\Models\Facility;
+use App\Http\Controllers\PaymentApiController;
 use App\Models\Member;
+use App\Models\Payment;
+use App\Models\Price;
 use App\Models\User;
 use App\Services\FacilityServiceClient;
 use Database\Seeders\DemoSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use Tests\TestCase;
@@ -118,6 +122,53 @@ class BookingServiceClientTest extends TestCase
         Http::assertSent(function ($request) use ($booking) {
             return str_contains($request->url(), '/api/payment-status') && $request['bookingID'] == $booking->id;
         });
+    }
+
+    private function useRealPaymentService()
+    {
+        Http::fake(function ($request) {
+            $response = app(PaymentApiController::class)->status(Request::create($request->url()));
+
+            return Http::response($response->getData(true), $response->status());
+        });
+    }
+
+    public function test_ticket_confirms_with_the_real_m4_payment_status_once_paid(): void
+    {
+        $this->useRealPaymentService();
+        $booking = $this->pendingBooking();
+
+        $this->get('/bookings/' . $booking->id . '/ticket')->assertOk();
+        $this->assertSame('pending', $booking->fresh()->status);
+
+        Payment::create([
+            'booking_id' => $booking->id,
+            'type' => 'booking',
+            'status' => 'paid',
+            'subtotal' => 15.00,
+            'sst' => 0.90,
+            'fee' => 2.00,
+            'amount' => 17.90,
+            'receipt_no' => 'RCP-20261207-00001',
+            'paid_at' => now(),
+        ]);
+
+        $this->get('/bookings/' . $booking->id . '/ticket')
+            ->assertOk()
+            ->assertSee('Payment received. Your booking is confirmed.');
+
+        $this->assertSame('confirmed', $booking->fresh()->status);
+    }
+
+    public function test_ticket_confirms_when_the_real_m4_service_says_free(): void
+    {
+        $this->useRealPaymentService();
+        $booking = $this->pendingBooking();
+        Price::where('facility_id', $booking->unit->facility_id)->where('role', 'alumni')->update(['amount' => 0]);
+
+        $this->get('/bookings/' . $booking->id . '/ticket')->assertOk();
+
+        $this->assertSame('confirmed', $booking->fresh()->status);
     }
 
     public function test_unpaid_booking_stays_pending(): void
