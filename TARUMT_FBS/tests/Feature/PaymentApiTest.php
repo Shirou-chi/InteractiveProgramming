@@ -74,6 +74,39 @@ class PaymentApiTest extends TestCase
             ->assertJsonPath('data.paidAt', '2026-12-07 10:15:00');
     }
 
+    public function test_event_booking_reports_both_parts_together(): void
+    {
+        $booking = Booking::whereNotNull('purpose')->first();
+        $part = ['booking_id' => $booking->id, 'status' => 'pending', 'subtotal' => 30.00, 'discount' => 0, 'sst' => 1.80, 'fee' => 1.00, 'amount' => 32.80];
+        $deposit = Payment::create($part + ['type' => 'deposit']);
+        $balance = Payment::create(array_merge($part, ['type' => 'balance', 'amount' => 32.70]));
+        $url = '/api/payment-status?requestID=M3-ev&timeStamp=2026-12-07 10:00:00&bookingID=' . $booking->id;
+
+        $this->getJson($url)
+            ->assertOk()
+            ->assertJsonPath('status_message', 'Payment Found')
+            ->assertJsonPath('data.paymentStatus', 'pending')
+            ->assertJsonPath('data.amount', '65.50')
+            ->assertJsonPath('data.receiptNo', null)
+            ->assertJsonPath('data.paidAt', null);
+
+        $deposit->update(['status' => 'paid', 'receipt_no' => 'RCP-20261207-00001', 'paid_at' => '2026-12-07 10:15:00']);
+
+        $this->getJson($url)
+            ->assertJsonPath('data.paymentStatus', 'partially_paid')
+            ->assertJsonPath('data.amount', '65.50')
+            ->assertJsonPath('data.receiptNo', 'RCP-20261207-00001')
+            ->assertJsonPath('data.paidAt', '2026-12-07 10:15:00');
+
+        $balance->update(['status' => 'paid', 'receipt_no' => 'RCP-20261220-00002', 'paid_at' => '2026-12-20 09:00:00']);
+
+        $this->getJson($url)
+            ->assertJsonPath('data.paymentStatus', 'paid')
+            ->assertJsonPath('data.amount', '65.50')
+            ->assertJsonPath('data.receiptNo', 'RCP-20261220-00002')
+            ->assertJsonPath('data.paidAt', '2026-12-20 09:00:00');
+    }
+
     public function test_stub_returns_booking_details(): void
     {
         $booking = Booking::with('unit.facility')->first();

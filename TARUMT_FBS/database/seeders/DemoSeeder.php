@@ -102,6 +102,21 @@ class DemoSeeder extends Seeder
             $booking->save();
         }
 
+        $eventStartsAt = today()->addDays(30)->setTime(9, 0);
+
+        $event = Booking::firstOrNew(
+            ['member_id' => $member->user_id, 'unit_id' => $units[3]->id]
+        );
+
+        $event->booking_as = 'student';
+        $event->starts_at = $eventStartsAt;
+        $event->ends_at = $eventStartsAt->copy()->setTime(13, 0);
+        $event->status = 'confirmed';
+        $event->purpose = 'Club tournament';
+        $event->approved_by = $adminUser->id;
+        $event->qr_token ??= Str::random(32);
+        $event->save();
+
         PromoCode::updateOrCreate(
             ['code' => 'WELCOME10'],
             ['discount_type' => 'percent', 'discount_value' => 10, 'starts_at' => now(), 'ends_at' => now()->addMonths(3), 'max_uses' => 100]

@@ -72,8 +72,12 @@
                         </fieldset>
                     </div>
                     <div class="card-footer d-flex gap-2 px-4 py-3">
-                        <a href="{{ route('payment.checkout', ['booking' => $booking->id]) }}" class="btn btn-secondary">Back</a>
-                        <a href="{{ route('payment.split-pick', ['payment' => $payment->id]) }}" class="btn btn-secondary">Split the bill</a>
+                        @if (in_array($payment->type, ['deposit', 'balance']))
+                            <a href="{{ route('payment.event-deposit', ['booking' => $booking->id]) }}" class="btn btn-secondary">Back</a>
+                        @else
+                            <a href="{{ route('payment.checkout', ['booking' => $booking->id]) }}" class="btn btn-secondary">Back</a>
+                            <a href="{{ route('payment.split-pick', ['payment' => $payment->id]) }}" class="btn btn-secondary">Split the bill</a>
+                        @endif
                         <button type="submit" class="btn btn-primary flex-grow-1">Pay {{ $amount }}</button>
                     </div>
                 </form>

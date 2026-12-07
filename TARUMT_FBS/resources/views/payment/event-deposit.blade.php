@@ -3,45 +3,62 @@
 @section('title', 'Event payment')
 
 @php
-    $steps = [
-        ['title' => 'Deposit (50%)', 'due' => 'Due Mon 7 Dec', 'amount' => 'RM450.00', 'pill' => 'warning', 'pillText' => 'Due in 14 days', 'current' => true],
-        ['title' => 'Balance', 'due' => 'Due Sat 12 Dec, 7 days before the event', 'amount' => 'RM450.00', 'pill' => 'neutral', 'pillText' => 'Not yet due', 'current' => false],
-    ];
-
-    $summary = [
-        ['label' => 'Football Field · club rate', 'amount' => 'RM849.06'],
-        ['label' => 'SST 6%', 'amount' => 'RM50.94'],
-        ['label' => 'Platform fee', 'amount' => 'RM0.00', 'note' => 'Waived'],
-    ];
+    $place = $booking->unit->facility->name . ' ' . $booking->unit->name;
 @endphp
 
 @section('content')
     <header class="mb-4 mb-md-5">
-        <h1 class="mb-2">Pay for Futsal Cup 2026</h1>
-        <p class="text-body-secondary mb-0">Football Field · Sat 19 Dec, 08:00-18:00 · request approved Mon 23 Nov</p>
+        <h1 class="mb-2">Pay for {{ $booking->purpose }}</h1>
+        <p class="text-body-secondary mb-0">{{ $place }} · {{ $booking->starts_at->format('D j M, H:i') }}-{{ $booking->ends_at->format('H:i') }}</p>
     </header>
+
+    @if (! $parts)
+        <div class="alert alert-info" role="status">
+            <i class="bi bi-hourglass-split me-2" aria-hidden="true"></i>Waiting for admin approval. You can pay the deposit once the sports office approves your request.
+        </div>
+    @else
+    @php
+        $summary = [
+            ['label' => $place . ' · ' . ucfirst($booking->booking_as) . ' rate', 'amount' => (float) $deposit->subtotal + (float) $balance->subtotal],
+            ['label' => 'SST 6%', 'amount' => (float) $deposit->sst + (float) $balance->sst],
+            ['label' => 'Platform fee', 'amount' => (float) $deposit->fee + (float) $balance->fee],
+        ];
+    @endphp
+
+    @if (session('status'))
+        <div class="alert alert-warning" role="status">{{ session('status') }}</div>
+    @endif
+
+    @foreach ($parts as $part)
+        @if ($part['remind'])
+            <div class="alert alert-warning" role="status">
+                <i class="bi bi-bell me-2" aria-hidden="true"></i>Reminder: your {{ strtolower($part['title']) }} of RM{{ number_format($part['payment']->amount, 2) }} is due {{ $part['payment']->due_at->format('D j M, H:i') }}.
+            </div>
+        @endif
+    @endforeach
 
     <div class="row g-4 g-xl-5">
         <div class="col-lg-7">
             <section class="card h-100" aria-labelledby="plan-title">
                 <div class="card-body">
                     <h2 id="plan-title" class="h3 mb-3">Payment plan</h2>
-                    @foreach ($steps as $step)
+                    @foreach ($parts as $part)
                         <div class="py-3 {{ $loop->last ? '' : 'border-bottom' }}">
                             <div class="money-row money-row-3">
                                 <div>
-                                    <p class="fw-semibold mb-0">{{ $step['title'] }}</p>
-                                    <p class="small mb-0 {{ $step['current'] ? 'text-warning' : 'text-body-secondary' }}">{{ $step['due'] }}</p>
+                                    <p class="fw-semibold mb-0">{{ $part['title'] }}</p>
+                                    <p class="small mb-0 {{ $part['overdue'] ? 'text-danger' : ($part['canPay'] ? 'text-warning' : 'text-body-secondary') }}">
+                                        Due {{ $part['payment']->due_at->format('D j M, H:i') }}{{ $part['payment']->type === 'balance' ? ', 7 days before the event' : '' }}
+                                    </p>
                                 </div>
-                                <span class="money-row-amount fs-5">{{ $step['amount'] }}</span>
-                                <x-status-badge :type="$step['pill']" :label="$step['pillText']" />
+                                <span class="money-row-amount fs-5">RM{{ number_format($part['payment']->amount, 2) }}</span>
+                                <x-status-badge :type="$part['pill'][0]" :label="$part['pill'][1]" />
                             </div>
-                            @if ($step['current'])
-                                <p class="small text-body-secondary mt-2 mb-3">Pay by then to keep the date. If it's late, the request is cancelled.</p>
-                                <div class="d-flex flex-wrap gap-2">
-                                    <a href="{{ route('payment.gateway') }}" class="btn btn-primary">Pay deposit RM450.00</a>
-                                    <a href="{{ route('payment.split-pick') }}" class="btn btn-secondary">Split with committee</a>
-                                </div>
+                            @if ($part['canPay'])
+                                <p class="small text-body-secondary mt-2 mb-3">Pay by then to keep the date.</p>
+                                <a href="{{ route('payment.gateway', ['payment' => $part['payment']->id]) }}" class="btn btn-primary">Pay {{ strtolower($part['payment']->type) }} RM{{ number_format($part['payment']->amount, 2) }}</a>
+                            @elseif ($part['overdue'])
+                                <p class="small text-danger mt-2 mb-0">This part is overdue. Please contact the sports office.</p>
                             @endif
                         </div>
                     @endforeach
@@ -51,14 +68,15 @@
                         More details
                     </button>
                     <ul id="plan-more" class="collapse small text-body-secondary mt-3 mb-0 ps-3">
-                        <li>Request <span class="font-monospace">EV-2611-0042</span>, approved Mon 23 Nov.</li>
-                        <li>We remind you 3 days and 1 day before each deadline.</li>
-                        <li>On the day: check in by <span class="font-monospace">07:45</span>. Nothing more to pay.</li>
+                        <li>Booking <span class="font-monospace">#{{ $booking->id }}</span>.</li>
+                        <li>The deposit is due 14 days after approval, or 7 days before the event if that comes first. The balance is due 7 days before the event.</li>
+                        <li>Each part gets at least 24 hours to pay.</li>
+                        <li>This page shows a reminder 3 days before each deadline.</li>
                     </ul>
                 </div>
                 <div class="card-footer small text-body-secondary d-flex gap-2 px-4 py-3">
                     <i class="bi bi-info-circle" aria-hidden="true"></i>
-                    <span>Cancel by Sat 5 Dec to get half the deposit back. After that the deposit is kept.</span>
+                    <span>Missed a deadline? Please contact the sports office.</span>
                 </div>
             </section>
         </div>
@@ -70,30 +88,26 @@
                     <dl class="mb-0 flex-grow-1 d-flex flex-column">
                         @foreach ($summary as $line)
                             <div class="money-row py-2">
-                                <dt class="fw-normal text-body-secondary">
-                                    {{ $line['label'] }}
-                                    @if (! empty($line['note']))
-                                        <x-status-badge type="success" :label="$line['note']" class="ms-1" />
-                                    @endif
-                                </dt>
-                                <dd class="money-row-amount mb-0">{{ $line['amount'] }}</dd>
+                                <dt class="fw-normal text-body-secondary">{{ $line['label'] }}</dt>
+                                <dd class="money-row-amount mb-0">RM{{ number_format($line['amount'], 2) }}</dd>
                             </div>
                         @endforeach
                         <div class="money-row py-2 border-top mt-2">
                             <dt class="fw-normal">Event total</dt>
-                            <dd class="money-row-amount mb-0">RM900.00</dd>
+                            <dd class="money-row-amount mb-0">RM{{ number_format($total, 2) }}</dd>
                         </div>
                         <div class="money-row py-2 mb-2">
                             <dt class="fw-normal text-body-secondary">Paid so far</dt>
-                            <dd class="money-row-amount mb-0">RM0.00</dd>
+                            <dd class="money-row-amount mb-0">RM{{ number_format($paid, 2) }}</dd>
                         </div>
                         <div class="money-row pt-3 mt-auto border-top">
                             <dt class="fw-semibold">Left to pay</dt>
-                            <dd class="money-row-amount fs-3 mb-0">RM900.00</dd>
+                            <dd class="money-row-amount fs-3 mb-0">RM{{ number_format($total - $paid, 2) }}</dd>
                         </div>
                     </dl>
                 </div>
             </section>
         </div>
     </div>
+    @endif
 @endsection

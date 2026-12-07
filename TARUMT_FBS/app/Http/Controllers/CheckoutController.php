@@ -37,6 +37,10 @@ class CheckoutController extends Controller
             }
         }
 
+        if ($booking->purpose) {
+            return redirect()->route('payment.event-deposit', ['booking' => $booking->id]);
+        }
+
         if ($this->isPaid($booking)) {
             return redirect()->route('payment.checkout')->with('status', 'That booking is already paid.');
         }
@@ -66,6 +70,10 @@ class CheckoutController extends Controller
         ]);
 
         $booking = $this->findBooking($data['booking_id']);
+
+        if ($booking->purpose) {
+            return redirect()->route('payment.event-deposit', ['booking' => $booking->id]);
+        }
 
         if ($this->isPaid($booking)) {
             return redirect()->route('payment.checkout')->with('status', 'That booking is already paid.');
@@ -119,9 +127,10 @@ class CheckoutController extends Controller
             return redirect()->route('payment.split-status', ['payment' => $payment->id]);
         }
 
-        if ($payment->due_at && $payment->due_at->isPast()) {
-            return redirect()->route('payment.checkout', ['booking' => $payment->booking_id])
-                ->with('status', 'Payment time ran out. Please check out again.');
+        $blocked = $this->blocked($payment);
+
+        if ($blocked) {
+            return $blocked;
         }
 
         return view('payment.gateway', compact('payment'));
@@ -144,9 +153,10 @@ class CheckoutController extends Controller
             return redirect()->route('payment.split-status', ['payment' => $payment->id]);
         }
 
-        if ($payment->due_at && $payment->due_at->isPast()) {
-            return redirect()->route('payment.checkout', ['booking' => $payment->booking_id])
-                ->with('status', 'Payment time ran out. Please check out again.');
+        $blocked = $this->blocked($payment);
+
+        if ($blocked) {
+            return $blocked;
         }
 
         if (! config('services.stripe.secret')) {
@@ -266,6 +276,30 @@ class CheckoutController extends Controller
         }
     }
 
+    private function blocked(Payment $payment)
+    {
+        if (! in_array($payment->type, ['deposit', 'balance'])) {
+            if ($payment->due_at && $payment->due_at->isPast()) {
+                return redirect()->route('payment.checkout', ['booking' => $payment->booking_id])
+                    ->with('status', 'Payment time ran out. Please check out again.');
+            }
+
+            return null;
+        }
+
+        $back = redirect()->route('payment.event-deposit', ['booking' => $payment->booking_id]);
+
+        if ($payment->type === 'balance' && $payment->booking->payments()->where('type', 'deposit')->where('status', '!=', 'paid')->exists()) {
+            return $back->with('status', 'Please pay the deposit first.');
+        }
+
+        if ($payment->due_at->isPast()) {
+            return $back->with('status', 'This part is overdue. Please contact the sports office.');
+        }
+
+        return null;
+    }
+
     public function strategyFor($method)
     {
         if ($method === 'card') {
@@ -337,7 +371,7 @@ class CheckoutController extends Controller
         return $promo;
     }
 
-    private function breakdown(Booking $booking, $promo)
+    protected function breakdown(Booking $booking, $promo)
     {
         $dayType = $booking->starts_at->isWeekend() ? 'weekend' : 'weekday';
         $hours = $booking->starts_at->diffInHours($booking->ends_at);

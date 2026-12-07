@@ -16,7 +16,7 @@ class SplitPaymentController extends CheckoutController
     {
         $payment = $this->findPayment($request->integer('payment'));
 
-        if ($payment->status !== 'pending') {
+        if ($payment->status !== 'pending' || $payment->type !== 'booking') {
             abort(404);
         }
 
@@ -36,7 +36,7 @@ class SplitPaymentController extends CheckoutController
 
         $payment = $this->findPayment($request->integer('payment_id'));
 
-        if ($payment->status !== 'pending') {
+        if ($payment->status !== 'pending' || $payment->type !== 'booking') {
             abort(404);
         }
 
