@@ -162,6 +162,19 @@ class EventPaymentTest extends TestCase
         $this->assertSame(0, Payment::where('type', 'booking')->count());
     }
 
+    public function test_event_payments_cannot_be_split(): void
+    {
+        $booking = $this->event();
+        $this->get('/events/payment?booking=' . $booking->id);
+        [$deposit, $balance] = $this->parts($booking);
+
+        foreach ([$deposit, $balance] as $payment) {
+            $this->get('/split/new?payment=' . $payment->id)->assertNotFound();
+            $this->post('/split', ['payment_id' => $payment->id, 'emails' => ['aisyah@student.tarc.edu.my']])->assertNotFound();
+            $this->assertCount(0, $payment->shares()->get());
+        }
+    }
+
     public function test_non_event_and_other_members_bookings_return_404(): void
     {
         $normal = Member::current()->bookings()->whereNull('approved_by')->first();
