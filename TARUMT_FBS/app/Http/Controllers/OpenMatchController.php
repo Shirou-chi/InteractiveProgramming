@@ -4,7 +4,6 @@ namespace App\Http\Controllers;
 
 use App\Models\Booking;
 use App\Models\BookingParticipant;
-use App\Models\Member;
 use App\Models\OpenMatch;
 use App\Services\BookingRules;
 use Illuminate\Http\Request;
@@ -156,7 +155,7 @@ class OpenMatchController extends Controller
 
     private function member()
     {
-        $member = Member::current();
+        $member = auth()->user()?->member;
 
         if (! $member) {
             abort(404);

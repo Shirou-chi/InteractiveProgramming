@@ -25,6 +25,12 @@ class OpenMatchTest extends TestCase
         $this->withoutVite();
         $this->travelTo('2026-12-07 10:00:00');
         $this->seed(DemoSeeder::class);
+        $this->actingAs(User::where('email', 'demo@student.tarc.edu.my')->first());
+    }
+
+    private function member(): Member
+    {
+        return User::where('email', 'demo@student.tarc.edu.my')->first()->member;
     }
 
     private function seededMatch(): OpenMatch
@@ -49,7 +55,7 @@ class OpenMatchTest extends TestCase
     private function myBooking(string $startsAt = '2026-12-10 09:00:00'): Booking
     {
         return Booking::create([
-            'member_id' => Member::current()->user_id,
+            'member_id' => $this->member()->user_id,
             'unit_id' => Unit::where('name', 'Court 3')->first()->id,
             'booking_as' => 'student',
             'starts_at' => $startsAt,
@@ -74,7 +80,7 @@ class OpenMatchTest extends TestCase
         $match = $this->seededMatch();
 
         $this->post('/matches/' . $match->id . '/join')->assertRedirect(route('booking.open-match'));
-        $this->assertTrue($match->booking->bookingParticipants()->where('member_id', Member::current()->user_id)->exists());
+        $this->assertTrue($match->booking->bookingParticipants()->where('member_id', $this->member()->user_id)->exists());
 
         $this->get('/matches')->assertSee('Joined')->assertSee('2 of 4 players');
 
@@ -86,7 +92,7 @@ class OpenMatchTest extends TestCase
     {
         $match = $this->seededMatch();
         Penalty::create([
-            'member_id' => Member::current()->user_id,
+            'member_id' => $this->member()->user_id,
             'amount' => 0,
             'reason' => 'Two no-shows',
             'type' => 'ban',
@@ -101,7 +107,7 @@ class OpenMatchTest extends TestCase
     public function test_role_not_allowed_on_facility_cannot_join(): void
     {
         $match = $this->seededMatch();
-        Member::current()->studentProfile()->delete();
+        $this->member()->studentProfile()->delete();
 
         $this->post('/matches/' . $match->id . '/join')->assertSessionHasErrors('match');
         $this->assertSame(0, $match->booking->bookingParticipants()->count());
@@ -189,7 +195,7 @@ class OpenMatchTest extends TestCase
 
     public function test_post_page_without_bookings_says_so(): void
     {
-        Booking::where('member_id', Member::current()->user_id)->update(['status' => 'cancelled']);
+        Booking::where('member_id', $this->member()->user_id)->update(['status' => 'cancelled']);
 
         $this->get('/matches/post')->assertOk()->assertSee('You have no upcoming court booking to share.');
     }

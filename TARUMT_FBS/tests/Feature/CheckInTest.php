@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\Booking;
 use App\Models\Member;
 use App\Models\Unit;
+use App\Models\User;
 use Database\Seeders\DemoSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -20,11 +21,17 @@ class CheckInTest extends TestCase
         $this->withoutVite();
         $this->travelTo('2026-12-07 10:00:00');
         $this->seed(DemoSeeder::class);
+        $this->actingAs(User::where('email', 'admin@tarc.edu.my')->first());
+    }
+
+    private function member(): Member
+    {
+        return User::where('email', 'demo@student.tarc.edu.my')->first()->member;
     }
 
     private function courtOneBooking(): Booking
     {
-        return Member::current()->bookings()->where('unit_id', Unit::where('name', 'Court 1')->first()->id)->first();
+        return $this->member()->bookings()->where('unit_id', Unit::where('name', 'Court 1')->first()->id)->first();
     }
 
     private function checkIn(string $token)
@@ -91,7 +98,7 @@ class CheckInTest extends TestCase
     public function test_mark_no_shows_only_touches_late_confirmed_bookings(): void
     {
         $late = $this->courtOneBooking();
-        $future = Member::current()->bookings()->where('status', 'confirmed')->whereNull('purpose')->where('id', '!=', $late->id)->first();
+        $future = $this->member()->bookings()->where('status', 'confirmed')->whereNull('purpose')->where('id', '!=', $late->id)->first();
         $this->travelTo('2026-12-08 19:16:00');
 
         $this->post('/admin/check-in/no-shows')->assertRedirect(route('booking.admin.check-in'));
@@ -112,5 +119,13 @@ class CheckInTest extends TestCase
         $this->post('/admin/check-in/no-shows');
 
         $this->assertSame('checked_in', $booking->fresh()->status);
+    }
+
+    public function test_member_cannot_open_the_check_in_page(): void
+    {
+        $this->actingAs(User::where('email', 'demo@student.tarc.edu.my')->first());
+
+        $this->get('/admin/check-in')->assertForbidden();
+        $this->post('/admin/check-in/no-shows')->assertForbidden();
     }
 }
