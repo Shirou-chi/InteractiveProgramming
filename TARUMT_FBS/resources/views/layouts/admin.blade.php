@@ -29,7 +29,7 @@
     $now = now('Asia/Kuala_Lumpur');
     $adminName = auth()->user()?->name ?? 'Admin';
     $adminInitials = strtoupper(mb_substr($adminName, 0, 2));
-    $toReview = auth()->check() ? collect(\App\Http\Controllers\AdminHomeController::openItems())->sum('count') : 0;
+    $toReview = $toReview ?? (auth()->check() ? collect(\App\Http\Controllers\AdminHomeController::openItems())->sum('count') : 0);
 @endphp
 <!DOCTYPE html>
 <html lang="en" data-bs-theme="dark">
