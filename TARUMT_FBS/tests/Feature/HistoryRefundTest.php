@@ -287,6 +287,62 @@ class HistoryRefundTest extends TestCase
         $this->assertSame('cancelled', $payment->booking->fresh()->status);
     }
 
+    public function test_approving_a_deposit_refund_also_refunds_the_paid_balance(): void
+    {
+        $this->signInAsAdmin();
+        $event = $this->demoMember()->bookings()->whereNotNull('purpose')->firstOrFail();
+        $parts = [];
+
+        foreach (['deposit', 'balance'] as $type) {
+            $parts[$type] = Payment::create([
+                'booking_id' => $event->id,
+                'type' => $type,
+                'status' => 'paid',
+                'subtotal' => 100.00,
+                'discount' => 0,
+                'sst' => 6.00,
+                'fee' => 2.00,
+                'amount' => 108.00,
+                'method' => 'card',
+                'card_last4' => '4242',
+                'reference' => 'pi_' . $type,
+                'receipt_no' => 'RCP-20261207-' . $type,
+                'paid_at' => now(),
+            ]);
+        }
+
+        $refund = $this->pendingRefund($parts['deposit']);
+        config(['services.stripe.secret' => 'sk_test_fake']);
+
+        $client = new class implements ClientInterface {
+            public $calls = [];
+
+            public function request($method, $absUrl, $headers, $params, $hasFile, $apiMode = 'v1', $maxNetworkRetries = null)
+            {
+                $this->calls[] = [$method, $absUrl, $params];
+
+                return [json_encode(['id' => 're_test_' . count($this->calls), 'object' => 'refund', 'status' => 'succeeded']), 200, []];
+            }
+        };
+
+        ApiRequestor::setHttpClient($client);
+
+        try {
+            $this->post('/admin/refunds/' . $refund->id . '/approve')
+                ->assertSessionHas('status', 'Refund of RM108.00 approved.');
+        } finally {
+            ApiRequestor::setHttpClient(null);
+        }
+
+        $this->assertSame(['pi_deposit', 'pi_balance'], array_map(fn ($call) => $call[2]['payment_intent'], $client->calls));
+        $this->assertSame('cancelled', $event->fresh()->status);
+        $this->assertSame('refunded', $parts['deposit']->fresh()->status);
+        $this->assertSame('refunded', $parts['balance']->fresh()->status);
+        $this->assertSame(1, $parts['deposit']->refunds()->count());
+        $this->assertSame('approved', $parts['balance']->refunds()->sole()->status);
+        $this->assertSame('Automatic: Booking cancelled after an approved refund', $parts['balance']->refunds()->sole()->reason);
+    }
+
     public function test_approving_a_refund_keeps_a_checked_in_booking(): void
     {
         $this->signInAsAdmin();

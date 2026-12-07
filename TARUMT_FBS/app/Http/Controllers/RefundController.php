@@ -106,13 +106,21 @@ class RefundController extends Controller
 
         $refund->update(['status' => 'approved', 'reviewed_by' => $admin->user_id]);
 
-        DB::transaction(function () use ($refund) {
+        $cancelled = DB::transaction(function () use ($refund) {
             $booking = Booking::lockForUpdate()->find($refund->payment->booking_id);
 
             if ($booking && in_array($booking->status, ['pending', 'confirmed']) && $booking->starts_at->isFuture()) {
                 (new BookingContext($booking))->cancel();
+
+                return $booking;
             }
+
+            return null;
         });
+
+        if ($cancelled) {
+            RefundService::refundBooking($cancelled, 'Booking cancelled after an approved refund');
+        }
 
         return redirect()->route('payment.admin.refunds', ['refund' => $refund->id])
             ->with('status', 'Refund of RM' . number_format($refund->amount, 2) . ' approved.');
