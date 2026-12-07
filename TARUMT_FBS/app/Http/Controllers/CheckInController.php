@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Admin;
 use App\Models\Booking;
 use App\States\BookingContext;
 use App\States\BookingStateException;
@@ -87,7 +86,7 @@ class CheckInController extends Controller
 
     private function admin()
     {
-        $admin = Admin::current();
+        $admin = auth()->user()?->admin;
 
         if (! $admin) {
             abort(404);

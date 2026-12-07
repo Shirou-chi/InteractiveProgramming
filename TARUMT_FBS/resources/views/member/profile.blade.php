@@ -1,110 +1,183 @@
 @extends('layouts.member')
 
 @section('title', 'Profile')
-@section('user-initials', 'DW')
-@section('user-name', 'Daniel Wong')
-
-@php
-    $member = [
-        'initials' => 'DW',
-        'name'     => 'Daniel Wong Kah Leong',
-        'email'    => 'daniel.wong88@gmail.com',
-        'phone'    => '+60 12-338 4410',
-        'since'    => 'Feb 2025',
-    ];
-
-    $alumniId = [
-        'code'     => 'A19-04432',
-        'course'   => 'Bachelor of Computer Science, 2019',
-        'verified' => 'Verified by Nurul Huda, 12 Nov 2026',
-    ];
-
-    $ban = null;
-@endphp
+@section('user-initials', strtoupper(mb_substr($user->name, 0, 2)))
+@section('user-name', $user->name)
 
 @section('content')
-    @if ($ban)
-        <div class="alert alert-warning d-flex flex-wrap align-items-center gap-2 mb-4" role="status">
-            <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
-            <span>Booking paused until {{ $ban['ends'] }}</span>
-            <span aria-hidden="true">·</span>
-            <a href="{{ route('member.penalty') }}" class="alert-link">View penalty</a>
-        </div>
+    @php $role = $member->accountType(); @endphp
+
+    @if (session('success'))
+        <div class="alert alert-success mb-4" role="status">{{ session('success') }}</div>
+    @endif
+    @if ($errors->any())
+        <div class="alert alert-danger mb-4" role="alert">{{ $errors->first() }}</div>
     @endif
 
-    <header class="d-flex flex-wrap align-items-center gap-3 gap-md-4 mb-4 mb-md-5">
-        <span class="avatar pill-alumni m1-avatar-xl" aria-hidden="true" data-user-avatar="{{ $member['initials'] }}">{{ $member['initials'] }}</span>
-        <div class="flex-grow-1">
-            <div class="d-flex flex-wrap align-items-center gap-3 mb-2">
-                <h1 class="mb-0">{{ $member['name'] }}</h1>
-                <x-status-badge type="alumni" />
+    <header class="m1-profile-hero m1-profile-hero-{{ $role }} p-4 p-md-5 mb-4 mb-md-5">
+        <div class="d-flex flex-wrap align-items-center gap-3 gap-md-4">
+            <span class="avatar pill-{{ $role }} m1-avatar-xl" aria-hidden="true">{{ strtoupper(mb_substr($user->name, 0, 2)) }}</span>
+            <div class="flex-grow-1">
+                <p class="overline mb-2">Your member profile</p>
+                <div class="d-flex flex-wrap align-items-center gap-3 mb-2">
+                    <h1 class="mb-0">{{ $user->name }}</h1>
+                    <x-status-badge :type="$role" />
+                </div>
+                <p class="text-body-secondary mb-0">{{ $user->email }}</p>
             </div>
-            <p class="text-body-secondary mb-3">{{ $member['email'] }} · member since {{ $member['since'] }}</p>
-
-            <div class="d-flex flex-wrap align-items-center gap-2">
-                <label class="btn btn-secondary btn-sm m1-file-btn mb-0">
-                    <input type="file" class="visually-hidden" accept="image/jpeg,image/png" aria-describedby="photo-hint photo-error" data-photo-input="{{ $member['initials'] }}">
-                    <i class="bi bi-camera me-1" aria-hidden="true"></i>Upload photo
-                </label>
-                <button type="button" class="btn btn-link btn-sm text-body" data-photo-remove>Remove</button>
-                <span id="photo-hint" class="small text-body-secondary">JPG or PNG, up to 2 MB</span>
+            <div class="m1-profile-member-no">
+                <span class="overline d-block mb-1">Member number</span>
+                <span class="font-monospace fw-medium">{{ $member->member_no }}</span>
             </div>
-            <p id="photo-error" class="small text-danger mb-0" role="alert" data-photo-error></p>
         </div>
-        <button type="submit" form="profile-form" class="btn btn-primary">Save changes</button>
+        <div class="d-flex flex-wrap gap-3 gap-md-4 small text-body-secondary mt-4 pt-3 border-top">
+            <span><i class="bi bi-calendar3 me-2" aria-hidden="true"></i>Member since {{ $member->joined_at?->format('M Y') ?? 'unknown' }}</span>
+            <span><i class="bi bi-shield-check me-2" aria-hidden="true"></i>Email verified {{ $user->email_verified_at?->format('d M Y') }}</span>
+        </div>
     </header>
 
+    <div class="row row-cols-1 row-cols-sm-3 g-3 mb-4 mb-md-5">
+        @foreach ([
+            ['value' => $member->bookings_count, 'label' => 'Total bookings', 'icon' => 'bi-calendar-check'],
+            ['value' => $upcomingCount, 'label' => 'Upcoming bookings', 'icon' => 'bi-clock-history'],
+            ['value' => $member->penalties_count, 'label' => 'Penalties recorded', 'icon' => 'bi-flag'],
+        ] as $stat)
+            <div class="col"><div class="card h-100"><div class="card-body d-flex align-items-start justify-content-between gap-3">
+                <div><span class="score-num d-block mb-2">{{ number_format($stat['value']) }}</span><span class="small text-body-secondary">{{ $stat['label'] }}</span></div>
+                <i class="bi {{ $stat['icon'] }} m1-profile-stat-icon" aria-hidden="true"></i>
+            </div></div></div>
+        @endforeach
+    </div>
+
     <div class="row g-4 g-xl-5">
-        <div class="col-lg-6">
-            <section class="card m1-alumni-card h-100" aria-labelledby="alumni-title">
+        <div class="col-xl-7 card-stack">
+            <section class="card" aria-labelledby="details-title">
                 <div class="card-body">
-                    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
-                        <h2 id="alumni-title" class="h3 mb-0">Alumni ID</h2>
-                        <x-status-badge type="confirmed" label="Verified" />
+                    <div class="d-flex align-items-center gap-2 mb-2">
+                        <i class="bi bi-person-lines-fill text-primary" aria-hidden="true"></i>
+                        <h2 id="details-title" class="h3 mb-0">Personal details</h2>
                     </div>
-                    <p class="font-monospace fs-2 mb-1">{{ $alumniId['code'] }}</p>
-                    <p class="small mb-3">{{ $alumniId['course'] }} · {{ $alumniId['verified'] }}</p>
-
-                    <button class="btn btn-link p-0 text-body text-decoration-underline" type="button"
-                            data-bs-toggle="collapse" data-bs-target="#alumni-more" aria-expanded="false" aria-controls="alumni-more">
-                        More details
-                    </button>
-                    <ul id="alumni-more" class="collapse list-unstyled small mt-3 mb-0">
-                        <li class="d-flex flex-wrap align-items-center gap-2 mb-2">
-                            While checking: <x-status-badge type="pending" label="Checking · 1-2 days" />
-                        </li>
-                        <li class="d-flex flex-wrap align-items-center gap-2">
-                            If not found: <x-status-badge type="no-show" label="Not found · resubmit" />
-                        </li>
-                    </ul>
-                </div>
-            </section>
-        </div>
-
-        <div class="col-lg-6">
-            <section class="card h-100" aria-labelledby="details-title">
-                <div class="card-body">
-                    <h2 id="details-title" class="h3 mb-3">Details</h2>
-                    <form id="profile-form" action="{{ route('member.profile') }}" method="get" class="row g-3">
+                    <p class="small text-body-secondary mb-4">Keep your contact details up to date.</p>
+                    <form action="{{ route('member.profile.update') }}" method="post" class="row g-3">
+                        @csrf
+                        @method('PATCH')
                         <div class="col-md-6">
-                            <label for="full-name" class="form-label">Full name</label>
-                            <input type="text" id="full-name" class="form-control" value="{{ $member['name'] }}" autocomplete="name" required>
+                            <label for="profile-name" class="form-label">Full name</label>
+                            <input type="text" id="profile-name" name="name" class="form-control @error('name') is-invalid @enderror" value="{{ old('name', $user->name) }}" maxlength="150" autocomplete="name" required>
+                            @error('name') <div class="invalid-feedback">{{ $message }}</div> @enderror
                         </div>
                         <div class="col-md-6">
-                            <label for="phone" class="form-label">Phone</label>
-                            <input type="tel" id="phone" class="form-control" value="{{ $member['phone'] }}" autocomplete="tel" required>
+                            <label for="profile-phone" class="form-label">Phone number</label>
+                            <input type="tel" id="profile-phone" name="phone_number" class="form-control @error('phone_number') is-invalid @enderror" value="{{ old('phone_number', $member->phone_number) }}" maxlength="20" autocomplete="tel" placeholder="Optional">
+                            @error('phone_number') <div class="invalid-feedback">{{ $message }}</div> @enderror
                         </div>
+                        <div class="col-12">
+                            <label for="profile-email" class="form-label">Email address</label>
+                            <input type="email" id="profile-email" class="form-control" value="{{ $user->email }}" disabled>
+                            <p class="form-text mb-0">Your verified email is used to sign in.</p>
+                        </div>
+                        <div class="col-12 pt-2"><button type="submit" class="btn btn-primary">Save changes</button></div>
                     </form>
                 </div>
             </section>
+
+            @if ($alumni)
+                @php $status = $alumni->reviewStatus(); @endphp
+                <section class="card m1-alumni-card" aria-labelledby="alumni-title">
+                    <div class="card-body">
+                        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+                            <h2 id="alumni-title" class="h3 mb-0">Alumni ID</h2>
+                            <x-status-badge :type="$status === 'verified' ? 'confirmed' : ($status === 'rejected' ? 'danger' : 'pending')" :label="ucfirst($status)" />
+                        </div>
+                        <p class="font-monospace fs-2 mb-1">{{ $alumni->alumni_id }}</p>
+                        <p class="small mb-3">{{ $alumni->former_programme }} · graduated {{ $alumni->graduation_year }}</p>
+
+                        @if ($status === 'pending')
+                            <p class="small text-body-secondary mb-0">Your Alumni ID is waiting for Sports Office review.</p>
+                        @elseif ($status === 'verified')
+                            <p class="small text-body-secondary mb-0">Verified {{ $alumni->verified_at?->format('d M Y') }} by {{ $alumni->verifier?->user?->name ?? 'Sports Office' }}.</p>
+                        @else
+                            <div class="alert alert-warning mb-4" role="status"><strong>Review reason:</strong> {{ $alumni->review_reason ?: 'Please contact the Sports Office.' }}</div>
+                            <h3 class="h4 mb-3">Resubmit Alumni ID</h3>
+                            <form action="{{ route('member.profile.alumni.resubmit') }}" method="post" class="row g-3">
+                                @csrf
+                                <div class="col-md-6">
+                                    <label for="alumni-id" class="form-label">Alumni ID</label>
+                                    <input type="text" id="alumni-id" name="alumni_id" class="form-control @error('alumni_id') is-invalid @enderror" value="{{ old('alumni_id', $alumni->alumni_id) }}" placeholder="A19-04432" maxlength="32" required>
+                                    @error('alumni_id') <div class="invalid-feedback">{{ $message }}</div> @enderror
+                                </div>
+                                <div class="col-md-6">
+                                    <label for="graduation-year" class="form-label">Graduation year</label>
+                                    <input type="number" id="graduation-year" name="graduation_year" class="form-control @error('graduation_year') is-invalid @enderror" value="{{ old('graduation_year', $alumni->graduation_year) }}" min="1950" max="{{ now()->year }}" required>
+                                    @error('graduation_year') <div class="invalid-feedback">{{ $message }}</div> @enderror
+                                </div>
+                                <div class="col-12">
+                                    <label for="former-programme" class="form-label">Former programme</label>
+                                    <input type="text" id="former-programme" name="former_programme" class="form-control @error('former_programme') is-invalid @enderror" value="{{ old('former_programme', $alumni->former_programme) }}" maxlength="150" required>
+                                    @error('former_programme') <div class="invalid-feedback">{{ $message }}</div> @enderror
+                                </div>
+                                <div class="col-12"><button type="submit" class="btn btn-primary">Submit for review</button></div>
+                            </form>
+                        @endif
+                    </div>
+                </section>
+            @else
+                <section class="card" aria-labelledby="membership-title">
+                    <div class="card-body">
+                        <h2 id="membership-title" class="h3 mb-3">Membership details</h2>
+                        <p class="mb-3"><x-status-badge :type="$role" /></p>
+                        @if ($member->studentProfile)
+                            <p class="mb-1">Student ID: <span class="font-monospace">{{ $member->studentProfile->student_id }}</span></p>
+                            <p class="text-body-secondary mb-0">{{ $member->studentProfile->programme }}</p>
+                        @elseif ($member->staffProfile)
+                            <p class="mb-1">Staff ID: <span class="font-monospace">{{ $member->staffProfile->staff_id }}</span></p>
+                            <p class="text-body-secondary mb-0">{{ $member->staffProfile->department }}</p>
+                        @else
+                            <p class="text-body-secondary mb-0">Your public member account is active.</p>
+                        @endif
+                    </div>
+                </section>
+            @endif
         </div>
 
-        <div class="col-lg-6">
+        <div class="col-xl-5 card-stack">
+            <section class="card" aria-labelledby="next-booking-title">
+                <div class="card-body">
+                    <div class="d-flex align-items-center gap-2 mb-3">
+                        <i class="bi bi-calendar-event text-primary" aria-hidden="true"></i>
+                        <h2 id="next-booking-title" class="h3 mb-0">Next booking</h2>
+                    </div>
+                    @if ($nextBooking)
+                        <p class="fs-4 fw-semibold mb-1">{{ $nextBooking->unit?->facility?->name ?? 'Facility' }} · {{ $nextBooking->unit?->name ?? 'Unit' }}</p>
+                        <p class="text-body-secondary mb-0">{{ $nextBooking->starts_at->format('D, d M Y') }} · {{ $nextBooking->starts_at->format('H:i') }}–{{ $nextBooking->ends_at->format('H:i') }}</p>
+                    @else
+                        <p class="text-body-secondary mb-0">No upcoming confirmed bookings yet.</p>
+                    @endif
+                </div>
+            </section>
+
+            <section class="card" aria-labelledby="account-title">
+                <div class="card-body">
+                    <div class="d-flex align-items-center gap-2 mb-2">
+                        <i class="bi bi-shield-check text-primary" aria-hidden="true"></i>
+                        <h2 id="account-title" class="h3 mb-0">Account status</h2>
+                    </div>
+                    <dl class="mb-0">
+                        <div class="money-row py-3 border-bottom"><dt class="fw-normal text-body-secondary">Account</dt><dd class="mb-0"><x-status-badge type="confirmed" label="Active" /></dd></div>
+                        <div class="money-row py-3"><dt class="fw-normal text-body-secondary">Email</dt><dd class="mb-0"><x-status-badge type="confirmed" label="Verified" /></dd></div>
+                    </dl>
+                </div>
+            </section>
+
             <section class="card" aria-labelledby="appearance-title">
                 <div class="card-body">
-                    <h2 id="appearance-title" class="h3 mb-2">Appearance</h2>
+                    <div class="d-flex align-items-center gap-2 mb-2">
+                        <i class="bi bi-palette text-primary" aria-hidden="true"></i>
+                        <h2 id="appearance-title" class="h3 mb-0">Appearance</h2>
+                    </div>
+                    <p class="small text-body-secondary mb-3">System follows your device setting.</p>
                     <fieldset>
-                        <legend class="small text-body-secondary mb-3">Pick a theme. System follows your device setting.</legend>
+                        <legend class="visually-hidden">Theme</legend>
                         <div class="d-flex gap-2">
                             @foreach (['system' => 'System', 'light' => 'Light', 'dark' => 'Dark'] as $value => $label)
                                 <input type="radio" class="btn-check" name="theme" id="theme-{{ $value }}" value="{{ $value }}" data-theme-choice @checked($loop->first)>

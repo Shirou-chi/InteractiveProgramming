@@ -2,9 +2,7 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Admin;
 use App\Models\Booking;
-use App\Models\Member;
 use App\Models\Unit;
 use App\Services\BookingRules;
 use App\Services\EmailService;
@@ -195,7 +193,7 @@ class EventRequestController extends Controller
 
     private function member()
     {
-        $member = Member::current();
+        $member = auth()->user()?->member;
 
         if (! $member) {
             abort(404);
@@ -206,7 +204,7 @@ class EventRequestController extends Controller
 
     private function admin()
     {
-        $admin = Admin::current();
+        $admin = auth()->user()?->admin;
 
         if (! $admin) {
             abort(404);

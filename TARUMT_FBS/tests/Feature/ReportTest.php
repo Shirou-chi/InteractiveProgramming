@@ -9,6 +9,7 @@ use App\Models\Member;
 use App\Models\Payment;
 use App\Models\Refund;
 use App\Models\Unit;
+use App\Models\User;
 use Database\Seeders\DemoSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
@@ -27,6 +28,7 @@ class ReportTest extends TestCase
         $this->withoutVite();
         $this->travelTo('2026-12-07 10:00:00');
         $this->seed(DemoSeeder::class);
+        $this->actingAs(User::where('email', 'admin@tarc.edu.my')->firstOrFail());
 
         $karaoke = Facility::create([
             'category_id' => Category::create(['name' => 'Recreation'])->id,
