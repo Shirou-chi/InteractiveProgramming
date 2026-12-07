@@ -166,6 +166,22 @@ class ServiceClientTest extends TestCase
             ->assertJsonPath('data.banUntil', null);
     }
 
+    public function test_member_stub_ignores_rental_penalties(): void
+    {
+        $member = Member::current();
+        $url = '/api/stub/member-eligibility?requestID=M4-1&timeStamp=2026-12-07 10:00:00&userID=' . $member->user_id;
+
+        Penalty::create(['member_id' => $member->user_id, 'amount' => 5, 'reason' => 'Late return', 'type' => 'rental', 'ends_at' => '2099-01-03 10:00:00', 'status' => 'active']);
+
+        $this->getJson($url)
+            ->assertJsonPath('data.banned', false)
+            ->assertJsonPath('data.banUntil', null);
+
+        Penalty::create(['member_id' => $member->user_id, 'amount' => 0, 'reason' => 'No-show', 'type' => 'ban', 'ends_at' => '2099-01-03 10:00:00', 'status' => 'active']);
+
+        $this->getJson($url)->assertJsonPath('data.banned', true);
+    }
+
     public function test_stubs_return_400_on_bad_input(): void
     {
         $this->getJson('/api/stub/member-eligibility?timeStamp=2026-12-07 10:00:00&userID=1')
@@ -211,7 +227,7 @@ class ServiceClientTest extends TestCase
 
     public function test_submitting_checkout_is_refused_when_the_service_says_no_show(): void
     {
-        $this->fakeServices(['status' => 'no-show', 'players' => 2], []);
+        $this->fakeServices(['status' => 'no_show', 'players' => 2], []);
         $booking = $this->alumniBooking();
 
         $this->followingRedirects()
