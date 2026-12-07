@@ -71,11 +71,13 @@
                 <div class="card mt-auto">
                     <div class="card-body d-flex align-items-center gap-2 p-3">
                         <span class="avatar text-success bg-success-subtle">@yield('admin-initials', 'NH')</span>
-                        <div class="lh-sm">
-                            <div class="fw-medium">@yield('admin-name', 'Nurul Huda')</div>
-                            <small class="text-body-secondary">Sports Office admin</small>
+                        <div class="lh-sm flex-grow-1">
+                            <div class="d-flex align-items-center gap-2">
+                                <span class="fw-medium">@yield('admin-name', 'Nurul Huda')</span>
+                                <a href="{{ route('login') }}" class="ms-auto text-body-secondary" aria-label="Sign out"><i class="bi bi-box-arrow-right" aria-hidden="true"></i></a>
+                            </div>
+                            <small class="text-body-secondary text-nowrap">Sports Office admin</small>
                         </div>
-                        <a href="{{ route('login') }}" class="ms-auto text-body-secondary" aria-label="Sign out"><i class="bi bi-box-arrow-right" aria-hidden="true"></i></a>
                     </div>
                 </div>
             </div>
@@ -101,6 +103,10 @@
                 <i class="bi bi-search position-absolute top-50 translate-middle-y ms-3 text-body-secondary" aria-hidden="true"></i>
                 <input id="admin-search" type="search" name="q" class="form-control form-control-sm ps-5 bg-transparent border-secondary-subtle" placeholder="Search members or codes">
             </form>
+            <button type="button" class="btn btn-secondary btn-sm" data-theme-toggle aria-label="Toggle colour theme">
+                <i class="bi bi-sun" aria-hidden="true"></i>
+                <i class="bi bi-moon" aria-hidden="true"></i>
+            </button>
         </header>
 
         <main id="main" class="px-3 px-md-5 py-4 py-md-5">

@@ -34,6 +34,10 @@
             <a href="#venues" class="link-body-emphasis text-decoration-none text-body-secondary">Facilities</a>
             <a href="#how" class="link-body-emphasis text-decoration-none text-body-secondary">How it works</a>
         </nav>
+        <button type="button" class="btn btn-secondary btn-sm" data-theme-toggle aria-label="Toggle colour theme">
+            <i class="bi bi-sun" aria-hidden="true"></i>
+            <i class="bi bi-moon" aria-hidden="true"></i>
+        </button>
         <a href="{{ route('login') }}" class="btn btn-secondary btn-sm">Sign in</a>
         <a href="{{ route('register') }}" class="btn btn-secondary btn-sm d-none d-sm-inline-block">Create account</a>
     </header>
@@ -92,7 +96,7 @@
             @endforeach
         </section>
 
-        <section id="venues" class="px-3 px-md-5 py-5 border-top bg-dark" aria-labelledby="venues-title">
+        <section id="venues" class="px-3 px-md-5 py-5 border-top bg-sidebar" aria-labelledby="venues-title">
             <h2 id="venues-title" class="mb-4">Four venues</h2>
             <div class="row g-3">
                 @foreach ($venues as $venue)

@@ -43,7 +43,11 @@
             </a>
         @endforeach
 
-        <a href="{{ route('member.notifications') }}" class="rail-link mt-auto position-relative" aria-label="Notifications">
+        <button type="button" class="rail-link mt-auto bg-transparent border-0" data-theme-toggle aria-label="Toggle colour theme">
+            <i class="bi bi-sun" aria-hidden="true"></i>
+            <i class="bi bi-moon" aria-hidden="true"></i>
+        </button>
+        <a href="{{ route('member.notifications') }}" class="rail-link position-relative" aria-label="Notifications">
             <i class="bi bi-bell" aria-hidden="true"></i>
             <span class="dot text-primary position-absolute top-0 end-0 me-3 mt-3"></span>
         </a>
@@ -78,7 +82,11 @@
         <header class="d-flex d-md-none align-items-center gap-2 px-3 py-2 border-bottom">
             <a href="{{ route('home') }}" class="brand-mark" aria-label="TAR UMT Facility Booking home">T</a>
             <span class="h4 mb-0 ms-1">@yield('title', 'Home')</span>
-            <a href="{{ route('member.notifications') }}" class="btn btn-secondary rounded-circle ms-auto px-2 py-1" aria-label="Notifications">
+            <button type="button" class="btn btn-secondary rounded-circle ms-auto px-2 py-1" data-theme-toggle aria-label="Toggle colour theme">
+                <i class="bi bi-sun" aria-hidden="true"></i>
+                <i class="bi bi-moon" aria-hidden="true"></i>
+            </button>
+            <a href="{{ route('member.notifications') }}" class="btn btn-secondary rounded-circle px-2 py-1" aria-label="Notifications">
                 <i class="bi bi-bell" aria-hidden="true"></i>
             </a>
         </header>

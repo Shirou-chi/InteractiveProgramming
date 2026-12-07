@@ -98,5 +98,22 @@
                 </div>
             </section>
         </div>
+
+        <div class="col-lg-6">
+            <section class="card" aria-labelledby="appearance-title">
+                <div class="card-body">
+                    <h2 id="appearance-title" class="h3 mb-2">Appearance</h2>
+                    <fieldset>
+                        <legend class="small text-body-secondary mb-3">Pick a theme. System follows your device setting.</legend>
+                        <div class="d-flex gap-2">
+                            @foreach (['system' => 'System', 'light' => 'Light', 'dark' => 'Dark'] as $value => $label)
+                                <input type="radio" class="btn-check" name="theme" id="theme-{{ $value }}" value="{{ $value }}" data-theme-choice @checked($loop->first)>
+                                <label class="btn btn-secondary m3-pick flex-fill" for="theme-{{ $value }}">{{ $label }}</label>
+                            @endforeach
+                        </div>
+                    </fieldset>
+                </div>
+            </section>
+        </div>
     </div>
 @endsection

@@ -147,7 +147,7 @@
                         </div>
                     </div>
                 </div>
-                <div class="card-footer small text-body-secondary px-4 py-3">Brighter = fuller. Grey = closed.</div>
+                <div class="card-footer small text-body-secondary px-4 py-3">Stronger colour = fuller. Grey = closed.</div>
             </section>
         </div>
 
@@ -163,7 +163,7 @@
                             <span class="col-5 col-sm-4">{{ $facility }}</span>
                             <span class="col">
                                 <span class="progress m4-progress-thin" role="progressbar" aria-label="{{ $facility }} booked hours" aria-valuenow="{{ $bookedHours }}" aria-valuemin="0" aria-valuemax="{{ $maxHours }}">
-                                    <span class="progress-bar {{ $loop->first ? '' : 'bg-light bg-opacity-25' }}" style="width: {{ round($bookedHours / $maxHours * 100) }}%"></span>
+                                    <span class="progress-bar {{ $loop->first ? '' : 'm4-bar-muted' }}" style="width: {{ round($bookedHours / $maxHours * 100) }}%"></span>
                                 </span>
                             </span>
                             <span class="col-3 col-sm-2 money-row-amount small">{{ number_format($bookedHours) }} h</span>

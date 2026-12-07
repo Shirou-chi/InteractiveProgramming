@@ -30,10 +30,16 @@
             </aside>
 
             <main id="main" class="col-lg-6 px-4 px-lg-5">
-                <a href="{{ route('landing') }}" class="d-flex d-lg-none align-items-center gap-2 text-body text-decoration-none pt-4">
-                    <span class="brand-mark">T</span>
-                    <span class="lh-sm"><strong class="d-block small">TAR UMT</strong><small class="text-body-secondary">Facility Booking</small></span>
-                </a>
+                <div class="d-flex align-items-center pt-4">
+                    <a href="{{ route('landing') }}" class="d-flex d-lg-none align-items-center gap-2 text-body text-decoration-none">
+                        <span class="brand-mark">T</span>
+                        <span class="lh-sm"><strong class="d-block small">TAR UMT</strong><small class="text-body-secondary">Facility Booking</small></span>
+                    </a>
+                    <button type="button" class="btn btn-secondary rounded-circle ms-auto px-2 py-1" data-theme-toggle aria-label="Toggle colour theme">
+                        <i class="bi bi-sun" aria-hidden="true"></i>
+                        <i class="bi bi-moon" aria-hidden="true"></i>
+                    </button>
+                </div>
                 <div class="auth-form mx-auto mx-lg-0 ms-lg-5 py-5">
                     @yield('content')
                 </div>

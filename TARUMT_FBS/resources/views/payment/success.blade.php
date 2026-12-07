@@ -64,7 +64,7 @@
         </div>
 
         <div class="col-lg-5">
-            <section class="card h-100 bg-light text-dark border-0" aria-label="Receipt preview">
+            <section class="card h-100 bg-light text-dark border-0 receipt" aria-label="Receipt preview">
                 <div class="card-body d-flex flex-column">
                     <div class="d-flex justify-content-between align-items-start gap-3 mb-3">
                         <span class="d-flex align-items-center gap-2"><span class="brand-mark">T</span>TAR UMT</span>
