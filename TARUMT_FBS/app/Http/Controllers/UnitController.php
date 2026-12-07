@@ -10,9 +10,11 @@ use Illuminate\Validation\Rule;
 
 class UnitController extends Controller
 {
+    private const ATTRIBUTES = ['min_pax' => 'min players', 'max_pax' => 'max players'];
+
     public function store(Request $request, Facility $facility)
     {
-        $data = $request->validateWithBag('unit', $this->rules($facility->id));
+        $data = $request->validateWithBag('unit', $this->rules($facility->id), [], self::ATTRIBUTES);
         $data['is_active'] = $request->boolean('is_active');
 
         $facility->units()->create($data);
@@ -23,7 +25,7 @@ class UnitController extends Controller
 
     public function update(Request $request, Unit $unit)
     {
-        $data = $request->validateWithBag('unit', $this->rules($unit->facility_id, $unit->id));
+        $data = $request->validateWithBag('unit', $this->rules($unit->facility_id, $unit->id), [], self::ATTRIBUTES);
         $data['is_active'] = $request->boolean('is_active');
 
         $upcoming = AvailabilityService::onlyTaken($unit->bookings())

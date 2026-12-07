@@ -51,6 +51,7 @@
                                 $lowest = $facility->lowestPaidPrice();
                                 $eventsOnly = $facility->prices->isEmpty();
                                 $restricted = ! $eventsOnly && empty($facility->outsiderRoles());
+                                $viewerLocked = $restricted && ! in_array($viewerRole, ['student', 'staff']);
                             @endphp
                             <li class="py-3 {{ $loop->last ? '' : 'border-bottom' }}">
                                 <div class="row g-3 align-items-center">
@@ -79,7 +80,7 @@
                                             <x-status-badge type="info" label="Events only" />
                                         @elseif ($lowest)
                                             <span class="money-row-amount">RM{{ $lowest }} {{ $facility->booking_mode === 'shared' ? '/ session' : '/ h' }}</span>
-                                        @elseif (! $restricted)
+                                        @elseif (! $viewerLocked)
                                             <span class="money-row-amount">Free</span>
                                         @endif
                                     </div>
@@ -88,8 +89,8 @@
                                             <a href="{{ route('booking.event-request') }}" class="btn btn-sm btn-secondary">Request for an event</a>
                                         @else
                                             <a href="{{ route('facility.detail', $facility) }}" class="btn btn-sm btn-secondary">See times</a>
-                                            @if ($restricted)
-                                                <span class="d-block small text-body-secondary mt-1"><i class="bi bi-lock me-1" aria-hidden="true"></i>Alumni can't book</span>
+                                            @if ($viewerLocked)
+                                                <span class="d-block small text-body-secondary mt-1"><i class="bi bi-lock me-1" aria-hidden="true"></i>You can't book this</span>
                                             @endif
                                         @endif
                                     </div>

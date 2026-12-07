@@ -11,12 +11,14 @@ use Illuminate\Validation\Rule;
 
 class DamageReportController extends Controller
 {
-    public function create()
+    public function create(Request $request)
     {
         $member = $this->member();
+        $facilities = Facility::with('units')->orderBy('building')->orderBy('id')->get();
 
         return view('facility.report-damage', [
-            'facilities' => Facility::with('units')->orderBy('building')->orderBy('id')->get(),
+            'facilities' => $facilities,
+            'facilityId' => $facilities->firstWhere('id', $request->integer('facility'))?->id,
             'reports' => $member->damageReports()->with('unit.facility')->latest()->take(5)->get(),
         ]);
     }
@@ -31,7 +33,14 @@ class DamageReportController extends Controller
             'description' => ['required', 'string', 'max:255'],
             'photo' => PhotoUpload::rules(),
         ], [
+            'facility_id.required' => 'Pick a facility.',
+            'unit_id.required' => 'Pick a unit.',
             'unit_id.exists' => 'Pick a unit that belongs to the chosen facility.',
+            'description.required' => 'Describe the damage.',
+        ], [
+            'facility_id' => 'facility',
+            'unit_id' => 'unit',
+            'description' => 'description of the damage',
         ]);
 
         $photo = null;
