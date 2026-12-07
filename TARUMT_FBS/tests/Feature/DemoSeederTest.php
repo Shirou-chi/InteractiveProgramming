@@ -25,7 +25,7 @@ class DemoSeederTest extends TestCase
 
         $this->assertNotNull($member);
         $this->assertNotNull($member->studentProfile);
-        $this->assertCount(3, $member->bookings);
+        $this->assertCount(4, $member->bookings);
         $this->assertNotNull(Admin::current());
         $this->assertSame(2, PromoCode::count());
     }
@@ -42,7 +42,7 @@ class DemoSeederTest extends TestCase
         $this->assertSame(1, Admin::count());
         $this->assertSame(4, Unit::count());
         $this->assertSame(4, Price::count());
-        $this->assertSame(3, Booking::count());
+        $this->assertSame(4, Booking::count());
         $this->assertSame(2, PromoCode::count());
     }
 }

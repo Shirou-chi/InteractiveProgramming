@@ -1,0 +1,183 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Admin;
+use App\Models\Booking;
+use App\Models\Member;
+use App\Models\Payment;
+use App\Models\Price;
+use App\Models\User;
+use Database\Seeders\DemoSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Str;
+use Tests\TestCase;
+
+class EventPaymentTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->withoutVite();
+        $this->seed(DemoSeeder::class);
+        $this->travelTo('2026-12-07 10:00:00');
+    }
+
+    private function event(string $startsAt = '2027-01-06 09:00:00', string $endsAt = '2027-01-06 13:00:00'): Booking
+    {
+        return Booking::create([
+            'member_id' => Member::current()->user_id,
+            'approved_by' => Admin::current()->user_id,
+            'unit_id' => Booking::first()->unit_id,
+            'booking_as' => 'alumni',
+            'starts_at' => $startsAt,
+            'ends_at' => $endsAt,
+            'status' => 'confirmed',
+            'purpose' => 'Club tournament',
+            'qr_token' => Str::random(32),
+        ]);
+    }
+
+    private function parts(Booking $booking): array
+    {
+        return [
+            $booking->payments()->where('type', 'deposit')->first(),
+            $booking->payments()->where('type', 'balance')->first(),
+        ];
+    }
+
+    public function test_first_visit_splits_the_full_price_in_two(): void
+    {
+        $booking = $this->event();
+
+        $this->get('/events/payment?booking=' . $booking->id)
+            ->assertOk()
+            ->assertSee('Pay for Club tournament')
+            ->assertSee('RM65.60')
+            ->assertSee('Pay deposit RM32.80')
+            ->assertDontSee('Pay balance');
+
+        $this->assertSame(2, $booking->payments()->count());
+        [$deposit, $balance] = $this->parts($booking);
+
+        $this->assertSame('30.00', $deposit->subtotal);
+        $this->assertSame('1.80', $deposit->sst);
+        $this->assertSame('1.00', $deposit->fee);
+        $this->assertSame('32.80', $deposit->amount);
+        $this->assertSame('32.80', $balance->amount);
+        $this->assertSame('pending', $deposit->status);
+        $this->assertSame('pending', $balance->status);
+        $this->assertSame('2026-12-21 10:00:00', $deposit->due_at->format('Y-m-d H:i:s'));
+        $this->assertSame('2026-12-30 09:00:00', $balance->due_at->format('Y-m-d H:i:s'));
+
+        $this->get('/events/payment?booking=' . $booking->id)->assertOk();
+        $this->assertSame(2, $booking->payments()->count());
+    }
+
+    public function test_odd_cents_still_add_up_to_the_full_amount(): void
+    {
+        Price::where('role', 'alumni')->where('day_type', 'weekday')->update(['amount' => 15.25]);
+        $booking = $this->event('2027-01-06 09:00:00', '2027-01-06 10:00:00');
+
+        $this->get('/events/payment?booking=' . $booking->id)->assertOk();
+        [$deposit, $balance] = $this->parts($booking);
+
+        $this->assertSame('9.09', $deposit->amount);
+        $this->assertSame('9.08', $balance->amount);
+
+        foreach (['subtotal' => 1525, 'sst' => 92, 'fee' => 200, 'amount' => 1817] as $field => $sen) {
+            $this->assertSame($sen, (int) round($deposit->$field * 100) + (int) round($balance->$field * 100));
+        }
+    }
+
+    public function test_deposit_deadline_never_passes_the_balance_deadline(): void
+    {
+        $booking = $this->event('2026-12-16 09:00:00', '2026-12-16 13:00:00');
+
+        $this->get('/events/payment?booking=' . $booking->id)->assertOk();
+        [$deposit, $balance] = $this->parts($booking);
+
+        $this->assertSame('2026-12-09 09:00:00', $deposit->due_at->format('Y-m-d H:i:s'));
+        $this->assertSame('2026-12-09 09:00:00', $balance->due_at->format('Y-m-d H:i:s'));
+    }
+
+    public function test_balance_is_payable_only_after_the_deposit(): void
+    {
+        $booking = $this->event();
+        $this->get('/events/payment?booking=' . $booking->id);
+        [$deposit, $balance] = $this->parts($booking);
+
+        $this->get('/checkout/gateway?payment=' . $balance->id)
+            ->assertRedirect(route('payment.event-deposit', ['booking' => $booking->id]))
+            ->assertSessionHas('status', 'Please pay the deposit first.');
+        $this->post('/checkout/gateway', ['payment_id' => $balance->id, 'method' => 'card'])
+            ->assertRedirect(route('payment.event-deposit', ['booking' => $booking->id]));
+        $this->get('/checkout/gateway?payment=' . $deposit->id)->assertOk()->assertSee('Pay RM32.80');
+
+        $deposit->update(['status' => 'paid', 'paid_at' => now()]);
+
+        $this->get('/events/payment?booking=' . $booking->id)
+            ->assertSee('Pay balance RM32.80')
+            ->assertDontSee('Pay deposit');
+        $this->get('/checkout/gateway?payment=' . $balance->id)->assertOk();
+    }
+
+    public function test_overdue_part_sends_the_member_back_with_a_message(): void
+    {
+        $booking = $this->event();
+        $this->get('/events/payment?booking=' . $booking->id);
+        [$deposit] = $this->parts($booking);
+
+        $this->travelTo('2026-12-22 10:00:00');
+
+        $this->get('/events/payment?booking=' . $booking->id)->assertSee('Overdue')->assertDontSee('Pay deposit');
+        $this->get('/checkout/gateway?payment=' . $deposit->id)
+            ->assertRedirect(route('payment.event-deposit', ['booking' => $booking->id]))
+            ->assertSessionHas('status', 'This part is overdue. Please contact the sports office.');
+        $this->post('/checkout/gateway', ['payment_id' => $deposit->id, 'method' => 'card'])
+            ->assertSessionHas('status', 'This part is overdue. Please contact the sports office.');
+    }
+
+    public function test_reminder_shows_when_a_part_is_due_within_three_days(): void
+    {
+        $booking = $this->event();
+
+        $this->get('/events/payment?booking=' . $booking->id)->assertDontSee('Reminder:');
+
+        $this->travelTo('2026-12-19 10:00:00');
+
+        $this->get('/events/payment?booking=' . $booking->id)->assertSee('Reminder: your deposit (50%) of RM32.80');
+    }
+
+    public function test_normal_checkout_refuses_event_bookings(): void
+    {
+        $booking = $this->event();
+        $page = route('payment.event-deposit', ['booking' => $booking->id]);
+
+        $this->get('/checkout?booking=' . $booking->id)->assertRedirect($page);
+        $this->post('/checkout', ['booking_id' => $booking->id])->assertRedirect($page);
+        $this->assertSame(0, Payment::where('type', 'booking')->count());
+    }
+
+    public function test_non_event_and_other_members_bookings_return_404(): void
+    {
+        $normal = Member::current()->bookings()->whereNull('approved_by')->first();
+        $this->get('/events/payment?booking=' . $normal->id)->assertNotFound();
+        $this->get('/events/payment')->assertNotFound();
+
+        $user = User::create(['name' => 'Other Student', 'email' => 'other@student.tarc.edu.my', 'password' => 'password', 'status' => 'active']);
+        $other = Member::create(['user_id' => $user->id, 'member_no' => 'M0002', 'joined_at' => now(), 'email' => $user->email]);
+        $booking = $this->event();
+        $booking->update(['member_id' => $other->user_id]);
+
+        $this->get('/events/payment?booking=' . $booking->id)->assertNotFound();
+        $this->assertSame(0, $booking->payments()->count());
+
+        $cancelled = $this->event();
+        $cancelled->update(['status' => 'cancelled']);
+        $this->get('/events/payment?booking=' . $cancelled->id)->assertNotFound();
+    }
+}

@@ -3,6 +3,7 @@
 use App\Http\Controllers\BookingLookupController;
 use App\Http\Controllers\BookingServiceStubController;
 use App\Http\Controllers\CheckoutController;
+use App\Http\Controllers\EventPaymentController;
 use App\Http\Controllers\PaymentApiController;
 use App\Http\Controllers\PaymentHistoryController;
 use App\Http\Controllers\PromoCodeController;
@@ -64,7 +65,7 @@ Route::post('/split', [SplitPaymentController::class, 'split'])->name('payment.s
 Route::get('/split/status', [SplitPaymentController::class, 'status'])->name('payment.split-status');
 Route::post('/split/shares/{share}/pay', [SplitPaymentController::class, 'payShare'])->name('payment.split.pay-share');
 Route::post('/split/pay-rest', [SplitPaymentController::class, 'payRest'])->name('payment.split.pay-rest');
-Route::view('/events/payment', 'payment.event-deposit')->name('payment.event-deposit');
+Route::get('/events/payment', [EventPaymentController::class, 'show'])->name('payment.event-deposit');
 Route::get('/payments', [PaymentHistoryController::class, 'index'])->name('payment.history');
 Route::get('/payments/refund', [RefundController::class, 'create'])->name('payment.refund-request');
 Route::post('/payments/refund', [RefundController::class, 'store'])->name('payment.refund-request.store');
