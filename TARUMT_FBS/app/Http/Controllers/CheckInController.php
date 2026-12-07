@@ -25,8 +25,9 @@ class CheckInController extends Controller
             ->get();
 
         $checkedIn = Booking::with('member.user', 'unit.facility', 'bookingParticipants')->find(session('checked_in'));
+        $lateCount = $this->lateBookings()->count();
 
-        return view('booking.admin.check-in', compact('today', 'checkedIn'));
+        return view('booking.admin.check-in', compact('today', 'checkedIn', 'lateCount'));
     }
 
     public function store(Request $request)
@@ -46,14 +47,14 @@ class CheckInController extends Controller
         }
 
         if (! $booking) {
-            return back()->withErrors(['qr_token' => 'No booking matches this code.']);
+            return back()->withInput()->withErrors(['qr_token' => 'No booking matches this code.']);
         }
 
         $opens = $booking->starts_at->copy()->subMinutes(self::WINDOW_MINUTES);
         $closes = $booking->starts_at->copy()->addMinutes(self::WINDOW_MINUTES);
 
         if (now()->lt($opens) || now()->gt($closes)) {
-            return back()->withErrors(['qr_token' => 'Wrong time: ' . $this->code($booking) . ' is for ' . $booking->starts_at->format('D j M, H:i') . '. Check-in opens 15 minutes before the start and closes 15 minutes after.']);
+            return back()->withInput()->withErrors(['qr_token' => 'Wrong time: ' . $this->code($booking) . ' is for ' . $booking->starts_at->format('D j M, H:i') . '. Check-in opens 15 minutes before the start and closes 15 minutes after.']);
         }
 
         try {
@@ -62,7 +63,7 @@ class CheckInController extends Controller
                 (new BookingContext($fresh))->checkIn();
             });
         } catch (BookingStateException $e) {
-            return back()->withErrors(['qr_token' => $e->getMessage()]);
+            return back()->withInput()->withErrors(['qr_token' => $e->getMessage()]);
         }
 
         return redirect()->route('booking.admin.check-in')->with('checked_in', $booking->id);
@@ -72,11 +73,7 @@ class CheckInController extends Controller
     {
         $this->admin();
 
-        $late = Booking::with('member.user', 'unit.facility')
-            ->where('status', 'confirmed')
-            ->whereNull('checked_in_at')
-            ->where('starts_at', '<', now()->subMinutes(self::WINDOW_MINUTES))
-            ->get();
+        $late = $this->lateBookings()->with('member.user', 'unit.facility')->get();
 
         $marked = [];
 
@@ -103,6 +100,13 @@ class CheckInController extends Controller
         }
 
         return redirect()->route('booking.admin.check-in')->with('status', 'Marked ' . count($marked) . ' ' . Str::plural('booking', count($marked)) . ' as no-show.');
+    }
+
+    private function lateBookings()
+    {
+        return Booking::where('status', 'confirmed')
+            ->whereNull('checked_in_at')
+            ->where('starts_at', '<', now()->subMinutes(self::WINDOW_MINUTES));
     }
 
     private function code(Booking $booking)

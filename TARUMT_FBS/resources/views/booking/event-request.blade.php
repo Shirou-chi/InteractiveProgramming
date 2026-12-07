@@ -31,13 +31,12 @@
                 <div class="card-body">
                     <h2 id="form-title" class="h3 mb-3">Your event</h2>
 
-                    @if ($errors->any())
-                        <div class="alert alert-danger" role="alert">{{ $errors->first() }}</div>
-                    @endif
-
                     <div class="mb-4">
                         <label for="purpose" class="form-label">Event name and purpose</label>
-                        <textarea id="purpose" name="purpose" class="form-control" rows="2" maxlength="255" required>{{ old('purpose') }}</textarea>
+                        <textarea id="purpose" name="purpose" class="form-control @error('purpose') is-invalid @enderror" rows="2" maxlength="255" required @error('purpose') aria-describedby="purpose-error" @enderror>{{ old('purpose') }}</textarea>
+                        @error('purpose')
+                            <div id="purpose-error" class="invalid-feedback">{{ $message }}</div>
+                        @enderror
                     </div>
 
                     <h3 class="h4 mb-3">Venue and time</h3>
@@ -45,25 +44,36 @@
                         <p class="text-body-secondary">No venues are open for events right now.</p>
                     @else
                         <x-dropdown label="Venue" name="unit_id" :options="$venues" :selected="old('unit_id')" class="mb-3" />
+                        @error('unit_id')
+                            <p class="text-danger small mt-n2 mb-3">{{ $message }}</p>
+                        @enderror
                     @endif
                     <div class="row g-3 mb-3">
                         <div class="col-sm-4">
                             <label for="event-date" class="form-label">Date</label>
-                            <input type="date" id="event-date" name="date" class="form-control" value="{{ old('date') }}" min="{{ today()->addDay()->toDateString() }}" required>
+                            <input type="date" id="event-date" name="date" class="form-control @error('date') is-invalid @enderror" value="{{ old('date') }}" min="{{ today()->addDay()->toDateString() }}" required @error('date') aria-describedby="date-error" @enderror>
+                            @error('date')
+                                <div id="date-error" class="invalid-feedback">{{ $message }}</div>
+                            @enderror
                         </div>
                         <div class="col-6 col-sm-4">
                             <label for="time-from" class="form-label">From</label>
-                            <input type="time" id="time-from" name="from" class="form-control" value="{{ old('from', '09:00') }}" step="3600" required>
+                            <input type="time" id="time-from" name="from" class="form-control @error('from') is-invalid @enderror" value="{{ old('from', '09:00') }}" step="3600" required aria-describedby="time-help">
                         </div>
                         <div class="col-6 col-sm-4">
                             <label for="time-to" class="form-label">To</label>
-                            <input type="time" id="time-to" name="to" class="form-control" value="{{ old('to', '12:00') }}" step="3600" required>
+                            <input type="time" id="time-to" name="to" class="form-control @error('to') is-invalid @enderror" value="{{ old('to', '12:00') }}" step="3600" required aria-describedby="time-help">
                         </div>
                     </div>
-                    <p class="small text-body-secondary mb-0">Whole hours only. We check closures and other bookings when you send it.</p>
+                    <div id="time-help">
+                        @if ($errors->has('from') || $errors->has('to'))
+                            <p class="small text-danger mb-1">{{ $errors->first('from') ?: $errors->first('to') }}</p>
+                        @endif
+                        <p class="small text-body-secondary mb-0">Whole hours only. We check closures and other bookings when you send it.</p>
+                    </div>
                 </div>
                 <div class="card-footer d-flex flex-wrap gap-2 px-4 py-3">
-                    <button type="submit" class="btn btn-primary" @disabled(empty($venues))>Send request</button>
+                    <button type="submit" class="btn btn-primary" data-busy-label="Sending…" @disabled(empty($venues))>Send request</button>
                     <a href="{{ route('booking.event-status') }}" class="btn btn-secondary">My requests</a>
                 </div>
             </form>
@@ -73,12 +83,10 @@
             <section class="card" aria-labelledby="price-title">
                 <div class="card-body">
                     <h2 id="price-title" class="h3 mb-3">If it's approved</h2>
-                    <dl class="mb-0">
+                    <dl class="row g-0 mb-0">
                         @foreach ($prices as $price)
-                            <div class="money-row py-2 {{ $loop->last ? '' : 'border-bottom' }}">
-                                <dt class="fw-normal text-body-secondary">{{ $price[0] }}</dt>
-                                <dd class="money-row-amount mb-0">{{ $price[1] }}</dd>
-                            </div>
+                            <dt class="col-5 fw-normal text-body-secondary py-2 {{ $loop->last ? '' : 'border-bottom' }}">{{ $price[0] }}</dt>
+                            <dd class="col-7 mb-0 py-2 {{ $loop->last ? '' : 'border-bottom' }}">{{ $price[1] }}</dd>
                         @endforeach
                     </dl>
                 </div>
