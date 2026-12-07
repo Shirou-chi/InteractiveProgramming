@@ -1,138 +1,97 @@
 @extends('layouts.admin')
 
-@section('title', 'Daniel Wong')
-
-@php
-    $user = [
-        'first' => 'Daniel',
-        'name'  => 'Daniel Wong Kah Leong',
-        'meta'  => 'daniel.wong88@gmail.com · joined 2 Feb 2025 · 42 bookings, 1 no-show',
-    ];
-
-    $alumniCheck = [
-        ['label' => 'Submitted', 'value' => 'A20-11873', 'big' => true],
-        ['label' => 'Programme', 'value' => 'Diploma in Information Technology, 2020', 'big' => false],
-        ['label' => 'Sent', 'value' => 'Sat 21 Nov, 22:14 · graduation certificate attached', 'big' => false],
-    ];
-
-    $roles = ['Student', 'Staff', 'Alumni', 'Public'];
-@endphp
+@section('title', $user->name)
 
 @section('content')
+    @php $alumni = $user->member->alumniProfile; @endphp
     <header class="mb-4 mb-md-5">
-        <a href="{{ route('member.admin.users') }}" class="d-inline-block small text-body-secondary mb-2">
-            <i class="bi bi-arrow-left me-1" aria-hidden="true"></i>Users
-        </a>
-        <h1 class="mb-2">{{ $user['name'] }}</h1>
-        <p class="text-body-secondary mb-0">{{ $user['meta'] }}</p>
+        <a href="{{ route('member.admin.users') }}" class="d-inline-block small text-body-secondary mb-2"><i class="bi bi-arrow-left me-1" aria-hidden="true"></i>Users</a>
+        <h1 class="mb-2">{{ $user->name }}</h1>
+        <p class="text-body-secondary mb-0">{{ $user->email }} · {{ $user->member->member_no }} · joined {{ $user->member->joined_at?->format('d M Y') ?? 'unknown' }}</p>
     </header>
+
+    @if (session('success'))
+        <div class="alert alert-success" role="status">{{ session('success') }}</div>
+    @endif
+    @if ($errors->any())
+        <div class="alert alert-danger" role="alert">{{ $errors->first() }}</div>
+    @endif
 
     <div class="row g-4 g-xl-5">
         <div class="col-xl-7 card-stack">
-            <section class="card" aria-labelledby="check-title">
+            <section class="card" aria-labelledby="details-title">
                 <div class="card-body">
-                    <h2 id="check-title" class="h3 mb-2">Alumni ID check</h2>
+                    <h2 id="details-title" class="h3 mb-2">Member details</h2>
                     <dl class="mb-0">
-                        @foreach ($alumniCheck as $row)
-                            <div class="py-3 {{ $loop->last ? '' : 'border-bottom' }}">
-                                <dt class="overline mb-1">{{ $row['label'] }}</dt>
-                                <dd class="mb-0 {{ $row['big'] ? 'font-monospace fs-3' : '' }}">{{ $row['value'] }}</dd>
-                            </div>
-                        @endforeach
+                        <div class="money-row py-3 border-bottom"><dt class="fw-normal text-body-secondary">Member number</dt><dd class="mb-0 font-monospace">{{ $user->member->member_no }}</dd></div>
+                        <div class="money-row py-3 border-bottom"><dt class="fw-normal text-body-secondary">Phone</dt><dd class="mb-0">{{ $user->member->phone_number ?: '—' }}</dd></div>
+                        <div class="money-row py-3 border-bottom"><dt class="fw-normal text-body-secondary">Bookings</dt><dd class="mb-0">{{ $user->member->bookings_count }}</dd></div>
+                        @if ($user->member->studentProfile)
+                            <div class="money-row py-3 border-bottom"><dt class="fw-normal text-body-secondary">Student ID</dt><dd class="mb-0">{{ $user->member->studentProfile->student_id }}</dd></div>
+                            <div class="money-row py-3"><dt class="fw-normal text-body-secondary">Programme</dt><dd class="mb-0">{{ $user->member->studentProfile->programme }}</dd></div>
+                        @elseif ($user->member->staffProfile)
+                            <div class="money-row py-3 border-bottom"><dt class="fw-normal text-body-secondary">Staff ID</dt><dd class="mb-0">{{ $user->member->staffProfile->staff_id }}</dd></div>
+                            <div class="money-row py-3"><dt class="fw-normal text-body-secondary">Department</dt><dd class="mb-0">{{ $user->member->staffProfile->department }}</dd></div>
+                        @elseif ($alumni)
+                            <div class="money-row py-3 border-bottom"><dt class="fw-normal text-body-secondary">Alumni ID</dt><dd class="mb-0">{{ $alumni->alumni_id }}</dd></div>
+                            <div class="money-row py-3 border-bottom"><dt class="fw-normal text-body-secondary">Programme</dt><dd class="mb-0">{{ $alumni->former_programme }}</dd></div>
+                            <div class="money-row py-3 border-bottom"><dt class="fw-normal text-body-secondary">Graduation year</dt><dd class="mb-0">{{ $alumni->graduation_year }}</dd></div>
+                            <div class="money-row py-3"><dt class="fw-normal text-body-secondary">Alumni ID status</dt><dd class="mb-0"><x-status-badge :type="$alumni->reviewStatus() === 'verified' ? 'confirmed' : ($alumni->reviewStatus() === 'rejected' ? 'danger' : 'pending')" :label="ucfirst($alumni->reviewStatus())" /></dd></div>
+                        @endif
                     </dl>
                 </div>
-                <form class="card-footer d-flex flex-wrap gap-2 px-4 py-3" action="{{ route('member.admin.users') }}" method="get">
-                    <button type="submit" class="btn btn-primary">Approve Alumni ID</button>
-                    <button type="submit" class="btn btn-secondary">Reject · ask to resubmit</button>
-                </form>
             </section>
         </div>
 
         <div class="col-xl-5 card-stack">
+            @if ($alumni)
+                <section class="card" aria-labelledby="alumni-review-title">
+                    <div class="card-body">
+                        <h2 id="alumni-review-title" class="h3 mb-2">Alumni ID review</h2>
+                        @if ($alumni->reviewStatus() === 'pending')
+                            <p class="small text-body-secondary">Check the submitted Alumni ID, programme and graduation year against campus records before deciding. No document was uploaded during registration.</p>
+                            <form action="{{ route('member.admin.alumni.approve', $user) }}" method="post">
+                                @csrf
+                                <label for="alumni-review-reason" class="form-label">Reason (saved in audit log)</label>
+                                <textarea id="alumni-review-reason" name="reason" class="form-control mb-3 @error('reason') is-invalid @enderror" rows="3" minlength="5" maxlength="1000" required>{{ old('reason') }}</textarea>
+                                <div class="d-flex flex-wrap gap-2">
+                                    <button type="submit" class="btn btn-primary">Approve Alumni ID</button>
+                                    <button type="submit" formaction="{{ route('member.admin.alumni.reject', $user) }}" class="btn btn-outline-danger">Reject Alumni ID</button>
+                                </div>
+                            </form>
+                        @else
+                            <p class="mb-2">{{ $alumni->reviewStatus() === 'verified' ? 'Approved' : 'Rejected' }} by {{ $alumni->reviewStatus() === 'verified' ? ($alumni->verifier?->user?->name ?? 'Unknown admin') : ($alumni->rejecter?->user?->name ?? 'Unknown admin') }} on {{ ($alumni->verified_at ?? $alumni->rejected_at)?->format('d M Y H:i') }}.</p>
+                            <p class="small text-body-secondary mb-0">Reason: {{ $alumni->review_reason ?: 'No reason recorded' }}</p>
+                        @endif
+                    </div>
+                </section>
+            @endif
             <section class="card" aria-labelledby="account-title">
                 <div class="card-body">
                     <h2 id="account-title" class="h3 mb-2">Account</h2>
                     <dl class="mb-0">
-                        <div class="money-row py-3 border-bottom">
-                            <dt class="fw-normal text-body-secondary">Role</dt>
-                            <dd class="mb-0"><x-status-badge type="alumni" /></dd>
-                        </div>
-                        <div class="money-row py-3">
-                            <dt class="fw-normal text-body-secondary">Status</dt>
-                            <dd class="mb-0"><x-status-badge type="confirmed" label="Active" /></dd>
-                        </div>
+                        <div class="money-row py-3 border-bottom"><dt class="fw-normal text-body-secondary">Role</dt><dd class="mb-0"><x-status-badge :type="$user->member->accountType()" /></dd></div>
+                        <div class="money-row py-3"><dt class="fw-normal text-body-secondary">Status</dt><dd class="mb-0"><x-status-badge :type="$user->status === 'active' ? 'confirmed' : 'danger'" :label="ucfirst($user->status)" /></dd></div>
                     </dl>
                 </div>
-                <div class="card-footer d-flex flex-wrap gap-2 px-4 py-3">
-                    <button type="button" class="btn btn-secondary" data-bs-toggle="modal" data-bs-target="#role-modal">Change role</button>
-                    <button type="button" class="btn btn-outline-danger" data-bs-toggle="modal" data-bs-target="#suspend-modal">Suspend account</button>
-                </div>
             </section>
-        </div>
-    </div>
 
-    <div class="modal fade" id="role-modal" tabindex="-1" aria-labelledby="role-modal-title" aria-hidden="true">
-        <div class="modal-dialog modal-dialog-centered">
-            <form class="modal-content" action="{{ route('member.admin.users') }}" method="get">
-                <div class="modal-header px-4">
-                    <h2 class="modal-title fs-3" id="role-modal-title">Change role · Daniel Wong</h2>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-                </div>
-                <div class="modal-body p-4">
-                    <p class="small text-body-secondary">Takes effect at once and changes prices on new bookings. Existing bookings keep their price.</p>
-                    <x-dropdown label="New role" name="role" id="new-role" :options="$roles" selected="Staff" class="mb-3" />
-                    <div class="mb-3">
-                        <label for="role-reason" class="form-label">Reason (saved to audit log)</label>
-                        <input type="text" id="role-reason" class="form-control" value="Joined TAR UMT as lecturer, staff ID 20611" aria-describedby="role-reason-help" required>
-                        <div id="role-reason-help" class="form-text">Required</div>
+            @if ($user->admin?->revoked_at === null && $user->admin !== null)
+                <div class="alert alert-info">This account has administrator access and cannot be suspended here.</div>
+            @else
+                <section class="card" aria-labelledby="account-action-title">
+                    <div class="card-body">
+                        <h2 id="account-action-title" class="h3 mb-2">{{ $user->status === 'suspended' ? 'Restore account' : 'Suspend account' }}</h2>
+                        <p class="small text-body-secondary">{{ $user->status === 'suspended' ? 'Restoring allows this member to sign in again.' : 'Suspending blocks new sign-ins and access to protected member pages. Existing bookings are not changed.' }}</p>
+                        <form action="{{ route($user->status === 'suspended' ? 'member.admin.users.restore' : 'member.admin.users.suspend', $user) }}" method="post">
+                            @csrf
+                            <label for="action-reason" class="form-label">Reason (saved in audit log)</label>
+                            <textarea id="action-reason" name="reason" class="form-control mb-3 @error('reason') is-invalid @enderror" rows="3" minlength="5" maxlength="1000" required>{{ old('reason') }}</textarea>
+                            <button type="submit" class="btn {{ $user->status === 'suspended' ? 'btn-primary' : 'btn-outline-danger' }}">{{ $user->status === 'suspended' ? 'Restore account' : 'Suspend account' }}</button>
+                        </form>
                     </div>
-                    <div id="staff-warning">
-                        <div class="alert alert-warning d-flex gap-3 mb-0">
-                            <i class="bi bi-exclamation-triangle fs-5" aria-hidden="true"></i>
-                            <div>
-                                <div class="fw-semibold">Staff email not linked yet</div>
-                                <span class="small text-body">Ask {{ $user['first'] }} to verify a @tarc.edu.my email first.</span>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-                <div class="modal-footer bg-body px-4 rounded-bottom-4">
-                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
-                    <button type="submit" class="btn btn-primary" id="role-submit">Change to Staff</button>
-                </div>
-            </form>
-        </div>
-    </div>
-
-    <div class="modal fade" id="suspend-modal" tabindex="-1" aria-labelledby="suspend-modal-title" aria-hidden="true">
-        <div class="modal-dialog modal-dialog-centered">
-            <form class="modal-content" action="{{ route('member.admin.users') }}" method="get">
-                <div class="modal-header px-4">
-                    <h2 class="modal-title fs-3" id="suspend-modal-title">Suspend · Daniel Wong</h2>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-                </div>
-                <div class="modal-body p-4">
-                    <p class="small text-body-secondary">{{ $user['first'] }} can't sign in or book until you lift it. Upcoming bookings are cancelled and refunded.</p>
-                    <label for="suspend-reason" class="form-label">Reason (saved to audit log)</label>
-                    <input type="text" id="suspend-reason" class="form-control" required>
-                </div>
-                <div class="modal-footer bg-body px-4 rounded-bottom-4">
-                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
-                    <button type="submit" class="btn btn-danger">Suspend account</button>
-                </div>
-            </form>
+                </section>
+            @endif
         </div>
     </div>
 @endsection
-
-@push('scripts')
-    <script>
-        document.querySelectorAll('#role-modal .dropdown-item').forEach(function (item) {
-            item.addEventListener('click', function () {
-                var role = item.dataset.value;
-                document.getElementById('role-submit').textContent = 'Change to ' + role;
-                document.getElementById('staff-warning').classList.toggle('d-none', role !== 'Staff');
-            });
-        });
-    </script>
-@endpush
