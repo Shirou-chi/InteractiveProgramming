@@ -30,9 +30,10 @@
                 <span class="font-monospace fw-medium">{{ $member->member_no }}</span>
             </div>
         </div>
-        <div class="d-flex flex-wrap gap-3 gap-md-4 small text-body-secondary mt-4 pt-3 border-top">
+        <div class="d-flex flex-wrap align-items-center gap-3 gap-md-4 small text-body-secondary mt-4 pt-3 border-top">
             <span><i class="bi bi-calendar3 me-2" aria-hidden="true"></i>Member since {{ $member->joined_at?->format('M Y') ?? 'unknown' }}</span>
             <span><i class="bi bi-shield-check me-2" aria-hidden="true"></i>Email verified {{ $user->email_verified_at?->format('d M Y') }}</span>
+            <a href="{{ route('payment.history') }}" class="btn btn-secondary btn-sm ms-sm-auto"><i class="bi bi-credit-card me-2" aria-hidden="true"></i>Payments</a>
         </div>
     </header>
 

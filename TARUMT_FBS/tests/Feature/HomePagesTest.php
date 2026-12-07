@@ -92,6 +92,7 @@ class HomePagesTest extends TestCase
             ->assertDontSee('BK-' . str_pad($theirs->id, 5, '0', STR_PAD_LEFT))
             ->assertSee('RM8.95')
             ->assertSee($shareLink)
+            ->assertSee('<a href="'.route('payment.history').'" class="small">View payments</a>', false)
             ->assertDontSee('RM33.33')
             ->assertSee('Your court booking is confirmed.')
             ->assertDontSee('Someone else got a refund.');

@@ -9,19 +9,25 @@
     <h1 class="mb-3">Admin sign in.</h1>
     <p class="text-body-secondary mb-4">For Sports Unit and facility staff only. Members sign in on the member page.</p>
 
-    @if ($errors->any())
-        <div class="alert alert-danger" role="alert">{{ $errors->first() }}</div>
-    @endif
+    @error('account')
+        <div class="alert alert-warning" role="alert">{{ $message }} <a href="{{ route('login') }}">Member sign in</a></div>
+    @enderror
 
     <form action="{{ route('admin-login.submit') }}" method="post">
         @csrf
         <div class="mb-3">
             <label for="email" class="form-label">Staff email</label>
-            <input type="email" id="email" name="email" class="form-control" value="{{ old('email') }}" autocomplete="email" required>
+            <input type="email" id="email" name="email" class="form-control @error('email') is-invalid @enderror" value="{{ old('email') }}" autocomplete="email" @error('email') aria-invalid="true" aria-describedby="email-error" @enderror required>
+            @error('email')
+                <div id="email-error" class="invalid-feedback">{{ $message }}</div>
+            @enderror
         </div>
         <div class="mb-4">
             <label for="password" class="form-label">Password</label>
-            <input type="password" id="password" name="password" class="form-control" autocomplete="current-password" required>
+            <input type="password" id="password" name="password" class="form-control @error('password') is-invalid @enderror" autocomplete="current-password" @error('password') aria-invalid="true" aria-describedby="password-error" @enderror required>
+            @error('password')
+                <div id="password-error" class="invalid-feedback">{{ $message }}</div>
+            @enderror
         </div>
         <button type="submit" class="btn btn-primary w-100">Sign in to admin</button>
     </form>

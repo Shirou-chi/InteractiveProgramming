@@ -12,15 +12,16 @@
         @if (session('status'))
             <div class="alert alert-success" role="status">{{ session('status') }}</div>
         @endif
-        @error('code')
-            <div class="alert alert-danger" role="alert">{{ $message }}</div>
-        @enderror
 
         <form action="{{ route('register.verify') }}" method="post">
             @csrf
             <div class="mb-3">
                 <label for="code" class="form-label">Verification code</label>
-                <input type="text" id="code" name="code" class="form-control font-monospace" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" required autofocus>
+                <input type="text" id="code" name="code" class="form-control font-monospace @error('code') is-invalid @enderror" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code"
+                       @error('code') aria-invalid="true" aria-describedby="code-error" @enderror required autofocus>
+                @error('code')
+                    <div id="code-error" class="invalid-feedback">{{ $message }}</div>
+                @enderror
             </div>
             <button type="submit" class="btn btn-primary w-100">Verify and continue</button>
         </form>

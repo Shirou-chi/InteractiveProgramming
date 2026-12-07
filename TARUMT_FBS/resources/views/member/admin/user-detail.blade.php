@@ -53,7 +53,12 @@
                             <form action="{{ route('member.admin.alumni.approve', $user) }}" method="post">
                                 @csrf
                                 <label for="alumni-review-reason" class="form-label">Reason (saved in audit log)</label>
-                                <textarea id="alumni-review-reason" name="reason" class="form-control mb-3 @error('reason') is-invalid @enderror" rows="3" minlength="5" maxlength="1000" required>{{ old('reason') }}</textarea>
+                                <div class="mb-3">
+                                    <textarea id="alumni-review-reason" name="reason" class="form-control @error('reason') is-invalid @enderror" rows="3" minlength="5" maxlength="1000" @error('reason') aria-invalid="true" aria-describedby="alumni-review-reason-error" @enderror required>{{ old('reason') }}</textarea>
+                                    @error('reason')
+                                        <div id="alumni-review-reason-error" class="invalid-feedback">{{ $message }}</div>
+                                    @enderror
+                                </div>
                                 <div class="d-flex flex-wrap gap-2">
                                     <button type="submit" class="btn btn-primary">Approve Alumni ID</button>
                                     <button type="submit" formaction="{{ route('member.admin.alumni.reject', $user) }}" class="btn btn-outline-danger">Reject Alumni ID</button>
@@ -86,7 +91,12 @@
                         <form action="{{ route($user->status === 'suspended' ? 'member.admin.users.restore' : 'member.admin.users.suspend', $user) }}" method="post">
                             @csrf
                             <label for="action-reason" class="form-label">Reason (saved in audit log)</label>
-                            <textarea id="action-reason" name="reason" class="form-control mb-3 @error('reason') is-invalid @enderror" rows="3" minlength="5" maxlength="1000" required>{{ old('reason') }}</textarea>
+                            <div class="mb-3">
+                                <textarea id="action-reason" name="reason" class="form-control @error('reason') is-invalid @enderror" rows="3" minlength="5" maxlength="1000" @error('reason') aria-invalid="true" aria-describedby="action-reason-error" @enderror required>{{ old('reason') }}</textarea>
+                                @error('reason')
+                                    <div id="action-reason-error" class="invalid-feedback">{{ $message }}</div>
+                                @enderror
+                            </div>
                             <button type="submit" class="btn {{ $user->status === 'suspended' ? 'btn-primary' : 'btn-outline-danger' }}">{{ $user->status === 'suspended' ? 'Restore account' : 'Suspend account' }}</button>
                         </form>
                     </div>

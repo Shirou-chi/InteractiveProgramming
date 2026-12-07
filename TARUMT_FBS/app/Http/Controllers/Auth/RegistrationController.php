@@ -7,6 +7,7 @@ use App\Models\EmailOtp;
 use App\Models\User;
 use App\Observers\NotificationCenter;
 use App\Services\EmailService;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -26,6 +27,8 @@ class RegistrationController extends Controller
         $data = $request->validate([
             'account_type' => ['required', Rule::in(['tarumt', 'alumni', 'public'])],
             'email' => ['required', 'email', 'max:254', Rule::unique('users', 'email')],
+        ], [
+            'email.unique' => 'This email already has an account. Sign in instead.',
         ]);
 
         if ($data['account_type'] === 'tarumt' && $this->campusRole($data['email']) === null) {
@@ -126,42 +129,66 @@ class RegistrationController extends Controller
         $data = $request->validate(array_merge([
             'name' => ['required', 'string', 'max:150'],
             'password' => ['required', 'confirmed', Password::min(10)->letters()->numbers()],
-        ], $profileRules));
+        ], $profileRules), [
+            'password.min' => 'Use at least 10 characters with a letter and a number.',
+            'password.letters' => 'Use at least 10 characters with a letter and a number.',
+            'password.numbers' => 'Use at least 10 characters with a letter and a number.',
+            'password.confirmed' => "Passwords don't match.",
+            'alumni_id.regex' => 'Use the format A19-04432.',
+            'unique' => 'This :attribute is already registered.',
+        ], [
+            'name' => 'full name',
+            'student_id' => 'student ID',
+            'staff_id' => 'staff ID',
+            'alumni_id' => 'Alumni ID',
+            'graduation_year' => 'graduation year',
+            'former_programme' => 'former programme',
+        ]);
 
-        $user = DB::transaction(function () use ($data, $registration, $role): User {
-            $user = User::query()->create([
-                'name' => trim($data['name']),
-                'email' => $registration['email'],
-                'password' => $data['password'],
-                'status' => 'active',
-                'email_verified_at' => now(),
-            ]);
+        try {
+            $user = DB::transaction(function () use ($data, $registration, $role): User {
+                $user = User::query()->create([
+                    'name' => trim($data['name']),
+                    'email' => $registration['email'],
+                    'password' => $data['password'],
+                    'status' => 'active',
+                    'email_verified_at' => now(),
+                ]);
 
-            $member = $user->member()->create([
-                'member_no' => 'M'.str_pad((string) $user->id, 7, '0', STR_PAD_LEFT),
-                'joined_at' => now(),
-                'email' => $user->email,
-            ]);
+                $member = $user->member()->create([
+                    'member_no' => 'M'.str_pad((string) $user->id, 7, '0', STR_PAD_LEFT),
+                    'joined_at' => now(),
+                    'email' => $user->email,
+                ]);
 
-            match ($role) {
-                'student' => $member->studentProfile()->create([
-                    'student_id' => $data['student_id'],
-                    'programme' => $data['programme'],
-                ]),
-                'staff' => $member->staffProfile()->create([
-                    'staff_id' => $data['staff_id'],
-                    'department' => $data['department'],
-                ]),
-                'alumni' => $member->alumniProfile()->create([
-                    'alumni_id' => $data['alumni_id'],
-                    'graduation_year' => $data['graduation_year'],
-                    'former_programme' => $data['former_programme'],
-                ]),
-                'public' => $member->publicProfile()->create([]),
-            };
+                match ($role) {
+                    'student' => $member->studentProfile()->create([
+                        'student_id' => $data['student_id'],
+                        'programme' => $data['programme'],
+                    ]),
+                    'staff' => $member->staffProfile()->create([
+                        'staff_id' => $data['staff_id'],
+                        'department' => $data['department'],
+                    ]),
+                    'alumni' => $member->alumniProfile()->create([
+                        'alumni_id' => $data['alumni_id'],
+                        'graduation_year' => $data['graduation_year'],
+                        'former_programme' => $data['former_programme'],
+                    ]),
+                    'public' => $member->publicProfile()->create([]),
+                };
 
-            return $user;
-        });
+                return $user;
+            });
+        } catch (UniqueConstraintViolationException $e) {
+            if (! User::query()->where('email', $registration['email'])->exists()) {
+                throw $e;
+            }
+
+            $request->session()->forget('registration');
+
+            return redirect()->route('login')->with('status', 'Your account is ready. Sign in.');
+        }
 
         $request->session()->forget('registration');
         Auth::login($user);

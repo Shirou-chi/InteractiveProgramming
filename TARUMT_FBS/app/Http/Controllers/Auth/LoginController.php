@@ -28,7 +28,7 @@ class LoginController extends Controller
         $request->session()->invalidate();
         $request->session()->regenerateToken();
 
-        return redirect()->route('login');
+        return redirect()->route('login')->with('status', "You've signed out.");
     }
 
     private function authenticate(Request $request, bool $admin): RedirectResponse
@@ -42,7 +42,7 @@ class LoginController extends Controller
         ]);
 
         $invalid = static fn () => ValidationException::withMessages([
-            'email' => 'These credentials are invalid or this account is not ready to sign in.',
+            'email' => 'Email or password is wrong. Check both and try again.',
         ]);
 
         if (! Auth::attempt(['email' => $data['email'], 'password' => $data['password'], 'status' => 'active'], $request->boolean('remember'))) {
@@ -56,9 +56,20 @@ class LoginController extends Controller
             : $user->member()->exists());
 
         if (! $allowed) {
+            $wrongPage = null;
+            if ($user->email_verified_at !== null && $admin && $user->member()->exists()) {
+                $wrongPage = "This account isn't an admin. Use member sign in.";
+            } elseif ($user->email_verified_at !== null && ! $admin && $user->admin()->whereNull('revoked_at')->exists()) {
+                $wrongPage = 'This is an admin account. Use admin sign in.';
+            }
+
             Auth::logout();
             $request->session()->invalidate();
             $request->session()->regenerateToken();
+
+            if ($wrongPage !== null) {
+                throw ValidationException::withMessages(['account' => $wrongPage]);
+            }
 
             throw $invalid();
         }

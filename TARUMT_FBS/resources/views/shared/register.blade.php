@@ -15,9 +15,9 @@
 
     <h1 class="mb-4">Who are you?</h1>
 
-    @if ($errors->any())
-        <div class="alert alert-danger" role="alert">{{ $errors->first() }}</div>
-    @endif
+    @error('account_type')
+        <div class="alert alert-danger" role="alert">{{ $message }}</div>
+    @enderror
 
     <form action="{{ route('register.send-code') }}" method="post">
         @csrf
@@ -42,7 +42,11 @@
 
         <div class="mb-4">
             <label for="email" id="email-label" class="form-label">TAR UMT email</label>
-            <input type="email" id="email" name="email" class="form-control" value="{{ old('email') }}" aria-describedby="email-help" autocomplete="email" maxlength="254" required>
+            <input type="email" id="email" name="email" class="form-control @error('email') is-invalid @enderror" value="{{ old('email') }}"
+                   aria-describedby="@error('email') email-error @enderror email-help" @error('email') aria-invalid="true" @enderror autocomplete="email" maxlength="254" required>
+            @error('email')
+                <div id="email-error" class="invalid-feedback">{{ $message }}</div>
+            @enderror
             <div id="email-help" class="form-text">Student emails end in @student.tarc.edu.my</div>
         </div>
 
