@@ -75,7 +75,7 @@ class AlumniReviewTest extends TestCase
         $alumni = $this->makeAlumni('A24-00003');
 
         $this->post(route('member.admin.alumni.approve', $alumni), ['reason' => 'Looks valid'])
-            ->assertRedirect(route('login'));
+            ->assertRedirect(route('admin-login'));
         $this->actingAs($alumni)->post(route('member.admin.alumni.approve', $alumni), ['reason' => 'Looks valid'])
             ->assertForbidden();
         $this->actingAs($admin)->post(route('member.admin.alumni.approve', $alumni), ['reason' => ''])
