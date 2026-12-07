@@ -1,13 +1,12 @@
 @section('title', 'Payment gateway')
 
 @php
-    $amount = 'RM17.90';
-    $reference = 'PAY-2611-88213';
-    $banks = ['Maybank2u', 'CIMB Clicks', 'RHB Now', 'Public Bank', 'Hong Leong Connect'];
-    $results = [
-        ['id' => 'approve', 'label' => 'Approve'],
-        ['id' => 'decline', 'label' => 'Decline'],
-        ['id' => 'timeout', 'label' => 'Time out'],
+    $amount = 'RM' . number_format($payment->amount, 2);
+    $booking = $payment->booking;
+    $methods = [
+        ['id' => 'card', 'name' => 'Card', 'sub' => 'Visa, Mastercard'],
+        ['id' => 'fpx', 'name' => 'FPX online banking', 'sub' => 'Maybank2u, CIMB Clicks, RHB...'],
+        ['id' => 'grabpay', 'name' => 'GrabPay', 'sub' => 'Grab e-wallet'],
     ];
 @endphp
 
@@ -18,14 +17,18 @@
 </head>
 <body>
     <div class="alert alert-warning rounded-0 border-0 border-bottom border-warning text-center small mb-0" role="note">
-        <i class="bi bi-exclamation-triangle me-2" aria-hidden="true"></i>Simulated gateway for BMIT3173. Test mode, no real money moves.
+        <i class="bi bi-exclamation-triangle me-2" aria-hidden="true"></i>Stripe test mode for BMIT3173. No real money moves.
     </div>
 
     <main id="main" class="container px-3 py-4 py-md-5">
         <header class="mb-4 mb-md-5">
             <h1 class="mb-2">Pay {{ $amount }}</h1>
-            <p class="text-body-secondary mb-0">PaySim FPX to TAR UMT Facility Booking</p>
+            <p class="text-body-secondary mb-0">Stripe Checkout to TAR UMT Facility Booking</p>
         </header>
+
+        @if ($errors->any())
+            <div class="alert alert-danger" role="alert">{{ $errors->first() }}</div>
+        @endif
 
         <div class="row g-4 g-xl-5">
             <div class="col-lg-5">
@@ -38,12 +41,12 @@
                                 <dd class="money-row-amount mb-0">{{ $amount }}</dd>
                             </div>
                             <div class="money-row py-2 border-bottom">
-                                <dt class="fw-normal text-body-secondary">Reference</dt>
-                                <dd class="money-row-amount mb-0">{{ $reference }}</dd>
+                                <dt class="fw-normal text-body-secondary">Booking</dt>
+                                <dd class="money-row-amount mb-0">Booking #{{ $booking->id }}</dd>
                             </div>
                             <div class="money-row py-2">
-                                <dt class="fw-normal text-body-secondary">Session expires in</dt>
-                                <dd class="money-row-amount text-warning mb-0">09:42</dd>
+                                <dt class="fw-normal text-body-secondary">Where</dt>
+                                <dd class="money-row-amount mb-0">{{ $booking->unit->facility->name }} {{ $booking->unit->name }}</dd>
                             </div>
                         </dl>
                     </div>
@@ -51,64 +54,30 @@
             </div>
 
             <div class="col-lg-7">
-                <form id="gateway-form" action="{{ route('payment.success') }}" method="get" class="card h-100">
+                <form action="{{ route('payment.gateway.pay') }}" method="post" class="card h-100">
+                    @csrf
+                    <input type="hidden" name="payment_id" value="{{ $payment->id }}">
                     <div class="card-body">
-                        <h2 class="h3 mb-3">Log in to your bank</h2>
-                        <x-dropdown label="Your bank" name="bank" :options="$banks" class="mb-3" />
-                        <div class="mb-3">
-                            <label for="username" class="form-label">Test username</label>
-                            <input type="text" id="username" class="form-control" value="test.user" autocomplete="off">
-                        </div>
-                        <div class="mb-3">
-                            <label for="password" class="form-label">Test password</label>
-                            <input type="password" id="password" class="form-control" value="password" autocomplete="off">
-                        </div>
-
                         <fieldset>
-                            <legend class="form-label fs-6 mb-2">Pick a test result</legend>
-                            <div class="btn-group w-100" role="group">
-                                @foreach ($results as $result)
-                                    <input type="radio" class="btn-check" name="result" id="result-{{ $result['id'] }}" value="{{ $result['id'] }}" @checked($loop->first)>
-                                    <label class="btn btn-outline-light fw-normal" for="result-{{ $result['id'] }}">{{ $result['label'] }}</label>
-                                @endforeach
-                            </div>
+                            <legend class="h3 mb-2">Pay with</legend>
+                            @foreach ($methods as $method)
+                                <div class="form-check d-flex align-items-center gap-3 ps-0 py-3 {{ $loop->last ? '' : 'border-bottom' }}">
+                                    <input class="form-check-input fs-4 m-0 flex-shrink-0" type="radio" name="method" id="method-{{ $method['id'] }}" value="{{ $method['id'] }}" @checked($loop->first)>
+                                    <label class="form-check-label" for="method-{{ $method['id'] }}">
+                                        <span class="d-block fw-medium">{{ $method['name'] }}</span>
+                                        <small class="text-body-secondary">{{ $method['sub'] }}</small>
+                                    </label>
+                                </div>
+                            @endforeach
                         </fieldset>
-
-                        <div id="gateway-toast" class="toast w-100 mt-3" role="alert" aria-live="assertive" aria-atomic="true" data-bs-autohide="false">
-                            <div class="d-flex align-items-start gap-3 p-3">
-                                <i class="bi bi-exclamation-triangle text-danger fs-5" aria-hidden="true"></i>
-                                <span id="gateway-toast-text" class="flex-grow-1">Bank declined the test payment. You weren't charged.</span>
-                                <button type="button" class="btn-close" data-bs-dismiss="toast" aria-label="Close"></button>
-                            </div>
-                        </div>
                     </div>
                     <div class="card-footer d-flex gap-2 px-4 py-3">
-                        <a href="{{ route('payment.checkout') }}" class="btn btn-secondary">Back</a>
+                        <a href="{{ route('payment.checkout', ['booking' => $booking->id]) }}" class="btn btn-secondary">Back</a>
                         <button type="submit" class="btn btn-primary flex-grow-1">Pay {{ $amount }}</button>
                     </div>
                 </form>
             </div>
         </div>
     </main>
-
-    <script>
-        document.addEventListener('DOMContentLoaded', function () {
-            var form = document.getElementById('gateway-form');
-            var toast = bootstrap.Toast.getOrCreateInstance(document.getElementById('gateway-toast'));
-            var messages = {
-                decline: 'Bank declined the test payment. You weren\'t charged.',
-                timeout: 'The bank didn\'t answer in time. You weren\'t charged, try again.'
-            };
-
-            form.addEventListener('submit', function (event) {
-                var result = form.querySelector('input[name="result"]:checked').value;
-                if (result !== 'approve') {
-                    event.preventDefault();
-                    document.getElementById('gateway-toast-text').textContent = messages[result];
-                    toast.show();
-                }
-            });
-        });
-    </script>
 </body>
 </html>
