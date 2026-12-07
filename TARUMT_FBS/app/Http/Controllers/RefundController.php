@@ -6,9 +6,8 @@ use App\Models\Admin;
 use App\Models\Member;
 use App\Models\Payment;
 use App\Models\Refund;
+use App\Services\RefundService;
 use Illuminate\Http\Request;
-use Stripe\Exception\ApiErrorException;
-use Stripe\StripeClient;
 
 class RefundController extends Controller
 {
@@ -20,7 +19,7 @@ class RefundController extends Controller
 
         $payment = $this->findPaidPayment($request->integer('payment'));
 
-        if ($this->hasOpenRefund($payment)) {
+        if (RefundService::hasOpenRefund($payment)) {
             return redirect()->route('payment.history')->with('status', 'A refund is already requested for that payment.');
         }
 
@@ -37,7 +36,7 @@ class RefundController extends Controller
 
         $payment = $this->findPaidPayment($data['payment_id']);
 
-        if ($this->hasOpenRefund($payment)) {
+        if (RefundService::hasOpenRefund($payment)) {
             return redirect()->route('payment.history')->with('status', 'A refund is already requested for that payment.');
         }
 
@@ -88,29 +87,14 @@ class RefundController extends Controller
                 ->withErrors(['refund' => 'This payment is no longer paid, so it cannot be refunded.']);
         }
 
-        if (! config('services.stripe.secret')) {
-            return redirect()->route('payment.admin.refunds', ['refund' => $refund->id])
-                ->withErrors(['stripe' => 'Stripe keys are not set. Add STRIPE_KEY and STRIPE_SECRET to local-dev/.env and restart the web container.']);
-        }
+        $result = RefundService::refundPayment($refund->payment);
 
-        $stripe = new StripeClient(config('services.stripe.secret'));
-
-        try {
-            if ($refund->payment->method === 'split') {
-                foreach ($refund->payment->shares()->where('status', 'paid')->get() as $share) {
-                    $stripe->refunds->create(['payment_intent' => $share->reference]);
-                    $share->update(['status' => 'refunded']);
-                }
-            } else {
-                $stripe->refunds->create(['payment_intent' => $refund->payment->reference]);
-            }
-        } catch (ApiErrorException $e) {
+        if (! $result['ok']) {
             return redirect()->route('payment.admin.refunds', ['refund' => $refund->id])
-                ->withErrors(['stripe' => $e->getMessage()]);
+                ->withErrors(['stripe' => $result['message']]);
         }
 
         $refund->update(['status' => 'approved', 'reviewed_by' => $admin->user_id]);
-        $refund->payment->update(['status' => 'refunded']);
 
         return redirect()->route('payment.admin.refunds', ['refund' => $refund->id])
             ->with('status', 'Refund of RM' . number_format($refund->amount, 2) . ' approved.');
@@ -148,10 +132,5 @@ class RefundController extends Controller
         }
 
         return $payment;
-    }
-
-    private function hasOpenRefund(Payment $payment)
-    {
-        return $payment->refunds()->whereIn('status', ['pending', 'approved'])->exists();
     }
 }
