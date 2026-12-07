@@ -197,7 +197,7 @@ class DemoSeeder extends Seeder
 
         $alumniMember = Member::firstOrCreate(
             ['user_id' => $alumniUser->id],
-            ['member_no' => 'M9003', 'joined_at' => now(), 'email' => $alumniUser->email]
+            ['member_no' => 'M9010', 'joined_at' => now(), 'email' => $alumniUser->email]
         );
 
         AlumniProfile::firstOrCreate(
