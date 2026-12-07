@@ -10,9 +10,11 @@ use App\Services\AvailabilityService;
 use App\Services\RefundService;
 use App\States\BookingContext;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use Stripe\HttpClient\CurlClient;
 use Stripe\StripeClient;
 
 class ClosureController extends Controller
@@ -41,8 +43,17 @@ class ClosureController extends Controller
             'unit_id.exists' => 'Pick a unit that belongs to the chosen facility.',
         ]);
 
+        $data['unit_id'] ??= null;
+        $data['starts_at'] = Carbon::parse($data['starts_at']);
+        $data['ends_at'] = Carbon::parse($data['ends_at']);
+
         $bookings = DB::transaction(function () use ($data) {
-            $closure = Closure::create($data);
+            Facility::lockForUpdate()->find($data['facility_id']);
+            $closure = Closure::firstOrCreate($data);
+
+            if (! $closure->wasRecentlyCreated) {
+                return null;
+            }
 
             $bookings = Booking::with('member.user', 'unit.facility')
                 ->where(function ($query) {
@@ -67,12 +78,22 @@ class ClosureController extends Controller
             return $bookings;
         });
 
+        if ($bookings === null) {
+            return redirect()->route('facility.admin.closures')->with('status', 'This closure already exists.');
+        }
+
         $refunds = 0;
         $failed = 0;
+        CurlClient::instance()->setTimeout(10);
 
         foreach ($bookings as $booking) {
             try {
                 $this->closeCheckout($booking);
+            } catch (\Throwable $e) {
+                report($e);
+            }
+
+            try {
                 RefundService::refundBooking($booking, 'Facility closed: ' . $data['reason']);
 
                 if ($booking->payments()->whereHas('refunds', fn ($query) => $query->whereIn('status', ['pending', 'approved']))->exists()) {

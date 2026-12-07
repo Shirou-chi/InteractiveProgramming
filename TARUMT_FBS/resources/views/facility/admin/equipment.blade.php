@@ -79,7 +79,7 @@
                 <div class="card-body">
                     <h2 id="stock-title" class="h3 mb-2">Stock</h2>
                     @forelse ($equipment as $item)
-                        @php $free = $item->freeNow(); @endphp
+                        @php $free = $freeNow[$item->id]; @endphp
                         <div class="money-row py-3 {{ $loop->last ? '' : 'border-bottom' }}">
                             <div>
                                 <span class="d-block">{{ $item->name }}</span>
