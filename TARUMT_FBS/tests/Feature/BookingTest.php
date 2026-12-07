@@ -83,7 +83,7 @@ class BookingTest extends TestCase
             ->assertOk()
             ->assertSee('Badminton')
             ->assertSee('4 courts')
-            ->assertSee('RM10.00/h for you (Student)')
+            ->assertSee('RM0.00/h for you (Student)')
             ->assertSee('Today')
             ->assertSee('13 Dec');
     }

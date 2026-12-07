@@ -69,7 +69,7 @@ class DemoSeeder extends Seeder
 
         Price::updateOrCreate(
             ['facility_id' => $facility->id, 'role' => 'student', 'day_type' => 'weekday'],
-            ['amount' => 10]
+            ['amount' => 0]
         );
 
         Price::updateOrCreate(
@@ -79,12 +79,22 @@ class DemoSeeder extends Seeder
 
         Price::updateOrCreate(
             ['facility_id' => $facility->id, 'role' => 'student', 'day_type' => 'weekend'],
-            ['amount' => 12]
+            ['amount' => 0]
         );
 
         Price::updateOrCreate(
             ['facility_id' => $facility->id, 'role' => 'alumni', 'day_type' => 'weekend'],
             ['amount' => 18]
+        );
+
+        Price::updateOrCreate(
+            ['facility_id' => $facility->id, 'role' => 'staff', 'day_type' => 'weekday'],
+            ['amount' => 0]
+        );
+
+        Price::updateOrCreate(
+            ['facility_id' => $facility->id, 'role' => 'staff', 'day_type' => 'weekend'],
+            ['amount' => 0]
         );
 
         $gym = Facility::firstOrCreate(
@@ -106,7 +116,12 @@ class DemoSeeder extends Seeder
 
         Price::firstOrCreate(
             ['facility_id' => $gym->id, 'role' => 'student', 'day_type' => 'weekday'],
-            ['amount' => 5]
+            ['amount' => 0]
+        );
+
+        Price::firstOrCreate(
+            ['facility_id' => $gym->id, 'role' => 'staff', 'day_type' => 'weekday'],
+            ['amount' => 0]
         );
 
         Price::firstOrCreate(
@@ -116,7 +131,12 @@ class DemoSeeder extends Seeder
 
         Price::firstOrCreate(
             ['facility_id' => $gym->id, 'role' => 'student', 'day_type' => 'weekend'],
-            ['amount' => 6]
+            ['amount' => 0]
+        );
+
+        Price::firstOrCreate(
+            ['facility_id' => $gym->id, 'role' => 'staff', 'day_type' => 'weekend'],
+            ['amount' => 0]
         );
 
         Price::firstOrCreate(

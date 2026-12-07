@@ -2,7 +2,9 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Booking;
 use App\Models\Payment;
+use App\Models\Price;
 use Illuminate\Http\Request;
 
 class PaymentApiController extends Controller
@@ -18,6 +20,20 @@ class PaymentApiController extends Controller
         $payment = Payment::where('booking_id', $request->query('bookingID'))->latest('id')->first();
 
         if (! $payment) {
+            $booking = Booking::with('unit')->find($request->query('bookingID'));
+
+            if ($booking && $booking->status !== 'cancelled' && ! $booking->purpose && $this->isFree($booking)) {
+                $data = [
+                    'bookingID' => $booking->id,
+                    'paymentStatus' => 'free',
+                    'amount' => '0.00',
+                    'receiptNo' => null,
+                    'paidAt' => null,
+                ];
+
+                return $this->response(200, 'Payment Found', $data, $requestID);
+            }
+
             return $this->response(200, 'Payment Not Found', null, $requestID);
         }
 
@@ -49,6 +65,18 @@ class PaymentApiController extends Controller
         }
 
         return $this->response(200, 'Payment Found', $data, $requestID);
+    }
+
+    private function isFree(Booking $booking)
+    {
+        $dayType = $booking->starts_at->isWeekend() ? 'weekend' : 'weekday';
+
+        $price = Price::where('facility_id', $booking->unit->facility_id)
+            ->where('role', $booking->booking_as)
+            ->where('day_type', $dayType)
+            ->first();
+
+        return $price && (float) $price->amount <= 0;
     }
 
     private function response($status, $statusMessage, $data, $requestID)
