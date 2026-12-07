@@ -66,14 +66,18 @@ class AvailabilityService
         return $slots;
     }
 
-    private static function takenBookings($unitIds, Carbon $from, Carbon $to)
+    public static function onlyTaken($query)
     {
-        return Booking::whereIn('unit_id', $unitIds)
-            ->whereNotIn('status', self::NOT_TAKEN_STATUSES)
+        return $query->whereNotIn('status', self::NOT_TAKEN_STATUSES)
             ->where(function ($query) {
                 $query->where('status', '!=', 'pending')
                     ->orWhere('created_at', '>', now()->subMinutes(self::PENDING_HOLD_MINUTES));
-            })
+            });
+    }
+
+    private static function takenBookings($unitIds, Carbon $from, Carbon $to)
+    {
+        return self::onlyTaken(Booking::whereIn('unit_id', $unitIds))
             ->where('starts_at', '<', $to)
             ->where('ends_at', '>', $from)
             ->get();
