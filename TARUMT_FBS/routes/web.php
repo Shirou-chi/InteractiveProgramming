@@ -17,7 +17,6 @@ use App\Http\Controllers\EventPaymentController;
 use App\Http\Controllers\EventRequestController;
 use App\Http\Controllers\MemberApiController;
 use App\Http\Controllers\MemberServiceStubController;
-use App\Http\Controllers\NoShowServiceStubController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\OpenMatchController;
 use App\Http\Controllers\PaymentApiController;
@@ -183,4 +182,3 @@ Route::get('/api/payment-status', [PaymentApiController::class, 'status'])->name
 Route::get('/api/stub/booking-details', [BookingServiceStubController::class, 'details'])->name('payment.api.stub-booking-details');
 Route::get('/api/stub/member-eligibility', [MemberServiceStubController::class, 'eligibility'])->name('payment.api.stub-member-eligibility');
 Route::get('/api/member/eligibility', [MemberApiController::class, 'eligibility'])->name('member.api.eligibility');
-Route::get('/api/stub/no-shows', [NoShowServiceStubController::class, 'index'])->name('member.api.stub-no-shows');
