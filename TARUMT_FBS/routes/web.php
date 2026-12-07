@@ -92,6 +92,7 @@ Route::get('/payments', [PaymentHistoryController::class, 'index'])->name('payme
 Route::get('/payments/refund', [RefundController::class, 'create'])->name('payment.refund-request');
 Route::post('/payments/refund', [RefundController::class, 'store'])->name('payment.refund-request.store');
 Route::get('/payments/{payment}/receipt', [PaymentHistoryController::class, 'receipt'])->name('payment.receipt');
+Route::get('/payments/{payment}/calendar.ics', [PaymentHistoryController::class, 'calendar'])->name('payment.calendar');
 Route::get('/payments/booking-lookup', [BookingLookupController::class, 'show'])->name('payment.booking-lookup');
 Route::middleware(['auth', 'can:access-admin'])->group(function (): void {
     Route::get('/admin/promo-codes', [PromoCodeController::class, 'index'])->name('payment.admin.promo-codes');
