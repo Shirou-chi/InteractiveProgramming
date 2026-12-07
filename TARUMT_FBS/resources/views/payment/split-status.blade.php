@@ -91,7 +91,7 @@
                 <p class="text-body-secondary">The deadline has passed, so {{ $booker }} pays the rest.</p>
             @endif
 
-            @if ($isBooker && $payment->status === 'pending' && $othersUnpaid)
+            @if ($isBooker && $payment->status === 'pending' && $deadlinePassed && $othersUnpaid)
                 <form action="{{ route('payment.split.pay-rest', ['payment' => $payment->id]) }}" method="post" class="mt-3">
                     @csrf
                     <button type="submit" class="btn btn-secondary w-100">Pay the rest myself</button>

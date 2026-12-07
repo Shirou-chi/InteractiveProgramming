@@ -8,6 +8,7 @@ use App\Models\PaymentShare;
 use App\Strategies\PaymentContext;
 use Illuminate\Http\Request;
 use Stripe\Exception\ApiErrorException;
+use Stripe\StripeClient;
 
 class SplitPaymentController extends CheckoutController
 {
@@ -165,31 +166,93 @@ class SplitPaymentController extends CheckoutController
             abort(404);
         }
 
+        if (! $payment->due_at || $payment->due_at->isFuture()) {
+            return redirect()->route('payment.split-status', ['payment' => $payment->id])
+                ->with('status', 'You can pay the rest after the deadline.');
+        }
+
         $booker = $payment->booking->member_id;
-        $unpaid = $payment->shares()->where('member_id', '!=', $booker)->where('status', 'pending')->get();
+        $shares = $payment->shares()->where('status', 'pending')->get();
+        $unpaid = $shares->where('member_id', '!=', $booker);
 
         if ($unpaid->isEmpty()) {
             return redirect()->route('payment.split-status', ['payment' => $payment->id])
                 ->with('status', 'Everyone else has paid.');
         }
 
-        foreach ($unpaid as $share) {
-            $this->expireSession($share->reference);
-            $share->update(['status' => 'expired']);
+        $paidIntents = [];
+
+        foreach ($shares as $share) {
+            if (! $share->reference) {
+                continue;
+            }
+
+            $session = $this->closeSession($share->reference);
+
+            if (! $session) {
+                return redirect()->route('payment.split-status', ['payment' => $payment->id])
+                    ->withErrors(['stripe' => 'Could not check a payment with Stripe. Please try again.']);
+            }
+
+            if ($session->status === 'complete' && $session->payment_status === 'paid') {
+                $paidIntents[$share->id] = $session->payment_intent;
+            }
         }
 
-        $rest = $unpaid->sum('amount');
-        $bookerShare = $payment->shares()->where('member_id', $booker)->where('status', 'pending')->first();
+        $rest = 0;
 
-        if ($bookerShare) {
-            $this->expireSession($bookerShare->reference);
+        foreach ($unpaid as $share) {
+            if (isset($paidIntents[$share->id])) {
+                $share->update(['status' => 'paid', 'reference' => $paidIntents[$share->id]]);
+            } else {
+                $share->update(['status' => 'expired']);
+                $rest = $rest + $share->amount;
+            }
+        }
+
+        $bookerShare = $shares->firstWhere('member_id', $booker);
+
+        if ($bookerShare && isset($paidIntents[$bookerShare->id])) {
+            $bookerShare->update(['status' => 'paid', 'reference' => $paidIntents[$bookerShare->id]]);
+            $bookerShare = null;
+        }
+
+        if ($rest > 0 && $bookerShare) {
             $bookerShare->update(['amount' => $bookerShare->amount + $rest]);
-        } else {
+        } elseif ($rest > 0) {
             $payment->shares()->create(['member_id' => $booker, 'amount' => $rest, 'status' => 'pending']);
         }
 
+        $this->markSplitPaid($payment);
+
+        if ($rest > 0) {
+            return redirect()->route('payment.split-status', ['payment' => $payment->id])
+                ->with('status', 'You now pay the rest of the bill.');
+        }
+
         return redirect()->route('payment.split-status', ['payment' => $payment->id])
-            ->with('status', 'You now pay the rest of the bill.');
+            ->with('status', 'Everyone else has paid.');
+    }
+
+    private function closeSession($reference)
+    {
+        if (! config('services.stripe.secret')) {
+            return null;
+        }
+
+        $stripe = new StripeClient(config('services.stripe.secret'));
+
+        try {
+            $session = $stripe->checkout->sessions->retrieve($reference);
+
+            if ($session->status === 'open') {
+                $session = $stripe->checkout->sessions->expire($reference);
+            }
+        } catch (ApiErrorException $e) {
+            return null;
+        }
+
+        return $session;
     }
 
     private function deadline(Payment $payment)

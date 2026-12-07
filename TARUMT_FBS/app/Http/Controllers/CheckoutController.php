@@ -242,10 +242,20 @@ class CheckoutController extends Controller
 
         if ($share->status === 'pending') {
             $share->update(['status' => 'paid', 'reference' => $session->payment_intent->id]);
+        } elseif ($share->status !== 'paid') {
+            return redirect()->route('payment.split-status', ['payment' => $share->payment_id])
+                ->withErrors(['stripe' => 'This share was closed. Please contact the booker.']);
         }
 
         $payment = $share->payment;
+        $this->markSplitPaid($payment);
 
+        return redirect()->route('payment.split-status', ['payment' => $payment->id])
+            ->with('status', 'Your share is paid.');
+    }
+
+    protected function markSplitPaid(Payment $payment)
+    {
         if ($payment->status === 'pending' && ! $payment->shares()->where('status', 'pending')->exists()) {
             $payment->update([
                 'status' => 'paid',
@@ -254,9 +264,6 @@ class CheckoutController extends Controller
                 'paid_at' => now(),
             ]);
         }
-
-        return redirect()->route('payment.split-status', ['payment' => $payment->id])
-            ->with('status', 'Your share is paid.');
     }
 
     public function strategyFor($method)

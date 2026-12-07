@@ -215,6 +215,7 @@ class SplitPaymentTest extends TestCase
         $payment = $this->pendingPayment();
         $aisyah = $this->member('Aisyah Rahman', 'aisyah@student.tarc.edu.my', 'M0002');
         $lim = $this->member('Lim Wei Jie', 'limwj@student.tarc.edu.my', 'M0003');
+        $payment->update(['due_at' => now()->subMinute()]);
         $mine = $this->share($payment, Member::current(), 5.98);
         $this->share($payment, $aisyah, 5.96, 'paid');
         $limShare = $this->share($payment, $lim, 5.96);
@@ -231,6 +232,121 @@ class SplitPaymentTest extends TestCase
             ->assertOk()
             ->assertSee('Pay my share RM11.94')
             ->assertDontSee('Pay the rest myself');
+    }
+
+    public function test_pay_rest_before_the_deadline_is_refused(): void
+    {
+        $payment = $this->pendingPayment();
+        $lim = $this->member('Lim Wei Jie', 'limwj@student.tarc.edu.my', 'M0003');
+        $payment->update(['due_at' => now()->addHour()]);
+        $mine = $this->share($payment, Member::current(), 8.95);
+        $limShare = $this->share($payment, $lim, 8.95);
+
+        $this->post('/split/pay-rest?payment=' . $payment->id)
+            ->assertRedirect(route('payment.split-status', ['payment' => $payment->id]))
+            ->assertSessionHas('status', 'You can pay the rest after the deadline.');
+
+        $this->assertSame('pending', $limShare->fresh()->status);
+        $this->assertSame('8.95', $mine->fresh()->amount);
+
+        $this->get('/split/status?payment=' . $payment->id)->assertOk()->assertDontSee('Pay the rest myself');
+    }
+
+    public function test_pay_rest_marks_a_completed_player_session_paid(): void
+    {
+        $payment = $this->pendingPayment();
+        $aisyah = $this->member('Aisyah Rahman', 'aisyah@student.tarc.edu.my', 'M0002');
+        $lim = $this->member('Lim Wei Jie', 'limwj@student.tarc.edu.my', 'M0003');
+        $payment->update(['due_at' => now()->subMinute()]);
+        $mine = $this->share($payment, Member::current(), 5.98);
+        $aisyahShare = $this->share($payment, $aisyah, 5.96);
+        $aisyahShare->update(['reference' => 'cs_test_aisyah']);
+        $limShare = $this->share($payment, $lim, 5.96);
+
+        $this->fakeStripe([
+            'id' => 'cs_test_aisyah',
+            'object' => 'checkout.session',
+            'status' => 'complete',
+            'payment_status' => 'paid',
+            'amount_total' => 596,
+            'payment_intent' => 'pi_test_aisyah',
+        ]);
+
+        $this->post('/split/pay-rest?payment=' . $payment->id)
+            ->assertRedirect(route('payment.split-status', ['payment' => $payment->id]));
+
+        $this->assertSame('paid', $aisyahShare->fresh()->status);
+        $this->assertSame('pi_test_aisyah', $aisyahShare->fresh()->reference);
+        $this->assertSame('expired', $limShare->fresh()->status);
+        $this->assertSame('11.94', $mine->fresh()->amount);
+        $this->assertSame('pending', $payment->fresh()->status);
+    }
+
+    public function test_pay_rest_marks_the_payment_paid_when_every_share_is_paid(): void
+    {
+        $payment = $this->pendingPayment();
+        $aisyah = $this->member('Aisyah Rahman', 'aisyah@student.tarc.edu.my', 'M0002');
+        $payment->update(['due_at' => now()->subMinute()]);
+        $this->share($payment, Member::current(), 8.95, 'paid');
+        $aisyahShare = $this->share($payment, $aisyah, 8.95);
+        $aisyahShare->update(['reference' => 'cs_test_aisyah']);
+
+        $this->fakeStripe([
+            'id' => 'cs_test_aisyah',
+            'object' => 'checkout.session',
+            'status' => 'complete',
+            'payment_status' => 'paid',
+            'amount_total' => 895,
+            'payment_intent' => 'pi_test_aisyah',
+        ]);
+
+        $this->post('/split/pay-rest?payment=' . $payment->id)
+            ->assertSessionHas('status', 'Everyone else has paid.');
+
+        $this->assertSame('paid', $aisyahShare->fresh()->status);
+        $this->assertCount(2, $payment->shares()->get());
+        $this->assertSame('paid', $payment->fresh()->status);
+        $this->assertSame('split', $payment->fresh()->method);
+    }
+
+    public function test_pay_rest_stops_when_stripe_cannot_be_checked(): void
+    {
+        $payment = $this->pendingPayment();
+        $lim = $this->member('Lim Wei Jie', 'limwj@student.tarc.edu.my', 'M0003');
+        $payment->update(['due_at' => now()->subMinute()]);
+        $mine = $this->share($payment, Member::current(), 8.95);
+        $limShare = $this->share($payment, $lim, 8.95);
+        $limShare->update(['reference' => 'cs_test_lim']);
+
+        $this->post('/split/pay-rest?payment=' . $payment->id)->assertSessionHasErrors('stripe');
+
+        $this->assertSame('pending', $limShare->fresh()->status);
+        $this->assertSame('8.95', $mine->fresh()->amount);
+    }
+
+    public function test_share_success_on_an_expired_share_shows_the_closed_error(): void
+    {
+        $payment = $this->pendingPayment();
+        $mine = $this->share($payment, Member::current(), 8.95, 'expired');
+        $mine->update(['reference' => 'cs_test_share']);
+
+        $this->fakeStripe([
+            'id' => 'cs_test_share',
+            'object' => 'checkout.session',
+            'payment_status' => 'paid',
+            'amount_total' => 895,
+            'metadata' => ['share_id' => (string) $mine->id],
+            'payment_intent' => ['id' => 'pi_test_share', 'object' => 'payment_intent'],
+        ]);
+
+        $this->get('/checkout/success?session_id=cs_test_share')
+            ->assertRedirect(route('payment.split-status', ['payment' => $payment->id]))
+            ->assertSessionHasErrors(['stripe' => 'This share was closed. Please contact the booker.'])
+            ->assertSessionMissing('status');
+
+        $this->assertSame('expired', $mine->fresh()->status);
+        $this->assertSame('cs_test_share', $mine->fresh()->reference);
+        $this->assertSame('pending', $payment->fresh()->status);
     }
 
     public function test_deadline_passed_blocks_other_players_from_paying(): void
