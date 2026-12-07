@@ -404,21 +404,31 @@ class BookingController extends Controller
         }
 
         try {
-            $moved = DB::transaction(function () use ($booking, $startsAt, $endsAt) {
-                if (! BookingRules::hasRoom($booking->unit, $startsAt, $endsAt, $booking->id)) {
-                    return false;
+            $error = DB::transaction(function () use ($booking, $startsAt, $endsAt) {
+                $fresh = Booking::lockForUpdate()->find($booking->id);
+
+                if (! $fresh || $fresh->member_id != $this->member()->user_id || $fresh->purpose) {
+                    abort(404);
                 }
 
-                (new BookingContext($booking))->reschedule($startsAt, $endsAt);
+                if ($this->tooLate($fresh)) {
+                    return ['booking' => $this->tooLateMessage()];
+                }
 
-                return true;
+                if (! BookingRules::hasRoom($booking->unit, $startsAt, $endsAt, $fresh->id)) {
+                    return ['starts_at' => 'That time was just taken. Please pick another.'];
+                }
+
+                (new BookingContext($fresh))->reschedule($startsAt, $endsAt);
+
+                return null;
             });
         } catch (BookingStateException $e) {
-            return back()->withErrors(['booking' => $e->getMessage()]);
+            $error = ['booking' => $e->getMessage()];
         }
 
-        if (! $moved) {
-            return back()->withErrors(['starts_at' => 'That time was just taken. Please pick another.']);
+        if ($error) {
+            return back()->withErrors($error);
         }
 
         return redirect()->route('booking.show-ticket', ['booking' => $booking->id])

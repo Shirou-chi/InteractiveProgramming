@@ -14,6 +14,7 @@ use Database\Seeders\DemoSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Blade;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use Tests\TestCase;
@@ -557,6 +558,38 @@ class BookingTest extends TestCase
         }
 
         $this->post('/book')->assertStatus(429);
+    }
+
+    public function test_reschedule_rechecks_the_status_under_the_lock(): void
+    {
+        $booking = $this->myBooking('2026-12-09 09:00:00');
+        $this->changeOnFirstLoad($booking, ['status' => 'cancelled']);
+
+        $this->post('/bookings/' . $booking->id . '/reschedule', ['starts_at' => '2026-12-09 12:00'])
+            ->assertSessionHasErrors(['booking' => 'This booking is cancelled, so it cannot be changed.']);
+        $this->assertSame('2026-12-09 09:00', $booking->fresh()->starts_at->format('Y-m-d H:i'));
+    }
+
+    public function test_reschedule_rechecks_the_cut_off_under_the_lock(): void
+    {
+        $booking = $this->myBooking('2026-12-09 09:00:00');
+        $this->changeOnFirstLoad($booking, ['starts_at' => '2026-12-07 11:00:00', 'ends_at' => '2026-12-07 12:00:00']);
+
+        $this->post('/bookings/' . $booking->id . '/reschedule', ['starts_at' => '2026-12-09 12:00'])
+            ->assertSessionHasErrors(['booking' => 'Changes close 2 hours before the start time.']);
+        $this->assertSame('2026-12-07 11:00', $booking->fresh()->starts_at->format('Y-m-d H:i'));
+    }
+
+    private function changeOnFirstLoad(Booking $booking, array $changes)
+    {
+        $done = false;
+
+        Booking::retrieved(function ($loaded) use ($booking, $changes, &$done) {
+            if (! $done && $loaded->id === $booking->id) {
+                $done = true;
+                DB::table('bookings')->where('id', $booking->id)->update($changes);
+            }
+        });
     }
 
     public function test_guest_is_sent_to_login(): void
