@@ -12,7 +12,6 @@ use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Mail;
-use Illuminate\Support\Facades\Route;
 use Tests\TestCase;
 
 class M1MemberServiceTest extends TestCase
@@ -147,45 +146,13 @@ class M1MemberServiceTest extends TestCase
         $this->assertNull(NoShowClient::fetch());
     }
 
-    public function test_no_show_client_uses_m3_service_once_it_exists(): void
+    public function test_no_show_client_calls_m3_service_by_default(): void
     {
-        Route::get('/api/no-shows', fn () => [])->name('booking.api.no-shows');
-        Route::getRoutes()->refreshNameLookups();
         config(['services.booking_noshow.url' => null, 'app.url' => 'http://fbs.test']);
         Http::fake(['*' => Http::response(['data' => []])]);
 
         $this->assertSame([], NoShowClient::fetch());
         Http::assertSent(fn (Request $request) => str_starts_with($request->url(), 'http://fbs.test/api/no-shows'));
-    }
-
-    public function test_no_show_client_uses_the_stub_by_default(): void
-    {
-        config(['services.booking_noshow.url' => null, 'app.url' => 'http://fbs.test']);
-        Http::fake(['*' => Http::response(['data' => []])]);
-
-        $this->assertSame([], NoShowClient::fetch());
-        Http::assertSent(fn (Request $request) => str_starts_with($request->url(), 'http://fbs.test/api/stub/no-shows'));
-    }
-
-    public function test_no_show_stub_lists_no_show_bookings(): void
-    {
-        $member = $this->demoMember();
-        $booking = $member->bookings()->whereNull('purpose')->orderBy('id')->first();
-        $booking->update(['status' => 'no_show']);
-
-        $this->getJson('/api/stub/no-shows?requestID=M1-1&timeStamp=2026-12-07 10:00:00')
-            ->assertOk()
-            ->assertJsonPath('status_message', 'No-Shows Found')
-            ->assertJsonCount(1, 'data')
-            ->assertJsonPath('data.0.bookingID', $booking->id)
-            ->assertJsonPath('data.0.memberID', $member->user_id)
-            ->assertJsonPath('data.0.facility', 'Badminton')
-            ->assertJsonPath('data.0.unit', $booking->unit->name)
-            ->assertJsonPath('data.0.startsAt', $booking->starts_at->format('Y-m-d H:i:s'));
-
-        $this->getJson('/api/stub/no-shows?requestID=M1-1&timeStamp=2026-12-07 10:00:00&memberID=999999')->assertJsonCount(0, 'data');
-        $this->getJson('/api/stub/no-shows?timeStamp=2026-12-07 10:00:00')->assertStatus(400);
-        $this->getJson('/api/stub/no-shows?requestID=M1-1&timeStamp=2026-12-07 10:00:00&memberID=abc')->assertStatus(400);
     }
 
     public function test_admin_imports_no_shows_once_as_three_day_bans(): void
