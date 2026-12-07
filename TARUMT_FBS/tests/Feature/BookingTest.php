@@ -104,18 +104,39 @@ class BookingTest extends TestCase
         $this->assertSame(1, substr_count($html, 'aria-pressed="true"'));
     }
 
-    public function test_booking_a_free_court_creates_a_pending_booking_and_goes_to_checkout(): void
+    public function test_student_with_a_free_price_is_confirmed_without_checkout(): void
     {
         $response = $this->book($this->court(1), '2026-12-08 09:00', 2);
+
+        $booking = Booking::latest('id')->first();
+        $response->assertRedirect(route('booking.show-ticket', ['booking' => $booking->id]));
+        $response->assertSessionHas('status', 'Booked');
+
+        $this->assertSame('confirmed', $booking->status);
+        $this->assertSame('student', $booking->booking_as);
+        $this->assertSame(0, $booking->payments()->count());
+        $this->assertSame($this->demoMember()->user_id, $booking->member_id);
+        $this->assertSame('2026-12-08 11:00', $booking->ends_at->format('Y-m-d H:i'));
+        $this->assertSame(32, strlen($booking->qr_token));
+    }
+
+    public function test_alumni_with_a_paid_price_stays_pending_and_goes_to_checkout(): void
+    {
+        $this->demoMember()->studentProfile()->delete();
+        $this->demoMember()->alumniProfile()->create([
+            'graduation_year' => 2020,
+            'former_programme' => 'Diploma in Computer Science',
+            'alumni_id' => 'A0001',
+            'verified_at' => now(),
+        ]);
+
+        $response = $this->book($this->court(1), '2026-12-08 09:00');
 
         $booking = Booking::latest('id')->first();
         $response->assertRedirect(route('payment.checkout', ['booking' => $booking->id]));
 
         $this->assertSame('pending', $booking->status);
-        $this->assertSame('student', $booking->booking_as);
-        $this->assertSame($this->demoMember()->user_id, $booking->member_id);
-        $this->assertSame('2026-12-08 11:00', $booking->ends_at->format('Y-m-d H:i'));
-        $this->assertSame(32, strlen($booking->qr_token));
+        $this->assertSame('alumni', $booking->booking_as);
     }
 
     public function test_double_booking_the_same_court_sends_member_to_alternatives(): void
@@ -134,7 +155,7 @@ class BookingTest extends TestCase
     {
         Booking::where('unit_id', $this->court(1)->id)->update(['status' => 'cancelled']);
 
-        $this->book($this->court(1), '2026-12-08 19:00')->assertRedirectContains('/checkout');
+        $this->book($this->court(1), '2026-12-08 19:00')->assertRedirectContains('/ticket');
     }
 
     public function test_alternatives_page_lists_other_courts_and_nearest_times(): void
@@ -192,7 +213,7 @@ class BookingTest extends TestCase
             'status' => 'active',
         ]);
 
-        $this->book($this->court(1), '2026-12-08 09:00')->assertRedirectContains('/checkout');
+        $this->book($this->court(1), '2026-12-08 09:00')->assertRedirectContains('/ticket');
     }
 
     public function test_appealed_ban_blocks_but_a_fine_does_not(): void
@@ -210,7 +231,7 @@ class BookingTest extends TestCase
 
         $penalty->update(['type' => 'fine', 'amount' => 12, 'status' => 'active']);
 
-        $this->book($this->court(1), '2026-12-08 09:00')->assertRedirectContains('/checkout');
+        $this->book($this->court(1), '2026-12-08 09:00')->assertRedirectContains('/ticket');
     }
 
     public function test_role_not_allowed_on_facility_cannot_book(): void
@@ -419,7 +440,7 @@ class BookingTest extends TestCase
 
         $this->travel(16)->minutes();
 
-        $this->book($this->court(1), '2026-12-08 09:00')->assertRedirectContains('/checkout');
+        $this->book($this->court(1), '2026-12-08 09:00')->assertRedirectContains('/ticket');
     }
 
     public function test_seeded_shared_session_page_opens(): void

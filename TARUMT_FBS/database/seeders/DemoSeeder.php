@@ -8,6 +8,7 @@ use App\Models\Booking;
 use App\Models\Category;
 use App\Models\Facility;
 use App\Models\Member;
+use App\Models\OpenMatch;
 use App\Models\Price;
 use App\Models\PromoCode;
 use App\Models\StudentProfile;
@@ -200,6 +201,38 @@ class DemoSeeder extends Seeder
         $pending->ends_at = $pendingStartsAt->copy()->addHour();
         $pending->qr_token ??= Str::random(32);
         $pending->save();
+
+        $matchStartsAt = today()->addDays(2)->setTime(20, 0);
+
+        $matchBooking = Booking::firstOrNew(
+            ['member_id' => $secondMember->user_id, 'unit_id' => $units[3]->id]
+        );
+
+        $matchBooking->booking_as = 'student';
+        $matchBooking->starts_at = $matchStartsAt;
+        $matchBooking->ends_at = $matchStartsAt->copy()->addHour();
+        $matchBooking->status = 'confirmed';
+        $matchBooking->qr_token ??= Str::random(32);
+        $matchBooking->save();
+
+        OpenMatch::firstOrCreate(
+            ['booking_id' => $matchBooking->id],
+            ['status' => 'open', 'target_pax' => 4]
+        );
+
+        $requestStartsAt = today()->addDays(20)->setTime(14, 0);
+
+        $request = Booking::firstOrNew(
+            ['member_id' => $secondMember->user_id, 'unit_id' => $units[0]->id]
+        );
+
+        $request->booking_as = 'student';
+        $request->starts_at = $requestStartsAt;
+        $request->ends_at = $requestStartsAt->copy()->setTime(18, 0);
+        $request->status = 'pending';
+        $request->purpose = 'Inter-faculty badminton friendly';
+        $request->qr_token ??= Str::random(32);
+        $request->save();
 
         PromoCode::updateOrCreate(
             ['code' => 'WELCOME10'],

@@ -3,11 +3,10 @@
 namespace App\Http\Controllers;
 
 use App\Models\Booking;
-use App\Models\Closure;
 use App\Models\Facility;
 use App\Models\Member;
-use App\Models\Price;
 use App\Models\Unit;
+use App\Services\BookingRules;
 use App\States\BookingContext;
 use App\States\BookingStateException;
 use Illuminate\Http\Request;
@@ -21,8 +20,6 @@ class BookingController extends Controller
 
     const DAYS_AHEAD = 7;
 
-    const PENDING_HOLD_MINUTES = 15;
-
     public function grid(Request $request, ?Facility $facility = null)
     {
         $request->validate(['date' => ['nullable', 'date_format:Y-m-d']]);
@@ -33,12 +30,12 @@ class BookingController extends Controller
             return redirect()->route('booking.book-shared', ['facility' => $facility->id]);
         }
 
-        $role = $this->roleOf($this->member());
+        $role = BookingRules::roleOf($this->member());
         $units = $this->activeUnits($facility);
         $days = $this->weekDays($facility, $units);
         $pickedDay = $this->pickDay($days, $request->input('date'));
         $pickedTime = collect($days[$pickedDay]['cells'])->firstWhere('state', 'free')['time'] ?? null;
-        $rate = $this->rate($facility, $role, today());
+        $rate = BookingRules::priceFor($facility, $role, today());
 
         return view('booking.grid', compact('facility', 'role', 'units', 'days', 'pickedDay', 'pickedTime', 'rate'));
     }
@@ -62,17 +59,17 @@ class BookingController extends Controller
 
         $startsAt = Carbon::parse($data['date'] . ' ' . $data['time']);
         $endsAt = $startsAt->copy()->addHour();
-        $bookings = $this->bookingsBetween($facility, $startsAt, $endsAt);
-        $closures = $this->closuresBetween($facility, $startsAt, $endsAt);
+        $bookings = BookingRules::bookingsBetween($facility, $startsAt, $endsAt);
+        $closures = BookingRules::closuresBetween($facility, $startsAt, $endsAt);
 
         $courts = [];
 
         foreach ($this->activeUnits($facility) as $unit) {
-            $courts[] = ['unit' => $unit] + $this->slotState($unit, $startsAt, $endsAt, $bookings, $closures);
+            $courts[] = ['unit' => $unit] + BookingRules::slotState($unit, $startsAt, $endsAt, $bookings, $closures);
         }
 
         $picked = collect($courts)->firstWhere('state', 'free');
-        $rate = $this->rate($facility, $this->roleOf($this->member()), $startsAt);
+        $rate = BookingRules::priceFor($facility, BookingRules::roleOf($this->member()), $startsAt);
 
         return view('booking.book-unit', compact('facility', 'startsAt', 'endsAt', 'courts', 'picked', 'rate'));
     }
@@ -94,11 +91,11 @@ class BookingController extends Controller
         }
 
         $member = $this->member();
-        $role = $this->roleOf($member);
+        $role = BookingRules::roleOf($member);
         $days = $this->weekDays($facility, $units);
         $pickedDay = $this->pickDay($days, $request->input('date'));
         $picked = collect($days[$pickedDay]['cells'])->firstWhere('state', 'free');
-        $rate = $this->rate($facility, $role, today());
+        $rate = BookingRules::priceFor($facility, $role, today());
 
         return view('booking.book-shared', compact('facility', 'member', 'role', 'units', 'days', 'pickedDay', 'picked', 'rate'));
     }
@@ -119,13 +116,13 @@ class BookingController extends Controller
         }
 
         $facility = $unit->facility;
-        $role = $this->roleOf($member);
+        $role = BookingRules::roleOf($member);
 
-        if (! $this->canBook($facility, $role)) {
+        if (! BookingRules::canBook($facility, $role)) {
             return back()->withErrors(['unit_id' => ucfirst($role) . ' members cannot book ' . $facility->name . '.']);
         }
 
-        if ($this->activeBan($member)) {
+        if (BookingRules::activeBan($member)) {
             return redirect()->route('booking.banned', ['facility' => $facility->id]);
         }
 
@@ -138,7 +135,7 @@ class BookingController extends Controller
         }
 
         $booking = DB::transaction(function () use ($unit, $member, $role, $startsAt, $endsAt) {
-            if (! $this->hasRoom($unit, $startsAt, $endsAt)) {
+            if (! BookingRules::hasRoom($unit, $startsAt, $endsAt)) {
                 return null;
             }
 
@@ -155,6 +152,14 @@ class BookingController extends Controller
 
         if (! $booking) {
             return redirect()->route('booking.alternatives', ['unit' => $unit->id, 'starts_at' => $data['starts_at'], 'hours' => $hours]);
+        }
+
+        $price = BookingRules::priceFor($facility, $role, $startsAt);
+
+        if ($price !== null && (float) $price === 0.0) {
+            (new BookingContext($booking))->confirm();
+
+            return redirect()->route('booking.show-ticket', ['booking' => $booking->id])->with('status', 'Booked');
         }
 
         return redirect()->route('payment.checkout', ['booking' => $booking->id]);
@@ -190,22 +195,22 @@ class BookingController extends Controller
             ->sortBy(fn ($startsAt) => abs($startsAt->diffInMinutes($wanted)))
             ->take(3);
 
-        $bookings = $this->bookingsBetween($facility, $wanted, $wantedEnd);
-        $closures = $this->closuresBetween($facility, $wanted, $wantedEnd);
+        $bookings = BookingRules::bookingsBetween($facility, $wanted, $wantedEnd);
+        $closures = BookingRules::closuresBetween($facility, $wanted, $wantedEnd);
 
         $otherUnits = $this->activeUnits($facility)
             ->where('id', '!=', $unit->id)
-            ->filter(fn ($other) => $this->slotState($other, $wanted, $wantedEnd, $bookings, $closures)['state'] === 'free')
+            ->filter(fn ($other) => BookingRules::slotState($other, $wanted, $wantedEnd, $bookings, $closures)['state'] === 'free')
             ->take(3);
 
-        $rate = $this->rate($facility, $this->roleOf($this->member()), $wanted);
+        $rate = BookingRules::priceFor($facility, BookingRules::roleOf($this->member()), $wanted);
 
         return view('booking.alternatives', compact('unit', 'facility', 'hours', 'wanted', 'sameUnit', 'otherUnits', 'rate'));
     }
 
     public function banned(Request $request)
     {
-        $ban = $this->activeBan($this->member());
+        $ban = BookingRules::activeBan($this->member());
 
         if (! $ban) {
             return redirect()->route('booking.my-bookings');
@@ -216,11 +221,11 @@ class BookingController extends Controller
         $courts = [];
 
         if ($facility) {
-            $bookings = $this->bookingsBetween($facility, $nextHour, $nextHour->copy()->addHour());
-            $closures = $this->closuresBetween($facility, $nextHour, $nextHour->copy()->addHour());
+            $bookings = BookingRules::bookingsBetween($facility, $nextHour, $nextHour->copy()->addHour());
+            $closures = BookingRules::closuresBetween($facility, $nextHour, $nextHour->copy()->addHour());
 
             foreach ($this->activeUnits($facility) as $unit) {
-                $courts[] = ['unit' => $unit] + $this->slotState($unit, $nextHour, $nextHour->copy()->addHour(), $bookings, $closures);
+                $courts[] = ['unit' => $unit] + BookingRules::slotState($unit, $nextHour, $nextHour->copy()->addHour(), $bookings, $closures);
             }
         }
 
@@ -333,7 +338,7 @@ class BookingController extends Controller
 
         try {
             $moved = DB::transaction(function () use ($booking, $startsAt, $endsAt) {
-                if (! $this->hasRoom($booking->unit, $startsAt, $endsAt, $booking->id)) {
+                if (! BookingRules::hasRoom($booking->unit, $startsAt, $endsAt, $booking->id)) {
                     return false;
                 }
 
@@ -410,20 +415,10 @@ class BookingController extends Controller
         return 'Changes close ' . self::CUT_OFF_HOURS . ' hours before the start time.';
     }
 
-    private function hasRoom(Unit $unit, Carbon $startsAt, Carbon $endsAt, $ignoreId = null)
-    {
-        Unit::lockForUpdate()->find($unit->id);
-
-        $bookings = $this->bookingsBetween($unit->facility, $startsAt, $endsAt)->where('id', '!=', $ignoreId);
-        $closures = $this->closuresBetween($unit->facility, $startsAt, $endsAt);
-
-        return $this->slotState($unit, $startsAt, $endsAt, $bookings, $closures)['state'] === 'free';
-    }
-
     private function weekDays(Facility $facility, $units, $length = 1, $ignoreId = null)
     {
-        $bookings = $this->bookingsBetween($facility, today(), today()->addDays(self::DAYS_AHEAD))->where('id', '!=', $ignoreId);
-        $closures = $this->closuresBetween($facility, today(), today()->addDays(self::DAYS_AHEAD));
+        $bookings = BookingRules::bookingsBetween($facility, today(), today()->addDays(self::DAYS_AHEAD))->where('id', '!=', $ignoreId);
+        $closures = BookingRules::closuresBetween($facility, today(), today()->addDays(self::DAYS_AHEAD));
         $days = [];
 
         for ($i = 0; $i < self::DAYS_AHEAD; $i++) {
@@ -452,7 +447,7 @@ class BookingController extends Controller
 
     private function gridCell($units, Carbon $startsAt, Carbon $endsAt, $bookings, $closures)
     {
-        $slots = $units->map(fn ($unit) => $this->slotState($unit, $startsAt, $endsAt, $bookings, $closures));
+        $slots = $units->map(fn ($unit) => BookingRules::slotState($unit, $startsAt, $endsAt, $bookings, $closures));
         $left = $slots->sum('left');
 
         $cell = [
@@ -471,54 +466,6 @@ class BookingController extends Controller
         }
 
         return $cell + ['state' => 'booked', 'label' => $startsAt->isPast() ? 'Past' : 'Full'];
-    }
-
-    private function slotState(Unit $unit, Carbon $startsAt, Carbon $endsAt, $bookings, $closures)
-    {
-        if ($startsAt->isPast()) {
-            return ['state' => 'booked', 'label' => 'Past', 'left' => 0];
-        }
-
-        foreach ($closures as $closure) {
-            $coversUnit = $closure->unit_id === null || $closure->unit_id == $unit->id;
-
-            if ($coversUnit && $closure->starts_at < $endsAt && $closure->ends_at > $startsAt) {
-                return ['state' => 'closed', 'label' => $closure->reason, 'left' => 0];
-            }
-        }
-
-        $taken = $bookings->filter(function ($booking) use ($unit, $startsAt, $endsAt) {
-            return $booking->unit_id == $unit->id && $booking->starts_at < $endsAt && $booking->ends_at > $startsAt;
-        })->count();
-
-        $room = $this->isShared($unit->facility) ? $unit->max_pax : 1;
-
-        if ($taken >= $room) {
-            return ['state' => 'booked', 'label' => $room === 1 ? 'Booked' : 'Full', 'left' => 0];
-        }
-
-        return ['state' => 'free', 'label' => 'Free', 'left' => $room - $taken];
-    }
-
-    private function bookingsBetween(Facility $facility, Carbon $from, Carbon $to)
-    {
-        return Booking::whereIn('unit_id', $facility->units()->pluck('id'))
-            ->whereNotIn('status', ['cancelled', 'no_show'])
-            ->where(function ($query) {
-                $query->where('status', '!=', 'pending')
-                    ->orWhere('created_at', '>', now()->subMinutes(self::PENDING_HOLD_MINUTES));
-            })
-            ->where('starts_at', '<', $to)
-            ->where('ends_at', '>', $from)
-            ->get();
-    }
-
-    private function closuresBetween(Facility $facility, Carbon $from, Carbon $to)
-    {
-        return Closure::where('facility_id', $facility->id)
-            ->where('starts_at', '<', $to)
-            ->where('ends_at', '>', $from)
-            ->get();
     }
 
     private function activeUnits(Facility $facility)
@@ -558,47 +505,5 @@ class BookingController extends Controller
     private function isShared(Facility $facility)
     {
         return $facility->booking_mode === 'shared';
-    }
-
-    private function roleOf(Member $member)
-    {
-        if ($member->studentProfile) {
-            return 'student';
-        } elseif ($member->staffProfile) {
-            return 'staff';
-        } elseif ($member->alumniProfile?->verified_at && ! $member->alumniProfile->rejected_at) {
-            return 'alumni';
-        }
-
-        return 'public';
-    }
-
-    private function canBook(Facility $facility, $role)
-    {
-        if ($role === 'alumni') {
-            return $facility->allow_alumni;
-        } elseif ($role === 'public') {
-            return $facility->allow_public;
-        }
-
-        return true;
-    }
-
-    private function activeBan(Member $member)
-    {
-        return $member->penalties()
-            ->where('type', 'ban')
-            ->whereIn('status', ['active', 'appealed'])
-            ->where('ends_at', '>', now())
-            ->orderByDesc('ends_at')
-            ->first();
-    }
-
-    private function rate(Facility $facility, $role, Carbon $date)
-    {
-        return Price::where('facility_id', $facility->id)
-            ->where('role', $role)
-            ->where('day_type', $date->isWeekend() ? 'weekend' : 'weekday')
-            ->value('amount');
     }
 }

@@ -10,12 +10,15 @@ use App\Http\Controllers\MemberProfileController;
 use App\Http\Controllers\BookingController;
 use App\Http\Controllers\BookingLookupController;
 use App\Http\Controllers\BookingServiceStubController;
+use App\Http\Controllers\CheckInController;
 use App\Http\Controllers\CheckoutController;
 use App\Http\Controllers\EventPaymentController;
+use App\Http\Controllers\EventRequestController;
 use App\Http\Controllers\MemberApiController;
 use App\Http\Controllers\MemberServiceStubController;
 use App\Http\Controllers\NoShowServiceStubController;
 use App\Http\Controllers\NotificationController;
+use App\Http\Controllers\OpenMatchController;
 use App\Http\Controllers\PaymentApiController;
 use App\Http\Controllers\PaymentHistoryController;
 use App\Http\Controllers\PenaltyController;
@@ -125,13 +128,22 @@ Route::middleware(['auth', 'can:access-member'])->group(function (): void {
     Route::get('/bookings/{booking}/manage', [BookingController::class, 'manage'])->whereNumber('booking')->name('booking.manage');
     Route::post('/bookings/{booking}/cancel', [BookingController::class, 'cancel'])->whereNumber('booking')->name('booking.cancel');
     Route::post('/bookings/{booking}/reschedule', [BookingController::class, 'reschedule'])->whereNumber('booking')->name('booking.reschedule');
+    Route::get('/events/new', [EventRequestController::class, 'create'])->name('booking.event-request');
+    Route::post('/events', [EventRequestController::class, 'store'])->name('booking.event-request.store');
+    Route::get('/events', [EventRequestController::class, 'index'])->name('booking.event-status');
+    Route::get('/matches', [OpenMatchController::class, 'index'])->name('booking.open-match');
+    Route::get('/matches/post', [OpenMatchController::class, 'create'])->name('booking.post-spare');
+    Route::post('/matches', [OpenMatchController::class, 'store'])->name('booking.post-spare.store');
+    Route::post('/matches/{match}/join', [OpenMatchController::class, 'join'])->whereNumber('match')->name('booking.open-match.join');
 });
-Route::view('/events/new', 'booking.event-request')->name('booking.event-request');
-Route::view('/events', 'booking.event-status')->name('booking.event-status');
-Route::view('/matches', 'booking.open-match')->name('booking.open-match');
-Route::view('/matches/post', 'booking.post-spare')->name('booking.post-spare');
-Route::view('/admin/check-in', 'booking.admin.check-in')->middleware(['auth', 'can:access-admin'])->name('booking.admin.check-in');
-Route::view('/admin/events', 'booking.admin.event-approval')->middleware(['auth', 'can:access-admin'])->name('booking.admin.event-approval');
+Route::middleware(['auth', 'can:access-admin'])->group(function (): void {
+    Route::get('/admin/check-in', [CheckInController::class, 'index'])->name('booking.admin.check-in');
+    Route::post('/admin/check-in', [CheckInController::class, 'store'])->name('booking.admin.check-in.store');
+    Route::post('/admin/check-in/no-shows', [CheckInController::class, 'noShows'])->name('booking.admin.no-shows');
+    Route::get('/admin/events', [EventRequestController::class, 'pending'])->name('booking.admin.event-approval');
+    Route::post('/admin/events/{booking}/approve', [EventRequestController::class, 'approve'])->whereNumber('booking')->name('booking.admin.event-approve');
+    Route::post('/admin/events/{booking}/reject', [EventRequestController::class, 'reject'])->whereNumber('booking')->name('booking.admin.event-reject');
+});
 
 Route::middleware(['auth', 'can:access-member'])->group(function (): void {
     Route::get('/checkout', [CheckoutController::class, 'show'])->name('payment.checkout');

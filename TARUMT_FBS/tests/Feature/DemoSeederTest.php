@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\Admin;
 use App\Models\Booking;
 use App\Models\Member;
+use App\Models\OpenMatch;
 use App\Models\Price;
 use App\Models\PromoCode;
 use App\Models\Unit;
@@ -44,7 +45,8 @@ class DemoSeederTest extends TestCase
         $this->assertSame(12, Price::count());
         $this->assertSame(0, Price::whereIn('role', ['student', 'staff'])->where('amount', '>', 0)->count());
         $this->assertSame(2, Price::where('role', 'alumni')->where('amount', '>', 0)->count());
-        $this->assertSame(5, Booking::count());
+        $this->assertSame(7, Booking::count());
+        $this->assertSame(1, OpenMatch::count());
         $this->assertSame(2, PromoCode::count());
     }
 
@@ -56,7 +58,7 @@ class DemoSeederTest extends TestCase
 
         $this->seed(DemoSeeder::class);
 
-        $this->assertSame(5, Booking::count());
+        $this->assertSame(7, Booking::count());
         $this->assertSame('confirmed', $booking->fresh()->status);
     }
 }
