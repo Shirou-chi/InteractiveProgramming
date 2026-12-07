@@ -91,7 +91,14 @@ class PaymentApiTest extends TestCase
             ->assertJsonPath('data.receiptNo', null)
             ->assertJsonPath('data.paidAt', null);
 
-        $booking->update(['booking_as' => 'alumni']);
+        $booking->update(['status' => 'cancelled']);
+
+        $this->getJson($url)
+            ->assertOk()
+            ->assertJsonPath('status_message', 'Payment Not Found')
+            ->assertJsonPath('data', null);
+
+        $booking->update(['status' => 'confirmed', 'booking_as' => 'alumni']);
 
         $this->getJson($url)
             ->assertOk()

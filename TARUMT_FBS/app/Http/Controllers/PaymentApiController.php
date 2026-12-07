@@ -22,7 +22,7 @@ class PaymentApiController extends Controller
         if (! $payment) {
             $booking = Booking::with('unit')->find($request->query('bookingID'));
 
-            if ($booking && ! $booking->purpose && $this->isFree($booking)) {
+            if ($booking && $booking->status !== 'cancelled' && ! $booking->purpose && $this->isFree($booking)) {
                 $data = [
                     'bookingID' => $booking->id,
                     'paymentStatus' => 'free',

@@ -26,6 +26,9 @@ class CheckoutController extends Controller
             $booking = $this->findBooking($request->integer('booking'));
         } else {
             $booking = Member::current()?->bookings()->where('status', '!=', 'cancelled')
+                ->where(function ($query) {
+                    $query->whereNotIn('booking_as', ['student', 'staff'])->orWhereNotNull('purpose');
+                })
                 ->whereDoesntHave('payments', function ($query) {
                     $query->where('status', 'paid');
                 })
@@ -416,7 +419,7 @@ class CheckoutController extends Controller
         $sst = round(($subtotal - $discount) * 0.06, 2);
         $fee = 0;
 
-        if ($subtotal > 0) {
+        if ($subtotal - $discount > 0) {
             $fee = 2.00;
         }
 

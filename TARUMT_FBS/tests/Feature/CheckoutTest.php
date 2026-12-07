@@ -62,6 +62,34 @@ class CheckoutTest extends TestCase
         }
     }
 
+    public function test_checkout_without_a_booking_skips_free_bookings(): void
+    {
+        $alumni = Booking::findOrFail(3);
+        $alumni->update(['booking_as' => 'alumni']);
+
+        $this->get('/checkout')
+            ->assertOk()
+            ->assertSee('name="booking_id" value="3"', false)
+            ->assertSee('RM17.90');
+    }
+
+    public function test_fully_discounted_booking_is_free_and_creates_no_payment(): void
+    {
+        $booking = $this->alumniBooking();
+        PromoCode::create([
+            'code' => 'FREE100',
+            'discount_type' => 'percent',
+            'discount_value' => 100,
+            'starts_at' => now()->subDay(),
+            'ends_at' => now()->addMonth(),
+        ]);
+
+        $this->post('/checkout', ['booking_id' => $booking->id, 'promo_code' => 'FREE100'])
+            ->assertRedirect(route('payment.checkout', ['booking' => $booking->id]));
+
+        $this->assertSame(0, Payment::count());
+    }
+
     public function test_gateway_and_split_refuse_a_zero_amount_payment(): void
     {
         config(['services.stripe.secret' => null]);
