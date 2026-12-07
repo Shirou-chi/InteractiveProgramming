@@ -30,10 +30,10 @@ Route::view('/admin/users/detail', 'member.admin.user-detail')->name('member.adm
 Route::view('/admin/appeals', 'member.admin.appeals')->name('member.admin.appeals');
 Route::view('/admin/audit-log', 'member.admin.audit-log')->name('member.admin.audit-log');
 
-Route::view('/facilities', 'facility.browse')->name('facility.browse');
-Route::view('/facilities/badminton', 'facility.detail')->name('facility.detail');
+Route::get('/facilities', [\App\Http\Controllers\FacilityController::class, 'index'])->name('facility.browse');
 Route::view('/facilities/report-damage', 'facility.report-damage')->name('facility.report-damage');
 Route::view('/facilities/equipment', 'facility.equipment')->name('facility.equipment');
+Route::get('/facilities/{facility?}', [\App\Http\Controllers\FacilityController::class, 'show'])->whereNumber('facility')->name('facility.detail');
 Route::view('/admin/facilities', 'facility.admin.facilities')->name('facility.admin.facilities');
 Route::view('/admin/schedule', 'facility.admin.schedule')->name('facility.admin.schedule');
 Route::view('/admin/pricing', 'facility.admin.pricing')->name('facility.admin.pricing');

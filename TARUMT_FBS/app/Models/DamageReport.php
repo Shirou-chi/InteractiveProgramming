@@ -13,6 +13,7 @@ class DamageReport extends Model
         'assigned_to',
         'description',
         'status',
+        'photo',
     ];
 
     public function unit(): BelongsTo
