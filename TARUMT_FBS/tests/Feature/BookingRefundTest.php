@@ -9,6 +9,7 @@ use App\Models\Unit;
 use App\Models\User;
 use Database\Seeders\DemoSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
 use Stripe\ApiRequestor;
@@ -139,6 +140,37 @@ class BookingRefundTest extends TestCase
 
         $this->assertCount(0, $this->stripe->calls);
         $this->assertSame(1, Refund::count());
+    }
+
+    public function test_cancelling_twice_refunds_once(): void
+    {
+        $booking = $this->booking();
+        $this->payment($booking);
+
+        $this->post('/bookings/' . $booking->id . '/cancel')->assertRedirect(route('booking.my-bookings'));
+        $this->post('/bookings/' . $booking->id . '/cancel')->assertSessionHasErrors('booking');
+
+        $this->assertCount(1, $this->stripe->calls);
+        $this->assertSame(1, Refund::count());
+    }
+
+    public function test_booking_cancelled_by_another_request_after_loading_is_not_refunded(): void
+    {
+        $booking = $this->booking();
+        $this->payment($booking);
+        $done = false;
+
+        Booking::retrieved(function () use ($booking, &$done) {
+            if (! $done) {
+                $done = true;
+                DB::table('bookings')->where('id', $booking->id)->update(['status' => 'cancelled']);
+            }
+        });
+
+        $this->post('/bookings/' . $booking->id . '/cancel')->assertSessionHasErrors('booking');
+
+        $this->assertCount(0, $this->stripe->calls);
+        $this->assertSame(0, Refund::count());
     }
 
     public function test_unpaid_booking_cancel_does_not_refund(): void

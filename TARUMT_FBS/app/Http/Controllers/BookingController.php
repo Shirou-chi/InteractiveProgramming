@@ -311,15 +311,31 @@ class BookingController extends Controller
     {
         $booking = $this->findBooking($booking);
 
-        if ($this->tooLate($booking)) {
-            return back()->withErrors(['booking' => $this->tooLateMessage()]);
+        try {
+            $error = DB::transaction(function () use ($booking) {
+                $fresh = Booking::lockForUpdate()->find($booking->id);
+
+                if (! $fresh || $fresh->member_id != $this->member()->user_id) {
+                    abort(404);
+                }
+
+                if ($this->tooLate($fresh)) {
+                    return $this->tooLateMessage();
+                }
+
+                (new BookingContext($fresh))->cancel();
+
+                return null;
+            });
+        } catch (BookingStateException $e) {
+            $error = $e->getMessage();
         }
 
-        try {
-            (new BookingContext($booking))->cancel();
-        } catch (BookingStateException $e) {
-            return back()->withErrors(['booking' => $e->getMessage()]);
+        if ($error) {
+            return back()->withErrors(['booking' => $error]);
         }
+
+        $booking->refresh();
 
         return redirect()->route('booking.my-bookings')
             ->with('status', 'Booking cancelled. ' . $booking->unit->name . ' is free for others now.' . $this->refund($booking));
