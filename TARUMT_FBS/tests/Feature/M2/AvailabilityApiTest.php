@@ -6,7 +6,7 @@ use App\Models\Booking;
 use App\Models\Closure;
 use App\Models\DamageReport;
 use App\Models\Facility;
-use App\Models\Member;
+use App\Models\User;
 use Database\Seeders\DemoSeeder;
 use Database\Seeders\FacilitySeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -22,6 +22,8 @@ class AvailabilityApiTest extends TestCase
 
     private Facility $tennis;
 
+    private User $member;
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -30,6 +32,7 @@ class AvailabilityApiTest extends TestCase
         $this->seed(DemoSeeder::class);
         $this->seed(FacilitySeeder::class);
         $this->tennis = Facility::where('name', 'Tennis')->first();
+        $this->member = User::where('email', 'demo@student.tarc.edu.my')->firstOrFail();
     }
 
     private function api(array $fields = [])
@@ -57,7 +60,7 @@ class AvailabilityApiTest extends TestCase
         $facility ??= $this->tennis;
 
         return Booking::create([
-            'member_id' => Member::current()->user_id,
+            'member_id' => $this->member->id,
             'unit_id' => $facility->units()->where('name', $unit)->value('id'),
             'booking_as' => 'student',
             'starts_at' => $startsAt,
@@ -181,8 +184,8 @@ class AvailabilityApiTest extends TestCase
     public function test_unresolved_damage_report_marks_unit_under_repair(): void
     {
         $units = $this->tennis->units()->orderBy('id')->get();
-        DamageReport::create(['unit_id' => $units[0]->id, 'reported_by' => Member::current()->user_id, 'description' => 'Net torn', 'status' => 'open']);
-        DamageReport::create(['unit_id' => $units[1]->id, 'reported_by' => Member::current()->user_id, 'description' => 'Light fixed', 'status' => 'resolved']);
+        DamageReport::create(['unit_id' => $units[0]->id, 'reported_by' => $this->member->id, 'description' => 'Net torn', 'status' => 'open']);
+        DamageReport::create(['unit_id' => $units[1]->id, 'reported_by' => $this->member->id, 'description' => 'Light fixed', 'status' => 'resolved']);
 
         $response = $this->api();
 
@@ -256,7 +259,7 @@ class AvailabilityApiTest extends TestCase
     {
         $this->fakeMember(['userID' => 1, 'role' => 'alumni', 'accountStatus' => 'active', 'banned' => false, 'banUntil' => null]);
 
-        $this->get('/facilities/' . $this->tennis->id)
+        $this->actingAs($this->member)->get('/facilities/' . $this->tennis->id)
             ->assertOk()
             ->assertSee('Your price: RM20.00 per hour')
             ->assertSee(route('booking.grid'))
@@ -267,14 +270,14 @@ class AvailabilityApiTest extends TestCase
     {
         $this->fakeMember(['userID' => 1, 'role' => 'student', 'accountStatus' => 'active', 'banned' => false, 'banUntil' => null]);
 
-        $this->get('/facilities/' . $this->tennis->id)->assertSee('Your price: Free');
+        $this->actingAs($this->member)->get('/facilities/' . $this->tennis->id)->assertSee('Your price: Free');
     }
 
     public function test_detail_page_shows_ban_notice_and_disables_booking_links(): void
     {
         $this->fakeMember(['userID' => 1, 'role' => 'student', 'accountStatus' => 'active', 'banned' => true, 'banUntil' => '2099-01-03 10:00:00']);
 
-        $this->get('/facilities/' . $this->tennis->id)
+        $this->actingAs($this->member)->get('/facilities/' . $this->tennis->id)
             ->assertOk()
             ->assertSee('You are banned from booking')
             ->assertSee('until 3 Jan 2099, 10:00.')
@@ -289,7 +292,7 @@ class AvailabilityApiTest extends TestCase
             throw new ConnectionException('Connection refused');
         });
 
-        $this->get('/facilities/' . $this->tennis->id)
+        $this->actingAs($this->member)->get('/facilities/' . $this->tennis->id)
             ->assertOk()
             ->assertSee('Member service unavailable')
             ->assertSee('id="all-prices" class="collapse show"', false)
@@ -297,6 +300,23 @@ class AvailabilityApiTest extends TestCase
             ->assertSee('RM30.00')
             ->assertSee(route('booking.grid'))
             ->assertDontSee('Your price:');
+    }
+
+    public function test_guest_sees_all_prices_and_a_login_link_on_the_detail_page(): void
+    {
+        Http::fake();
+
+        $this->get('/facilities/' . $this->tennis->id)
+            ->assertOk()
+            ->assertSee('to see your own price')
+            ->assertSee('href="' . route('login') . '"', false)
+            ->assertSee('id="all-prices" class="collapse show"', false)
+            ->assertSee('RM20.00')
+            ->assertSee('RM30.00')
+            ->assertDontSee('Your price:')
+            ->assertDontSee('Member service unavailable');
+
+        Http::assertNothingSent();
     }
 
     public function test_detail_page_date_picker_shows_closure_reason(): void

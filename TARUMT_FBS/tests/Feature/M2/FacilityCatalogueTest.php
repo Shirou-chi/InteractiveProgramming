@@ -3,6 +3,7 @@
 namespace Tests\Feature\M2;
 
 use App\Models\Facility;
+use App\Models\User;
 use App\Patterns\Facility\FacilityTypeService;
 use App\Patterns\Facility\SharedFacility;
 use App\Patterns\Facility\UnitFacility;
@@ -158,6 +159,8 @@ class FacilityCatalogueTest extends TestCase
 
     public function test_static_facility_pages_still_work(): void
     {
+        $this->actingAs(User::where('email', 'demo@student.tarc.edu.my')->firstOrFail());
+
         $this->get('/facilities/report-damage')->assertOk();
         $this->get('/facilities/equipment')->assertOk();
     }

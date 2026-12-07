@@ -20,13 +20,26 @@ class AlumniProfile extends Model
         'alumni_id',
         'verified_at',
         'verified_by',
+        'rejected_at',
+        'rejected_by',
+        'review_reason',
     ];
 
     protected function casts(): array
     {
         return [
             'verified_at' => 'datetime',
+            'rejected_at' => 'datetime',
         ];
+    }
+
+    public function reviewStatus(): string
+    {
+        if ($this->verified_at !== null) {
+            return 'verified';
+        }
+
+        return $this->rejected_at !== null ? 'rejected' : 'pending';
     }
 
     public function member(): BelongsTo
@@ -37,5 +50,10 @@ class AlumniProfile extends Model
     public function verifier(): BelongsTo
     {
         return $this->belongsTo(Admin::class, 'verified_by', 'user_id');
+    }
+
+    public function rejecter(): BelongsTo
+    {
+        return $this->belongsTo(Admin::class, 'rejected_by', 'user_id');
     }
 }
