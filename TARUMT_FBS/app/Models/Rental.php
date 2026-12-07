@@ -8,6 +8,14 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class Rental extends Model
 {
+    const RETURN_STATUSES = ['returned', 'late', 'damaged'];
+
+    const LATE_FEE = 10.00;
+
+    const DAMAGE_TIMES_PRICE = 5;
+
+    const RETURN_GRACE_MINUTES = 15;
+
     protected $fillable = [
         'booking_id',
         'equipment_id',
@@ -28,5 +36,33 @@ class Rental extends Model
     public function penalty(): HasOne
     {
         return $this->hasOne(Penalty::class);
+    }
+
+    public function dueAt()
+    {
+        return $this->booking->ends_at->copy()->addMinutes(self::RETURN_GRACE_MINUTES);
+    }
+
+    public function penaltyAmount(): float
+    {
+        if ($this->return_status === 'late') {
+            return self::LATE_FEE;
+        }
+
+        return $this->equipment->rental_price * $this->quantity * self::DAMAGE_TIMES_PRICE;
+    }
+
+    public function addPenalty(): Penalty
+    {
+        return Penalty::firstOrCreate(
+            ['rental_id' => $this->id],
+            [
+                'member_id' => $this->booking->member_id,
+                'amount' => $this->penaltyAmount(),
+                'reason' => ucfirst($this->return_status) . ' equipment return: ' . $this->quantity . ' x ' . $this->equipment->name,
+                'type' => 'rental',
+                'status' => 'active',
+            ]
+        );
     }
 }

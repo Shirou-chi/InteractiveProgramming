@@ -3,76 +3,98 @@
 @section('title', 'Damage reports')
 
 @php
-    $reports = [
-        ['code' => 'DR-0412', 'unit' => 'Badminton · Court 3', 'what' => 'Net torn near left post', 'by' => 'Daniel Wong · 18 min', 'status' => ['danger', 'Blocking'], 'active' => true],
-        ['code' => 'DR-0411', 'unit' => 'Squash · Court 2', 'what' => 'Wall light flickering', 'by' => 'Lim Wei Jie · 2 h', 'status' => ['warning', 'Open'], 'active' => false],
-        ['code' => 'DR-0408', 'unit' => 'Gymnasium', 'what' => 'Treadmill #4 belt slipping', 'by' => 'Ahmad Faiz · 1 d', 'status' => ['danger', 'Blocking'], 'active' => false],
-        ['code' => 'DR-0405', 'unit' => 'Futsal Court', 'what' => 'Goal net hook broken', 'by' => 'Kevin Lau · 2 d', 'status' => ['warning', 'Open'], 'active' => false],
-        ['code' => 'DR-0401', 'unit' => 'Pickleball · Court 1', 'what' => 'Paddle rack loose', 'by' => 'Chong Mei Ling · Mon', 'status' => ['success', 'Resolved'], 'active' => false],
-    ];
-
-    $photos = ['net_tear_1.jpg', 'net_tear_2.jpg'];
-    $staff = ['Ahmad Faiz (Facilities)', 'Lim Wei Jie (Facilities)', 'Nurul Huda (Sports Office)'];
+    $badges = \App\Models\DamageReport::BADGES;
+    $filters = ['' => 'All', 'open' => 'Open', 'assigned' => 'Assigned', 'resolved' => 'Resolved'];
 @endphp
 
 @section('content')
     <header class="mb-4 mb-md-5">
         <h1 class="mb-2">Damage reports</h1>
-        <p class="text-body-secondary mb-0">2 new · 2 in progress · 3 resolved this week. Units with an open report can't be booked until you mark them resolved.</p>
+        <p class="text-body-secondary mb-0">{{ $counts['open'] ?? 0 }} open · {{ $counts['assigned'] ?? 0 }} assigned · {{ $counts['resolved'] ?? 0 }} resolved. Units with an open or assigned report can't be booked until you mark them resolved.</p>
     </header>
+
+    @if (session('status'))
+        <div class="alert alert-success" role="status">{{ session('status') }}</div>
+    @endif
 
     <div class="row g-4 g-xl-5">
         <div class="col-xl-5">
             <section class="card h-100" aria-labelledby="queue-title">
                 <div class="card-body">
-                    <h2 id="queue-title" class="h3 mb-3">Queue</h2>
-                    @foreach ($reports as $report)
-                        <a href="{{ route('facility.admin.damage-reports') }}"
-                           class="d-flex align-items-center gap-3 p-3 text-body text-decoration-none {{ $report['active'] ? 'border border-primary rounded-4 bg-body-secondary' : ($loop->last ? '' : 'border-bottom') }}"
-                           @if ($report['active']) aria-current="true" @endif>
+                    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+                        <h2 id="queue-title" class="h3 mb-0">Queue</h2>
+                        <div class="d-flex flex-wrap gap-2">
+                            @foreach ($filters as $value => $text)
+                                <a href="{{ route('facility.admin.damage-reports', $value ? ['status' => $value] : []) }}" class="btn btn-sm chip {{ $status === ($value ?: null) ? 'active' : '' }}"
+                                   @if ($status === ($value ?: null)) aria-current="true" @endif>{{ $text }}</a>
+                            @endforeach
+                        </div>
+                    </div>
+                    @forelse ($reports as $report)
+                        @php $active = $report->id === $selected->id; @endphp
+                        <a href="{{ route('facility.admin.damage-reports', ['status' => $status, 'report' => $report->id]) }}"
+                           class="d-flex align-items-center gap-3 p-3 text-body text-decoration-none {{ $active ? 'border border-primary rounded-4 bg-body-secondary' : ($loop->last ? '' : 'border-bottom') }}"
+                           @if ($active) aria-current="true" @endif>
                             <span class="flex-grow-1">
-                                <span class="d-block fw-medium">{{ $report['unit'] }}</span>
-                                <span class="d-block small text-body-secondary">{{ $report['what'] }}</span>
-                                <span class="d-block small text-body-secondary"><span class="font-monospace">{{ $report['code'] }}</span> · {{ $report['by'] }}</span>
+                                <span class="d-block fw-medium">{{ $report->unit->facility->name }} · {{ $report->unit->name }}</span>
+                                <span class="d-block small text-body-secondary">{{ $report->description }}</span>
+                                <span class="d-block small text-body-secondary"><span class="font-monospace">{{ $report->code() }}</span> · {{ $report->reporter->user->name }} · {{ $report->created_at->diffForHumans(null, true) }}</span>
                             </span>
-                            <x-status-badge :type="$report['status'][0]" :label="$report['status'][1]" />
+                            <x-status-badge :type="$badges[$report->status][0]" :label="$badges[$report->status][1]" />
                         </a>
-                    @endforeach
+                    @empty
+                        <p class="text-body-secondary mb-0">No reports here.</p>
+                    @endforelse
                 </div>
             </section>
         </div>
 
         <div class="col-xl-7">
-            <form class="card h-100" method="get" action="{{ route('facility.admin.damage-reports') }}" aria-labelledby="report-title">
-                <div class="card-body">
-                    <p class="small text-body-secondary mb-1"><span class="font-monospace">DR-0412</span> · reported 18 min ago</p>
-                    <h2 id="report-title" class="h3 mb-3">Court 3: torn net</h2>
-                    <p class="mb-4">Net on Court 3 is torn near the left post, about 30 cm. The shuttle goes through it.</p>
+            @if ($selected)
+                <form class="card h-100" method="post" action="{{ route('facility.admin.damage-reports.assign', $selected) }}" aria-labelledby="report-title">
+                    @csrf
+                    @method('PUT')
+                    <div class="card-body">
+                        <p class="small text-body-secondary mb-1"><span class="font-monospace">{{ $selected->code() }}</span> · reported {{ $selected->created_at->diffForHumans() }}</p>
+                        <h2 id="report-title" class="h3 mb-3">{{ $selected->unit->facility->name }} · {{ $selected->unit->name }}</h2>
+                        <p class="mb-4">{{ $selected->description }}</p>
 
-                    <div class="d-flex flex-wrap gap-3 mb-4">
-                        @foreach ($photos as $photo)
-                            <a href="#" class="m2-file d-flex align-items-end gap-2 p-3 rounded-2 bg-body-secondary small text-body-secondary text-decoration-none">
-                                <i class="bi bi-file-earmark-text fs-5" aria-hidden="true"></i><span class="text-truncate">{{ $photo }}</span>
-                            </a>
-                        @endforeach
+                        @if ($selected->photo)
+                            <div class="d-flex flex-wrap gap-3 mb-4">
+                                <a href="{{ route('facility.admin.damage-reports.photo', $selected) }}" target="_blank" rel="noopener" class="m2-file d-flex align-items-end gap-2 p-3 rounded-2 bg-body-secondary small text-body-secondary text-decoration-none">
+                                    <i class="bi bi-file-earmark-image fs-5" aria-hidden="true"></i><span class="text-truncate">View photo</span>
+                                </a>
+                            </div>
+                        @endif
+
+                        <dl class="row g-0 mb-4">
+                            <dt class="col-5 col-sm-4 fw-normal text-body-secondary py-2 border-bottom">Reported by</dt>
+                            <dd class="col-7 col-sm-8 mb-0 py-2 border-bottom">{{ $selected->reporter->user->name }}</dd>
+                            <dt class="col-5 col-sm-4 fw-normal text-body-secondary py-2 border-bottom">Status</dt>
+                            <dd class="col-7 col-sm-8 mb-0 py-2 border-bottom">{{ $badges[$selected->status][1] }}</dd>
+                            <dt class="col-5 col-sm-4 fw-normal text-body-secondary py-2">Assigned to</dt>
+                            <dd class="col-7 col-sm-8 mb-0 py-2">{{ $selected->assignee?->user->name ?? 'Nobody yet' }}</dd>
+                        </dl>
+
+                        @if ($selected->status !== 'resolved')
+                            <div class="col-md-8">
+                                <x-dropdown label="Assign to" name="assigned_to" id="assign" :options="$adminOptions" :selected="old('assigned_to', $selected->assigned_to)" />
+                                @error('assigned_to')
+                                    <div class="text-danger small mt-1">{{ $message }}</div>
+                                @enderror
+                            </div>
+                        @endif
                     </div>
-
-                    <dl class="row g-0 mb-4">
-                        <dt class="col-5 col-sm-4 fw-normal text-body-secondary py-2 border-bottom">Reported by</dt>
-                        <dd class="col-7 col-sm-8 mb-0 py-2 border-bottom">Daniel Wong · Alumni</dd>
-                        <dt class="col-5 col-sm-4 fw-normal text-body-secondary py-2">Bookings moved</dt>
-                        <dd class="col-7 col-sm-8 mb-0 py-2">4 this week, to Court 5</dd>
-                    </dl>
-
-                    <div class="col-md-8">
-                        <x-dropdown label="Assign to" name="assign" :options="$staff" />
-                    </div>
-                </div>
-                <div class="card-footer d-flex flex-wrap gap-2 px-4 py-3">
-                    <button type="submit" class="btn btn-primary">Mark resolved</button>
-                    <button type="button" class="btn btn-secondary">Unblock unit</button>
-                </div>
-            </form>
+                    @if ($selected->status !== 'resolved')
+                        <div class="card-footer d-flex flex-wrap gap-2 px-4 py-3">
+                            <button type="submit" class="btn btn-primary" formaction="{{ route('facility.admin.damage-reports.resolve', $selected) }}">Mark resolved</button>
+                            <button type="submit" class="btn btn-secondary">Assign</button>
+                        </div>
+                    @endif
+                </form>
+            @else
+                <p class="text-body-secondary">Pick a report from the queue.</p>
+            @endif
         </div>
     </div>
 @endsection
