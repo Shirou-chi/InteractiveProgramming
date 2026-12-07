@@ -4,8 +4,6 @@ namespace Tests\Feature;
 
 use App\Models\Booking;
 use App\Models\BookingParticipant;
-use App\Models\Closure;
-use App\Models\Facility;
 use App\Models\Member;
 use App\Models\Unit;
 use Database\Seeders\DemoSeeder;
@@ -133,50 +131,5 @@ class BookingApiTest extends TestCase
             ->assertJsonPath('data.0.unit', 'Court 4')
             ->assertJsonPath('data.0.startsAt', '2026-12-04 09:00:00')
             ->assertJsonPath('data.0.markedAt', '2026-12-07 10:00:00');
-    }
-
-    public function test_availability_stub_rejects_bad_input(): void
-    {
-        $facility = Facility::where('name', 'Badminton')->first();
-
-        $this->getJson('/api/stub/availability?requestID=M3-1&timeStamp=2026-12-07 10:00:00&facilityID=' . $facility->id . '&date=2026-12-08&role=boss')
-            ->assertStatus(400)
-            ->assertJsonPath('status_message', 'Invalid Request');
-
-        $this->getJson('/api/stub/availability?requestID=M3-1&timeStamp=2026-12-07 10:00:00&facilityID=999999&date=2026-12-08&role=student')
-            ->assertOk()
-            ->assertJsonPath('status_message', 'Facility Not Found');
-
-        $this->getJson('/api/stub/availability?requestID=M3-1&timeStamp=2026-12-07 10:00:00&facilityID=' . $facility->id . '&date=2026-12-08&role=public')
-            ->assertOk()
-            ->assertJsonPath('status_message', 'Role Not Allowed')
-            ->assertJsonPath('data', null);
-    }
-
-    public function test_availability_stub_returns_slots_closures_and_price(): void
-    {
-        $facility = Facility::where('name', 'Badminton')->first();
-        Closure::create([
-            'facility_id' => $facility->id,
-            'unit_id' => $this->court(4)->id,
-            'reason' => 'Torn net',
-            'starts_at' => '2026-12-08 17:00:00',
-            'ends_at' => '2026-12-08 21:00:00',
-        ]);
-
-        $response = $this->getJson('/api/stub/availability?requestID=M3-2&timeStamp=2026-12-07 10:00:00&facilityID=' . $facility->id . '&date=2026-12-08&role=alumni')
-            ->assertOk()
-            ->assertJsonPath('status_message', 'Availability Found')
-            ->assertJsonPath('data.facility', 'Badminton')
-            ->assertJsonPath('data.dayType', 'weekday')
-            ->assertJsonPath('data.price', '15.00')
-            ->assertJsonPath('data.closures.0.unit', 'Court 4')
-            ->assertJsonPath('data.closures.0.reason', 'Torn net');
-
-        $closed = collect($response->json('data.slots'))->firstWhere(fn ($slot) => $slot['unit'] === 'Court 4' && $slot['startsAt'] === '2026-12-08 18:00:00');
-
-        $this->assertFalse($closed['available']);
-        $this->assertSame('Torn net', $closed['reason']);
-        $this->assertCount(4 * 14, $response->json('data.slots'));
     }
 }

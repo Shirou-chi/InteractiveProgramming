@@ -13,7 +13,6 @@ use App\Http\Controllers\CheckInController;
 use App\Http\Controllers\CheckoutController;
 use App\Http\Controllers\EventPaymentController;
 use App\Http\Controllers\EventRequestController;
-use App\Http\Controllers\FacilityServiceStubController;
 use App\Http\Controllers\MemberServiceStubController;
 use App\Http\Controllers\OpenMatchController;
 use App\Http\Controllers\PaymentApiController;
@@ -126,7 +125,6 @@ Route::middleware(['auth', 'can:access-admin'])->group(function (): void {
 });
 Route::get('/api/booking-details', [BookingApiController::class, 'details'])->name('booking.api.details');
 Route::get('/api/no-shows', [BookingApiController::class, 'noShows'])->name('booking.api.no-shows');
-Route::get('/api/stub/availability', [FacilityServiceStubController::class, 'availability'])->name('booking.api.stub-availability');
 
 Route::middleware(['auth', 'can:access-member'])->group(function (): void {
     Route::get('/checkout', [CheckoutController::class, 'show'])->name('payment.checkout');

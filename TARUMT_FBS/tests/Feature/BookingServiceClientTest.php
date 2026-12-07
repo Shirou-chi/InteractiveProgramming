@@ -6,6 +6,7 @@ use App\Models\Booking;
 use App\Models\Facility;
 use App\Models\Member;
 use App\Models\User;
+use App\Services\FacilityServiceClient;
 use Database\Seeders\DemoSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
@@ -62,12 +63,30 @@ class BookingServiceClientTest extends TestCase
             ->assertSee('RM15.00');
 
         Http::assertSent(function ($request) use ($facility) {
-            return str_contains($request->url(), '/api/stub/availability')
+            return str_contains($request->url(), '/api/facility/availability')
                 && $request['facilityID'] == $facility->id
                 && $request['date'] === '2026-12-08'
                 && $request['role'] === 'student'
                 && str_starts_with($request['requestID'], 'M3-');
         });
+    }
+
+    public function test_facility_client_reads_the_real_m2_availability_service(): void
+    {
+        Http::fake(function ($request) {
+            $url = parse_url($request->url());
+            $response = $this->getJson($url['path'] . '?' . $url['query']);
+
+            return Http::response($response->json(), $response->status());
+        });
+
+        $facility = Facility::where('name', 'Badminton')->first();
+        $data = FacilityServiceClient::availability($facility->id, '2026-12-08', 'alumni');
+
+        $this->assertSame('15.00', $data['price']);
+        $this->assertSame('unit', $data['bookingMode']);
+        $this->assertSame(['unitID', 'unit', 'startsAt', 'endsAt', 'available', 'spotsLeft', 'reason'], array_keys($data['slots'][0]));
+        Http::assertSent(fn ($request) => str_contains($request->url(), '/api/facility/availability'));
     }
 
     public function test_booking_pages_show_price_unavailable_when_the_facility_service_is_down(): void

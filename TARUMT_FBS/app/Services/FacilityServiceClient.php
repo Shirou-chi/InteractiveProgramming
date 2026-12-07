@@ -10,7 +10,7 @@ class FacilityServiceClient
 {
     public static function availability($facilityId, $date, $role)
     {
-        $url = config('services.facility_service.url') ?: rtrim(config('app.url'), '/') . '/api/stub/availability';
+        $url = config('services.facility_service.url') ?: rtrim(config('app.url'), '/') . '/api/facility/availability';
 
         try {
             $response = Http::timeout(5)->get($url, [
