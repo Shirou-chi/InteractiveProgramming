@@ -4,7 +4,9 @@ use App\Http\Controllers\BookingLookupController;
 use App\Http\Controllers\BookingServiceStubController;
 use App\Http\Controllers\CheckoutController;
 use App\Http\Controllers\PaymentApiController;
+use App\Http\Controllers\PaymentHistoryController;
 use App\Http\Controllers\PromoCodeController;
+use App\Http\Controllers\RefundController;
 use Illuminate\Support\Facades\Route;
 
 Route::view('/', 'shared.landing')->name('landing');
@@ -59,14 +61,18 @@ Route::get('/checkout/success', [CheckoutController::class, 'success'])->name('p
 Route::view('/split/new', 'payment.split-pick')->name('payment.split-pick');
 Route::view('/split/status', 'payment.split-status')->name('payment.split-status');
 Route::view('/events/payment', 'payment.event-deposit')->name('payment.event-deposit');
-Route::view('/payments', 'payment.history')->name('payment.history');
-Route::view('/payments/refund', 'payment.refund-request')->name('payment.refund-request');
+Route::get('/payments', [PaymentHistoryController::class, 'index'])->name('payment.history');
+Route::get('/payments/refund', [RefundController::class, 'create'])->name('payment.refund-request');
+Route::post('/payments/refund', [RefundController::class, 'store'])->name('payment.refund-request.store');
+Route::get('/payments/{payment}/receipt', [PaymentHistoryController::class, 'receipt'])->name('payment.receipt');
 Route::get('/payments/booking-lookup', [BookingLookupController::class, 'show'])->name('payment.booking-lookup');
 Route::get('/admin/promo-codes', [PromoCodeController::class, 'index'])->name('payment.admin.promo-codes');
 Route::post('/admin/promo-codes', [PromoCodeController::class, 'store'])->name('payment.admin.promo-codes.store');
 Route::put('/admin/promo-codes/{promoCode}', [PromoCodeController::class, 'update'])->name('payment.admin.promo-codes.update');
 Route::post('/admin/promo-codes/{promoCode}/deactivate', [PromoCodeController::class, 'deactivate'])->name('payment.admin.promo-codes.deactivate');
-Route::view('/admin/refunds', 'payment.admin.refunds')->name('payment.admin.refunds');
+Route::get('/admin/refunds', [RefundController::class, 'index'])->name('payment.admin.refunds');
+Route::post('/admin/refunds/{refund}/approve', [RefundController::class, 'approve'])->name('payment.admin.refunds.approve');
+Route::post('/admin/refunds/{refund}/reject', [RefundController::class, 'reject'])->name('payment.admin.refunds.reject');
 Route::view('/admin/reports', 'payment.admin.reports')->name('payment.admin.reports');
 
 Route::get('/api/payment-status', [PaymentApiController::class, 'status'])->name('payment.api.status');

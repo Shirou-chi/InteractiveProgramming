@@ -2,100 +2,104 @@
 
 @section('title', 'Refunds')
 
-@php
-    $stats = [
-        ['label' => 'Auto-refunded this month', 'value' => 'RM3,812.40'],
-        ['label' => 'Approved requests', 'value' => 'RM466.00'],
-        ['label' => 'Average time to refund', 'value' => '1.6 days'],
-    ];
-
-    $waiting = [
-        ['name' => 'Daniel Wong', 'what' => 'Tennis Court 1 · 28 Oct', 'amount' => 'RM55.00'],
-        ['name' => 'Rajesh Kumar', 'what' => 'Futsal Court · 14 Nov', 'amount' => 'RM159.00'],
-        ['name' => 'Nur Izzati', 'what' => 'Gym guest pass · 20 Nov', 'amount' => 'RM5.30'],
-        ['name' => 'Kevin Lau', 'what' => 'Squash Court 2 · 21 Nov', 'amount' => 'RM12.60'],
-    ];
-
-    $details = [
-        ['label' => 'Receipt', 'value' => 'RC-2610-00544'],
-        ['label' => 'Booking', 'value' => 'Tennis Court 1 · 28 Oct 09:00'],
-        ['label' => 'Paid with', 'value' => 'FPX · CIMB'],
-        ['label' => 'Cancelled', 'value' => '08:55, after the cut-off'],
-    ];
-@endphp
-
 @section('content')
-    <header class="d-flex flex-wrap align-items-end justify-content-between gap-3 mb-4 mb-md-5">
-        <div>
-            <h1 class="mb-2">Refunds</h1>
-            <p class="text-body-secondary mb-0">4 requests waiting. Rule-based refunds run on their own; only requests outside the rules wait here.</p>
-        </div>
-        <a href="#" class="btn btn-secondary">Export CSV</a>
+    <header class="mb-4 mb-md-5">
+        <h1 class="mb-2">Refunds</h1>
+        <p class="text-body-secondary mb-0">{{ $pending->count() }} requests waiting.</p>
     </header>
 
-    <div class="row g-4 g-xl-5">
-        <div class="col-xl-5">
-            <section class="card h-100" aria-labelledby="waiting-title">
-                <div class="card-body">
-                    <h2 id="waiting-title" class="h3 mb-3">Waiting</h2>
-                    <div class="list-group list-group-flush">
-                        @foreach ($waiting as $request)
-                            <a href="#" class="list-group-item list-group-item-action money-row text-body py-3 {{ $loop->first ? 'border border-primary rounded-3 bg-body-secondary' : 'bg-transparent' }}"
-                               @if ($loop->first) aria-current="true" @endif>
-                                <span>
-                                    <span class="d-block fw-medium">{{ $request['name'] }}</span>
-                                    <small class="text-body-secondary">{{ $request['what'] }}</small>
-                                </span>
-                                <span class="money-row-amount">{{ $request['amount'] }}</span>
-                            </a>
-                        @endforeach
-                    </div>
+    @if (session('status'))
+        <div class="alert alert-success" role="status">{{ session('status') }}</div>
+    @endif
 
-                    <button class="btn btn-link p-0 mt-3 text-body text-decoration-underline" type="button"
-                            data-bs-toggle="collapse" data-bs-target="#refund-stats" aria-expanded="false" aria-controls="refund-stats">
-                        More details
-                    </button>
-                    <dl id="refund-stats" class="collapse small mt-2 mb-0">
-                        @foreach ($stats as $stat)
-                            <div class="money-row py-2">
-                                <dt class="fw-normal text-body-secondary">{{ $stat['label'] }}</dt>
-                                <dd class="money-row-amount mb-0">{{ $stat['value'] }}</dd>
-                            </div>
-                        @endforeach
-                    </dl>
-                </div>
-            </section>
-        </div>
+    @if ($errors->any())
+        <div class="alert alert-danger" role="alert">{{ $errors->first() }}</div>
+    @endif
 
-        <div class="col-xl-7">
-            <section class="card h-100" aria-labelledby="request-title">
-                <div class="card-body">
-                    <h2 id="request-title" class="h3 mb-3">RM55.00 to Daniel Wong</h2>
-                    <dl class="row g-0 mb-4">
-                        @foreach ($details as $detail)
-                            <dt class="col-5 col-sm-4 fw-normal text-body-secondary py-2 border-bottom">{{ $detail['label'] }}</dt>
-                            <dd class="col-7 col-sm-8 mb-0 py-2 border-bottom">{{ $detail['value'] }}</dd>
-                        @endforeach
-                    </dl>
+    @if (! $selected)
+        <p class="text-body-secondary">No refund requests yet.</p>
+    @else
+        @php
+            $selectedPayment = $selected->payment;
+            $selectedBooking = $selectedPayment->booking;
+            $amount = 'RM' . number_format($selected->amount, 2);
+            $details = [
+                ['label' => 'Receipt', 'value' => $selectedPayment->receipt_no],
+                ['label' => 'Booking', 'value' => $selectedBooking->unit->facility->name . ' ' . $selectedBooking->unit->name . ' · ' . $selectedBooking->starts_at->format('j M H:i')],
+                ['label' => 'Paid with', 'value' => $selectedPayment->methodLabel()],
+                ['label' => 'Requested', 'value' => $selected->requested_at->format('j M Y H:i')],
+            ];
+        @endphp
 
-                    <p class="fw-medium mb-1">Member says</p>
-                    <blockquote class="border-start border-2 ps-3 mb-4">
-                        <p class="mb-0">Court 1 surface was wet from the morning rain and staff said play wasn't safe. We left at 09:20.</p>
-                    </blockquote>
-
-                    <div class="alert alert-info d-flex gap-3 mb-0">
-                        <i class="bi bi-info-circle" aria-hidden="true"></i>
-                        <div>
-                            <p class="fw-medium mb-1">Counter note · 28 Oct 09:10</p>
-                            <p class="text-body mb-0">"Tennis courts wet, advised members not to play." · Ahmad Faiz</p>
+        <div class="row g-4 g-xl-5">
+            <div class="col-xl-5">
+                <section class="card h-100" aria-labelledby="waiting-title">
+                    <div class="card-body">
+                        <h2 id="waiting-title" class="h3 mb-3">Requests</h2>
+                        <div class="list-group list-group-flush">
+                            @foreach ($refunds as $refund)
+                                <a href="{{ route('payment.admin.refunds', ['refund' => $refund->id]) }}" class="list-group-item list-group-item-action money-row text-body py-3 {{ $refund->id === $selected->id ? 'border border-primary rounded-3 bg-body-secondary' : 'bg-transparent' }}"
+                                   @if ($refund->id === $selected->id) aria-current="true" @endif>
+                                    <span>
+                                        <span class="d-block fw-medium">{{ $refund->payment->booking->member->user->name }}</span>
+                                        <small class="text-body-secondary">{{ $refund->payment->booking->unit->facility->name }} {{ $refund->payment->booking->unit->name }} · {{ $refund->payment->booking->starts_at->format('j M') }}</small>
+                                    </span>
+                                    <span class="text-end">
+                                        <span class="money-row-amount d-block">RM{{ number_format($refund->amount, 2) }}</span>
+                                        @if ($refund->status !== 'pending')
+                                            <x-status-badge :type="$refund->status" />
+                                        @endif
+                                    </span>
+                                </a>
+                            @endforeach
                         </div>
+
+                        <button class="btn btn-link p-0 mt-3 text-body text-decoration-underline" type="button"
+                                data-bs-toggle="collapse" data-bs-target="#refund-stats" aria-expanded="false" aria-controls="refund-stats">
+                            More details
+                        </button>
+                        <dl id="refund-stats" class="collapse small mt-2 mb-0">
+                            <div class="money-row py-2">
+                                <dt class="fw-normal text-body-secondary">Approved requests</dt>
+                                <dd class="money-row-amount mb-0">RM{{ number_format($approvedTotal, 2) }}</dd>
+                            </div>
+                        </dl>
                     </div>
-                </div>
-                <div class="card-footer d-flex flex-wrap gap-2 px-4 py-3">
-                    <button type="button" class="btn btn-primary">Approve RM55.00</button>
-                    <button type="button" class="btn btn-secondary">Reject</button>
-                </div>
-            </section>
+                </section>
+            </div>
+
+            <div class="col-xl-7">
+                <section class="card h-100" aria-labelledby="request-title">
+                    <div class="card-body">
+                        <h2 id="request-title" class="h3 mb-3">{{ $amount }} to {{ $selectedBooking->member->user->name }}</h2>
+                        <dl class="row g-0 mb-4">
+                            @foreach ($details as $detail)
+                                <dt class="col-5 col-sm-4 fw-normal text-body-secondary py-2 border-bottom">{{ $detail['label'] }}</dt>
+                                <dd class="col-7 col-sm-8 mb-0 py-2 border-bottom">{{ $detail['value'] }}</dd>
+                            @endforeach
+                            <dt class="col-5 col-sm-4 fw-normal text-body-secondary py-2 border-bottom">Status</dt>
+                            <dd class="col-7 col-sm-8 mb-0 py-2 border-bottom"><x-status-badge :type="$selected->status" /></dd>
+                        </dl>
+
+                        <p class="fw-medium mb-1">Member says</p>
+                        <blockquote class="border-start border-2 ps-3 mb-0">
+                            <p class="mb-0">{{ $selected->reason }}</p>
+                        </blockquote>
+                    </div>
+                    @if ($selected->status === 'pending')
+                        <div class="card-footer d-flex flex-wrap gap-2 px-4 py-3">
+                            <form action="{{ route('payment.admin.refunds.approve', $selected) }}" method="post" onsubmit="return confirm('Refund {{ $amount }} to the member through Stripe?')">
+                                @csrf
+                                <button type="submit" class="btn btn-primary">Approve {{ $amount }}</button>
+                            </form>
+                            <form action="{{ route('payment.admin.refunds.reject', $selected) }}" method="post">
+                                @csrf
+                                <button type="submit" class="btn btn-secondary">Reject</button>
+                            </form>
+                        </div>
+                    @endif
+                </section>
+            </div>
         </div>
-    </div>
+    @endif
 @endsection
