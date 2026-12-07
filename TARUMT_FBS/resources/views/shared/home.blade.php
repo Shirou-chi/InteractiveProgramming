@@ -145,7 +145,11 @@
                                 <span class="col-2 col-xl-1 font-monospace text-body-secondary">{{ $notification->created_at->isToday() ? $notification->created_at->format('H:i') : $notification->created_at->format('D') }}</span>
                                 <span class="col-auto"><span class="dot text-primary" aria-hidden="true"></span></span>
                                 <span class="col">
-                                    <span class="d-block fw-medium">{{ $notification->message }}</span>
+                                    @if ($notification->link())
+                                        <a href="{{ $notification->link() }}" class="d-block fw-medium link-body-emphasis">{{ $notification->message }}</a>
+                                    @else
+                                        <span class="d-block fw-medium">{{ $notification->message }}</span>
+                                    @endif
                                 </span>
                             </div>
                         </li>

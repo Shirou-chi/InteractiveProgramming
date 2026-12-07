@@ -17,11 +17,18 @@ class PenaltyService
     ];
 
     public const APPEAL_REASONS = [
-        "I was there but couldn't check in",
-        'The facility was closed or unsafe',
-        'The equipment was already damaged',
-        'Medical or family emergency',
-        'Something else',
+        'ban' => [
+            "I was there but couldn't check in",
+            'The facility was closed or unsafe',
+            'Medical or family emergency',
+            'Something else',
+        ],
+        'fine' => [
+            'I returned the equipment on time',
+            'The equipment was already damaged',
+            'Medical or family emergency',
+            'Something else',
+        ],
     ];
 
     public static function create($member, $type, $reason, $amount = 0, $days = null, $bookingId = null, $rentalId = null)
@@ -74,7 +81,9 @@ class PenaltyService
 
     public static function canAppeal(Penalty $penalty)
     {
-        return $penalty->status === 'active' && ! $penalty->isOver() && ! $penalty->appeals()->exists();
+        $hasAppeal = $penalty->appeals_exists ?? $penalty->appeals()->exists();
+
+        return $penalty->status === 'active' && ! $penalty->isOver() && ! $hasAppeal;
     }
 
     public static function appeal(Penalty $penalty, $explanation)
@@ -101,7 +110,8 @@ class PenaltyService
 
     public static function decideAppeal(PenaltyAppeal $appeal, $approve, $adminId, $reply = null)
     {
-        $decided = DB::transaction(function () use ($appeal, $approve, $adminId, $reply) {
+        $result = DB::transaction(function () use ($appeal, $approve, $adminId, $reply) {
+            $penalty = Penalty::lockForUpdate()->find($appeal->penalty_id);
             $appeal = PenaltyAppeal::lockForUpdate()->find($appeal->id);
 
             if ($appeal->status !== 'pending') {
@@ -109,20 +119,25 @@ class PenaltyService
             }
 
             $appeal->update(['status' => $approve ? 'approved' : 'rejected', 'reviewed_by' => $adminId]);
-            $appeal->penalty->update(['status' => $approve ? 'lifted' : 'active']);
+
+            $stillAppealed = $penalty->status === 'appealed';
+
+            if ($stillAppealed) {
+                $penalty->update(['status' => $approve ? 'lifted' : 'active']);
+            }
 
             AuditLog::create([
                 'user_id' => $adminId,
                 'action' => $approve ? 'Approved appeal' : 'Rejected appeal',
-                'target' => 'Member #' . $appeal->penalty->member_id,
+                'target' => 'Member #' . $penalty->member_id,
                 'reason' => $reply,
             ]);
 
-            return true;
+            return $stillAppealed ? 'decided' : 'closed';
         });
 
-        if (! $decided) {
-            return false;
+        if ($result !== 'decided') {
+            return $result;
         }
 
         $penalty = $appeal->penalty;
@@ -140,7 +155,7 @@ class PenaltyService
 
         self::notify($penalty, $message);
 
-        return true;
+        return $result;
     }
 
     private static function notify(Penalty $penalty, $message)

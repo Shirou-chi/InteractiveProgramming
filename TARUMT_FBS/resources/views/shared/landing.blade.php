@@ -47,7 +47,7 @@
                     <p class="fs-5 text-body-secondary mb-4 col-lg-10">Seven days of courts, the real reason a slot is closed, and the full price before you pay.</p>
                     <div class="d-flex flex-wrap gap-2">
                         <a href="{{ route('login') }}" class="btn btn-primary">Sign in with TAR UMT email</a>
-                        <a href="{{ route('register') }}" class="btn btn-secondary">Continue as Public guest</a>
+                        <a href="{{ route('register') }}" class="btn btn-secondary">Create a Public account</a>
                     </div>
                 </div>
 
