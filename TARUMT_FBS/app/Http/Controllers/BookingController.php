@@ -588,7 +588,7 @@ class BookingController extends Controller
     {
         return $member->penalties()
             ->where('type', 'ban')
-            ->where('status', 'active')
+            ->whereIn('status', ['active', 'appealed'])
             ->where('ends_at', '>', now())
             ->orderByDesc('ends_at')
             ->first();
