@@ -3,7 +3,6 @@
 namespace Tests\Feature;
 
 use App\Models\Booking;
-use App\Models\Member;
 use App\Models\Unit;
 use App\Models\User;
 use Database\Seeders\DemoSeeder;
@@ -24,14 +23,9 @@ class CheckInTest extends TestCase
         $this->actingAs(User::where('email', 'admin@tarc.edu.my')->first());
     }
 
-    private function member(): Member
-    {
-        return User::where('email', 'demo@student.tarc.edu.my')->first()->member;
-    }
-
     private function courtOneBooking(): Booking
     {
-        return $this->member()->bookings()->where('unit_id', Unit::where('name', 'Court 1')->first()->id)->first();
+        return $this->demoMember()->bookings()->where('unit_id', Unit::where('name', 'Court 1')->first()->id)->first();
     }
 
     private function checkIn(string $token)
@@ -98,7 +92,7 @@ class CheckInTest extends TestCase
     public function test_mark_no_shows_only_touches_late_confirmed_bookings(): void
     {
         $late = $this->courtOneBooking();
-        $future = $this->member()->bookings()->where('status', 'confirmed')->whereNull('purpose')->where('id', '!=', $late->id)->first();
+        $future = $this->demoMember()->bookings()->where('status', 'confirmed')->whereNull('purpose')->where('id', '!=', $late->id)->first();
         $this->travelTo('2026-12-08 19:16:00');
 
         $this->post('/admin/check-in/no-shows')->assertRedirect(route('booking.admin.check-in'));

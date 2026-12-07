@@ -115,15 +115,15 @@ class BookingTest extends TestCase
         $this->assertSame('confirmed', $booking->status);
         $this->assertSame('student', $booking->booking_as);
         $this->assertSame(0, $booking->payments()->count());
-        $this->assertSame($this->member()->user_id, $booking->member_id);
+        $this->assertSame($this->demoMember()->user_id, $booking->member_id);
         $this->assertSame('2026-12-08 11:00', $booking->ends_at->format('Y-m-d H:i'));
         $this->assertSame(32, strlen($booking->qr_token));
     }
 
     public function test_alumni_with_a_paid_price_stays_pending_and_goes_to_checkout(): void
     {
-        $this->member()->studentProfile()->delete();
-        $this->member()->alumniProfile()->create([
+        $this->demoMember()->studentProfile()->delete();
+        $this->demoMember()->alumniProfile()->create([
             'graduation_year' => 2020,
             'former_programme' => 'Diploma in Computer Science',
             'alumni_id' => 'A0001',

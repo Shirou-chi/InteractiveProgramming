@@ -3,9 +3,7 @@
 namespace Tests\Feature;
 
 use App\Mail\BasicMail;
-use App\Models\Admin;
 use App\Models\Booking;
-use App\Models\Member;
 use App\Models\Penalty;
 use App\Models\Unit;
 use App\Models\User;
@@ -40,16 +38,6 @@ class EventRequestTest extends TestCase
         return $this->actingAs(User::where('email', 'admin@tarc.edu.my')->first());
     }
 
-    private function member(): Member
-    {
-        return User::where('email', 'demo@student.tarc.edu.my')->first()->member;
-    }
-
-    private function admin(): Admin
-    {
-        return User::where('email', 'admin@tarc.edu.my')->first()->admin;
-    }
-
     private function court(int $number): Unit
     {
         return Unit::where('name', 'Court ' . $number)->first();
@@ -69,7 +57,7 @@ class EventRequestTest extends TestCase
     private function myRequest(string $purpose = 'Club welcome day'): Booking
     {
         return Booking::create([
-            'member_id' => $this->member()->user_id,
+            'member_id' => $this->demoMember()->user_id,
             'unit_id' => $this->court(2)->id,
             'booking_as' => 'student',
             'starts_at' => '2026-12-19 09:00:00',
@@ -126,7 +114,7 @@ class EventRequestTest extends TestCase
         $count = Booking::count();
 
         Penalty::create([
-            'member_id' => $this->member()->user_id,
+            'member_id' => $this->demoMember()->user_id,
             'amount' => 0,
             'reason' => 'Two no-shows',
             'type' => 'ban',
@@ -142,7 +130,7 @@ class EventRequestTest extends TestCase
     {
         $count = Booking::count();
 
-        $this->member()->studentProfile()->delete();
+        $this->demoMember()->studentProfile()->delete();
 
         $this->send()->assertSessionHasErrors('unit_id');
         $this->assertSame($count, Booking::count());
@@ -166,7 +154,7 @@ class EventRequestTest extends TestCase
         $this->asAdmin()->post('/admin/events/' . $event->id . '/approve')->assertRedirect(route('booking.admin.event-approval'));
 
         $event->refresh();
-        $this->assertSame($this->admin()->user_id, $event->approved_by);
+        $this->assertSame($this->demoAdmin()->user_id, $event->approved_by);
         $this->assertSame('pending', $event->status);
 
         Mail::assertSent(BasicMail::class, function ($mail) {
@@ -181,7 +169,7 @@ class EventRequestTest extends TestCase
     public function test_approved_event_blocks_the_court(): void
     {
         $event = $this->myRequest();
-        $event->update(['starts_at' => '2026-12-08 09:00:00', 'ends_at' => '2026-12-08 12:00:00', 'approved_by' => $this->admin()->user_id]);
+        $event->update(['starts_at' => '2026-12-08 09:00:00', 'ends_at' => '2026-12-08 12:00:00', 'approved_by' => $this->demoAdmin()->user_id]);
         $this->travel(20)->minutes();
 
         $this->post('/book', ['unit_id' => $this->court(2)->id, 'starts_at' => '2026-12-08 10:00', 'hours' => 1])->assertRedirectContains('/book/full');
@@ -200,7 +188,7 @@ class EventRequestTest extends TestCase
     {
         $event = $this->myRequest();
         Booking::create([
-            'member_id' => $this->member()->user_id,
+            'member_id' => $this->demoMember()->user_id,
             'unit_id' => $this->court(2)->id,
             'booking_as' => 'student',
             'starts_at' => '2026-12-19 10:00:00',
@@ -249,8 +237,8 @@ class EventRequestTest extends TestCase
 
     public function test_decided_or_normal_bookings_cannot_be_approved(): void
     {
-        $confirmed = $this->member()->bookings()->whereNotNull('purpose')->first();
-        $normal = $this->member()->bookings()->whereNull('purpose')->first();
+        $confirmed = $this->demoMember()->bookings()->whereNotNull('purpose')->first();
+        $normal = $this->demoMember()->bookings()->whereNull('purpose')->first();
 
         $this->asAdmin()->post('/admin/events/' . $confirmed->id . '/approve')->assertNotFound();
         $this->asAdmin()->post('/admin/events/' . $normal->id . '/reject', ['reason' => 'No'])->assertNotFound();
