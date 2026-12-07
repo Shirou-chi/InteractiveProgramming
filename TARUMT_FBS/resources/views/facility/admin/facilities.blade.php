@@ -85,10 +85,9 @@
                                 @enderror
                             </div>
                             <div class="col-md-6">
-                                <label for="building" class="form-label">Venue</label>
-                                <input id="building" name="building" class="form-control @error('building') is-invalid @enderror" value="{{ $fromEdit ? old('building') : $selected->building }}">
+                                <x-dropdown label="Venue" name="building" :options="\App\Models\Facility::VENUES" :selected="$fromEdit ? old('building') : $selected->building" />
                                 @error('building')
-                                    <div class="invalid-feedback">{{ $message }}</div>
+                                    <div class="text-danger small mt-1">{{ $message }}</div>
                                 @enderror
                             </div>
                             <div class="col-md-6">
@@ -293,10 +292,9 @@
                             @enderror
                         </div>
                         <div class="col-md-6">
-                            <label for="new-building" class="form-label">Venue</label>
-                            <input id="new-building" name="building" class="form-control @error('building', 'newFacility') is-invalid @enderror" placeholder="e.g. Sports Complex" value="{{ $fromNew ? old('building') : '' }}">
+                            <x-dropdown label="Venue" name="building" id="new-building" :options="\App\Models\Facility::VENUES" :selected="$fromNew ? (string) old('building') : ''" />
                             @error('building', 'newFacility')
-                                <div class="invalid-feedback">{{ $message }}</div>
+                                <div class="text-danger small mt-1">{{ $message }}</div>
                             @enderror
                         </div>
                         <div class="col-md-6">

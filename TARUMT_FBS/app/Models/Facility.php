@@ -11,6 +11,8 @@ use Illuminate\Support\Str;
 
 class Facility extends Model
 {
+    public const VENUES = ['Club House', 'Outdoor Facilities', 'Skyfield Arena', 'Sports Complex'];
+
     protected $fillable = [
         'category_id',
         'name',
