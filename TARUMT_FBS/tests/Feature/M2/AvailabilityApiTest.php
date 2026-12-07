@@ -7,6 +7,7 @@ use App\Models\Closure;
 use App\Models\DamageReport;
 use App\Models\Facility;
 use App\Models\User;
+use App\Services\PenaltyService;
 use Database\Seeders\DemoSeeder;
 use Database\Seeders\FacilitySeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -264,6 +265,24 @@ class AvailabilityApiTest extends TestCase
             ->assertSee('Your price: RM20.00 per hour')
             ->assertSee(route('booking.grid'))
             ->assertDontSee('Member service unavailable');
+    }
+
+    public function test_detail_page_reads_m1_eligibility_response(): void
+    {
+        $ban = PenaltyService::create($this->member->member, 'ban', 'No-show at Tennis Court 1', 0, 3);
+        $real = $this->getJson('/api/member/eligibility?requestID=M2-1&timeStamp=2027-01-04 09:00:00&userID=' . $this->member->id)
+            ->assertJsonPath('data.role', 'student')
+            ->assertJsonPath('data.banned', true)
+            ->json();
+        Http::fake(['*/api/member/eligibility*' => Http::response($real)]);
+
+        $this->actingAs($this->member)->get('/facilities/' . $this->tennis->id)
+            ->assertOk()
+            ->assertSee('Your price: Free')
+            ->assertSee('You are banned from booking')
+            ->assertSee('until ' . $ban->ends_at->format('j M Y, H:i') . '.');
+
+        Http::assertSent(fn ($request) => str_contains($request->url(), '/api/member/eligibility?') && $request['userID'] == $this->member->id);
     }
 
     public function test_detail_page_shows_free_for_students(): void

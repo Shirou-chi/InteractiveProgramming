@@ -3,16 +3,21 @@
 namespace Tests\Feature\M2;
 
 use App\Models\Admin;
+use App\Models\Booking;
 use App\Models\Category;
 use App\Models\Closure;
 use App\Models\Facility;
 use App\Models\Member;
+use App\Models\Notification;
+use App\Models\Payment;
 use App\Models\Price;
+use App\Models\Refund;
 use App\Models\Unit;
 use App\Models\User;
 use Database\Seeders\DemoSeeder;
 use Database\Seeders\FacilitySeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Str;
 use Tests\TestCase;
 
 class FacilityAdminTest extends TestCase
@@ -345,5 +350,83 @@ class FacilityAdminTest extends TestCase
 
         $this->delete('/admin/closures/' . Closure::first()->id)->assertSessionHas('status');
         $this->assertSame(0, Closure::count());
+    }
+
+    private function closureBooking(Facility $facility, string $unit, int $hour, string $status = 'confirmed'): Booking
+    {
+        $startsAt = today()->addDays(2)->setTime($hour, 0);
+
+        return Booking::create([
+            'member_id' => User::where('email', 'demo@student.tarc.edu.my')->value('id'),
+            'unit_id' => $facility->units()->where('name', $unit)->value('id'),
+            'booking_as' => 'alumni',
+            'starts_at' => $startsAt,
+            'ends_at' => $startsAt->copy()->addHour(),
+            'status' => $status,
+            'qr_token' => Str::random(32),
+        ]);
+    }
+
+    public function test_closure_refunds_paid_bookings_cancels_free_ones_and_notifies(): void
+    {
+        $this->seedAll();
+        config(['services.stripe.secret' => null]);
+        $tennis = $this->facility('Tennis', 'Sports Complex');
+        $paid = $this->closureBooking($tennis, 'Court 1', 10);
+        $payment = Payment::create(['booking_id' => $paid->id, 'type' => 'booking', 'status' => 'paid', 'subtotal' => 20, 'discount' => 0, 'sst' => 1.20, 'fee' => 2, 'amount' => 23.20, 'method' => 'card', 'reference' => 'pi_test_1', 'paid_at' => now()]);
+        $free = $this->closureBooking($tennis, 'Court 2', 11);
+        $outside = $this->closureBooking($tennis, 'Court 3', 15);
+        $alreadyCancelled = $this->closureBooking($tennis, 'Court 3', 10, 'cancelled');
+        $otherFacility = $this->closureBooking($this->facility('Pickleball', 'Sports Complex'), 'Court 1', 10);
+
+        $this->post('/admin/closures', [
+            'facility_id' => $tennis->id,
+            'reason' => 'Court resurfacing',
+            'starts_at' => today()->addDays(2)->setTime(9, 0)->format('Y-m-d\TH:i'),
+            'ends_at' => today()->addDays(2)->setTime(12, 0)->format('Y-m-d\TH:i'),
+        ])
+            ->assertSessionHasNoErrors()
+            ->assertSessionHas('status', 'Closure added. 2 bookings cancelled, 1 refund started.');
+
+        $this->assertSame('cancelled', $paid->fresh()->status);
+        $this->assertSame('cancelled', $free->fresh()->status);
+        $this->assertSame('confirmed', $outside->fresh()->status);
+        $this->assertSame('cancelled', $alreadyCancelled->fresh()->status);
+        $this->assertSame('confirmed', $otherFacility->fresh()->status);
+
+        $refund = Refund::sole();
+        $this->assertSame($payment->id, $refund->payment_id);
+        $this->assertSame('pending', $refund->status);
+        $this->assertSame('23.20', $refund->amount);
+        $this->assertSame('Automatic: Facility closed: Court resurfacing', $refund->reason);
+
+        $notices = Notification::where('user_id', $paid->member_id)->where('type', 'booking_reminder')->get();
+        $this->assertCount(2, $notices);
+        $this->assertStringContainsString('Tennis Court 2', $notices[1]->message);
+        $this->assertStringEndsWith('is cancelled. Facility closed: Court resurfacing', $notices[1]->message);
+    }
+
+    public function test_unit_closure_only_touches_that_unit_and_future_bookings(): void
+    {
+        $this->seedAll();
+        $tennis = $this->facility('Tennis', 'Sports Complex');
+        $court1 = $this->closureBooking($tennis, 'Court 1', 10);
+        $court2 = $this->closureBooking($tennis, 'Court 2', 10);
+        $started = $this->closureBooking($tennis, 'Court 1', 11);
+        $started->update(['starts_at' => now()->subMinutes(10), 'ends_at' => now()->addMinutes(50)]);
+
+        $this->post('/admin/closures', [
+            'facility_id' => $tennis->id,
+            'unit_id' => $court1->unit_id,
+            'reason' => 'Net repair',
+            'starts_at' => now()->subHour()->format('Y-m-d\TH:i'),
+            'ends_at' => today()->addDays(3)->format('Y-m-d\TH:i'),
+        ])->assertSessionHas('status', 'Closure added. 1 booking cancelled, 0 refunds started.');
+
+        $this->assertSame('cancelled', $court1->fresh()->status);
+        $this->assertSame('confirmed', $court2->fresh()->status);
+        $this->assertSame('confirmed', $started->fresh()->status);
+        $this->assertSame(0, Refund::count());
+        $this->assertSame(1, Notification::where('type', 'booking_reminder')->count());
     }
 }

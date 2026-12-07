@@ -6,6 +6,7 @@ use App\Models\Booking;
 use App\Models\Equipment;
 use App\Models\Facility;
 use App\Models\Member;
+use App\Models\Notification;
 use App\Models\Penalty;
 use App\Models\Rental;
 use App\Models\User;
@@ -231,6 +232,31 @@ class EquipmentRentalTest extends TestCase
         $this->assertSame(1, Penalty::where('rental_id', $late->id)->count());
         $this->assertSame('active', $latePenalty->fresh()->status);
         $this->assertSame('10.00', $latePenalty->fresh()->amount);
+    }
+
+    public function test_fine_and_its_cancellation_each_notify_the_member_once(): void
+    {
+        $owner = $this->otherMember();
+        $rental = $this->rental($this->start($this->booking($owner, 'Court 1')), 2);
+        $notices = fn () => Notification::where('user_id', $owner->user_id)->orderBy('id')->get();
+
+        $this->markReturn($rental, 'late');
+        $this->markReturn($rental, 'late');
+
+        $this->assertCount(1, $notices());
+        $this->assertSame('ban', $notices()[0]->type);
+        $this->assertSame('You have a RM10.00 fine for returning 2 x Yonex racket late.', $notices()[0]->message);
+
+        $this->markReturn($rental, 'returned');
+        $this->markReturn($rental, 'returned');
+
+        $this->assertCount(2, $notices());
+        $this->assertSame('Your RM10.00 fine for 2 x Yonex racket is cancelled. It was marked returned.', $notices()[1]->message);
+
+        $fresh = $this->rental($this->start($this->booking($owner, 'Court 2')), 1);
+        $this->markReturn($fresh, 'returned');
+
+        $this->assertCount(2, $notices());
     }
 
     public function test_returned_creates_no_penalty_and_bad_status_is_rejected(): void
