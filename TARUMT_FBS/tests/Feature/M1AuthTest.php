@@ -12,6 +12,7 @@ use Database\Seeders\DemoSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Route;
 use Tests\TestCase;
 
 class M1AuthTest extends TestCase
@@ -45,6 +46,15 @@ class M1AuthTest extends TestCase
     private function passwordStep($email = 'demo@student.tarc.edu.my', $password = 'password', $url = '/login')
     {
         return $this->from($url)->post($url, ['email' => $email, 'password' => $password]);
+    }
+
+    public function test_guest_cannot_post_to_an_admin_route_even_with_demo_fallback(): void
+    {
+        config(['auth.demo_fallback' => true]);
+        Route::middleware(['web', 'admin'])->post('/admin/test-action', fn () => 'done');
+
+        $this->assertNotNull(Admin::current());
+        $this->post('/admin/test-action')->assertRedirect('/admin/login');
     }
 
     public function test_auth_pages_render_and_member_pages_need_login(): void
