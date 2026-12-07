@@ -69,7 +69,7 @@ document.querySelectorAll('[data-slot-grid]').forEach((grid) => {
             const summary = document.querySelector(grid.dataset.slotGrid);
             const time = slot.querySelector('.slot-time').textContent.trim();
             summary.querySelector('[data-summary-time]').textContent = time;
-            summary.querySelector('[data-summary-text]').textContent = slot.dataset.text;
+            summary.querySelector('[data-summary-text]').textContent = slot.dataset.label || slot.dataset.text;
 
             const link = summary.querySelector('[data-summary-link]');
             if (link) {
@@ -138,7 +138,7 @@ document.querySelectorAll('input[name="session"]').forEach((radio) => {
         const leftLine = spotCard.querySelector('[data-spot-left]');
 
         spotCard.querySelector('[data-spot-text]').textContent = radio.dataset.name + ' · ' + radio.dataset.date + ' · ' + radio.dataset.time;
-        leftLine.textContent = left + ' of 20 spots left';
+        leftLine.textContent = left + ' of ' + radio.dataset.max + ' spots left';
         leftLine.classList.toggle('text-warning', left <= 3);
         leftLine.hidden = false;
         spotCard.querySelector('[data-spot-book]').disabled = false;

@@ -11,7 +11,7 @@
 @section('content')
     <header class="mb-4 mb-md-5">
         <h1 class="mb-2">Pick a court</h1>
-        <p class="text-body-secondary mb-0">{{ $facility->name }} · Tap a free court, pick the length, then {{ $free ? 'confirm' : 'continue to payment' }}.</p>
+        <p class="text-body-secondary mb-0">{{ $facility->name }} · Tap an open court, pick the length, then {{ $free ? 'confirm' : 'continue to payment' }}.</p>
     </header>
 
     @if ($errors->any())
@@ -37,9 +37,8 @@
                             @foreach ($courts as $court)
                                 @php
                                     $isPicked = $picked && $court['unit']->id === $picked['unit']->id;
-                                    $label = $court['state'] === 'free' ? 'Free' : $court['label'];
                                 @endphp
-                                <x-slot-cell :state="$isPicked ? 'selected' : $court['state']" :time="$court['unit']->name" :label="$label" data-text="{{ $pickedDate }} · {{ $timeText }}" data-unit-id="{{ $court['unit']->id }}" />
+                                <x-slot-cell :state="$isPicked ? 'selected' : $court['state']" :time="$court['unit']->name" :label="$court['label']" data-text="{{ $pickedDate }} · {{ $timeText }}" data-unit-id="{{ $court['unit']->id }}" />
                             @endforeach
                         </div>
                     </div>
@@ -54,7 +53,7 @@
                 <input type="hidden" name="starts_at" value="{{ $startsAt->format('Y-m-d H:i') }}">
                 <div class="card-body d-flex flex-column">
                     <div role="status">
-                        <h2 id="pick-title" class="h3 mb-1" data-summary-time>{{ $picked ? $picked['unit']->name : 'No free court' }}</h2>
+                        <h2 id="pick-title" class="h3 mb-1" data-summary-time>{{ $picked ? $picked['unit']->name : 'No open court' }}</h2>
                         <p class="text-body-secondary mb-4" data-summary-text>{{ $pickedDate }} · {{ $timeText }}</p>
                     </div>
 
@@ -75,16 +74,18 @@
                     <dl class="mb-0 mt-auto">
                         <div class="money-row py-2">
                             <dt class="fw-normal text-body-secondary">Court · per hour</dt>
-                            <dd class="money-row-amount mb-0">{{ $rate !== null ? 'RM' . number_format($rate, 2) : 'Price unavailable' }}</dd>
+                            <dd class="money-row-amount mb-0">{{ $free ? 'Free' : ($rate !== null ? 'RM' . number_format($rate, 2) : 'Price unavailable') }}</dd>
                         </div>
-                        <div class="money-row py-2">
-                            <dt class="fw-normal text-body-secondary">SST 6% and platform fee</dt>
-                            <dd class="money-row-amount mb-0">At checkout</dd>
-                        </div>
+                        @unless ($free)
+                            <div class="money-row py-2">
+                                <dt class="fw-normal text-body-secondary">SST 6% and platform fee</dt>
+                                <dd class="money-row-amount mb-0">At checkout</dd>
+                            </div>
+                        @endunless
                     </dl>
                 </div>
                 <div class="card-footer px-4 py-3">
-                    <button type="submit" class="btn btn-primary w-100 mb-2" @disabled(! $picked)>{{ $free ? 'Confirm booking' : 'Continue to payment' }}</button>
+                    <button type="submit" class="btn btn-primary w-100 mb-2" data-busy-label="Booking…" @disabled(! $picked)>{{ $free ? 'Confirm booking' : 'Continue to payment' }}</button>
                     <p class="small text-body-secondary text-center mb-0">{{ $free ? 'Your booking is confirmed straight away.' : 'Your booking stays pending until it is paid.' }}</p>
                 </div>
             </form>
