@@ -3,32 +3,18 @@
 @section('title', 'Home')
 
 @php
-    $tonight = [
-        ['label' => 'Free courts', 'sub' => 'after 19:00', 'number' => 14],
-        ['label' => 'Gym spots', 'sub' => 'Session 2 · 17:00', 'number' => 12],
-        ['label' => 'Open matches', 'sub' => 'need 1-2 players', 'number' => 3],
-    ];
-
-    $bookAgain = [
-        ['photo' => 'badminton1.jpg', 'name' => 'Badminton Hall', 'place' => 'Sports Complex GF', 'text' => '5 courts free at 20:00'],
-        ['photo' => 'gym2.jpg', 'name' => 'Gymnasium', 'place' => 'Sports Complex 1F', 'text' => '12 spots at 17:00'],
-        ['photo' => 'pickleball1.jpg', 'name' => 'Pickleball', 'place' => 'Skyfield 6F', 'text' => '2 courts free at 18:00'],
-        ['photo' => 'swimming.jpg', 'name' => 'Swimming Pool', 'place' => 'Club House GF', 'text' => '9 spots at 19:00'],
-    ];
-
-    $activity = [
-        ['when' => '18:38', 'dot' => 'text-primary', 'title' => 'Lim Wei Jie joined your open match', 'sub' => 'Pickleball Court 2 · Wed 18:00 · 3 of 4 players'],
-        ['when' => '17:41', 'dot' => 'text-warning', 'title' => 'Pay your share · RM4.48', 'sub' => 'Badminton Court 1, split by Chong Mei Ling · due Tue 12:00'],
-        ['when' => 'Sun', 'dot' => 'text-success', 'title' => 'Event request approved', 'sub' => 'Inter-faculty Futsal Cup · Sat 19 Dec · deposit by Mon 7 Dec'],
-        ['when' => 'Sat', 'dot' => 'text-info', 'title' => 'Refund sent · RM134.50', 'sub' => 'Futsal Court 1 closed for Tarcian Run'],
-    ];
+    $next = $bookings->first();
 @endphp
 
 @section('content')
     <header class="d-flex flex-wrap align-items-end justify-content-between gap-3 mb-4 mb-md-5">
         <div>
             <h1 class="mb-2">Good evening, {{ auth()->user()?->name ?? 'Member' }}.</h1>
-            <p class="text-body-secondary mb-0">Your next booking is tonight at 19:00.</p>
+            @if ($next)
+                <p class="text-body-secondary mb-0">Your next booking is on {{ $next->starts_at->format('D j M') }} at {{ $next->starts_at->format('H:i') }}.</p>
+            @else
+                <p class="text-body-secondary mb-0">You have no upcoming bookings.</p>
+            @endif
         </div>
         <a href="{{ route('facility.browse') }}" class="btn btn-primary">Book a court</a>
     </header>
@@ -36,89 +22,136 @@
     <div class="row g-4 g-xl-5">
         <section class="col-lg-7 d-flex flex-column" aria-labelledby="next-up">
             <h2 id="next-up" class="h3 mb-3">Next up</h2>
-            <x-ticket facility="Badminton Hall" venue="Sports Complex GF" start="19:00" end="20:00" court="02"
-                      players="4" check-in-by="19:15" paid="Free" code="BK-2611-04830" status="confirmed" class="flex-grow-1">
-                <a href="{{ route('booking.ticket') }}" class="btn btn-secondary">Open ticket</a>
-                <a href="{{ route('booking.cancel-reschedule') }}" class="btn btn-secondary">Reschedule or cancel</a>
-            </x-ticket>
+            @if ($next)
+                <x-ticket :facility="$next->unit->facility->name" :venue="$next->unit->facility->building" :start="$next->starts_at->format('H:i')" :end="$next->ends_at->format('H:i')"
+                          :court="Str::after($next->unit->name, 'Court ')" :check-in-by="$next->starts_at->copy()->addMinutes(15)->format('H:i')"
+                          :code="'BK-' . str_pad($next->id, 5, '0', STR_PAD_LEFT)" :status="str_replace('_', '-', $next->status)" class="flex-grow-1">
+                    <a href="{{ route('booking.show-ticket', ['booking' => $next->id]) }}" class="btn btn-secondary">Open ticket</a>
+                    @if (in_array($next->status, ['pending', 'confirmed']) && $next->starts_at->isFuture())
+                        <a href="{{ route('booking.manage', ['booking' => $next->id]) }}" class="btn btn-secondary">Reschedule or cancel</a>
+                    @endif
+                </x-ticket>
+                @if ($bookings->count() > 1)
+                    <div class="card mt-4">
+                        <ul class="list-group list-group-flush">
+                            @foreach ($bookings->skip(1) as $booking)
+                                <li class="list-group-item bg-transparent money-row py-3 px-4">
+                                    <span>
+                                        <span class="d-block">{{ $booking->unit->facility->name }} {{ $booking->unit->name }}</span>
+                                        <small class="text-body-secondary">{{ $booking->starts_at->format('D j M, H:i') }}-{{ $booking->ends_at->format('H:i') }}</small>
+                                    </span>
+                                    <a href="{{ route('booking.show-ticket', ['booking' => $booking->id]) }}" class="btn btn-secondary btn-sm">Open ticket</a>
+                                </li>
+                            @endforeach
+                        </ul>
+                    </div>
+                @endif
+            @else
+                <div class="card flex-grow-1">
+                    <div class="card-body">
+                        <p class="text-body-secondary mb-3">No upcoming bookings yet.</p>
+                        <a href="{{ route('facility.browse') }}" class="btn btn-secondary">Find a court</a>
+                    </div>
+                </div>
+            @endif
         </section>
 
         <div class="col-lg-5 card-stack">
             <section aria-labelledby="to-do">
                 <h2 id="to-do" class="h3 mb-3">To do</h2>
-                <div class="card">
-                    <div class="card-body d-flex align-items-center gap-3">
-                        <i class="bi bi-credit-card fs-4 text-warning" aria-hidden="true"></i>
-                        <div class="flex-grow-1">
-                            <p class="fw-medium mb-0">Pay your share: <span class="font-monospace">RM4.48</span></p>
-                            <p class="small text-body-secondary mb-0">Badminton Court 1, split by Chong Mei Ling · due Tue 12:00</p>
+                <div class="d-flex flex-column gap-3">
+                    @if ($ban)
+                        <div class="card">
+                            <div class="card-body d-flex align-items-center gap-3">
+                                <i class="bi bi-slash-circle fs-4 text-danger" aria-hidden="true"></i>
+                                <div class="flex-grow-1">
+                                    <p class="fw-medium mb-0">You can't book right now</p>
+                                    <p class="small text-body-secondary mb-0">Booking ban {{ $ban->ends_at ? 'until ' . $ban->ends_at->format('D j M, H:i') : 'with no end date' }}</p>
+                                </div>
+                                <a href="{{ route('member.penalty') }}" class="btn btn-secondary">View</a>
+                            </div>
                         </div>
-                        <a href="{{ route('payment.split-status') }}" class="btn btn-secondary" aria-label="Pay your share, RM4.48">Pay</a>
-                    </div>
-                </div>
-            </section>
+                    @endif
 
-            <section class="d-flex flex-column" aria-labelledby="tonight">
-                <h2 id="tonight" class="h3 mb-3">Tonight</h2>
-                <div class="card flex-grow-1">
-                    <ul class="list-group list-group-flush">
-                        @foreach ($tonight as $row)
-                            <li class="list-group-item bg-transparent money-row py-3 px-4">
-                                <span>
-                                    <span class="d-block">{{ $row['label'] }}</span>
-                                    <small class="text-body-secondary">{{ $row['sub'] }}</small>
-                                </span>
-                                <span class="font-heading fw-bold fs-3">{{ $row['number'] }}</span>
-                            </li>
-                        @endforeach
-                    </ul>
-                    <div class="card-footer small text-body-secondary px-4 py-3">
-                        <i class="bi bi-clock me-1" aria-hidden="true"></i> Mon 30 Nov opens tonight at 21:30
-                    </div>
+                    @foreach ($shares as $share)
+                        @php
+                            $shareBooking = $share->payment->booking;
+                        @endphp
+                        <div class="card">
+                            <div class="card-body d-flex align-items-center gap-3">
+                                <i class="bi bi-credit-card fs-4 text-warning" aria-hidden="true"></i>
+                                <div class="flex-grow-1">
+                                    <p class="fw-medium mb-0">Pay your share: <span class="font-monospace">RM{{ number_format($share->amount, 2) }}</span></p>
+                                    <p class="small text-body-secondary mb-0">
+                                        {{ $shareBooking->unit->facility->name }} {{ $shareBooking->unit->name }}, split by {{ $shareBooking->member->user->name }}
+                                        @if ($share->payment->due_at)
+                                            · due {{ $share->payment->due_at->format('D H:i') }}
+                                        @endif
+                                    </p>
+                                </div>
+                                <a href="{{ route('payment.split-status', ['payment' => $share->payment_id]) }}" class="btn btn-secondary" aria-label="Pay your share, RM{{ number_format($share->amount, 2) }}">Pay</a>
+                            </div>
+                        </div>
+                    @endforeach
+
+                    @if (! $ban && $shares->isEmpty())
+                        <div class="card">
+                            <div class="card-body">
+                                <p class="text-body-secondary mb-0">Nothing to do right now.</p>
+                            </div>
+                        </div>
+                    @endif
                 </div>
             </section>
         </div>
     </div>
 
-    <section class="d-none d-md-block mt-5" aria-labelledby="book-again">
-        <h2 id="book-again" class="h3 mb-3">Book again</h2>
-        <div class="row row-cols-2 row-cols-xl-4 g-4">
-            @foreach ($bookAgain as $tile)
-                <div class="col">
-                    <a href="{{ route('booking.grid') }}" class="card h-100 text-body text-decoration-none overflow-hidden">
-                        <span class="ratio ratio-16x9">
-                            <img src="{{ asset('images/facilities/' . $tile['photo']) }}" alt="" class="object-fit-cover">
-                        </span>
-                        <span class="card-body">
-                            <span class="d-block fw-semibold">{{ $tile['name'] }}</span>
-                            <span class="d-block small text-body-secondary">{{ $tile['place'] }} · {{ $tile['text'] }}</span>
-                        </span>
-                    </a>
-                </div>
-            @endforeach
-        </div>
-    </section>
-
-    <section class="d-none d-md-block mt-5" aria-labelledby="activity">
-        <div class="d-flex align-items-baseline justify-content-between gap-3 mb-3">
-            <h2 id="activity" class="h3 mb-0">Activity</h2>
-            <a href="{{ route('member.notifications') }}" class="small">All notifications</a>
-        </div>
-        <div class="card">
-            <ul class="list-group list-group-flush">
-                @foreach ($activity as $item)
-                    <li class="list-group-item bg-transparent px-4 py-3">
-                        <div class="row g-3 align-items-center">
-                            <span class="col-2 col-xl-1 font-monospace text-body-secondary">{{ $item['when'] }}</span>
-                            <span class="col-auto"><span class="dot {{ $item['dot'] }}" aria-hidden="true"></span></span>
-                            <span class="col">
-                                <span class="d-block fw-medium">{{ $item['title'] }}</span>
-                                <span class="small text-body-secondary">{{ $item['sub'] }}</span>
+    @if ($facilities->isNotEmpty())
+        <section class="d-none d-md-block mt-5" aria-labelledby="book-again">
+            <h2 id="book-again" class="h3 mb-3">Facilities</h2>
+            <div class="row row-cols-2 row-cols-xl-4 g-4">
+                @foreach ($facilities as $facility)
+                    <div class="col">
+                        <a href="{{ route('facility.detail', $facility) }}" class="card h-100 text-body text-decoration-none overflow-hidden">
+                            <span class="ratio ratio-16x9">
+                                @if ($facility->photoUrl())
+                                    <img src="{{ $facility->photoUrl() }}" alt="" class="object-fit-cover">
+                                @else
+                                    <span class="photo-tile-placeholder"></span>
+                                @endif
                             </span>
-                        </div>
-                    </li>
+                            <span class="card-body">
+                                <span class="d-block fw-semibold">{{ $facility->name }}</span>
+                                <span class="d-block small text-body-secondary">{{ $facility->building }}{{ $facility->floorName() ? ' ' . $facility->floorName() : '' }} · {{ $facility->sizeLabel() }}</span>
+                            </span>
+                        </a>
+                    </div>
                 @endforeach
-            </ul>
-        </div>
-    </section>
+            </div>
+        </section>
+    @endif
+
+    @if ($notifications->isNotEmpty())
+        <section class="d-none d-md-block mt-5" aria-labelledby="activity">
+            <div class="d-flex align-items-baseline justify-content-between gap-3 mb-3">
+                <h2 id="activity" class="h3 mb-0">Activity</h2>
+                <a href="{{ route('member.notifications') }}" class="small">All notifications</a>
+            </div>
+            <div class="card">
+                <ul class="list-group list-group-flush">
+                    @foreach ($notifications as $notification)
+                        <li class="list-group-item bg-transparent px-4 py-3">
+                            <div class="row g-3 align-items-center">
+                                <span class="col-2 col-xl-1 font-monospace text-body-secondary">{{ $notification->created_at->isToday() ? $notification->created_at->format('H:i') : $notification->created_at->format('D') }}</span>
+                                <span class="col-auto"><span class="dot text-primary" aria-hidden="true"></span></span>
+                                <span class="col">
+                                    <span class="d-block fw-medium">{{ $notification->message }}</span>
+                                </span>
+                            </div>
+                        </li>
+                    @endforeach
+                </ul>
+            </div>
+        </section>
+    @endif
 @endsection

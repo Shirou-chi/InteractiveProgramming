@@ -27,6 +27,9 @@
     ];
 
     $now = now('Asia/Kuala_Lumpur');
+    $adminName = auth()->user()?->name ?? 'Admin';
+    $adminInitials = strtoupper(mb_substr($adminName, 0, 2));
+    $toReview = auth()->check() ? collect(\App\Http\Controllers\AdminHomeController::openItems())->sum('count') : 0;
 @endphp
 <!DOCTYPE html>
 <html lang="en" data-bs-theme="dark">
@@ -70,10 +73,10 @@
 
                 <div class="card mt-auto">
                     <div class="card-body d-flex align-items-center gap-2 p-3">
-                        <span class="avatar text-success bg-success-subtle">@yield('admin-initials', 'NH')</span>
+                        <span class="avatar text-success bg-success-subtle">{{ $adminInitials }}</span>
                         <div class="lh-sm flex-grow-1">
                             <div class="d-flex align-items-center gap-2">
-                                <span class="fw-medium">@yield('admin-name', 'Nurul Huda')</span>
+                                <span class="fw-medium">{{ $adminName }}</span>
                                 <form action="{{ route('logout') }}" method="post" class="ms-auto">
                                     @csrf
                                     <button type="submit" class="btn btn-link text-body-secondary p-0" aria-label="Sign out"><i class="bi bi-box-arrow-right" aria-hidden="true"></i></button>
@@ -98,8 +101,12 @@
             <span class="d-none d-md-inline" aria-hidden="true">·</span>
             <span class="text-body d-none d-md-inline">{{ $now->format('H:i') }}</span>
 
-            <span class="ms-auto d-none d-md-inline">Open items</span>
-            <a href="{{ route('admin-home') }}" class="countdown-chip text-decoration-none ms-auto ms-md-0">7 to review</a>
+            @if ($toReview > 0)
+                <span class="ms-auto d-none d-md-inline">Open items</span>
+                <a href="{{ route('admin-home') }}" class="countdown-chip text-decoration-none ms-auto ms-md-0">{{ $toReview }} to review</a>
+            @else
+                <span class="ms-auto"></span>
+            @endif
 
             <form class="strip-search position-relative d-none d-xl-block" role="search" action="{{ route('member.admin.users') }}">
                 <label for="admin-search" class="visually-hidden">Search members or codes</label>

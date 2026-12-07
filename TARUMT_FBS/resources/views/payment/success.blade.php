@@ -1,8 +1,6 @@
 @extends('layouts.member')
 
 @section('title', 'Paid')
-@section('user-initials', 'DW')
-@section('user-name', 'Daniel Wong')
 
 @php
     $paidBooking = $payment->booking;

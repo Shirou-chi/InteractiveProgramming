@@ -1,8 +1,6 @@
 @extends('layouts.member')
 
 @section('title', 'Facilities')
-@section('user-initials', 'DW')
-@section('user-name', 'Daniel Wong')
 
 @section('content')
     <header class="mb-4 mb-md-5">

@@ -2,51 +2,53 @@
 
 @section('title', 'Sports Office')
 
-@php
-    $openItems = [
-        ['code' => 'AP-2611-0031', 'what' => 'No-show appeal · Aisyah Rahman', 'module' => 'Appeals', 'status' => 'pending', 'route' => 'member.admin.appeals'],
-        ['code' => 'AP-2611-0029', 'what' => 'Late cancel appeal · Lim Wei Jie', 'module' => 'Appeals', 'status' => 'pending', 'route' => 'member.admin.appeals'],
-        ['code' => 'RF-2611-0112', 'what' => 'Futsal Court 1 closed for Tarcian Run · RM134.50', 'module' => 'Refunds', 'status' => 'pending', 'route' => 'payment.admin.refunds'],
-        ['code' => 'RF-2611-0108', 'what' => 'Badminton Court 3 cancelled · RM17.90', 'module' => 'Refunds', 'status' => 'pending', 'route' => 'payment.admin.refunds'],
-        ['code' => 'EV-2611-0007', 'what' => 'Inter-faculty Futsal Cup · Sat 19 Dec', 'module' => 'Event requests', 'status' => 'pending', 'route' => 'booking.admin.event-approval'],
-        ['code' => 'DR-2611-0015', 'what' => 'Torn net · Badminton Court 4', 'module' => 'Damage reports', 'status' => 'pending', 'route' => 'facility.admin.damage-reports'],
-        ['code' => 'M1', 'what' => 'Manage member accounts', 'module' => 'Users', 'status' => 'info', 'route' => 'member.admin.users'],
-    ];
-@endphp
-
 @section('content')
     <header class="mb-4 mb-md-5">
         <h1 class="mb-2">Sports Office overview</h1>
-        <p class="text-body-secondary mb-0">{{ count($openItems) }} items waiting on you today. Open an item to review it.</p>
+        <p class="text-body-secondary mb-0">{{ $total }} {{ Str::plural('item', $total) }} waiting on you. Open an item to review it.</p>
     </header>
 
+    <section class="card mb-4" aria-labelledby="today-title">
+        <div class="card-body d-flex flex-wrap align-items-center gap-4">
+            <h2 id="today-title" class="h3 mb-0 me-auto">Today</h2>
+            <span><span class="font-heading fw-bold fs-3">{{ $bookingsToday }}</span> <span class="text-body-secondary">{{ Str::plural('booking', $bookingsToday) }}</span></span>
+            <span><span class="font-heading fw-bold fs-3">{{ $checkedInToday }}</span> <span class="text-body-secondary">checked in</span></span>
+            <a href="{{ route('booking.admin.check-in') }}" class="btn btn-secondary btn-sm">QR check-in</a>
+        </div>
+    </section>
+
     <section class="card" aria-labelledby="open-title">
-        <div class="card-body pb-0">
+        <div class="card-body {{ $items->isEmpty() ? '' : 'pb-0' }}">
             <h2 id="open-title" class="h3 mb-0">Open items</h2>
+            @if ($items->isEmpty())
+                <p class="text-body-secondary mt-3 mb-0">Nothing to review right now.</p>
+            @endif
         </div>
-        <div class="table-responsive">
-            <table class="table align-middle mb-0">
-                <thead>
-                    <tr class="overline">
-                        <th scope="col" class="ps-4">Code</th>
-                        <th scope="col">Item</th>
-                        <th scope="col" class="d-none d-md-table-cell">Module</th>
-                        <th scope="col">Status</th>
-                        <th scope="col" class="text-end pe-4">Action</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @foreach ($openItems as $item)
-                        <tr>
-                            <td class="ps-4 font-monospace small text-body-secondary text-nowrap">{{ $item['code'] }}</td>
-                            <td>{{ $item['what'] }}</td>
-                            <td class="text-body-secondary d-none d-md-table-cell">{{ $item['module'] }}</td>
-                            <td><x-status-badge :type="$item['status']" /></td>
-                            <td class="text-end pe-4"><a href="{{ route($item['route']) }}" class="btn btn-secondary btn-sm">Review</a></td>
+        @if ($items->isNotEmpty())
+            <div class="table-responsive">
+                <table class="table align-middle mb-0">
+                    <thead>
+                        <tr class="overline">
+                            <th scope="col" class="ps-4">Count</th>
+                            <th scope="col">Item</th>
+                            <th scope="col" class="d-none d-md-table-cell">Module</th>
+                            <th scope="col">Status</th>
+                            <th scope="col" class="text-end pe-4">Action</th>
                         </tr>
-                    @endforeach
-                </tbody>
-            </table>
-        </div>
+                    </thead>
+                    <tbody>
+                        @foreach ($items as $item)
+                            <tr>
+                                <td class="ps-4 font-monospace text-nowrap">{{ $item['count'] }}</td>
+                                <td>{{ $item['what'] }}</td>
+                                <td class="text-body-secondary d-none d-md-table-cell">{{ $item['module'] }}</td>
+                                <td><x-status-badge type="pending" /></td>
+                                <td class="text-end pe-4"><a href="{{ $item['url'] }}" class="btn btn-secondary btn-sm">Review</a></td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
+        @endif
     </section>
 @endsection
