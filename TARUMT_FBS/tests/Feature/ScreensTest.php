@@ -1,0 +1,33 @@
+<?php
+
+namespace Tests\Feature;
+
+use Illuminate\Support\Facades\Route;
+use Tests\TestCase;
+
+class ScreensTest extends TestCase
+{
+    public function test_every_screen_returns_200(): void
+    {
+        $this->withoutVite();
+
+        $screens = collect(Route::getRoutes()->getRoutes())
+            ->filter(fn ($route) => isset($route->defaults['view']));
+
+        $this->assertGreaterThanOrEqual(50, $screens->count());
+
+        foreach ($screens as $route) {
+            $this->get('/' . ltrim($route->uri(), '/'))->assertOk();
+        }
+    }
+
+    public function test_admin_sub_page_highlights_its_parent_link(): void
+    {
+        $this->withoutVite();
+
+        $html = $this->get('/admin/users/detail')->getContent();
+
+        $this->assertMatchesRegularExpression('/admin-nav-link active"\s+aria-current="page"\s*>\s*<i class="bi bi-people"/', $html);
+        $this->assertSame(1, substr_count($html, 'aria-current="page"'));
+    }
+}

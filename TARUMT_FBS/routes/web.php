@@ -2,6 +2,57 @@
 
 use Illuminate\Support\Facades\Route;
 
-Route::get('/', function () {
-    return view('welcome');
-});
+Route::view('/', 'shared.landing')->name('landing');
+Route::view('/home', 'shared.home')->name('home');
+Route::view('/login', 'shared.login')->name('login');
+Route::view('/register', 'shared.register')->name('register');
+Route::view('/register/verify', 'shared.register-otp')->name('register-otp');
+Route::view('/forgot-password', 'shared.forgot-password')->name('forgot-password');
+Route::view('/admin', 'shared.admin-home')->name('admin-home');
+Route::view('/screens', 'shared.screens')->name('screens');
+
+Route::view('/profile', 'member.profile')->name('member.profile');
+Route::view('/penalties', 'member.penalty')->name('member.penalty');
+Route::view('/notifications', 'member.notifications')->name('member.notifications');
+Route::view('/admin/users', 'member.admin.users')->name('member.admin.users');
+Route::view('/admin/users/detail', 'member.admin.user-detail')->name('member.admin.user-detail');
+Route::view('/admin/appeals', 'member.admin.appeals')->name('member.admin.appeals');
+Route::view('/admin/audit-log', 'member.admin.audit-log')->name('member.admin.audit-log');
+
+Route::view('/facilities', 'facility.browse')->name('facility.browse');
+Route::view('/facilities/badminton', 'facility.detail')->name('facility.detail');
+Route::view('/facilities/report-damage', 'facility.report-damage')->name('facility.report-damage');
+Route::view('/facilities/equipment', 'facility.equipment')->name('facility.equipment');
+Route::view('/admin/facilities', 'facility.admin.facilities')->name('facility.admin.facilities');
+Route::view('/admin/schedule', 'facility.admin.schedule')->name('facility.admin.schedule');
+Route::view('/admin/pricing', 'facility.admin.pricing')->name('facility.admin.pricing');
+Route::view('/admin/closures', 'facility.admin.closures')->name('facility.admin.closures');
+Route::view('/admin/damage-reports', 'facility.admin.damage-reports')->name('facility.admin.damage-reports');
+Route::view('/admin/equipment', 'facility.admin.equipment')->name('facility.admin.equipment');
+
+Route::view('/book/badminton', 'booking.grid')->name('booking.grid');
+Route::view('/book/badminton/unit', 'booking.book-unit')->name('booking.book-unit');
+Route::view('/book/gym/session', 'booking.book-shared')->name('booking.book-shared');
+Route::view('/book/full', 'booking.alternatives')->name('booking.alternatives');
+Route::view('/book/banned', 'booking.banned')->name('booking.banned');
+Route::view('/bookings', 'booking.my-bookings')->name('booking.my-bookings');
+Route::view('/bookings/ticket', 'booking.ticket')->name('booking.ticket');
+Route::view('/bookings/manage', 'booking.cancel-reschedule')->name('booking.cancel-reschedule');
+Route::view('/events/new', 'booking.event-request')->name('booking.event-request');
+Route::view('/events', 'booking.event-status')->name('booking.event-status');
+Route::view('/matches', 'booking.open-match')->name('booking.open-match');
+Route::view('/matches/post', 'booking.post-spare')->name('booking.post-spare');
+Route::view('/admin/check-in', 'booking.admin.check-in')->name('booking.admin.check-in');
+Route::view('/admin/events', 'booking.admin.event-approval')->name('booking.admin.event-approval');
+
+Route::view('/checkout', 'payment.checkout')->name('payment.checkout');
+Route::view('/checkout/gateway', 'payment.gateway')->name('payment.gateway');
+Route::view('/checkout/success', 'payment.success')->name('payment.success');
+Route::view('/split/new', 'payment.split-pick')->name('payment.split-pick');
+Route::view('/split/status', 'payment.split-status')->name('payment.split-status');
+Route::view('/events/payment', 'payment.event-deposit')->name('payment.event-deposit');
+Route::view('/payments', 'payment.history')->name('payment.history');
+Route::view('/payments/refund', 'payment.refund-request')->name('payment.refund-request');
+Route::view('/admin/promo-codes', 'payment.admin.promo-codes')->name('payment.admin.promo-codes');
+Route::view('/admin/refunds', 'payment.admin.refunds')->name('payment.admin.refunds');
+Route::view('/admin/reports', 'payment.admin.reports')->name('payment.admin.reports');

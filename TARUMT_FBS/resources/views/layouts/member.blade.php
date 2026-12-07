@@ -1,0 +1,111 @@
+@php
+    $railLinks = [
+        ['route' => 'home', 'icon' => 'bi-house', 'label' => 'Home', 'patterns' => ['home']],
+        ['route' => 'facility.browse', 'icon' => 'bi-grid', 'label' => 'Facilities', 'patterns' => ['facilities*', 'book/*']],
+        ['route' => 'booking.my-bookings', 'icon' => 'bi-ticket-perforated', 'label' => 'Bookings', 'patterns' => ['bookings*', 'events*']],
+        ['route' => 'booking.open-match', 'icon' => 'bi-people', 'label' => 'Matches', 'patterns' => ['matches*']],
+        ['route' => 'payment.history', 'icon' => 'bi-credit-card', 'label' => 'Payments', 'patterns' => ['payments*', 'checkout*', 'split*']],
+    ];
+
+    $bottomLinks = [
+        ['route' => 'home', 'icon' => 'bi-house', 'label' => 'Home', 'patterns' => ['home']],
+        ['route' => 'booking.my-bookings', 'icon' => 'bi-ticket-perforated', 'label' => 'Bookings', 'patterns' => ['bookings*', 'events*']],
+        ['route' => 'member.notifications', 'icon' => 'bi-bell', 'label' => 'Alerts', 'patterns' => ['notifications']],
+        ['route' => 'member.profile', 'icon' => 'bi-person', 'label' => 'Profile', 'patterns' => ['profile', 'penalties']],
+    ];
+
+    $now = now('Asia/Kuala_Lumpur');
+@endphp
+<!DOCTYPE html>
+<html lang="en" data-bs-theme="dark">
+<head>
+    @include('layouts.partials.head')
+</head>
+<body>
+    <a class="visually-hidden-focusable btn btn-primary position-absolute m-2" href="#main">Skip to content</a>
+
+    <div class="d-md-flex">
+    <div class="app-rail-col d-none d-md-block">
+    <nav class="app-rail" aria-label="Main">
+        <a href="{{ route('home') }}" class="brand-mark mb-4" aria-label="TAR UMT Facility Booking home">T</a>
+        @foreach ($railLinks as $link)
+            @php
+                $active = false;
+                foreach ($link['patterns'] as $pattern) {
+                    if (request()->is($pattern)) {
+                        $active = true;
+                    }
+                }
+            @endphp
+            <a href="{{ route($link['route']) }}" class="rail-link {{ $active ? 'active' : '' }}"
+               @if ($active) aria-current="page" @endif>
+                <i class="bi {{ $link['icon'] }}" aria-hidden="true"></i>{{ $link['label'] }}
+            </a>
+        @endforeach
+
+        <a href="{{ route('member.notifications') }}" class="rail-link mt-auto position-relative" aria-label="Notifications">
+            <i class="bi bi-bell" aria-hidden="true"></i>
+            <span class="dot text-primary position-absolute top-0 end-0 me-3 mt-3"></span>
+        </a>
+        <a href="{{ route('member.profile') }}" class="avatar mt-2" aria-label="Profile: @yield('user-name', 'Aisyah Rahman')" data-user-avatar="@yield('user-initials', 'AR')">
+            @hasSection('user-photo')
+                <img src="@yield('user-photo')" alt="">
+            @else
+                @yield('user-initials', 'AR')
+            @endif
+        </a>
+    </nav>
+    </div>
+
+    <div class="app-main">
+        <header class="status-strip d-none d-md-flex align-items-center gap-3 text-nowrap">
+            <span class="text-body">{{ $now->format('D j M') }}</span>
+            <span aria-hidden="true">·</span>
+            <span class="text-body">{{ $now->format('H:i') }}</span>
+            <span class="d-none d-xl-inline" aria-hidden="true">·</span>
+            <span class="text-body d-none d-xl-inline">KL Setapak</span>
+
+            <span class="ms-auto d-none d-lg-inline">Next release · {{ $now->copy()->addDays(7)->format('D j M') }}</span>
+            <span class="countdown-chip ms-auto ms-lg-0" data-countdown="21:30" aria-label="Time until next slot release">--:--:--</span>
+
+            <form class="strip-search position-relative d-none d-lg-block" role="search" action="{{ route('facility.browse') }}">
+                <label for="strip-search" class="visually-hidden">Search a sport or court</label>
+                <i class="bi bi-search position-absolute top-50 translate-middle-y ms-3 text-body-secondary" aria-hidden="true"></i>
+                <input id="strip-search" type="search" name="q" class="form-control form-control-sm ps-5 bg-transparent border-secondary-subtle" placeholder="Search a sport or court">
+            </form>
+        </header>
+
+        <header class="d-flex d-md-none align-items-center gap-2 px-3 py-2 border-bottom">
+            <a href="{{ route('home') }}" class="brand-mark" aria-label="TAR UMT Facility Booking home">T</a>
+            <span class="h4 mb-0 ms-1">@yield('title', 'Home')</span>
+            <a href="{{ route('member.notifications') }}" class="btn btn-secondary rounded-circle ms-auto px-2 py-1" aria-label="Notifications">
+                <i class="bi bi-bell" aria-hidden="true"></i>
+            </a>
+        </header>
+
+        <main id="main" class="px-3 px-md-5 py-4 py-md-5">
+            @yield('content')
+        </main>
+    </div>
+    </div>
+
+    <nav class="bottom-nav d-md-none" aria-label="Main">
+        @foreach ($bottomLinks as $link)
+            @php
+                $active = false;
+                foreach ($link['patterns'] as $pattern) {
+                    if (request()->is($pattern)) {
+                        $active = true;
+                    }
+                }
+            @endphp
+            <a href="{{ route($link['route']) }}" class="rail-link {{ $active ? 'active' : '' }}"
+               @if ($active) aria-current="page" @endif>
+                <i class="bi {{ $link['icon'] }}" aria-hidden="true"></i>{{ $link['label'] }}
+            </a>
+        @endforeach
+    </nav>
+
+    @stack('scripts')
+</body>
+</html>
