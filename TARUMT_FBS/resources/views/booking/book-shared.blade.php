@@ -96,7 +96,7 @@
                     <dl class="mb-0">
                         <div class="money-row py-2">
                             <dt class="fw-normal text-body-secondary">Spot · per session</dt>
-                            <dd class="money-row-amount mb-0">{{ $rate !== null ? 'RM' . number_format($rate, 2) : 'At checkout' }}</dd>
+                            <dd class="money-row-amount mb-0">{{ $rate !== null ? 'RM' . number_format($rate, 2) : 'Price unavailable' }}</dd>
                         </div>
                         <div class="money-row py-2">
                             <dt class="fw-normal text-body-secondary">SST 6% and platform fee</dt>

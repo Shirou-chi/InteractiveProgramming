@@ -7,6 +7,8 @@ use App\Models\Facility;
 use App\Models\Member;
 use App\Models\Unit;
 use App\Services\BookingRules;
+use App\Services\FacilityServiceClient;
+use App\Services\PaymentStatusClient;
 use App\States\BookingContext;
 use App\States\BookingStateException;
 use Illuminate\Http\Request;
@@ -69,7 +71,8 @@ class BookingController extends Controller
         }
 
         $picked = collect($courts)->firstWhere('state', 'free');
-        $rate = BookingRules::priceFor($facility, BookingRules::roleOf($this->member()), $startsAt);
+        $service = FacilityServiceClient::availability($facility->id, $startsAt->toDateString(), BookingRules::roleOf($this->member()));
+        $rate = is_numeric($service['price'] ?? null) ? $service['price'] : null;
 
         return view('booking.book-unit', compact('facility', 'startsAt', 'endsAt', 'courts', 'picked', 'rate'));
     }
@@ -95,7 +98,8 @@ class BookingController extends Controller
         $days = $this->weekDays($facility, $units);
         $pickedDay = $this->pickDay($days, $request->input('date'));
         $picked = collect($days[$pickedDay]['cells'])->firstWhere('state', 'free');
-        $rate = BookingRules::priceFor($facility, $role, today());
+        $service = FacilityServiceClient::availability($facility->id, today()->toDateString(), $role);
+        $rate = is_numeric($service['price'] ?? null) ? $service['price'] : null;
 
         return view('booking.book-shared', compact('facility', 'member', 'role', 'units', 'days', 'pickedDay', 'picked', 'rate'));
     }
@@ -278,10 +282,16 @@ class BookingController extends Controller
     public function ticket($booking)
     {
         $booking = $this->findBooking($booking, true);
+        $paymentNote = null;
+
+        if ($booking->status === 'pending' && ! $booking->purpose) {
+            $paymentNote = $this->confirmIfPaid($booking);
+        }
+
         $isOwner = $booking->member_id == $this->member()->user_id;
         $paid = (float) $booking->payments()->where('status', 'paid')->sum('amount');
 
-        return view('booking.ticket', compact('booking', 'isOwner', 'paid'));
+        return view('booking.ticket', compact('booking', 'isOwner', 'paid', 'paymentNote'));
     }
 
     public function manage($booking)
@@ -356,6 +366,51 @@ class BookingController extends Controller
 
         return redirect()->route('booking.show-ticket', ['booking' => $booking->id])
             ->with('status', 'Moved to ' . $startsAt->format('D j M, H:i') . '.');
+    }
+
+    private function confirmIfPaid(Booking $booking)
+    {
+        $payment = PaymentStatusClient::status($booking->id);
+
+        if (PaymentStatusClient::$message) {
+            return PaymentStatusClient::$message;
+        }
+
+        if (! $payment || ($payment['paymentStatus'] ?? null) !== 'paid') {
+            return null;
+        }
+
+        try {
+            $confirmed = DB::transaction(function () use ($booking) {
+                $fresh = Booking::lockForUpdate()->find($booking->id);
+
+                if (! $fresh || $fresh->status !== 'pending' || $fresh->purpose) {
+                    return null;
+                }
+
+                if (! BookingRules::hasRoom($fresh->unit, $fresh->starts_at, $fresh->ends_at, $fresh->id)) {
+                    return false;
+                }
+
+                (new BookingContext($fresh))->confirm();
+
+                return true;
+            });
+        } catch (BookingStateException $e) {
+            $confirmed = null;
+        }
+
+        $booking->refresh();
+
+        if ($confirmed === false) {
+            return 'Your payment went through, but this time is no longer free. Please request a refund.';
+        }
+
+        if ($confirmed) {
+            session()->now('status', 'Payment received. Your booking is confirmed.');
+        }
+
+        return null;
     }
 
     private function findBooking($id, $canBeParticipant = false)

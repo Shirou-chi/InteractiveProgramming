@@ -7,6 +7,7 @@ use App\Http\Controllers\AdminUserController;
 use App\Http\Controllers\AdminAlumniReviewController;
 use App\Http\Controllers\AdminAppealController;
 use App\Http\Controllers\MemberProfileController;
+use App\Http\Controllers\BookingApiController;
 use App\Http\Controllers\BookingController;
 use App\Http\Controllers\BookingLookupController;
 use App\Http\Controllers\BookingServiceStubController;
@@ -144,6 +145,8 @@ Route::middleware(['auth', 'can:access-admin'])->group(function (): void {
     Route::post('/admin/events/{booking}/approve', [EventRequestController::class, 'approve'])->whereNumber('booking')->name('booking.admin.event-approve');
     Route::post('/admin/events/{booking}/reject', [EventRequestController::class, 'reject'])->whereNumber('booking')->name('booking.admin.event-reject');
 });
+Route::get('/api/booking-details', [BookingApiController::class, 'details'])->name('booking.api.details');
+Route::get('/api/no-shows', [BookingApiController::class, 'noShows'])->name('booking.api.no-shows');
 
 Route::middleware(['auth', 'can:access-member'])->group(function (): void {
     Route::get('/checkout', [CheckoutController::class, 'show'])->name('payment.checkout');

@@ -34,6 +34,10 @@
         <div class="alert alert-success" role="status">{{ session('status') }}</div>
     @endif
 
+    @if ($paymentNote)
+        <div class="alert alert-warning" role="status">{{ $paymentNote }}</div>
+    @endif
+
     <header class="mb-4 mb-md-5">
         <h1 class="mb-2">Your ticket: {{ $facility->name }} {{ $booking->unit->name }}</h1>
         <p class="text-body-secondary mb-0">Show the QR code at the {{ $facility->building }} counter. Turn your screen brightness up.</p>
