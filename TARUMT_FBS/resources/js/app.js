@@ -42,6 +42,15 @@ document.querySelectorAll('.form-dropdown').forEach((dropdown) => {
     });
 });
 
+function unpickSlot(grid) {
+    const old = grid.querySelector('.slot-selected');
+    if (old) {
+        old.className = old.dataset.before || 'slot slot-free';
+        old.querySelector('.bi-check-lg').remove();
+        old.removeAttribute('aria-pressed');
+    }
+}
+
 document.querySelectorAll('[data-slot-grid]').forEach((grid) => {
     grid.addEventListener('click', (event) => {
         const slot = event.target.closest('.slot');
@@ -49,12 +58,7 @@ document.querySelectorAll('[data-slot-grid]').forEach((grid) => {
             return;
         }
 
-        const old = grid.querySelector('.slot-selected');
-        if (old) {
-            old.className = old.dataset.before || 'slot slot-free';
-            old.querySelector('.bi-check-lg').remove();
-            old.removeAttribute('aria-pressed');
-        }
+        unpickSlot(grid);
 
         slot.dataset.before = slot.className;
         slot.className = 'slot slot-selected';
@@ -63,9 +67,81 @@ document.querySelectorAll('[data-slot-grid]').forEach((grid) => {
 
         if (grid.dataset.slotGrid) {
             const summary = document.querySelector(grid.dataset.slotGrid);
-            summary.querySelector('[data-summary-time]').textContent = slot.querySelector('.slot-time').textContent.trim();
+            const time = slot.querySelector('.slot-time').textContent.trim();
+            summary.querySelector('[data-summary-time]').textContent = time;
             summary.querySelector('[data-summary-text]').textContent = slot.dataset.text;
+
+            const link = summary.querySelector('[data-summary-link]');
+            if (link) {
+                link.href = link.dataset.summaryLink + '?date=' + encodeURIComponent(slot.dataset.text) + '&time=' + time;
+                link.classList.remove('disabled');
+                link.removeAttribute('aria-disabled');
+                link.removeAttribute('tabindex');
+            }
         }
+    });
+});
+
+document.querySelectorAll('[data-day-target]').forEach((button) => {
+    button.addEventListener('click', () => {
+        if (button.getAttribute('aria-pressed') === 'true') {
+            return;
+        }
+        const day = button.dataset.dayTarget;
+
+        document.querySelectorAll('[data-day-target][aria-pressed]').forEach((dayButton) => {
+            const isPicked = dayButton.dataset.dayTarget === day;
+            dayButton.setAttribute('aria-pressed', isPicked ? 'true' : 'false');
+            if (isPicked && dayButton !== button) {
+                dayButton.focus();
+            }
+        });
+
+        document.querySelectorAll('[data-day-panel]').forEach((panel) => {
+            panel.hidden = panel.dataset.dayPanel !== day;
+        });
+
+        const grid = document.querySelector('[data-slot-grid]');
+        if (grid && grid.dataset.slotGrid) {
+            unpickSlot(grid);
+            const summary = document.querySelector(grid.dataset.slotGrid);
+            summary.querySelector('[data-summary-time]').textContent = '--:--';
+            summary.querySelector('[data-summary-text]').textContent = 'Pick a time';
+
+            const link = summary.querySelector('[data-summary-link]');
+            link.classList.add('disabled');
+            link.setAttribute('aria-disabled', 'true');
+            link.setAttribute('tabindex', '-1');
+            link.removeAttribute('href');
+        }
+
+        if (button.dataset.pickTime) {
+            document.querySelector('[data-day-panel="' + day + '"] [data-time="' + button.dataset.pickTime + '"]').click();
+        }
+
+        const spotCard = document.querySelector('[data-spot-card]');
+        if (spotCard) {
+            document.querySelectorAll('input[name="session"]').forEach((radio) => {
+                radio.checked = false;
+            });
+            spotCard.querySelector('[data-spot-text]').textContent = 'Pick a session';
+            spotCard.querySelector('[data-spot-left]').hidden = true;
+            spotCard.querySelector('[data-spot-book]').disabled = true;
+        }
+    });
+});
+
+document.querySelectorAll('input[name="session"]').forEach((radio) => {
+    radio.addEventListener('change', () => {
+        const spotCard = document.querySelector('[data-spot-card]');
+        const left = Number(radio.dataset.left);
+        const leftLine = spotCard.querySelector('[data-spot-left]');
+
+        spotCard.querySelector('[data-spot-text]').textContent = radio.dataset.name + ' · ' + radio.dataset.date + ' · ' + radio.dataset.time;
+        leftLine.textContent = left + ' of 20 spots left';
+        leftLine.classList.toggle('text-warning', left <= 3);
+        leftLine.hidden = false;
+        spotCard.querySelector('[data-spot-book]').disabled = false;
     });
 });
 
