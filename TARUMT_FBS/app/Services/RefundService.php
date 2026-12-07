@@ -29,7 +29,13 @@ class RefundService
                 }
 
                 foreach ($payment->shares()->where('status', 'pending')->whereNotNull('reference')->get() as $share) {
-                    $session = $stripe->checkout->sessions->retrieve($share->reference);
+                    try {
+                        $session = $stripe->checkout->sessions->retrieve($share->reference);
+                    } catch (ApiErrorException $e) {
+                        report($e);
+
+                        continue;
+                    }
 
                     if ($session->status === 'complete' && $session->payment_status === 'paid') {
                         $stripe->refunds->create(['payment_intent' => $session->payment_intent]);
