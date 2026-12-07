@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Booking;
+use App\Observers\NotificationCenter;
 use App\States\BookingContext;
 use App\States\BookingStateException;
 use Illuminate\Http\Request;
@@ -67,13 +68,21 @@ class CheckInController extends Controller
     {
         $this->admin();
 
-        $late = Booking::where('status', 'confirmed')
+        $late = Booking::with('member.user', 'unit.facility')
+            ->where('status', 'confirmed')
             ->whereNull('checked_in_at')
             ->where('starts_at', '<', now()->subMinutes(self::WINDOW_MINUTES))
             ->get();
 
         foreach ($late as $booking) {
             (new BookingContext($booking))->markNoShow();
+
+            NotificationCenter::send(
+                $booking->member->user,
+                'ban',
+                'You missed your booking at ' . $booking->unit->facility->name . ' ' . $booking->unit->name . ' on ' . $booking->starts_at->format('D j M, H:i') . '. A no-show can lead to a booking ban.',
+                route('booking.my-bookings', ['filter' => 'past'])
+            );
         }
 
         return redirect()->route('booking.admin.check-in')->with('status', 'Marked ' . $late->count() . ' ' . Str::plural('booking', $late->count()) . ' as no-show.');
