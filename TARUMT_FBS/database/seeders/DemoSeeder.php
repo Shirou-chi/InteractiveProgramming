@@ -1,0 +1,105 @@
+<?php
+
+namespace Database\Seeders;
+
+use App\Models\Admin;
+use App\Models\Booking;
+use App\Models\Category;
+use App\Models\Facility;
+use App\Models\Member;
+use App\Models\Price;
+use App\Models\PromoCode;
+use App\Models\StudentProfile;
+use App\Models\Unit;
+use App\Models\User;
+use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
+
+class DemoSeeder extends Seeder
+{
+    public function run(): void
+    {
+        $memberUser = User::updateOrCreate(
+            ['email' => 'demo@student.tarc.edu.my'],
+            ['name' => 'Demo Student', 'password' => Hash::make('password'), 'status' => 'active', 'email_verified_at' => now()]
+        );
+
+        $member = Member::firstOrCreate(
+            ['user_id' => $memberUser->id],
+            ['member_no' => 'M0001', 'joined_at' => now(), 'email' => $memberUser->email]
+        );
+
+        StudentProfile::firstOrCreate(
+            ['member_id' => $member->user_id],
+            ['student_id' => '24WMR00001', 'programme' => 'Software Engineering']
+        );
+
+        $adminUser = User::updateOrCreate(
+            ['email' => 'admin@tarc.edu.my'],
+            ['name' => 'Demo Admin', 'password' => Hash::make('password'), 'status' => 'active', 'email_verified_at' => now()]
+        );
+
+        Admin::firstOrCreate(
+            ['user_id' => $adminUser->id],
+            ['granted_at' => now()]
+        );
+
+        $category = Category::firstOrCreate(['name' => 'Sports']);
+
+        $facility = Facility::updateOrCreate(
+            ['name' => 'Badminton'],
+            [
+                'category_id' => $category->id,
+                'building' => 'Sports Complex',
+                'booking_mode' => 'unit',
+                'opens_at' => '08:00',
+                'closes_at' => '22:00',
+                'allow_alumni' => true,
+            ]
+        );
+
+        $units = [];
+        for ($i = 1; $i <= 4; $i++) {
+            $units[] = Unit::updateOrCreate(
+                ['facility_id' => $facility->id, 'name' => 'Court ' . $i],
+                ['floor' => 'GF', 'min_pax' => 2, 'max_pax' => 4]
+            );
+        }
+
+        Price::updateOrCreate(
+            ['facility_id' => $facility->id, 'role' => 'student', 'day_type' => 'weekday'],
+            ['amount' => 10]
+        );
+
+        Price::updateOrCreate(
+            ['facility_id' => $facility->id, 'role' => 'alumni', 'day_type' => 'weekday'],
+            ['amount' => 15]
+        );
+
+        for ($i = 0; $i < 3; $i++) {
+            $startsAt = today()->addDays($i + 1)->setTime(19, 0);
+
+            Booking::firstOrCreate(
+                ['member_id' => $member->user_id, 'unit_id' => $units[$i]->id],
+                [
+                    'booking_as' => 'student',
+                    'starts_at' => $startsAt,
+                    'ends_at' => $startsAt->copy()->addHour(),
+                    'status' => 'confirmed',
+                    'qr_token' => Str::random(32),
+                ]
+            );
+        }
+
+        PromoCode::updateOrCreate(
+            ['code' => 'WELCOME10'],
+            ['discount_type' => 'percent', 'discount_value' => 10, 'starts_at' => now(), 'ends_at' => now()->addMonths(3), 'max_uses' => 100]
+        );
+
+        PromoCode::updateOrCreate(
+            ['code' => 'RM5OFF'],
+            ['discount_type' => 'fixed', 'discount_value' => 5, 'starts_at' => now(), 'ends_at' => now()->addMonths(3), 'max_uses' => 100]
+        );
+    }
+}

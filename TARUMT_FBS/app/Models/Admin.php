@@ -29,6 +29,13 @@ class Admin extends Model
         ];
     }
 
+    public static function current(): ?Admin
+    {
+        return Admin::whereHas('user', function ($query) {
+            $query->where('email', 'admin@tarc.edu.my');
+        })->first();
+    }
+
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);

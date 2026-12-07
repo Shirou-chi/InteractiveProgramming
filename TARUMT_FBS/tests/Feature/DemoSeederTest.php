@@ -1,0 +1,46 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Admin;
+use App\Models\Booking;
+use App\Models\Member;
+use App\Models\Price;
+use App\Models\PromoCode;
+use App\Models\Unit;
+use App\Models\User;
+use Database\Seeders\DemoSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+class DemoSeederTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_demo_seeder_creates_the_demo_data(): void
+    {
+        $this->seed(DemoSeeder::class);
+
+        $member = Member::current();
+
+        $this->assertNotNull($member);
+        $this->assertNotNull($member->studentProfile);
+        $this->assertCount(3, $member->bookings);
+        $this->assertNotNull(Admin::current());
+        $this->assertSame(2, PromoCode::count());
+    }
+
+    public function test_demo_seeder_can_run_twice_without_duplicates(): void
+    {
+        $this->seed(DemoSeeder::class);
+        $this->seed(DemoSeeder::class);
+
+        $this->assertSame(2, User::count());
+        $this->assertSame(1, Member::count());
+        $this->assertSame(1, Admin::count());
+        $this->assertSame(4, Unit::count());
+        $this->assertSame(2, Price::count());
+        $this->assertSame(3, Booking::count());
+        $this->assertSame(2, PromoCode::count());
+    }
+}
