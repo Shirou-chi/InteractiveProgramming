@@ -265,4 +265,30 @@ class FacilityCatalogueTest extends TestCase
         $this->assertSame(18, Facility::count());
         $this->assertSame(1, Facility::where('name', 'Tennis')->count());
     }
+
+    public function test_students_and_staff_are_not_listed_when_only_outsiders_have_prices(): void
+    {
+        $tennis = Facility::where('name', 'Tennis')->firstOrFail();
+        $tennis->prices()->whereIn('role', ['student', 'staff'])->delete();
+        $student = User::where('email', 'demo@student.tarc.edu.my')->firstOrFail();
+
+        $this->get('/facilities/' . $tennis->id)
+            ->assertOk()
+            ->assertSee('Who can book: Alumni, Public.');
+
+        $this->actingAs($student)->get('/facilities?mine=1')
+            ->assertOk()
+            ->assertSee('Snooker')
+            ->assertDontSee('href="' . route('facility.detail', $tennis) . '"', false);
+    }
+
+    public function test_staff_is_not_listed_without_a_staff_price(): void
+    {
+        $snooker = Facility::where('name', 'Snooker')->firstOrFail();
+        $snooker->prices()->where('role', 'staff')->delete();
+
+        $this->get('/facilities/' . $snooker->id)
+            ->assertOk()
+            ->assertSee('Who can book: Student.');
+    }
 }

@@ -54,15 +54,21 @@ class Rental extends Model
 
     public function savePenalty(): Penalty
     {
-        return Penalty::updateOrCreate(
-            ['rental_id' => $this->id],
-            [
-                'member_id' => $this->booking->member_id,
-                'amount' => $this->penaltyAmount(),
-                'reason' => ucfirst($this->return_status) . ' equipment return: ' . $this->quantity . ' x ' . $this->equipment->name,
-                'type' => 'fine',
-                'status' => 'active',
-            ]
-        );
+        $penalty = Penalty::firstOrNew(['rental_id' => $this->id]);
+
+        $penalty->fill([
+            'member_id' => $this->booking->member_id,
+            'amount' => $this->penaltyAmount(),
+            'reason' => ucfirst($this->return_status) . ' equipment return: ' . $this->quantity . ' x ' . $this->equipment->name,
+            'type' => 'fine',
+        ]);
+
+        if (! in_array($penalty->status, ['lifted', 'appealed'])) {
+            $penalty->status = 'active';
+        }
+
+        $penalty->save();
+
+        return $penalty;
     }
 }

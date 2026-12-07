@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Facility;
 use App\Models\Unit;
+use App\Services\AvailabilityService;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 
@@ -24,6 +25,25 @@ class UnitController extends Controller
     {
         $data = $request->validateWithBag('unit', $this->rules($unit->facility_id, $unit->id));
         $data['is_active'] = $request->boolean('is_active');
+
+        $upcoming = AvailabilityService::onlyTaken($unit->bookings())
+            ->where('starts_at', '>', now())
+            ->withCount('bookingParticipants')
+            ->get();
+
+        $back = redirect()->route('facility.admin.facilities', ['facility' => $unit->facility_id, 'unit' => $unit->id]);
+
+        if (! $data['is_active'] && $upcoming->isNotEmpty()) {
+            return $back->with('error', $unit->name . ' has ' . $upcoming->count() . ' upcoming booking(s), so it cannot be made inactive. Move or cancel them first.');
+        }
+
+        $players = $unit->facility->booking_mode === 'shared'
+            ? $upcoming->countBy(fn ($booking) => $booking->starts_at->format('Y-m-d H:i'))->max()
+            : $upcoming->max(fn ($booking) => $booking->booking_participants_count + 1);
+
+        if ($data['max_pax'] < ($players ?? 0)) {
+            return $back->with('error', 'An upcoming booking on ' . $unit->name . ' has ' . $players . ' players, so max players must be at least ' . $players . '.');
+        }
 
         $unit->update($data);
 

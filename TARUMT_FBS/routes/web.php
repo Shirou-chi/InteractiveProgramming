@@ -87,7 +87,7 @@ Route::middleware(['auth', 'can:access-member'])->group(function () {
 });
 Route::get('/facilities/{facility?}', [\App\Http\Controllers\FacilityController::class, 'show'])->whereNumber('facility')->name('facility.detail');
 Route::get('/facility-photos/{facility}', [\App\Http\Controllers\FacilityController::class, 'photo'])->name('facility.photo');
-Route::get('/api/facility/availability', [\App\Http\Controllers\FacilityApiController::class, 'getAvailability'])->name('facility.api.availability');
+Route::get('/api/facility/availability', [\App\Http\Controllers\FacilityApiController::class, 'getAvailability'])->middleware('throttle:60,1')->name('facility.api.availability');
 Route::middleware(['auth', 'can:access-admin'])->group(function () {
     Route::get('/admin/facilities', [\App\Http\Controllers\FacilityAdminController::class, 'index'])->name('facility.admin.facilities');
     Route::post('/admin/facilities', [\App\Http\Controllers\FacilityAdminController::class, 'store'])->name('facility.admin.facilities.store');

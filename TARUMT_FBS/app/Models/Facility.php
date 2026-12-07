@@ -114,11 +114,9 @@ class Facility extends Model
 
     public function bookableRoles(): array
     {
-        if ($this->prices->isEmpty()) {
-            return [];
-        }
+        $members = array_filter(['student', 'staff'], fn ($role) => $this->hasPriceFor($role));
 
-        return array_merge(['student', 'staff'], $this->outsiderRoles());
+        return array_merge(array_values($members), $this->outsiderRoles());
     }
 
     public function hasPriceFor(string $role): bool

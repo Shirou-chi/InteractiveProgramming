@@ -15,7 +15,16 @@ class EquipmentController extends Controller
 {
     public function index(Request $request)
     {
-        $equipment = Equipment::with('facility')->orderBy('facility_id')->orderBy('name')->get();
+        $equipment = Equipment::with('facility')
+            ->withSum(['rentals as out_now' => function ($query) {
+                $query->whereNull('return_status')->whereHas('booking', function ($query) {
+                    AvailabilityService::onlyTaken($query)->where('starts_at', '<=', now());
+                });
+            }], 'quantity')
+            ->orderBy('facility_id')
+            ->orderBy('name')
+            ->get();
+        $freeNow = $equipment->mapWithKeys(fn ($item) => [$item->id => max(0, $item->stock - (int) $item->out_now)]);
 
         $rentals = Rental::with('booking.member.user', 'booking.unit', 'equipment')
             ->whereHas('booking', function ($query) {
@@ -35,7 +44,8 @@ class EquipmentController extends Controller
             'facilityOptions' => Facility::orderBy('building')->orderBy('id')->get()
                 ->mapWithKeys(fn ($facility) => [$facility->id => $facility->name . ' · ' . $facility->building])
                 ->all(),
-            'outNow' => $equipment->sum(fn ($item) => $item->stock - $item->freeNow()),
+            'freeNow' => $freeNow,
+            'outNow' => $equipment->sum(fn ($item) => $item->stock - $freeNow[$item->id]),
             'lateToday' => Rental::where('return_status', 'late')->where('updated_at', '>=', today())->count(),
             'damagedThisMonth' => Rental::where('return_status', 'damaged')->where('updated_at', '>=', now()->startOfMonth())->count(),
         ]);
@@ -97,7 +107,7 @@ class EquipmentController extends Controller
                 return [null, $changed && $cancelled ? 'Your RM' . number_format($old->amount, 2) . ' fine for ' . $item . ' is cancelled. It was marked returned.' : null];
             }
 
-            $penalty = $rental->savePenalty();
+            $penalty = $changed ? $rental->savePenalty() : $rental->penalty;
 
             return [$penalty, $changed ? 'You have a RM' . number_format($penalty->amount, 2) . ' fine for returning ' . $item . ' ' . $rental->return_status . '.' : null];
         });

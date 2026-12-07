@@ -17,6 +17,7 @@ use Illuminate\Support\Str;
 use RuntimeException;
 use Stripe\ApiRequestor;
 use Stripe\HttpClient\ClientInterface;
+use Stripe\HttpClient\CurlClient;
 use Tests\TestCase;
 
 class ClosureRefundTest extends TestCase
@@ -70,6 +71,10 @@ class ClosureRefundTest extends TestCase
                 $this->calls[] = [$method, $path, $params];
 
                 if (preg_match('#^/v1/checkout/sessions/([^/]+)(/expire)?$#', $path, $match)) {
+                    if (($this->sessions[$match[1]] ?? null) === 'down') {
+                        throw new RuntimeException('Stripe is down');
+                    }
+
                     $session = ['id' => $match[1], 'object' => 'checkout.session'] + ($this->sessions[$match[1]] ?? ['status' => 'expired', 'payment_status' => 'unpaid']);
 
                     if (isset($match[2])) {
@@ -188,5 +193,42 @@ class ClosureRefundTest extends TestCase
         $this->assertSame('refunded', $paidShare->fresh()->status);
         $this->assertSame('expired', $openShare->fresh()->status);
         $this->assertSame('refunded', $payment->fresh()->status);
+    }
+
+    public function test_a_checkout_error_still_refunds_the_paid_shares(): void
+    {
+        $split = $this->booking('Court 1', 10, 'pending');
+        $payment = $this->payment($split, 'pending', 'cs_old', 'split');
+        $paidShare = $payment->shares()->create(['member_id' => $this->member->id, 'amount' => 11.60, 'status' => 'paid', 'reference' => 'pi_share']);
+        $payment->shares()->create(['member_id' => $this->member->id, 'amount' => 11.60, 'status' => 'pending', 'reference' => 'cs_down']);
+        $this->fakeStripe(['cs_down' => 'down']);
+
+        $this->close()->assertSessionHas('status', 'Closure added. 1 booking cancelled, 1 refund started.');
+
+        $this->assertSame('cancelled', $split->fresh()->status);
+        $this->assertSame(['pi_share'], $this->stripe->refunded());
+        $this->assertSame('refunded', $paidShare->fresh()->status);
+    }
+
+    public function test_stripe_calls_from_a_closure_time_out_after_ten_seconds(): void
+    {
+        CurlClient::instance()->setTimeout(CurlClient::DEFAULT_TIMEOUT);
+
+        $this->close()->assertSessionHasNoErrors();
+
+        $this->assertSame(10, CurlClient::instance()->getTimeout());
+    }
+
+    public function test_the_same_closure_submitted_twice_is_saved_and_refunded_once(): void
+    {
+        $booking = $this->booking('Court 1', 10);
+        $this->payment($booking, 'paid', 'pi_ok');
+
+        $this->close()->assertSessionHas('status', 'Closure added. 1 booking cancelled, 1 refund started.');
+        $this->close()->assertSessionHas('status', 'This closure already exists.');
+
+        $this->assertSame(1, Closure::count());
+        $this->assertSame(['pi_ok'], $this->stripe->refunded());
+        $this->assertSame(1, Refund::count());
     }
 }

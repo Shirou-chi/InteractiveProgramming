@@ -14,6 +14,7 @@ use App\Services\AvailabilityService;
 use Database\Seeders\DemoSeeder;
 use Database\Seeders\FacilitySeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Tests\TestCase;
 
@@ -289,5 +290,48 @@ class EquipmentRentalTest extends TestCase
 
         $this->actingAs($this->admin)->get('/admin/equipment')->assertOk()->assertSee('Yonex racket')->assertSee('2 × Yonex racket', false)->assertSee('1 of 3 free')->assertSee('Demo Student');
         $this->actingAs($this->student)->get('/facilities/equipment')->assertOk()->assertSee('Yonex racket')->assertSee('Shuttle tube (6)')->assertDontSee('<select', false);
+    }
+
+    public function test_marking_a_return_again_keeps_a_lifted_or_appealed_fine(): void
+    {
+        $rental = $this->rental($this->start($this->booking($this->otherMember(), 'Court 1')), 2);
+        $this->markReturn($rental, 'late');
+        $penalty = Penalty::where('rental_id', $rental->id)->firstOrFail();
+
+        $penalty->update(['status' => 'lifted']);
+        $this->markReturn($rental, 'late');
+        $this->assertSame('lifted', $penalty->fresh()->status);
+
+        $this->markReturn($rental, 'damaged');
+        $this->assertSame('lifted', $penalty->fresh()->status);
+        $this->assertSame('30.00', $penalty->fresh()->amount);
+
+        $penalty->update(['status' => 'appealed']);
+        $this->markReturn($rental, 'damaged');
+        $this->markReturn($rental, 'late');
+        $this->assertSame('appealed', $penalty->fresh()->status);
+        $this->assertSame('10.00', $penalty->fresh()->amount);
+        $this->assertSame(1, Penalty::where('rental_id', $rental->id)->count());
+    }
+
+    public function test_equipment_page_query_count_does_not_grow_with_items(): void
+    {
+        $this->rental($this->start($this->booking($this->student->member, 'Court 1')), 2);
+        $queries = function () {
+            DB::flushQueryLog();
+            DB::enableQueryLog();
+            $this->actingAs($this->admin)->get('/admin/equipment')->assertOk()->assertSee('1 of 3 free')->assertSee('2 items out now');
+            DB::disableQueryLog();
+
+            return count(DB::getQueryLog());
+        };
+
+        $before = $queries();
+
+        foreach (range(1, 5) as $i) {
+            Equipment::create(['facility_id' => $this->badminton->id, 'name' => 'Spare net ' . $i, 'stock' => 2, 'rental_price' => 1]);
+        }
+
+        $this->assertSame($before, $queries());
     }
 }
