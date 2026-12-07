@@ -1,8 +1,6 @@
 @extends('layouts.member')
 
 @section('title', 'Refund request')
-@section('user-initials', 'DW')
-@section('user-name', 'Daniel Wong')
 
 @php
     $amount = 'RM' . number_format($payment->amount, 2);

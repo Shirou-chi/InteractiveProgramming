@@ -1,8 +1,6 @@
 @extends('layouts.member')
 
 @section('title', 'Report damage')
-@section('user-initials', 'DW')
-@section('user-name', 'Daniel Wong')
 
 @php
     $facilityOptions = [];

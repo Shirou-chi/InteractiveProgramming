@@ -6,6 +6,7 @@ use App\Http\Controllers\Auth\RegistrationController;
 use App\Http\Controllers\AdminUserController;
 use App\Http\Controllers\AdminAlumniReviewController;
 use App\Http\Controllers\AdminAppealController;
+use App\Http\Controllers\AdminHomeController;
 use App\Http\Controllers\MemberProfileController;
 use App\Http\Controllers\BookingApiController;
 use App\Http\Controllers\BookingController;
@@ -14,6 +15,7 @@ use App\Http\Controllers\CheckInController;
 use App\Http\Controllers\CheckoutController;
 use App\Http\Controllers\EventPaymentController;
 use App\Http\Controllers\EventRequestController;
+use App\Http\Controllers\HomeController;
 use App\Http\Controllers\MemberApiController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\OpenMatchController;
@@ -27,7 +29,7 @@ use App\Http\Controllers\SplitPaymentController;
 use Illuminate\Support\Facades\Route;
 
 Route::view('/', 'shared.landing')->name('landing');
-Route::view('/home', 'shared.home')->middleware(['auth', 'can:access-member'])->name('home');
+Route::get('/home', [HomeController::class, 'index'])->middleware(['auth', 'can:access-member'])->name('home');
 Route::view('/login', 'shared.login')->name('login');
 Route::post('/login', [LoginController::class, 'member'])->middleware('throttle:login')->name('login.submit');
 Route::view('/register', 'shared.register')->name('register');
@@ -45,9 +47,8 @@ Route::middleware('guest')->group(function (): void {
 });
 Route::view('/admin/login', 'shared.admin-login')->name('admin-login');
 Route::post('/admin/login', [LoginController::class, 'admin'])->middleware('throttle:login')->name('admin-login.submit');
-Route::view('/admin', 'shared.admin-home')->middleware(['auth', 'can:access-admin'])->name('admin-home');
+Route::get('/admin', [AdminHomeController::class, 'index'])->middleware(['auth', 'can:access-admin'])->name('admin-home');
 Route::post('/logout', [LoginController::class, 'logout'])->middleware('auth')->name('logout');
-Route::view('/screens', 'shared.screens')->name('screens');
 
 Route::get('/profile', [MemberProfileController::class, 'show'])->middleware(['auth', 'can:access-member'])->name('member.profile');
 Route::patch('/profile', [MemberProfileController::class, 'update'])->middleware(['auth', 'can:access-member'])->name('member.profile.update');

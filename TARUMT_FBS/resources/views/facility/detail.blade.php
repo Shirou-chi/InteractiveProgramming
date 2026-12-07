@@ -1,8 +1,6 @@
 @extends('layouts.member')
 
 @section('title', $facility->name)
-@section('user-initials', 'DW')
-@section('user-name', 'Daniel Wong')
 
 @php
     $lowest = $facility->lowestPaidPrice();
