@@ -6,7 +6,7 @@
 
 @php
     $sameCourt = [
-        ['when' => 'Fri 27 Nov · 19:00', 'place' => 'Futsal Court 1 · peak', 'why' => '1 day earlier', 'price' => 'RM134.50', 'href' => route('booking.book-unit')],
+        ['when' => 'Fri 27 Nov · 19:00', 'place' => 'Futsal Court 1', 'why' => '1 day earlier', 'price' => 'RM134.50', 'href' => route('booking.book-unit')],
         ['when' => 'Sat 28 Nov · 13:00', 'place' => 'Futsal Court 1', 'why' => 'Same day, 4 h earlier', 'price' => 'RM134.50', 'href' => route('booking.book-unit')],
         ['when' => 'Wed 2 Dec · 17:00', 'place' => 'Futsal Court 1 · opens Tue 21:30', 'why' => 'Same time next week', 'price' => 'RM107.00', 'href' => route('booking.book-unit')],
     ];

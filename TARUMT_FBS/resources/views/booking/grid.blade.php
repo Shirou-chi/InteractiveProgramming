@@ -5,177 +5,142 @@
 @section('user-name', 'Daniel Wong')
 
 @php
+    $now = now('Asia/Kuala_Lumpur');
     $times = ['09:00', '10:00', '11:00', '12:00', '13:00', '14:00', '15:00', '16:00', '17:00', '18:00', '19:00', '20:00'];
-    $peakTimes = ['19:00', '20:00'];
 
-    $days = [
-        ['day' => 'Mon', 'date' => 23, 'note' => 'Today', 'colour' => 'text-body fw-semibold',
-         'cells' => array_fill(0, 12, 'Past')],
-        ['day' => 'Tue', 'date' => 24, 'note' => '', 'colour' => '',
-         'cells' => ['2 free', '2 free', '5 free', '1 left', '1 left', '4 free', '3 free', '1 left', 'Full', '4 free', '2 free', '1 left']],
-        ['day' => 'Wed', 'date' => 25, 'note' => '', 'colour' => '',
-         'cells' => ['2 free', '5 free', '4 free', '5 free', '2 free', '5 free', 'Full', '2 free', 'CoQ class', 'CoQ class', 'Full', 'Full']],
-        ['day' => 'Thu', 'date' => 26, 'note' => '', 'colour' => '',
-         'cells' => ['5 free', '3 free', '2 free', '4 free', '2 free', '2 free', '3 free', 'Full', '2 free', '2 free', '1 left', 'Full']],
-        ['day' => 'Fri', 'date' => 27, 'note' => '', 'colour' => '',
-         'cells' => ['2 free', '2 free', '4 free', '5 free', '5 free', '2 free', '2 free', '1 left', 'Full', 'Full', '1 left', '1 left']],
-        ['day' => 'Sat', 'date' => 28, 'note' => '', 'colour' => '',
-         'cells' => ['4 free', '3 free', '4 free', 'Not open', 'Not open', 'Not open', '2 free', '1 left', '4 free', 'Full', 'Not open', 'Not open']],
-        ['day' => 'Sun', 'date' => 29, 'note' => 'Closed', 'colour' => 'text-warning',
-         'cells' => array_fill(0, 12, 'Tarcian Run')],
-        ['day' => 'Mon', 'date' => 30, 'note' => 'Just opened', 'colour' => 'text-body fw-semibold',
-         'cells' => ['5 free', '5 free', '5 free', '4 free', '5 free', '5 free', '4 free', '3 free', '2 free', '2 free', '3 free', '1 left']],
-        ['day' => 'Tue', 'date' => 1, 'month' => 'Dec', 'note' => 'Not open yet', 'colour' => '',
-         'cells' => array_fill(0, 12, 'Opens 21:30')],
+    $cellsByDay = [
+        ['2 free', '2 free', '5 free', '1 left', '1 left', '4 free', '3 free', '1 left', 'Full', '4 free', '2 free', '1 left'],
+        ['2 free', '5 free', '4 free', '5 free', '2 free', '5 free', 'Full', '2 free', 'CoQ class', 'CoQ class', 'Full', 'Full'],
+        ['5 free', '3 free', '2 free', '4 free', '2 free', '2 free', '3 free', 'Full', '2 free', '2 free', '1 left', 'Full'],
+        ['2 free', '2 free', '4 free', '5 free', '5 free', '2 free', '2 free', '1 left', 'Full', 'Full', '1 left', '1 left'],
+        ['4 free', '3 free', '4 free', 'Full', 'Full', 'Full', '2 free', '1 left', '4 free', 'Full', 'Full', 'Full'],
+        array_fill(0, 12, 'Tarcian Run'),
+        array_fill(0, 12, 'Opens 21:30'),
     ];
-    $picked = ['date' => 30, 'time' => '19:00'];
 
     $labelState = [
-        'Past' => 'booked', 'Full' => 'booked', 'Not open' => 'booked', 'Booked' => 'booked',
-        'Tarcian Run' => 'closed', 'CoQ class' => 'closed', 'Damage' => 'closed',
+        'Past' => 'booked', 'Full' => 'booked',
+        'Tarcian Run' => 'closed', 'CoQ class' => 'closed',
         'Opens 21:30' => 'unreleased',
     ];
 
-    $legend = [['free', 'Free'], ['selected', 'Your pick'], ['booked', 'Booked or past'], ['closed', 'Closed (reason shown)'],
-               ['unreleased', 'Not open yet (opens 21:30)']];
+    $days = [];
+    $pickedDay = null;
+    foreach ($cellsByDay as $i => $cells) {
+        $date = $now->copy()->addDays($i);
 
-    $phoneDays = ['Mon 23', 'Tue 24', 'Wed 25', 'Thu 26', 'Fri 27', 'Sat 28', 'Sun 29', 'Mon 30', 'Tue 1'];
-    $phoneDay = 'Mon 30';
-    $courts = ['Court 1', 'Court 2', 'Court 3', 'Court 4', 'Court 5'];
-    $phoneRows = [
-        '17:00' => ['Booked', 'Free', 'Free', 'Damage', 'Free'],
-        '18:00' => ['Booked', 'Booked', 'Free', 'Damage', 'Free'],
-        '19:00' => ['Free', 'Booked', 'Free', 'Booked', 'Free'],
-        '20:00' => ['Free', 'Booked', 'Free', 'Free', 'Booked'],
-    ];
-    $phonePicked = ['court' => 'Court 3', 'time' => '19:00'];
+        if ($i === 0) {
+            foreach ($times as $t => $time) {
+                if ((int) substr($time, 0, 2) <= $now->hour) {
+                    $cells[$t] = 'Past';
+                }
+            }
+        }
+
+        $freeTimes = [];
+        foreach ($cells as $t => $label) {
+            if (! isset($labelState[$label])) {
+                $freeTimes[] = $times[$t];
+            }
+        }
+
+        $wholeDay = count(array_unique($cells)) === 1;
+        $firstState = $labelState[$cells[0]] ?? 'free';
+        if ($wholeDay && $firstState === 'closed') {
+            $status = 'Closed';
+        } elseif ($wholeDay && $firstState === 'unreleased') {
+            $status = 'Not open yet';
+        } elseif ($wholeDay && $cells[0] === 'Past') {
+            $status = 'Past';
+        } elseif ($freeTimes) {
+            $status = count($freeTimes) . ' free';
+        } else {
+            $status = 'Full';
+        }
+
+        if ($pickedDay === null && $freeTimes) {
+            $pickedDay = $i;
+        }
+
+        $days[] = [
+            'name' => $i === 0 ? 'Today' : $date->format('D'),
+            'date' => $date->format('j M'),
+            'label' => $date->format('D j M'),
+            'status' => $status,
+            'cells' => $cells,
+            'freeTimes' => $freeTimes,
+        ];
+    }
+    $pickedTime = $days[$pickedDay]['freeTimes'][0];
 @endphp
 
 @section('content')
     <header class="mb-4 mb-md-5">
         <h1 class="mb-2">Badminton Hall</h1>
-        <p class="text-body-secondary mb-0">Sports Complex GF · 5 courts · RM15.00/h for you (Alumni). Pick a time, then a court.</p>
+        <p class="text-body-secondary mb-0">Sports Complex GF · 5 courts · RM15.00/h for you (Alumni). Pick a date, a time, then a court.</p>
     </header>
 
-    <div class="alert alert-warning d-flex gap-3 mb-4">
-        <i class="bi bi-exclamation-triangle fs-5" aria-hidden="true"></i>
-        <div class="text-body">
-            <span class="fw-medium text-warning">Sun 29 Nov closed all day for the Tarcian Run.</span>
-            Nearest free: Sat 28 Nov 15:00 (3 courts).
-        </div>
+    <h2 class="h5 mb-3">1. Pick a date</h2>
+    <div class="d-flex gap-2 overflow-x-auto pb-2 mb-4" role="group" aria-label="Date">
+        @foreach ($days as $i => $day)
+            <button type="button" class="btn chip m3-day" data-day-target="{{ $i }}" aria-pressed="{{ $i === $pickedDay ? 'true' : 'false' }}">
+                <span class="d-block small">{{ $day['name'] }}</span>
+                <span class="d-block fw-semibold">{{ $day['date'] }}</span>
+                <span class="d-block small">{{ $day['status'] }}</span>
+            </button>
+        @endforeach
     </div>
 
-    <ul class="list-unstyled d-flex flex-wrap column-gap-4 row-gap-2 small text-body-secondary mb-3">
-        @foreach ($legend as $item)
-            <li class="d-flex align-items-center gap-2"><span class="slot slot-{{ $item[0] }} m3-swatch"></span> {{ $item[1] }}</li>
-        @endforeach
-    </ul>
-
-    <section class="d-none d-md-block" aria-label="Availability for the next 7 days">
-        <div class="table-responsive mb-4" data-slot-grid="#week-summary">
-            <table class="table table-borderless table-sm align-middle m3-grid mb-0">
-                <caption class="visually-hidden">Badminton Hall: free courts per hour, Mon 23 Nov to Tue 1 Dec</caption>
-                <thead>
-                    <tr>
-                        <th scope="col"><span class="visually-hidden">Time</span></th>
-                        @foreach ($days as $day)
-                            <th scope="col" class="fw-normal pb-2 {{ $day['colour'] ?: 'text-body-secondary' }}">
-                                <span class="d-block small">{{ $day['day'] }}</span>
-                                <span class="d-block fs-4 font-heading fw-bold lh-sm">{{ $day['date'] }}</span>
-                                <span class="d-block small">{{ $day['note'] }}&nbsp;</span>
-                            </th>
+    <h2 class="h5 mb-3">2. Pick a time</h2>
+    <div class="mb-4" data-slot-grid="#week-summary">
+        @foreach ($days as $i => $day)
+            <section aria-label="Times on {{ $day['label'] }}" data-day-panel="{{ $i }}" @if ($i !== $pickedDay) hidden @endif>
+                @if ($day['status'] === 'Closed')
+                    @php
+                        $nearest = $pickedDay;
+                        foreach ($days as $j => $other) {
+                            if ($other['freeTimes'] && abs($j - $i) < abs($nearest - $i)) {
+                                $nearest = $j;
+                            }
+                        }
+                    @endphp
+                    <div class="alert alert-warning mb-0">
+                        <p class="fw-medium text-warning mb-2">Closed: {{ $day['cells'][0] }}</p>
+                        <button type="button" class="btn btn-sm btn-secondary" data-day-target="{{ $nearest }}" data-pick-time="{{ $days[$nearest]['freeTimes'][0] }}">
+                            Nearest free: {{ $days[$nearest]['label'] }} {{ $days[$nearest]['freeTimes'][0] }}
+                        </button>
+                    </div>
+                @elseif ($day['status'] === 'Not open yet')
+                    <p class="m2-dashed rounded-3 text-body-secondary p-3 mb-0">
+                        <i class="bi bi-lock" aria-hidden="true"></i> Opens at 21:30
+                    </p>
+                @else
+                    <div class="m3-slots">
+                        @foreach ($day['cells'] as $t => $label)
+                            @php
+                                $state = $labelState[$label] ?? 'free';
+                                if ($i === $pickedDay && $times[$t] === $pickedTime) {
+                                    $state = 'selected';
+                                }
+                            @endphp
+                            <x-slot-cell :state="$state" :time="$times[$t]" :label="$label" data-text="{{ $day['label'] }}" data-time="{{ $times[$t] }}" />
                         @endforeach
-                    </tr>
-                </thead>
-                <tbody>
-                    @foreach ($times as $i => $time)
-                        @php $isPeak = in_array($time, $peakTimes); @endphp
-                        <tr>
-                            <th scope="row" class="fw-normal text-body-secondary pe-3">
-                                <span class="font-monospace">{{ $time }}</span>
-                                @if ($isPeak) <span class="d-block small">Peak</span> @endif
-                            </th>
-                            @foreach ($days as $day)
-                                @php
-                                    $label = $day['cells'][$i];
-                                    $state = $labelState[$label] ?? 'free';
-                                    if ($day['date'] === $picked['date'] && $time === $picked['time']) {
-                                        $state = 'selected';
-                                    }
-                                @endphp
-                                <td>
-                                    <x-slot-cell :state="$state" :time="$time" :label="$label" data-text="{{ $day['day'] }} {{ $day['date'] }} {{ $day['month'] ?? 'Nov' }}" />
-                                </td>
-                            @endforeach
-                        </tr>
-                    @endforeach
-                </tbody>
-            </table>
-        </div>
+                    </div>
+                @endif
+            </section>
+        @endforeach
+    </div>
 
-        <div id="week-summary" class="card">
-            <div class="card-body d-flex flex-wrap align-items-center gap-3 gap-md-4 py-3">
-                <span class="font-heading fs-2 fw-bold lh-1" data-summary-time>19:00</span>
-                <div class="me-auto">
-                    <div><span data-summary-text>Mon 30 Nov</span> · pick a court next</div>
+    <div id="week-summary" class="card">
+        <div class="card-body d-flex flex-wrap align-items-center gap-3 gap-md-4 py-3">
+            <div class="d-flex flex-wrap align-items-center gap-3 gap-md-4 me-auto" role="status">
+                <span class="font-heading fs-2 fw-bold lh-1" data-summary-time>{{ $pickedTime }}</span>
+                <div>
+                    <div><span data-summary-text>{{ $days[$pickedDay]['label'] }}</span> · pick a court next</div>
                     <small class="text-body-secondary">From RM17.90 incl. SST 6% and RM2.00 fee</small>
                 </div>
-                <a href="{{ route('booking.book-unit') }}" class="btn btn-primary">Choose court</a>
             </div>
+            <a href="{{ route('booking.book-unit', ['date' => $days[$pickedDay]['label'], 'time' => $pickedTime]) }}" class="btn btn-primary" data-summary-link="{{ route('booking.book-unit') }}">Choose court</a>
         </div>
-    </section>
-
-    <section class="d-md-none" aria-label="Availability by court">
-        <nav class="d-flex gap-2 overflow-x-auto pb-2 mb-3" aria-label="Day">
-            @foreach ($phoneDays as $day)
-                <a href="{{ route('booking.grid') }}" class="btn btn-sm chip flex-shrink-0 {{ $day === $phoneDay ? 'active' : '' }}"
-                   @if ($day === $phoneDay) aria-current="date" @endif>{{ $day }}</a>
-            @endforeach
-        </nav>
-
-        <div class="table-responsive mb-3" data-slot-grid="#phone-summary">
-            <table class="table table-borderless table-sm align-middle m3-grid mb-0">
-                <caption class="visually-hidden">Badminton Hall courts on Mon 30 Nov</caption>
-                <thead>
-                    <tr>
-                        <th scope="col"><span class="visually-hidden">Time</span></th>
-                        @foreach ($courts as $court)
-                            <th scope="col" class="small text-body-secondary fw-normal">{{ $court }}</th>
-                        @endforeach
-                    </tr>
-                </thead>
-                <tbody>
-                    @foreach ($phoneRows as $time => $labels)
-                        <tr>
-                            <th scope="row" class="fw-normal text-body-secondary pe-2">
-                                <span class="font-monospace">{{ $time }}</span>
-                                @if (in_array($time, $peakTimes)) <span class="d-block small">Peak</span> @endif
-                            </th>
-                            @foreach ($labels as $c => $label)
-                                @php
-                                    $state = $labelState[$label] ?? 'free';
-                                    if ($courts[$c] === $phonePicked['court'] && $time === $phonePicked['time']) {
-                                        $state = 'selected';
-                                    }
-                                @endphp
-                                <td>
-                                    <x-slot-cell :state="$state" :time="$time" :label="$label" data-text="{{ $courts[$c] }}" />
-                                </td>
-                            @endforeach
-                        </tr>
-                    @endforeach
-                </tbody>
-            </table>
-        </div>
-
-        <div id="phone-summary" class="card">
-            <div class="card-body d-flex align-items-center gap-3 py-3">
-                <div class="me-auto">
-                    <div class="fw-medium"><span data-summary-text>Court 3</span> · <span data-summary-time>19:00</span></div>
-                    <span class="font-monospace small text-body-secondary">RM17.90 total</span>
-                </div>
-                <a href="{{ route('booking.book-unit') }}" class="btn btn-primary">Continue</a>
-            </div>
-        </div>
-    </section>
+    </div>
 @endsection
