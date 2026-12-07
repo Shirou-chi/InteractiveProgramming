@@ -77,19 +77,29 @@ class DemoSeeder extends Seeder
             ['amount' => 15]
         );
 
+        Price::updateOrCreate(
+            ['facility_id' => $facility->id, 'role' => 'student', 'day_type' => 'weekend'],
+            ['amount' => 12]
+        );
+
+        Price::updateOrCreate(
+            ['facility_id' => $facility->id, 'role' => 'alumni', 'day_type' => 'weekend'],
+            ['amount' => 18]
+        );
+
         for ($i = 0; $i < 3; $i++) {
             $startsAt = today()->addDays($i + 1)->setTime(19, 0);
 
-            Booking::firstOrCreate(
-                ['member_id' => $member->user_id, 'unit_id' => $units[$i]->id],
-                [
-                    'booking_as' => 'student',
-                    'starts_at' => $startsAt,
-                    'ends_at' => $startsAt->copy()->addHour(),
-                    'status' => 'confirmed',
-                    'qr_token' => Str::random(32),
-                ]
+            $booking = Booking::firstOrNew(
+                ['member_id' => $member->user_id, 'unit_id' => $units[$i]->id]
             );
+
+            $booking->booking_as = 'student';
+            $booking->starts_at = $startsAt;
+            $booking->ends_at = $startsAt->copy()->addHour();
+            $booking->status = 'confirmed';
+            $booking->qr_token ??= Str::random(32);
+            $booking->save();
         }
 
         PromoCode::updateOrCreate(

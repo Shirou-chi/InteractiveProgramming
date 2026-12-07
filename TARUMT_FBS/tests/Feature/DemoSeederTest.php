@@ -33,13 +33,15 @@ class DemoSeederTest extends TestCase
     public function test_demo_seeder_can_run_twice_without_duplicates(): void
     {
         $this->seed(DemoSeeder::class);
+        $tokens = Booking::orderBy('id')->pluck('qr_token');
         $this->seed(DemoSeeder::class);
 
+        $this->assertEquals($tokens, Booking::orderBy('id')->pluck('qr_token'));
         $this->assertSame(2, User::count());
         $this->assertSame(1, Member::count());
         $this->assertSame(1, Admin::count());
         $this->assertSame(4, Unit::count());
-        $this->assertSame(2, Price::count());
+        $this->assertSame(4, Price::count());
         $this->assertSame(3, Booking::count());
         $this->assertSame(2, PromoCode::count());
     }
