@@ -145,6 +145,12 @@ class SplitPaymentController extends CheckoutController
                 ->with('status', 'The deadline has passed, so the booker pays the rest.');
         }
 
+        $notAllowed = $this->eligibilityError();
+
+        if ($notAllowed) {
+            return redirect()->route('payment.split-status', ['payment' => $payment->id])->withErrors(['member' => $notAllowed]);
+        }
+
         if (! config('services.stripe.secret')) {
             return redirect()->route('payment.split-status', ['payment' => $payment->id])
                 ->withErrors(['stripe' => 'Stripe keys are not set. Add STRIPE_KEY and STRIPE_SECRET to local-dev/.env and restart the web container.']);

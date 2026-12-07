@@ -8,6 +8,8 @@ use App\Models\Payment;
 use App\Models\PaymentShare;
 use App\Models\Price;
 use App\Models\PromoCode;
+use App\Services\BookingServiceClient;
+use App\Services\EligibilityClient;
 use App\Strategies\PaymentContext;
 use App\Strategies\StripeCardPayment;
 use App\Strategies\StripeFpxPayment;
@@ -48,6 +50,13 @@ class CheckoutController extends Controller
             return redirect()->route('payment.checkout')->with('status', 'That booking is already paid.');
         }
 
+        $service = BookingServiceClient::details($booking->id);
+        $refused = $this->refusal($service);
+
+        if ($refused) {
+            return view('payment.checkout', compact('booking', 'refused'));
+        }
+
         $code = $request->input('promo');
         $promo = null;
         $promoError = null;
@@ -62,7 +71,7 @@ class CheckoutController extends Controller
 
         $breakdown = $this->breakdown($booking, $promo);
 
-        return view('payment.checkout', compact('booking', 'breakdown', 'promo', 'code', 'promoError'));
+        return view('payment.checkout', compact('booking', 'breakdown', 'promo', 'code', 'promoError', 'service'));
     }
 
     public function store(Request $request)
@@ -80,6 +89,10 @@ class CheckoutController extends Controller
 
         if ($this->isPaid($booking)) {
             return redirect()->route('payment.checkout')->with('status', 'That booking is already paid.');
+        }
+
+        if ($this->refusal(BookingServiceClient::details($booking->id))) {
+            return redirect()->route('payment.checkout', ['booking' => $booking->id]);
         }
 
         $promo = null;
@@ -164,6 +177,12 @@ class CheckoutController extends Controller
 
         if ($blocked) {
             return $blocked;
+        }
+
+        $notAllowed = $this->eligibilityError();
+
+        if ($notAllowed) {
+            return redirect()->route('payment.gateway', ['payment' => $payment->id])->withErrors(['member' => $notAllowed]);
         }
 
         if (! config('services.stripe.secret')) {
@@ -317,6 +336,27 @@ class CheckoutController extends Controller
             ->with('status', 'Free booking for students and staff, no payment needed');
     }
 
+    protected function eligibilityError()
+    {
+        $member = EligibilityClient::check(Member::current()->user_id);
+
+        if (! $member) {
+            return 'Member service unavailable, please try again.';
+        }
+
+        if (! empty($member['banned']) || ($member['accountStatus'] ?? '') !== 'active') {
+            $message = "Your account can't make payments right now.";
+
+            if (! empty($member['banUntil'])) {
+                $message = $message . ' Banned until ' . $member['banUntil'] . '.';
+            }
+
+            return $message;
+        }
+
+        return null;
+    }
+
     public function strategyFor($method)
     {
         if ($method === 'card') {
@@ -367,6 +407,15 @@ class CheckoutController extends Controller
         }
 
         return $booking;
+    }
+
+    private function refusal($service)
+    {
+        if ($service && in_array($service['status'] ?? '', ['cancelled', 'no-show'])) {
+            return 'The booking service says this booking is ' . $service['status'] . ", so it can't be paid.";
+        }
+
+        return null;
     }
 
     private function isPaid(Booking $booking)
