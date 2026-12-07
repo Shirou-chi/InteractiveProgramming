@@ -16,7 +16,7 @@
             ['1.02', 'Penalty and appeal', 'member.penalty'],
             ['1.03', 'Notification centre and email preferences', 'member.notifications'],
             ['1.04', 'Users: search and manage', 'member.admin.users'],
-            ['1.04b', 'User detail: verify Alumni ID, change role', 'member.admin.user-detail'],
+            ['1.04b', 'User detail: open a member from Users', 'member.admin.users'],
             ['1.05', 'Appeal review', 'member.admin.appeals'],
             ['1.06', 'Audit log', 'member.admin.audit-log'],
         ]],
