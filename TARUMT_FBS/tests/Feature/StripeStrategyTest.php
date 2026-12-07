@@ -58,7 +58,7 @@ class StripeStrategyTest extends TestCase
         ]);
     }
 
-    private function fakePaidSession(Payment $payment): void
+    private function fakePaidSession(Payment $payment)
     {
         $payment->update(['reference' => 'cs_test_paid']);
         config(['services.stripe.secret' => 'sk_test_fake']);
@@ -80,16 +80,42 @@ class StripeStrategyTest extends TestCase
             ],
         ];
 
-        ApiRequestor::setHttpClient(new class($session) implements ClientInterface {
+        $client = new class($session) implements ClientInterface {
+            public int $refundCalls = 0;
+
             public function __construct(private array $session)
             {
             }
 
             public function request($method, $absUrl, $headers, $params, $hasFile, $apiMode = 'v1', $maxNetworkRetries = null)
             {
+                if (str_contains($absUrl, '/v1/refunds')) {
+                    $this->refundCalls++;
+                }
+
                 return [json_encode($this->session), 200, []];
             }
-        });
+        };
+
+        ApiRequestor::setHttpClient($client);
+
+        return $client;
+    }
+
+    private function takeTheSlot(Booking $booking): void
+    {
+        $other = User::create(['name' => 'Other Student', 'email' => 'other@student.tarc.edu.my', 'password' => 'password', 'status' => 'active']);
+        $otherMember = Member::create(['user_id' => $other->id, 'member_no' => 'M0002', 'joined_at' => now(), 'email' => $other->email]);
+
+        Booking::create([
+            'member_id' => $otherMember->user_id,
+            'unit_id' => $booking->unit_id,
+            'booking_as' => 'alumni',
+            'starts_at' => $booking->starts_at,
+            'ends_at' => $booking->ends_at,
+            'status' => 'confirmed',
+            'qr_token' => Str::random(32),
+        ]);
     }
 
     public function test_context_runs_whichever_strategy_it_holds(): void
@@ -372,18 +398,8 @@ class StripeStrategyTest extends TestCase
         $payment = $this->pendingPayment();
         $booking = $payment->booking;
         $booking->update(['status' => 'pending']);
-        $other = User::create(['name' => 'Other Student', 'email' => 'other@student.tarc.edu.my', 'password' => 'password', 'status' => 'active']);
-        $otherMember = Member::create(['user_id' => $other->id, 'member_no' => 'M0002', 'joined_at' => now(), 'email' => $other->email]);
-        Booking::create([
-            'member_id' => $otherMember->user_id,
-            'unit_id' => $booking->unit_id,
-            'booking_as' => 'alumni',
-            'starts_at' => $booking->starts_at,
-            'ends_at' => $booking->ends_at,
-            'status' => 'confirmed',
-            'qr_token' => Str::random(32),
-        ]);
-        $this->fakePaidSession($payment);
+        $this->takeTheSlot($booking);
+        $client = $this->fakePaidSession($payment);
 
         try {
             $this->get('/checkout/success?session_id=cs_test_paid')
@@ -392,9 +408,16 @@ class StripeStrategyTest extends TestCase
                 ->assertSee('Payment refunded')
                 ->assertDontSee('is yours')
                 ->assertDontSee('Add to calendar');
+
+            $this->get('/checkout/success?session_id=cs_test_paid')
+                ->assertRedirect(route('payment.history'))
+                ->assertSessionHas('status', CheckoutController::CANCELLED_MESSAGE);
         } finally {
             ApiRequestor::setHttpClient(null);
         }
+
+        $this->assertSame(1, $client->refundCalls);
+        $this->get(route('payment.history'))->assertOk();
 
         $this->assertSame('cancelled', $booking->fresh()->status);
         $this->get('/checkout?booking=' . $booking->id)->assertNotFound();
@@ -402,5 +425,50 @@ class StripeStrategyTest extends TestCase
         $this->assertSame(1, Refund::where('payment_id', $payment->id)->count());
         $this->assertSame('Automatic: Slot was taken while you were paying', Refund::where('payment_id', $payment->id)->first()->reason);
         $this->assertSame(0, Notification::where('message', 'like', '%is confirmed.')->count());
+    }
+
+    public function test_reloading_success_after_a_refund_does_not_confirm(): void
+    {
+        $payment = $this->pendingPayment();
+        $booking = $payment->booking;
+        $booking->update(['status' => 'pending']);
+        $this->fakePaidSession($payment);
+        $payment->update(['status' => 'refunded']);
+
+        try {
+            $this->get('/checkout/success?session_id=cs_test_paid')
+                ->assertRedirect(route('payment.history'))
+                ->assertSessionHas('status', 'This payment is refunded, so the booking was not confirmed.');
+        } finally {
+            ApiRequestor::setHttpClient(null);
+        }
+
+        $this->assertSame('pending', $booking->fresh()->status);
+        $this->assertSame('refunded', $payment->fresh()->status);
+        $this->assertSame(0, Notification::where('message', 'like', '%is confirmed.')->count());
+    }
+
+    public function test_payment_finishing_after_the_start_time_is_refunded(): void
+    {
+        $payment = $this->pendingPayment();
+        $booking = $payment->booking;
+        $booking->update(['status' => 'pending']);
+        $client = $this->fakePaidSession($payment);
+        $this->travelTo($booking->starts_at->copy()->addMinutes(5));
+
+        try {
+            $this->get('/checkout/success?session_id=cs_test_paid')
+                ->assertOk()
+                ->assertSee('The booking time passed before the payment finished')
+                ->assertDontSee('slot was taken')
+                ->assertSee('Payment refunded');
+        } finally {
+            ApiRequestor::setHttpClient(null);
+        }
+
+        $this->assertSame('cancelled', $booking->fresh()->status);
+        $this->assertSame('refunded', $payment->fresh()->status);
+        $this->assertSame(1, $client->refundCalls);
+        $this->assertSame('Automatic: The booking time passed before the payment finished', Refund::where('payment_id', $payment->id)->value('reason'));
     }
 }

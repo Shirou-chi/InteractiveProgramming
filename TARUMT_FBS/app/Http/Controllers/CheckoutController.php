@@ -25,6 +25,8 @@ use Stripe\StripeClient;
 
 class CheckoutController extends Controller
 {
+    const CANCELLED_MESSAGE = 'This booking was cancelled. Any refund for it is shown below.';
+
     public function show(Request $request)
     {
         $request->validate(['promo' => ['nullable', 'string', 'max:32']]);
@@ -231,15 +233,23 @@ class CheckoutController extends Controller
             return $this->shareSuccess($session);
         }
 
-        $payment = $this->findPayment((int) $session->metadata->payment_id);
+        $payment = Payment::with('booking.unit.facility')
+            ->whereHas('booking', function ($query) {
+                $query->where('member_id', Member::current()?->user_id);
+            })
+            ->find((int) $session->metadata->payment_id);
 
-        if ($session->payment_status !== 'paid' || $session->amount_total !== (int) round($payment->amount * 100)) {
+        if (! $payment || $session->payment_status !== 'paid' || $session->amount_total !== (int) round($payment->amount * 100)) {
             abort(404);
         }
 
         if ($payment->reference !== $session->id && $payment->reference !== $session->payment_intent->id) {
             return redirect()->route('payment.checkout', ['booking' => $payment->booking_id])
                 ->with('status', 'That payment session is out of date. Please check out again.');
+        }
+
+        if ($payment->booking->status === 'cancelled') {
+            return redirect()->route('payment.history')->with('status', self::CANCELLED_MESSAGE);
         }
 
         if ($payment->status === 'pending') {
@@ -261,6 +271,10 @@ class CheckoutController extends Controller
             ]);
         }
 
+        if ($payment->status !== 'paid') {
+            return redirect()->route('payment.history')->with('status', 'This payment is ' . $payment->status . ', so the booking was not confirmed.');
+        }
+
         $slotTaken = $this->confirmBooking($payment->booking);
 
         $payment->load('booking.unit.facility', 'booking.member.user', 'promoCode');
@@ -270,7 +284,7 @@ class CheckoutController extends Controller
 
     private function shareSuccess($session)
     {
-        $share = PaymentShare::with('payment')
+        $share = PaymentShare::with('payment.booking')
             ->where('member_id', Member::current()?->user_id)
             ->find((int) $session->metadata->share_id);
 
@@ -283,6 +297,10 @@ class CheckoutController extends Controller
                 ->with('status', 'That payment session is out of date. Please pay your share again.');
         }
 
+        if ($share->payment->booking->status === 'cancelled') {
+            return redirect()->route('payment.history')->with('status', self::CANCELLED_MESSAGE);
+        }
+
         if ($share->status === 'pending') {
             $share->update(['status' => 'paid', 'reference' => $session->payment_intent->id]);
         } elseif ($share->status !== 'paid') {
@@ -293,8 +311,12 @@ class CheckoutController extends Controller
         $payment = $share->payment;
         $slotTaken = $this->markSplitPaid($payment);
 
+        if ($slotTaken) {
+            return redirect()->route('payment.history')->with('status', $slotTaken);
+        }
+
         return redirect()->route('payment.split-status', ['payment' => $payment->id])
-            ->with('status', $slotTaken ?? 'Your share is paid.');
+            ->with('status', 'Your share is paid.');
     }
 
     protected function markSplitPaid(Payment $payment)
@@ -328,7 +350,15 @@ class CheckoutController extends Controller
                 return null;
             }
 
+            if (! $fresh->purpose && $fresh->starts_at->isPast()) {
+                (new BookingContext($fresh))->cancel();
+
+                return 'late';
+            }
+
             if (! $fresh->purpose && ! BookingRules::hasRoom($fresh->unit, $fresh->starts_at, $fresh->ends_at, $fresh->id)) {
+                (new BookingContext($fresh))->cancel();
+
                 return 'taken';
             }
 
@@ -337,16 +367,14 @@ class CheckoutController extends Controller
             return 'confirmed';
         });
 
+        if ($result === 'late') {
+            RefundService::refundBooking($booking, 'The booking time passed before the payment finished');
+
+            return 'The booking time passed before the payment finished, so your booking is not confirmed. Your payment is being refunded.';
+        }
+
         if ($result === 'taken') {
             RefundService::refundBooking($booking, 'Slot was taken while you were paying');
-
-            DB::transaction(function () use ($booking) {
-                $fresh = Booking::lockForUpdate()->find($booking->id);
-
-                if ($fresh && $fresh->status === 'pending') {
-                    (new BookingContext($fresh))->cancel();
-                }
-            });
 
             return 'Sorry, this time slot was taken while you were paying, so your booking is not confirmed. Your payment is being refunded.';
         }
