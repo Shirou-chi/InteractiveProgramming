@@ -78,24 +78,31 @@ class EquipmentController extends Controller
             'return_status' => ['required', Rule::in(Rental::RETURN_STATUSES)],
         ]);
 
+        if ($rental->booking->starts_at->gt(now())) {
+            return redirect()->route('facility.admin.equipment')
+                ->withErrors(['return_status' => 'This booking has not started yet, so nothing can be returned.']);
+        }
+
         $penalty = DB::transaction(function () use ($rental, $data) {
             $rental->update(['return_status' => $data['return_status']]);
 
             if ($rental->return_status === 'returned') {
+                $rental->penalty?->update(['status' => 'cancelled']);
+
                 return null;
             }
 
-            return $rental->addPenalty();
+            return $rental->savePenalty();
         });
 
         $name = $rental->booking->member->user->name;
         $redirect = redirect()->route('facility.admin.equipment')
             ->with('status', $name . ': ' . $rental->equipment->name . ' marked ' . $rental->return_status . '.');
 
-        if ($penalty && $penalty->wasRecentlyCreated) {
+        if ($penalty) {
             $redirect->with('penalty', [
                 'title' => $name . ' · ' . $rental->equipment->name . ' ' . $rental->return_status,
-                'text' => 'RM' . number_format($penalty->amount, 2) . ' penalty added to their profile. They can appeal.',
+                'text' => 'RM' . number_format($penalty->amount, 2) . ' penalty on their profile. They can appeal.',
             ]);
         }
 

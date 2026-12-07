@@ -58,7 +58,7 @@ class Equipment extends Model
         return (int) $this->rentals()
             ->whereNull('return_status')
             ->whereHas('booking', function ($query) use ($bookingFilter) {
-                $query->whereNotIn('status', AvailabilityService::NOT_TAKEN_STATUSES);
+                AvailabilityService::onlyTaken($query);
                 $bookingFilter($query);
             })
             ->sum('quantity');

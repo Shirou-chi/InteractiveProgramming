@@ -52,9 +52,9 @@ class Rental extends Model
         return $this->equipment->rental_price * $this->quantity * self::DAMAGE_TIMES_PRICE;
     }
 
-    public function addPenalty(): Penalty
+    public function savePenalty(): Penalty
     {
-        return Penalty::firstOrCreate(
+        return Penalty::updateOrCreate(
             ['rental_id' => $this->id],
             [
                 'member_id' => $this->booking->member_id,

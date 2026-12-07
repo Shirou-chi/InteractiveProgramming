@@ -121,6 +121,10 @@ class DamageReportTest extends TestCase
         $this->assertSame(DamageReport::RESOLVED, $report->fresh()->status);
         $this->assertNotContains('Under repair', $this->courtReasons());
         $this->assertContains(null, $this->courtReasons());
+
+        $this->put('/admin/damage-reports/' . $report->id . '/assign', ['assigned_to' => $adminId])->assertSessionHas('error');
+        $this->assertSame(DamageReport::RESOLVED, $report->fresh()->status);
+        $this->assertNotContains('Under repair', $this->courtReasons());
     }
 
     public function test_status_filter_ignores_values_outside_the_whitelist(): void

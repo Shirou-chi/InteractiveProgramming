@@ -42,6 +42,11 @@ class DamageReportAdminController extends Controller
             'assigned_to' => ['required', 'integer', Rule::exists('admins', 'user_id')->whereNull('revoked_at')],
         ]);
 
+        if ($damageReport->status === DamageReport::RESOLVED) {
+            return redirect()->route('facility.admin.damage-reports', ['report' => $damageReport->id])
+                ->with('error', $damageReport->code() . ' is already resolved, so it cannot be assigned.');
+        }
+
         $damageReport->update([
             'assigned_to' => $data['assigned_to'],
             'status' => DamageReport::ASSIGNED,

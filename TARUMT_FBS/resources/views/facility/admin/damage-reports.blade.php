@@ -17,6 +17,10 @@
         <div class="alert alert-success" role="status">{{ session('status') }}</div>
     @endif
 
+    @if (session('error'))
+        <div class="alert alert-danger" role="alert">{{ session('error') }}</div>
+    @endif
+
     <div class="row g-4 g-xl-5">
         <div class="col-xl-5">
             <section class="card h-100" aria-labelledby="queue-title">

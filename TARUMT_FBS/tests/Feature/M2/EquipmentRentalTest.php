@@ -9,6 +9,7 @@ use App\Models\Member;
 use App\Models\Penalty;
 use App\Models\Rental;
 use App\Models\User;
+use App\Services\AvailabilityService;
 use Database\Seeders\DemoSeeder;
 use Database\Seeders\FacilitySeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -49,6 +50,18 @@ class EquipmentRentalTest extends TestCase
             'status' => $status,
             'qr_token' => Str::random(32),
         ]);
+    }
+
+    private function start(Booking $booking): Booking
+    {
+        $booking->update(['starts_at' => now()->subMinutes(30), 'ends_at' => now()->addMinutes(30)]);
+
+        return $booking;
+    }
+
+    private function markReturn(Rental $rental, string $status)
+    {
+        return $this->put('/admin/rentals/' . $rental->id . '/return', ['return_status' => $status]);
     }
 
     private function otherMember(): Member
@@ -148,22 +161,43 @@ class EquipmentRentalTest extends TestCase
         $this->assertSame(3, $this->racket->availableFor($later));
         $this->get('/facilities/equipment?booking=' . $mine->id)->assertOk()->assertSee('Only 1 left')->assertSee('2 × Yonex racket', false);
 
+        $this->start($mine);
+        $this->start($overlap);
+        $this->assertSame(1, $this->racket->availableFor($overlap));
+
         $rental = Rental::where('booking_id', $mine->id)->firstOrFail();
-        $this->put('/admin/rentals/' . $rental->id . '/return', ['return_status' => 'returned'])->assertSessionHasNoErrors();
+        $this->markReturn($rental, 'returned')->assertSessionHasNoErrors();
 
         $this->assertSame(3, $this->racket->availableFor($overlap));
     }
 
-    public function test_late_and_damaged_returns_create_exactly_one_penalty(): void
+    public function test_stale_pending_bookings_do_not_hold_equipment(): void
+    {
+        $other = $this->otherMember();
+        $check = $this->booking(Member::current(), 'Court 1');
+
+        $stale = $this->booking($other, 'Court 2', 10, 'pending');
+        $stale->created_at = now()->subMinutes(AvailabilityService::PENDING_HOLD_MINUTES + 5);
+        $stale->save();
+        $this->rental($stale, 2);
+
+        $this->assertSame(3, $this->racket->availableFor($check));
+
+        $this->rental($this->booking($other, 'Court 3', 10, 'pending'), 1);
+
+        $this->assertSame(2, $this->racket->availableFor($check));
+    }
+
+    public function test_late_and_damaged_returns_keep_exactly_one_penalty_in_step(): void
     {
         $owner = $this->otherMember();
-        $late = $this->rental($this->booking($owner, 'Court 1'), 2);
-        $damaged = $this->rental($this->booking($owner, 'Court 2'), 2);
+        $late = $this->rental($this->start($this->booking($owner, 'Court 1')), 2);
+        $damaged = $this->rental($this->start($this->booking($owner, 'Court 2')), 2);
 
-        $this->put('/admin/rentals/' . $late->id . '/return', ['return_status' => 'late'])->assertSessionHas('penalty');
-        $this->put('/admin/rentals/' . $late->id . '/return', ['return_status' => 'late'])->assertSessionMissing('penalty');
-        $this->put('/admin/rentals/' . $damaged->id . '/return', ['return_status' => 'damaged']);
-        $this->put('/admin/rentals/' . $damaged->id . '/return', ['return_status' => 'damaged']);
+        $this->markReturn($late, 'late')->assertSessionHas('penalty');
+        $this->markReturn($late, 'late');
+        $this->markReturn($damaged, 'damaged');
+        $this->markReturn($damaged, 'damaged');
 
         $this->assertSame(1, Penalty::where('rental_id', $late->id)->count());
         $this->assertSame(1, Penalty::where('rental_id', $damaged->id)->count());
@@ -175,20 +209,41 @@ class EquipmentRentalTest extends TestCase
         $this->assertSame('active', $latePenalty->status);
         $this->assertSame('30.00', Penalty::where('rental_id', $damaged->id)->first()->amount);
 
-        $this->put('/admin/rentals/' . $late->id . '/return', ['return_status' => 'returned']);
+        $this->markReturn($late, 'damaged');
+        $this->assertSame(1, Penalty::where('rental_id', $late->id)->count());
+        $this->assertSame('30.00', $latePenalty->fresh()->amount);
+        $this->assertStringStartsWith('Damaged', $latePenalty->fresh()->reason);
+
+        $this->markReturn($late, 'returned');
         $this->assertSame('returned', $late->fresh()->return_status);
         $this->assertSame(1, Penalty::where('rental_id', $late->id)->count());
+        $this->assertSame('cancelled', $latePenalty->fresh()->status);
+
+        $this->markReturn($late, 'late');
+        $this->assertSame(1, Penalty::where('rental_id', $late->id)->count());
+        $this->assertSame('active', $latePenalty->fresh()->status);
+        $this->assertSame('10.00', $latePenalty->fresh()->amount);
     }
 
     public function test_returned_creates_no_penalty_and_bad_status_is_rejected(): void
     {
-        $rental = $this->rental($this->booking(Member::current(), 'Court 1'), 1);
+        $rental = $this->rental($this->start($this->booking(Member::current(), 'Court 1')), 1);
 
-        $this->put('/admin/rentals/' . $rental->id . '/return', ['return_status' => 'returned'])->assertSessionHasNoErrors();
-        $this->put('/admin/rentals/' . $rental->id . '/return', ['return_status' => 'returned']);
-        $this->put('/admin/rentals/' . $rental->id . '/return', ['return_status' => 'lost'])->assertSessionHasErrors('return_status');
+        $this->markReturn($rental, 'returned')->assertSessionHasNoErrors();
+        $this->markReturn($rental, 'returned');
+        $this->markReturn($rental, 'lost')->assertSessionHasErrors('return_status');
 
         $this->assertSame('returned', $rental->fresh()->return_status);
+        $this->assertSame(0, Penalty::count());
+    }
+
+    public function test_return_cannot_be_marked_before_the_booking_starts(): void
+    {
+        $rental = $this->rental($this->booking(Member::current(), 'Court 1'), 1);
+
+        $this->markReturn($rental, 'late')->assertSessionHasErrors('return_status');
+
+        $this->assertNull($rental->fresh()->return_status);
         $this->assertSame(0, Penalty::count());
     }
 
