@@ -80,12 +80,13 @@
                     <h2 id="stock-title" class="h3 mb-2">Stock</h2>
                     @forelse ($equipment as $item)
                         @php $free = $freeNow[$item->id]; @endphp
-                        <div class="money-row py-3 {{ $loop->last ? '' : 'border-bottom' }}">
+                        <div class="money-row m2-stock-row py-3 {{ $loop->last ? '' : 'border-bottom' }}">
                             <div>
                                 <span class="d-block">{{ $item->name }}</span>
-                                <span class="small text-body-secondary">{{ $item->facility->name }} · RM{{ number_format($item->rental_price, 2) }} ·</span>
+                                <span class="small text-body-secondary">{{ $item->facility->name }} ·</span>
                                 <span class="small {{ $free <= 2 ? 'text-warning' : 'text-body-secondary' }}">{{ $free }} of {{ $item->stock }} free</span>
                             </div>
+                            <span class="money-row-amount">RM{{ number_format($item->rental_price, 2) }}</span>
                             <a href="{{ route('facility.admin.equipment', ['equipment' => $item->id]) }}" class="btn btn-sm btn-secondary">Edit<span class="visually-hidden"> {{ $item->name }}</span></a>
                         </div>
                     @empty
@@ -96,30 +97,30 @@
                 @if ($editing)
                     <div class="card-footer px-4 py-3">
                         <h3 class="h4 mb-3">Edit {{ $editing->name }}</h3>
-                        <form method="post" action="{{ route('facility.admin.equipment.update', $editing) }}" class="row g-3">
+                        <form method="post" action="{{ route('facility.admin.equipment.update', $editing) }}" class="row g-3" data-focus-error>
                             @csrf
                             @method('PUT')
                             <div class="col-12">
                                 <label for="edit-name" class="form-label">Item name</label>
-                                <input id="edit-name" name="name" class="form-control @error('name') is-invalid @enderror" value="{{ $fromEdit ? old('name') : $editing->name }}" maxlength="150">
+                                <input id="edit-name" name="name" class="form-control @error('name') is-invalid @enderror" value="{{ $fromEdit ? old('name') : $editing->name }}" maxlength="150" @error('name') aria-invalid="true" aria-describedby="edit-name-error" @enderror>
                                 @error('name')
-                                    <div class="invalid-feedback">{{ $message }}</div>
+                                    <div id="edit-name-error" class="invalid-feedback">{{ $message }}</div>
                                 @enderror
                             </div>
                             <div class="col-6">
                                 <label for="edit-stock" class="form-label">Stock count</label>
-                                <input type="number" id="edit-stock" name="stock" class="form-control @error('stock') is-invalid @enderror" value="{{ $fromEdit ? old('stock') : $editing->stock }}" min="0" max="999">
+                                <input type="number" id="edit-stock" name="stock" class="form-control @error('stock') is-invalid @enderror" value="{{ $fromEdit ? old('stock') : $editing->stock }}" min="0" max="999" @error('stock') aria-invalid="true" aria-describedby="edit-stock-error" @enderror>
                                 @error('stock')
-                                    <div class="invalid-feedback">{{ $message }}</div>
+                                    <div id="edit-stock-error" class="invalid-feedback">{{ $message }}</div>
                                 @enderror
                             </div>
                             <div class="col-6">
                                 <label for="edit-price" class="form-label">Rental price</label>
                                 <div class="input-group has-validation">
                                     <span class="input-group-text">RM</span>
-                                    <input type="number" id="edit-price" name="rental_price" class="form-control @error('rental_price') is-invalid @enderror" value="{{ $fromEdit ? old('rental_price') : $editing->rental_price }}" min="0" max="9999.99" step="0.01">
+                                    <input type="number" id="edit-price" name="rental_price" class="form-control @error('rental_price') is-invalid @enderror" value="{{ $fromEdit ? old('rental_price') : $editing->rental_price }}" min="0" max="9999.99" step="0.01" @error('rental_price') aria-invalid="true" aria-describedby="edit-price-error" @enderror>
                                     @error('rental_price')
-                                        <div class="invalid-feedback">{{ $message }}</div>
+                                        <div id="edit-price-error" class="invalid-feedback">{{ $message }}</div>
                                     @enderror
                                 </div>
                             </div>
@@ -141,7 +142,7 @@
 
     <div class="modal fade" id="item-modal" tabindex="-1" aria-labelledby="item-modal-title" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered">
-            <form class="modal-content" method="post" action="{{ route('facility.admin.equipment.store') }}">
+            <form class="modal-content" method="post" action="{{ route('facility.admin.equipment.store') }}" data-focus-error>
                 @csrf
                 <div class="modal-header px-4">
                     <h2 class="modal-title fs-3" id="item-modal-title">Add item</h2>
@@ -151,31 +152,29 @@
                     <div class="row g-3">
                         <div class="col-12">
                             <label for="item-name" class="form-label">Item name</label>
-                            <input id="item-name" name="name" class="form-control @error('name', 'newItem') is-invalid @enderror" placeholder="e.g. Exercise mat" value="{{ $fromNew ? old('name') : '' }}" maxlength="150">
+                            <input id="item-name" name="name" class="form-control @error('name', 'newItem') is-invalid @enderror" placeholder="e.g. Exercise mat" value="{{ $fromNew ? old('name') : '' }}" maxlength="150" @error('name', 'newItem') aria-invalid="true" aria-describedby="item-name-error" @enderror>
                             @error('name', 'newItem')
-                                <div class="invalid-feedback">{{ $message }}</div>
+                                <div id="item-name-error" class="invalid-feedback">{{ $message }}</div>
                             @enderror
                         </div>
                         <div class="col-sm-6">
-                            <x-dropdown label="Facility" name="facility_id" id="item-facility" :options="$facilityOptions" :selected="$fromNew ? old('facility_id') : null" />
-                            @error('facility_id', 'newItem')
-                                <div class="text-danger small mt-1">{{ $message }}</div>
-                            @enderror
+                            <x-dropdown label="Facility" name="facility_id" id="item-facility" :options="$facilityOptions" :selected="$fromNew ? old('facility_id') : null"
+                                        placeholder="Pick a facility" :error="$errors->newItem->first('facility_id')" />
                         </div>
                         <div class="col-sm-6">
                             <label for="item-stock" class="form-label">Stock count</label>
-                            <input type="number" id="item-stock" name="stock" class="form-control @error('stock', 'newItem') is-invalid @enderror" value="{{ $fromNew ? old('stock') : 10 }}" min="0" max="999">
+                            <input type="number" id="item-stock" name="stock" class="form-control @error('stock', 'newItem') is-invalid @enderror" value="{{ $fromNew ? old('stock') : 10 }}" min="0" max="999" @error('stock', 'newItem') aria-invalid="true" aria-describedby="item-stock-error" @enderror>
                             @error('stock', 'newItem')
-                                <div class="invalid-feedback">{{ $message }}</div>
+                                <div id="item-stock-error" class="invalid-feedback">{{ $message }}</div>
                             @enderror
                         </div>
                         <div class="col-sm-6">
                             <label for="item-price" class="form-label">Rental price per booking</label>
                             <div class="input-group has-validation">
                                 <span class="input-group-text">RM</span>
-                                <input type="number" id="item-price" name="rental_price" class="form-control @error('rental_price', 'newItem') is-invalid @enderror" value="{{ $fromNew ? old('rental_price') : '5.00' }}" min="0" max="9999.99" step="0.01">
+                                <input type="number" id="item-price" name="rental_price" class="form-control @error('rental_price', 'newItem') is-invalid @enderror" value="{{ $fromNew ? old('rental_price') : '5.00' }}" min="0" max="9999.99" step="0.01" @error('rental_price', 'newItem') aria-invalid="true" aria-describedby="item-price-error" @enderror>
                                 @error('rental_price', 'newItem')
-                                    <div class="invalid-feedback">{{ $message }}</div>
+                                    <div id="item-price-error" class="invalid-feedback">{{ $message }}</div>
                                 @enderror
                             </div>
                         </div>

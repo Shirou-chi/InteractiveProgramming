@@ -17,7 +17,7 @@ class AdminAppealController extends Controller
 {
     public function index(Request $request)
     {
-        $pending = PenaltyAppeal::with('penalty.member.user')->where('status', 'pending')->latest()->latest('id')->get();
+        $pending = PenaltyAppeal::with('penalty.member.user')->where('status', 'pending')->latest()->latest('id')->paginate(20)->withQueryString();
         $decided = PenaltyAppeal::with('penalty.member.user')->where('status', '!=', 'pending')->latest('updated_at')->limit(10)->get();
         $selected = $pending->first();
 
@@ -47,6 +47,7 @@ class AdminAppealController extends Controller
         }
 
         $imported = 0;
+        $already = 0;
         $skipped = 0;
 
         foreach ($records as $record) {
@@ -58,8 +59,13 @@ class AdminAppealController extends Controller
                 'startsAt' => ['required', 'date'],
             ]);
 
-            if ($check->fails() || Penalty::where('booking_id', $record['bookingID'])->exists()) {
+            if ($check->fails()) {
                 $skipped++;
+                continue;
+            }
+
+            if (Penalty::where('booking_id', $record['bookingID'])->exists()) {
+                $already++;
                 continue;
             }
 
@@ -76,11 +82,21 @@ class AdminAppealController extends Controller
                 PenaltyService::create($booking->member, 'ban', Str::limit($reason, 250), 0, 3, $booking->id);
                 $imported++;
             } catch (UniqueConstraintViolationException $e) {
-                $skipped++;
+                $already++;
             }
         }
 
-        return redirect()->route('member.admin.appeals')->with('status', 'Imported ' . $imported . ', skipped ' . $skipped . '.');
+        $message = $imported > 0 ? 'Created ' . $imported . ' ' . Str::plural('booking ban', $imported) . '.' : 'No new no-shows.';
+
+        if ($already > 0) {
+            $message .= ' ' . $already . ' ' . ($already === 1 ? 'was' : 'were') . ' already imported.';
+        }
+
+        if ($skipped > 0) {
+            $message .= ' ' . $skipped . " didn't match a no-show booking here, so " . ($skipped === 1 ? 'it was' : 'they were') . ' skipped.';
+        }
+
+        return redirect()->route('member.admin.appeals')->with('status', $message);
     }
 
     private function decide(Request $request, PenaltyAppeal $appeal, $approve)
@@ -91,8 +107,14 @@ class AdminAppealController extends Controller
 
         $reply = trim($data['reply'] ?? '') ?: null;
 
-        if (! PenaltyService::decideAppeal($appeal, $approve, $request->user()->id, $reply)) {
+        $result = PenaltyService::decideAppeal($appeal, $approve, $request->user()->id, $reply);
+
+        if (! $result) {
             return back()->withErrors(['reply' => 'This appeal was already decided.']);
+        }
+
+        if ($result === 'closed') {
+            return redirect()->route('member.admin.appeals')->with('status', 'Appeal closed. The penalty was already ' . $appeal->penalty()->value('status') . ', so it was left as it is.');
         }
 
         return redirect()->route('member.admin.appeals')->with('status', $approve ? 'Appeal approved. The penalty is lifted.' : 'Appeal rejected.');

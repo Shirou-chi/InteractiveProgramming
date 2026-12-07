@@ -291,4 +291,21 @@ class FacilityCatalogueTest extends TestCase
             ->assertOk()
             ->assertSee('Who can book: Student.');
     }
+
+    public function test_browse_shows_free_to_a_student_on_a_students_only_facility(): void
+    {
+        $student = User::where('email', 'demo@student.tarc.edu.my')->firstOrFail();
+
+        $this->actingAs($student)->get('/facilities?q=Snooker')
+            ->assertOk()
+            ->assertSee('<span class="money-row-amount">Free</span>', false)
+            ->assertDontSee("You can't book this", false);
+    }
+
+    public function test_browse_shows_the_lock_line_to_guests_on_a_students_only_facility(): void
+    {
+        $this->get('/facilities?q=Snooker')
+            ->assertOk()
+            ->assertSee("You can't book this", false);
+    }
 }

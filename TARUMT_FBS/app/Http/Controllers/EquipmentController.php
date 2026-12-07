@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Equipment;
 use App\Models\Facility;
+use App\Models\Penalty;
 use App\Models\Rental;
 use App\Observers\NotificationCenter;
 use App\Services\AvailabilityService;
@@ -55,7 +56,7 @@ class EquipmentController extends Controller
     {
         $data = $request->validateWithBag('newItem', $this->rules() + [
             'facility_id' => ['required', 'integer', 'exists:facilities,id'],
-        ]);
+        ], ['facility_id.required' => 'Pick a facility.'], ['facility_id' => 'facility', 'stock' => 'stock count', 'rental_price' => 'rental price']);
 
         $item = Equipment::create($data);
 
@@ -64,7 +65,7 @@ class EquipmentController extends Controller
 
     public function update(Request $request, Equipment $equipment)
     {
-        $data = $request->validate($this->rules());
+        $data = $request->validate($this->rules(), [], ['stock' => 'stock count', 'rental_price' => 'rental price']);
 
         $equipment->update($data);
 
@@ -100,16 +101,19 @@ class EquipmentController extends Controller
             $item = $rental->quantity . ' x ' . $rental->equipment->name;
 
             if ($rental->return_status === 'returned') {
-                $old = $rental->penalty;
-                $cancelled = $old && $old->status !== 'cancelled';
-                $old?->update(['status' => 'cancelled']);
+                $old = Penalty::where('rental_id', $rental->id)->lockForUpdate()->first();
+                $cancelled = $old && $old->status === 'active';
+
+                if ($cancelled) {
+                    $old->update(['status' => 'cancelled']);
+                }
 
                 return [null, $changed && $cancelled ? 'Your RM' . number_format($old->amount, 2) . ' fine for ' . $item . ' is cancelled. It was marked returned.' : null];
             }
 
-            $penalty = $changed ? $rental->savePenalty() : $rental->penalty;
+            $penalty = $changed ? $rental->savePenalty() : null;
 
-            return [$penalty, $changed ? 'You have a RM' . number_format($penalty->amount, 2) . ' fine for returning ' . $item . ' ' . $rental->return_status . '.' : null];
+            return [$penalty, $penalty ? 'You have a RM' . number_format($penalty->amount, 2) . ' fine for returning ' . $item . ' ' . $rental->return_status . '.' : null];
         });
 
         if ($notice) {

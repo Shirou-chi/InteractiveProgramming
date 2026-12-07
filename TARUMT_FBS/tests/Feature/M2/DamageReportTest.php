@@ -186,4 +186,55 @@ class DamageReportTest extends TestCase
         $this->actingAs($this->admin)->get('/admin/damage-reports/' . $none->id . '/photo')->assertNotFound();
         $this->get('/admin/damage-reports/' . $foreign->id . '/photo')->assertNotFound();
     }
+
+    public function test_report_form_starts_with_no_facility_or_unit_and_requires_both(): void
+    {
+        $this->actingAs($this->student)->get('/facilities/report-damage')
+            ->assertOk()
+            ->assertSee('<input type="hidden" name="facility_id" value="">', false)
+            ->assertSee('<input type="hidden" name="unit_id" value="">', false)
+            ->assertSee('Pick a facility')
+            ->assertSee('data-filter="' . $this->badminton->id . '"', false);
+
+        $this->from('/facilities/report-damage')->followingRedirects()
+            ->post('/facilities/report-damage', ['facility_id' => '', 'unit_id' => '', 'description' => ''])
+            ->assertOk()
+            ->assertSee('Pick a facility.')
+            ->assertSee('Pick a unit.')
+            ->assertSee('Describe the damage.')
+            ->assertSee('aria-describedby="facility-error"', false);
+
+        $this->report(['description' => str_repeat('a', 256)])
+            ->assertSessionHasErrors(['description' => 'The description of the damage field must not be greater than 255 characters.']);
+
+        $this->assertSame(0, DamageReport::count());
+    }
+
+    public function test_report_link_from_a_facility_preselects_it(): void
+    {
+        $this->actingAs($this->student)->get('/facilities/' . $this->badminton->id)
+            ->assertSee('href="' . route('facility.report-damage', ['facility' => $this->badminton->id]) . '"', false);
+
+        $this->get('/facilities/report-damage?facility=' . $this->badminton->id)
+            ->assertOk()
+            ->assertSee('<input type="hidden" name="facility_id" value="' . $this->badminton->id . '">', false);
+
+        $this->get('/facilities/report-damage?facility=999999')
+            ->assertOk()
+            ->assertSee('<input type="hidden" name="facility_id" value="">', false);
+    }
+
+    public function test_assign_needs_an_admin_and_assign_is_the_first_button(): void
+    {
+        $report = DamageReport::create(['unit_id' => $this->court->id, 'reported_by' => $this->student->id, 'description' => 'Light is flickering', 'status' => DamageReport::OPEN]);
+
+        $this->actingAs($this->admin)->get('/admin/damage-reports')
+            ->assertOk()
+            ->assertSee('<input type="hidden" name="assigned_to" value="">', false)
+            ->assertSeeInOrder(['>Assign</button>', 'Mark resolved'], false);
+
+        $this->put('/admin/damage-reports/' . $report->id . '/assign', ['assigned_to' => ''])
+            ->assertSessionHasErrors(['assigned_to' => 'Pick an admin to assign.']);
+        $this->assertSame(DamageReport::OPEN, $report->fresh()->status);
+    }
 }

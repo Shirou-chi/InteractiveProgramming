@@ -36,7 +36,7 @@ class FacilityAdminController extends Controller
             'closes_at' => ['required', 'date_format:H:i', 'after:opens_at'],
         ];
 
-        $data = $request->validateWithBag('newFacility', $rules);
+        $data = $request->validateWithBag('newFacility', $rules, $this->messages(), $this->attributes());
         $facility = Facility::create($this->facilityData($request, $data));
 
         return redirect()->route('facility.admin.facilities', ['facility' => $facility->id])
@@ -45,7 +45,7 @@ class FacilityAdminController extends Controller
 
     public function update(Request $request, Facility $facility)
     {
-        $data = $request->validate($this->rules());
+        $data = $request->validate($this->rules(), $this->messages(), $this->attributes());
         $facility->update($this->facilityData($request, $data, $facility->photo));
 
         return redirect()->route('facility.admin.facilities', ['facility' => $facility->id])
@@ -82,6 +82,27 @@ class FacilityAdminController extends Controller
             'allow_alumni' => ['nullable', 'boolean'],
             'allow_public' => ['nullable', 'boolean'],
             'photo' => PhotoUpload::rules(),
+        ];
+    }
+
+    private function messages(): array
+    {
+        return [
+            'category_id.required' => 'Pick a category.',
+            'building.required' => 'Pick a venue.',
+            'booking_mode.required' => 'Pick a booking mode.',
+            'closes_at.after' => 'Pick a closing time after the opening time.',
+        ];
+    }
+
+    private function attributes(): array
+    {
+        return [
+            'category_id' => 'category',
+            'building' => 'venue',
+            'booking_mode' => 'booking mode',
+            'opens_at' => 'opening time',
+            'closes_at' => 'closing time',
         ];
     }
 
