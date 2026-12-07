@@ -23,7 +23,13 @@ class HistoryRefundTest extends TestCase
 
         $this->withoutVite();
         $this->seed(DemoSeeder::class);
+        $this->actingAs(User::where('email', 'demo@student.tarc.edu.my')->firstOrFail());
         config(['services.stripe.key' => null, 'services.stripe.secret' => null]);
+    }
+
+    private function signInAsAdmin(): void
+    {
+        $this->actingAs(User::where('email', 'admin@tarc.edu.my')->firstOrFail());
     }
 
     private function paidPayment(): Payment
@@ -171,6 +177,7 @@ class HistoryRefundTest extends TestCase
 
     public function test_admin_list_shows_pending_requests(): void
     {
+        $this->signInAsAdmin();
         $this->pendingRefund($this->paidPayment());
 
         $this->get('/admin/refunds')
@@ -183,6 +190,7 @@ class HistoryRefundTest extends TestCase
 
     public function test_reject_marks_refund_rejected(): void
     {
+        $this->signInAsAdmin();
         $payment = $this->paidPayment();
         $refund = $this->pendingRefund($payment);
 
@@ -198,6 +206,7 @@ class HistoryRefundTest extends TestCase
 
     public function test_approve_without_stripe_keys_changes_nothing(): void
     {
+        $this->signInAsAdmin();
         $payment = $this->paidPayment();
         $refund = $this->pendingRefund($payment);
 
@@ -214,6 +223,7 @@ class HistoryRefundTest extends TestCase
 
     public function test_approve_with_stripe_refunds_the_payment(): void
     {
+        $this->signInAsAdmin();
         $payment = $this->paidPayment();
         $refund = $this->pendingRefund($payment);
         config(['services.stripe.secret' => 'sk_test_fake']);
@@ -251,6 +261,7 @@ class HistoryRefundTest extends TestCase
 
     public function test_approve_split_payment_refunds_each_paid_share(): void
     {
+        $this->signInAsAdmin();
         $payment = $this->paidPayment();
         $payment->update(['method' => 'split', 'card_last4' => null, 'reference' => null]);
         $mine = $payment->shares()->create(['member_id' => Member::current()->user_id, 'amount' => 8.95, 'status' => 'paid', 'reference' => 'pi_share_1']);
@@ -332,6 +343,7 @@ class HistoryRefundTest extends TestCase
 
     public function test_refund_on_a_payment_that_is_not_paid_is_blocked(): void
     {
+        $this->signInAsAdmin();
         $payment = $this->paidPayment();
         $refund = $this->pendingRefund($payment);
         $payment->update(['status' => 'refunded']);
