@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\Booking;
 use App\Models\Facility;
 use App\Models\Member;
+use App\Models\User;
 use Database\Seeders\DemoSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
@@ -22,11 +23,17 @@ class BookingServiceClientTest extends TestCase
         $this->withoutVite();
         $this->travelTo('2026-12-07 10:00:00');
         $this->seed(DemoSeeder::class);
+        $this->actingAs(User::where('email', 'demo@student.tarc.edu.my')->first());
+    }
+
+    private function member(): Member
+    {
+        return User::where('email', 'demo@student.tarc.edu.my')->first()->member;
     }
 
     private function pendingBooking(): Booking
     {
-        return Member::current()->bookings()->where('status', 'pending')->whereNull('purpose')->first();
+        return $this->member()->bookings()->where('status', 'pending')->whereNull('purpose')->first();
     }
 
     private function paymentStatus(string $status)
@@ -169,7 +176,7 @@ class BookingServiceClientTest extends TestCase
     public function test_confirmed_booking_does_not_call_the_payment_service(): void
     {
         Http::fake();
-        $booking = Member::current()->bookings()->where('status', 'confirmed')->whereNull('purpose')->first();
+        $booking = $this->member()->bookings()->where('status', 'confirmed')->whereNull('purpose')->first();
 
         $this->get('/bookings/' . $booking->id . '/ticket')->assertOk();
 

@@ -8,6 +8,7 @@ use App\Models\Closure;
 use App\Models\Facility;
 use App\Models\Member;
 use App\Models\Unit;
+use App\Models\User;
 use Database\Seeders\DemoSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
@@ -24,6 +25,11 @@ class BookingApiTest extends TestCase
         $this->withoutVite();
         $this->travelTo('2026-12-07 10:00:00');
         $this->seed(DemoSeeder::class);
+    }
+
+    private function member(): Member
+    {
+        return User::where('email', 'demo@student.tarc.edu.my')->first()->member;
     }
 
     private function court(int $number): Unit
@@ -75,7 +81,7 @@ class BookingApiTest extends TestCase
 
     public function test_booking_details_has_players_and_price(): void
     {
-        $booking = $this->makeBooking(Member::current(), 'alumni', '2026-12-08 19:00:00', 2, 'confirmed');
+        $booking = $this->makeBooking($this->member(), 'alumni', '2026-12-08 19:00:00', 2, 'confirmed');
         BookingParticipant::create(['booking_id' => $booking->id, 'member_id' => $this->secondMember()->user_id]);
 
         $this->getJson('/api/booking-details?requestID=M4-3&timeStamp=2026-12-07 10:00:00&bookingID=' . $booking->id)
@@ -94,7 +100,7 @@ class BookingApiTest extends TestCase
 
     public function test_booking_details_price_is_null_without_a_price_row(): void
     {
-        $booking = $this->makeBooking(Member::current(), 'public', '2026-12-08 19:00:00', 1, 'pending');
+        $booking = $this->makeBooking($this->member(), 'public', '2026-12-08 19:00:00', 1, 'pending');
 
         $this->getJson('/api/booking-details?requestID=M4-4&timeStamp=2026-12-07 10:00:00&bookingID=' . $booking->id)
             ->assertOk()
@@ -113,9 +119,9 @@ class BookingApiTest extends TestCase
 
     public function test_no_shows_lists_and_filters_by_member(): void
     {
-        $mine = $this->makeBooking(Member::current(), 'student', '2026-12-03 09:00:00', 1, 'no_show');
+        $mine = $this->makeBooking($this->member(), 'student', '2026-12-03 09:00:00', 1, 'no_show');
         $other = $this->makeBooking($this->secondMember(), 'student', '2026-12-04 09:00:00', 1, 'no_show');
-        $this->makeBooking(Member::current(), 'student', '2026-12-05 09:00:00', 1, 'checked_in');
+        $this->makeBooking($this->member(), 'student', '2026-12-05 09:00:00', 1, 'checked_in');
 
         $this->getJson('/api/no-shows?requestID=M1-2&timeStamp=2026-12-07 10:00:00')
             ->assertOk()
