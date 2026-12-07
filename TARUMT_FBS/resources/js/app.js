@@ -316,12 +316,13 @@ document.addEventListener('submit', (event) => {
         }
     });
     if (submitter) {
+        const busyLabel = submitter.dataset.busyLabel || 'Please wait…';
         if (submitter.tagName === 'INPUT') {
             submitter.dataset.guardLabel = submitter.value;
-            submitter.value = 'Saving…';
+            submitter.value = busyLabel;
         } else {
             submitter.dataset.guardLabel = submitter.innerHTML;
-            submitter.textContent = 'Saving…';
+            submitter.textContent = busyLabel;
         }
     }
     form.dataset.submitting = 'true';
