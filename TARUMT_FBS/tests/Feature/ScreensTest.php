@@ -2,11 +2,21 @@
 
 namespace Tests\Feature;
 
+use App\Http\Middleware\EnsureAdmin;
+use Illuminate\Auth\Middleware\Authenticate;
 use Illuminate\Support\Facades\Route;
 use Tests\TestCase;
 
 class ScreensTest extends TestCase
 {
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        // Login rules are tested in M1AuthTest. Here we only check that every screen renders.
+        $this->withoutMiddleware([Authenticate::class, EnsureAdmin::class]);
+    }
+
     public function test_every_screen_returns_200(): void
     {
         $this->withoutVite();
