@@ -1,22 +1,18 @@
 @php
-    $grid = [
-        'Court 1' => [['booked', '17:00', null], ['free', '18:00', null], ['selected', '19:00', null], ['free', '20:00', null]],
-        'Court 2' => [['free', '17:00', null], ['booked', '18:00', null], ['booked', '19:00', null], ['free', '20:00', null]],
-        'Court 3' => [['closed', '17:00', 'CoQ class'], ['closed', '18:00', 'CoQ class'], ['free', '19:00', null], ['free', '20:00', null]],
-    ];
+    $slots = [['booked', '17:00'], ['free', '18:00'], ['free', '19:00'], ['closed', '20:00']];
 
     $changes = [
-        ['id' => '01', 'title' => 'Closed? You see why', 'text' => '"Closed: Tarcian Run", not "Fully Booked", plus the nearest free time.'],
-        ['id' => '02', 'title' => 'Price before you pick', 'text' => 'RM15.00 + RM0.90 SST + RM2.00 fee = RM17.90, shown on the grid.'],
+        ['id' => '01', 'title' => 'Closed? You see why', 'text' => 'Closures show their reason, plus the nearest free time.'],
+        ['id' => '02', 'title' => 'Price before you pick', 'text' => 'Base price, SST and the platform fee are shown before you book.'],
         ['id' => '03', 'title' => 'Who can book, up front', 'text' => 'Each facility lists its roles. No "Continue as Guest" dead ends.'],
-        ['id' => '04', 'title' => 'A week, not two days', 'text' => 'Plan the whole week. Popular slots still open at 21:30.'],
+        ['id' => '04', 'title' => 'A week, not two days', 'text' => 'Plan the whole week. A new day opens every night at 21:30.'],
     ];
 
-    $venues = [
-        ['photo' => 'futsal1.jpg', 'sports' => 'Gym · Pickleball · Futsal · Track', 'count' => 5, 'name' => 'Skyfield Arena'],
-        ['photo' => 'badminton2.jpg', 'sports' => 'Badminton · Tennis · Squash', 'count' => 5, 'name' => 'Sports Complex'],
-        ['photo' => 'swimming2.jpg', 'sports' => 'Pool · Karaoke · Snooker', 'count' => 6, 'name' => 'Club House'],
-        ['photo' => 'basketballfull1.jpg', 'sports' => 'Basketball', 'count' => 2, 'name' => 'Outdoor'],
+    $photos = [
+        'Skyfield Arena' => 'futsal1.jpg',
+        'Sports Complex' => 'badminton2.jpg',
+        'Club House' => 'swimming2.jpg',
+        'Outdoor Facilities' => 'basketballfull1.jpg',
     ];
 @endphp
 <!DOCTYPE html>
@@ -46,7 +42,7 @@
         <section class="glow px-3 px-md-5 pt-5 pb-5">
             <div class="row g-4 g-xl-5">
                 <div class="col-xl-6">
-                    <p class="text-body-secondary mb-3">KL Setapak · 18 facilities in 4 venues</p>
+                    <p class="text-body-secondary mb-3">KL Setapak · {{ $total }} {{ Str::plural('facility', $total) }} in {{ $venues->count() }} {{ Str::plural('venue', $venues->count()) }}</p>
                     <h1 class="display-1 mb-4">Book the court. Show the QR. Play.</h1>
                     <p class="fs-5 text-body-secondary mb-4 col-lg-10">Seven days of courts, the real reason a slot is closed, and the full price before you pay.</p>
                     <div class="d-flex flex-wrap gap-2">
@@ -55,31 +51,37 @@
                     </div>
                 </div>
 
-                <div class="col-xl-6">
-                    <div class="card shadow h-100">
-                        <div class="card-body d-flex flex-column">
-                            <div class="d-flex align-items-center mb-3">
-                                <h2 class="h4 mb-0">Badminton Hall · today</h2>
-                                <x-status-badge type="confirmed" label="Live" class="ms-auto" />
-                            </div>
-                            <div class="flex-grow-1 d-flex flex-column justify-content-around" inert>
-                            @foreach ($grid as $court => $slots)
-                                <div class="row g-2 align-items-center py-2">
-                                    <div class="col-12 col-sm-2 small text-body-secondary">{{ $court }}</div>
-                                    @foreach ($slots as $slot)
-                                        <div class="col">
-                                            <x-slot-cell :state="$slot[0]" :time="$slot[1]" :label="$slot[2]" />
+                @if ($preview)
+                    <div class="col-xl-6">
+                        <div class="card shadow h-100">
+                            <div class="card-body d-flex flex-column">
+                                <div class="d-flex align-items-center mb-3">
+                                    <h2 class="h4 mb-0">{{ $preview->name }} · example day</h2>
+                                    <x-status-badge type="confirmed" label="Preview" class="ms-auto" />
+                                </div>
+                                <div class="flex-grow-1 d-flex flex-column justify-content-around">
+                                    @foreach ($preview->units->take(3) as $unit)
+                                        <div class="row g-2 align-items-center py-2">
+                                            <div class="col-12 col-sm-2 small text-body-secondary">{{ $unit->name }}</div>
+                                            @foreach ($slots as $slot)
+                                                <div class="col">
+                                                    <div class="slot slot-{{ $slot[0] }}">
+                                                        <span class="slot-time">{{ $slot[1] }}</span>
+                                                        <span class="slot-label">{{ ucfirst($slot[0]) }}</span>
+                                                    </div>
+                                                </div>
+                                            @endforeach
                                         </div>
                                     @endforeach
                                 </div>
-                            @endforeach
+                                <a href="{{ route('booking.grid', $preview) }}" class="btn btn-secondary align-self-start mt-3">See today's times</a>
+                            </div>
+                            <div class="card-footer small text-body-secondary px-4 py-3">
+                                <i class="bi bi-clock me-1" aria-hidden="true"></i> Book up to 7 days ahead. A new day opens every night at 21:30.
                             </div>
                         </div>
-                        <div class="card-footer small text-body-secondary px-4 py-3">
-                            <i class="bi bi-clock me-1" aria-hidden="true"></i> Book up to 7 days ahead. A new day opens every night at 21:30.
-                        </div>
                     </div>
-                </div>
+                @endif
             </div>
         </section>
 
@@ -97,15 +99,15 @@
         </section>
 
         <section id="venues" class="px-3 px-md-5 py-5 border-top bg-sidebar" aria-labelledby="venues-title">
-            <h2 id="venues-title" class="mb-4">Four venues</h2>
+            <h2 id="venues-title" class="mb-4">{{ $venues->count() }} {{ Str::plural('venue', $venues->count()) }}</h2>
             <div class="row g-3">
-                @foreach ($venues as $venue)
+                @foreach ($venues as $name => $facilities)
                     <div class="col-sm-6 col-xl-3">
-                        <a href="{{ route('login') }}" class="photo-tile h-100" style="background-image: url('{{ asset('images/facilities/' . $venue['photo']) }}')">
-                            <span class="small">{{ $venue['sports'] }}</span>
+                        <a href="{{ route('facility.browse') }}" class="photo-tile h-100" style="background-image: url('{{ asset('images/facilities/' . ($photos[$name] ?? 'futsal1.jpg')) }}')">
+                            <span class="small">{{ $facilities->pluck('name')->unique()->implode(' · ') }}</span>
                             <span>
-                                <span class="d-block h3 mb-1 fw-medium">{{ $venue['name'] }}</span>
-                                <span class="d-block small">{{ $venue['count'] }} facilities</span>
+                                <span class="d-block h3 mb-1 fw-medium">{{ $name }}</span>
+                                <span class="d-block small">{{ $facilities->count() }} {{ Str::plural('facility', $facilities->count()) }}</span>
                             </span>
                         </a>
                     </div>
