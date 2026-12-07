@@ -33,8 +33,26 @@ class AppServiceProvider extends ServiceProvider
             && $user->email_verified_at !== null
             && $user->admin()->whereNull('revoked_at')->exists());
 
-        RateLimiter::for('registration', fn (Request $request): Limit => Limit::perMinute(3)->by('registration:'.$request->route()?->getName().':'.$request->ip()));
-        RateLimiter::for('verification', fn (Request $request): Limit => Limit::perMinutes(10, 5)->by('verification:'.hash('sha256', (string) $request->session()->get('registration.email')).':'.$request->ip()));
-        RateLimiter::for('login', fn (Request $request): Limit => Limit::perMinute(5)->by('login:'.hash('sha256', Str::lower(trim((string) $request->input('email')))).':'.$request->ip()));
+        RateLimiter::for('registration', function (Request $request): array {
+            $email = Str::lower(trim((string) $request->input('email', $request->session()->get('registration.email'))));
+            $route = $request->route()?->getName();
+
+            return [
+                Limit::perMinute(3)->by('registration:'.$route.':'.$request->ip()),
+                Limit::perMinutes(10, 3)->by('register-email:'.$route.':'.$email),
+            ];
+        });
+
+        RateLimiter::for('verification', fn (Request $request): Limit => Limit::perMinutes(10, 5)->by('verification:'.Str::lower((string) $request->session()->get('registration.email'))));
+
+        RateLimiter::for('login', function (Request $request): array {
+            $email = hash('sha256', Str::lower(trim((string) $request->input('email'))));
+
+            return [
+                Limit::perMinute(5)->by('login:'.$email.':'.$request->ip()),
+                Limit::perMinute(20)->by('login-ip:'.$request->ip()),
+                Limit::perMinutes(15, 10)->by('login-email:'.$email),
+            ];
+        });
     }
 }

@@ -3,15 +3,14 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
-use App\Mail\RegistrationCodeMail;
 use App\Models\EmailOtp;
 use App\Models\User;
+use App\Services\EmailService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
@@ -32,7 +31,9 @@ class RegistrationController extends Controller
             throw ValidationException::withMessages(['email' => 'Use a @tarc.edu.my or @student.tarc.edu.my address.']);
         }
 
-        $this->issueCode($data['email']);
+        if (! $this->issueCode($data['email'])) {
+            return back()->withInput()->withErrors(['email' => "We couldn't send the code. Try again."]);
+        }
 
         $request->session()->put('registration', [
             'email' => $data['email'],
@@ -55,7 +56,9 @@ class RegistrationController extends Controller
             return redirect()->route('register-details');
         }
 
-        $this->issueCode($email);
+        if (! $this->issueCode($email)) {
+            return back()->withErrors(['code' => "We couldn't send the code. Try again."]);
+        }
 
         return redirect()->route('register-otp')->with('status', 'A new verification code was sent.');
     }
@@ -76,6 +79,7 @@ class RegistrationController extends Controller
         }
 
         $otp->delete();
+        $request->session()->regenerate();
         $request->session()->put('registration.verified_at', now()->timestamp);
 
         return redirect()->route('register-details');
@@ -174,7 +178,7 @@ class RegistrationController extends Controller
         return str_ends_with($email, '@tarc.edu.my') ? 'staff' : null;
     }
 
-    private function issueCode(string $email): void
+    private function issueCode(string $email): bool
     {
         $previous = EmailOtp::query()->where('email', $email)->latest('id')->first();
 
@@ -183,12 +187,22 @@ class RegistrationController extends Controller
         } while ($previous !== null && Hash::check($code, $previous->code_hash));
 
         EmailOtp::query()->where('email', $email)->delete();
-        EmailOtp::query()->create([
+        $otp = EmailOtp::query()->create([
             'email' => $email,
             'code_hash' => Hash::make($code),
             'expires_at' => now()->addMinutes(10),
         ]);
 
-        Mail::to($email)->send(new RegistrationCodeMail($code));
+        $sent = EmailService::send(
+            $email,
+            'Your TAR UMT verification code',
+            "Your TAR UMT Facility Booking verification code is {$code}.\n\nIt expires in 10 minutes. If you did not request an account, you can ignore this email.",
+        );
+
+        if (! $sent) {
+            $otp->delete();
+        }
+
+        return $sent;
     }
 }
