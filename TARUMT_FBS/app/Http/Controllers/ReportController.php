@@ -238,7 +238,7 @@ class ReportController extends Controller
     {
         $cell = (string) $cell;
 
-        if ($cell !== '' && ! is_numeric($cell) && in_array($cell[0], ['=', '+', '-', '@'])) {
+        if ($cell !== '' && ! is_numeric($cell) && in_array($cell[0], ['=', '+', '-', '@', "\t", "\r"])) {
             return "'" . $cell;
         }
 

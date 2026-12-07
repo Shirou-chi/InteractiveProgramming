@@ -163,6 +163,15 @@ class ReportTest extends TestCase
         $this->assertNotContains('=1+2,0.00,0.00,0.00', $rows);
     }
 
+    public function test_cells_starting_with_a_tab_are_escaped(): void
+    {
+        Category::create(['name' => "\t=1+2"]);
+
+        $rows = implode("\n", $this->csv('revenue'));
+
+        $this->assertStringContainsString("'\t=1+2", $rows);
+    }
+
     public function test_bad_dates_are_rejected(): void
     {
         $this->get('/admin/reports?from=2026-12-07&to=2026-11-01')
