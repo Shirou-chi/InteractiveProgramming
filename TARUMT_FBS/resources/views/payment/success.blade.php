@@ -7,7 +7,7 @@
     $member = $paidBooking->member;
     $place = $paidBooking->unit->facility->name . ' ' . $paidBooking->unit->name;
     $when = $paidBooking->starts_at->format('D j M, H:i') . '-' . $paidBooking->ends_at->format('H:i');
-    $bookingCode = 'Booking #' . $paidBooking->id;
+    $bookingCode = 'BK-' . str_pad($paidBooking->id, 5, '0', STR_PAD_LEFT);
     $booking = [
         ['When', $when],
         ['Where', $place],
@@ -81,7 +81,9 @@
                 <div class="card-body">
                     <h2 id="booking-title" class="h3 mb-3">Your booking</h2>
                     <div class="d-flex align-items-center gap-3">
-                        <i class="bi bi-qr-code bg-white text-black rounded-3 p-2 display-3 lh-1" role="img" aria-label="QR code for {{ $bookingCode }}"></i>
+                        @if ($paidBooking->status === 'confirmed')
+                            <x-qr :value="$paidBooking->qr_token" :size="96" class="bg-white p-2 rounded-3" role="img" aria-label="QR code for {{ $bookingCode }}" />
+                        @endif
                         <div>
                             <p class="font-monospace mb-1">{{ $bookingCode }}</p>
                             <x-status-badge :type="str_replace('_', '-', $paidBooking->status)" />
