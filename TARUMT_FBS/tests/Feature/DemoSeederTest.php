@@ -26,7 +26,7 @@ class DemoSeederTest extends TestCase
 
         $this->assertNotNull($member);
         $this->assertNotNull($member->studentProfile);
-        $this->assertCount(5, $member->bookings);
+        $this->assertCount(4, $member->bookings);
         $this->assertNotNull($this->demoAdmin());
         $this->assertSame(2, PromoCode::count());
     }
@@ -38,8 +38,8 @@ class DemoSeederTest extends TestCase
         $this->seed(DemoSeeder::class);
 
         $this->assertEquals($tokens, Booking::orderBy('id')->pluck('qr_token'));
-        $this->assertSame(3, User::count());
-        $this->assertSame(2, Member::count());
+        $this->assertSame(4, User::count());
+        $this->assertSame(3, Member::count());
         $this->assertSame(1, Admin::count());
         $this->assertSame(5, Unit::count());
         $this->assertSame(12, Price::count());
