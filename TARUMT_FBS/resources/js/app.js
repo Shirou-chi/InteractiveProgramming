@@ -164,12 +164,13 @@ function showTheme() {
     if (theme === 'system') {
         theme = lightQuery.matches ? 'light' : 'dark';
     }
-    document.documentElement.setAttribute('data-bs-theme', theme);
+    if (document.documentElement.getAttribute('data-bs-theme') !== theme) {
+        document.documentElement.setAttribute('data-bs-theme', theme);
+    }
 
     document.querySelectorAll('[data-theme-toggle]').forEach((button) => {
         const nextTheme = theme === 'dark' ? 'light' : 'dark';
         button.setAttribute('aria-label', 'Switch to ' + nextTheme + ' mode');
-        button.querySelector('.bi').className = theme === 'dark' ? 'bi bi-sun' : 'bi bi-moon';
     });
 
     document.querySelectorAll('[data-theme-choice]').forEach((radio) => {

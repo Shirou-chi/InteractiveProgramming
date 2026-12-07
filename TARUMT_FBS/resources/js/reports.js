@@ -124,7 +124,14 @@ if (categoryCanvas) {
     });
 }
 
+let drawnTheme = document.documentElement.getAttribute('data-bs-theme');
+
 new MutationObserver(() => {
+    const theme = document.documentElement.getAttribute('data-bs-theme');
+    if (theme === drawnTheme) {
+        return;
+    }
+    drawnTheme = theme;
     const colours = themeColours();
     if (revenueChart) {
         revenueChart.destroy();

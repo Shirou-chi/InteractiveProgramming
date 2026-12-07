@@ -103,8 +103,9 @@
                 <i class="bi bi-search position-absolute top-50 translate-middle-y ms-3 text-body-secondary" aria-hidden="true"></i>
                 <input id="admin-search" type="search" name="q" class="form-control form-control-sm ps-5 bg-transparent border-secondary-subtle" placeholder="Search members or codes">
             </form>
-            <button type="button" class="btn btn-secondary btn-sm" data-theme-toggle aria-label="Switch to light mode">
+            <button type="button" class="btn btn-secondary btn-sm" data-theme-toggle aria-label="Toggle colour theme">
                 <i class="bi bi-sun" aria-hidden="true"></i>
+                <i class="bi bi-moon" aria-hidden="true"></i>
             </button>
         </header>
 
