@@ -8,6 +8,7 @@ use App\Models\Facility;
 use App\Observers\NotificationCenter;
 use App\Services\AvailabilityService;
 use App\Services\RefundService;
+use App\States\BookingContext;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -54,12 +55,13 @@ class ClosureController extends Controller
                 ->where('starts_at', '<', $closure->ends_at)
                 ->where('ends_at', '>', $closure->starts_at)
                 ->where('starts_at', '>', now())
+                ->whereIn('status', ['pending', 'confirmed'])
                 ->orderBy('starts_at')
                 ->lockForUpdate()
                 ->get();
 
             foreach ($bookings as $booking) {
-                $booking->update(['status' => 'cancelled']);
+                (new BookingContext($booking))->cancel();
             }
 
             return $bookings;
