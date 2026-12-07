@@ -37,6 +37,23 @@ class Member extends Model
         })->first();
     }
 
+    public function accountType(): string
+    {
+        if ($this->studentProfile !== null) {
+            return 'student';
+        }
+
+        if ($this->staffProfile !== null) {
+            return 'staff';
+        }
+
+        if ($this->alumniProfile !== null) {
+            return 'alumni';
+        }
+
+        return 'public';
+    }
+
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);

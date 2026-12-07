@@ -11,6 +11,7 @@ class AuditLog extends Model
         'user_id',
         'action',
         'target',
+        'reason',
     ];
 
     public function user(): BelongsTo
