@@ -3,11 +3,14 @@
 namespace App\Http\Controllers;
 
 use App\Models\Admin;
+use App\Models\Booking;
 use App\Models\Member;
 use App\Models\Payment;
 use App\Models\Refund;
 use App\Services\RefundService;
+use App\States\BookingContext;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class RefundController extends Controller
 {
@@ -102,6 +105,14 @@ class RefundController extends Controller
         }
 
         $refund->update(['status' => 'approved', 'reviewed_by' => $admin->user_id]);
+
+        DB::transaction(function () use ($refund) {
+            $booking = Booking::lockForUpdate()->find($refund->payment->booking_id);
+
+            if ($booking && in_array($booking->status, ['pending', 'confirmed']) && $booking->starts_at->isFuture()) {
+                (new BookingContext($booking))->cancel();
+            }
+        });
 
         return redirect()->route('payment.admin.refunds', ['refund' => $refund->id])
             ->with('status', 'Refund of RM' . number_format($refund->amount, 2) . ' approved.');

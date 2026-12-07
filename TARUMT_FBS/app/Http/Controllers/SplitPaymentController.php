@@ -8,6 +8,7 @@ use App\Models\PaymentShare;
 use App\Services\EmailService;
 use App\Strategies\PaymentContext;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Stripe\Exception\ApiErrorException;
 use Stripe\StripeClient;
 
@@ -80,17 +81,39 @@ class SplitPaymentController extends CheckoutController
             return back()->withInput()->withErrors(['emails' => 'The game starts too soon to split the bill. Please pay the full amount.']);
         }
 
+        $alreadyPaid = $this->expireSession($payment->reference);
+
+        if ($alreadyPaid) {
+            return $alreadyPaid;
+        }
+
         $totalSen = (int) round($payment->amount * 100);
         $eachSen = intdiv($totalSen, count($emails) + 1);
 
-        $payment->shares()->create(['member_id' => $booker, 'amount' => ($totalSen - $eachSen * count($emails)) / 100, 'status' => 'pending']);
+        $split = DB::transaction(function () use ($payment, $booker, $players, $emails, $totalSen, $eachSen, $deadline) {
+            $fresh = Payment::lockForUpdate()->find($payment->id);
 
-        foreach ($players as $player) {
-            $payment->shares()->create(['member_id' => $player->user_id, 'amount' => $eachSen / 100, 'status' => 'pending']);
+            if ($fresh->status !== 'pending' || $fresh->shares()->exists()) {
+                return false;
+            }
+
+            $fresh->shares()->create(['member_id' => $booker, 'amount' => ($totalSen - $eachSen * count($emails)) / 100, 'status' => 'pending']);
+
+            foreach ($players as $player) {
+                $fresh->shares()->create(['member_id' => $player->user_id, 'amount' => $eachSen / 100, 'status' => 'pending']);
+            }
+
+            $fresh->update(['due_at' => $deadline]);
+
+            return true;
+        });
+
+        if (! $split) {
+            return redirect()->route('payment.split-status', ['payment' => $payment->id])
+                ->with('status', 'This bill is already split.');
         }
 
-        $this->expireSession($payment->reference);
-        $payment->update(['due_at' => $deadline]);
+        $payment->refresh();
 
         foreach ($players as $player) {
             $this->emailShareRequest($payment, $player, $eachSen / 100);
@@ -161,7 +184,11 @@ class SplitPaymentController extends CheckoutController
                 ->withErrors(['stripe' => 'Stripe keys are not set. Add STRIPE_KEY and STRIPE_SECRET to local-dev/.env and restart the web container.']);
         }
 
-        $this->expireSession($share->reference);
+        $alreadyPaid = $this->expireSession($share->reference);
+
+        if ($alreadyPaid) {
+            return $alreadyPaid;
+        }
 
         $context = new PaymentContext($this->strategyFor($data['method']));
 

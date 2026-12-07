@@ -259,6 +259,59 @@ class HistoryRefundTest extends TestCase
         $this->assertSame('refunded', $payment->fresh()->status);
     }
 
+    public function test_approving_a_refund_cancels_the_future_booking(): void
+    {
+        $this->signInAsAdmin();
+        $payment = $this->paidPayment();
+        $refund = $this->pendingRefund($payment);
+        config(['services.stripe.secret' => 'sk_test_fake']);
+
+        ApiRequestor::setHttpClient(new class implements ClientInterface {
+            public function request($method, $absUrl, $headers, $params, $hasFile, $apiMode = 'v1', $maxNetworkRetries = null)
+            {
+                return [json_encode(['id' => 're_test_1', 'object' => 'refund', 'status' => 'succeeded']), 200, []];
+            }
+        });
+
+        $this->assertSame('confirmed', $payment->booking->status);
+        $this->assertTrue($payment->booking->starts_at->isFuture());
+
+        try {
+            $this->post('/admin/refunds/' . $refund->id . '/approve')
+                ->assertSessionHas('status', 'Refund of RM17.90 approved.');
+        } finally {
+            ApiRequestor::setHttpClient(null);
+        }
+
+        $this->assertSame('approved', $refund->fresh()->status);
+        $this->assertSame('cancelled', $payment->booking->fresh()->status);
+    }
+
+    public function test_approving_a_refund_keeps_a_checked_in_booking(): void
+    {
+        $this->signInAsAdmin();
+        $payment = $this->paidPayment();
+        $payment->booking->update(['status' => 'checked_in']);
+        $refund = $this->pendingRefund($payment);
+        config(['services.stripe.secret' => 'sk_test_fake']);
+
+        ApiRequestor::setHttpClient(new class implements ClientInterface {
+            public function request($method, $absUrl, $headers, $params, $hasFile, $apiMode = 'v1', $maxNetworkRetries = null)
+            {
+                return [json_encode(['id' => 're_test_1', 'object' => 'refund', 'status' => 'succeeded']), 200, []];
+            }
+        });
+
+        try {
+            $this->post('/admin/refunds/' . $refund->id . '/approve')
+                ->assertSessionHas('status', 'Refund of RM17.90 approved.');
+        } finally {
+            ApiRequestor::setHttpClient(null);
+        }
+
+        $this->assertSame('checked_in', $payment->booking->fresh()->status);
+    }
+
     public function test_approve_split_payment_refunds_each_paid_share(): void
     {
         $this->signInAsAdmin();

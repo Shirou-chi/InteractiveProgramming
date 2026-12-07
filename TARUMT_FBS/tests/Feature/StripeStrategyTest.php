@@ -7,6 +7,7 @@ use App\Models\Booking;
 use App\Models\Member;
 use App\Models\Notification;
 use App\Models\Payment;
+use App\Models\PromoCode;
 use App\Models\Refund;
 use App\Models\User;
 use App\Strategies\PaymentContext;
@@ -235,41 +236,141 @@ class StripeStrategyTest extends TestCase
             ->assertSessionHas('status', 'Payment time ran out. Please check out again.');
     }
 
-    public function test_success_rejects_an_old_stripe_session(): void
+    private function fakeStripeCalls(array $session)
     {
-        $payment = $this->pendingPayment();
-        $payment->update(['reference' => 'cs_test_new']);
         config(['services.stripe.secret' => 'sk_test_fake']);
 
-        $session = [
-            'id' => 'cs_test_old',
-            'object' => 'checkout.session',
-            'payment_status' => 'paid',
-            'amount_total' => 1790,
-            'metadata' => ['payment_id' => (string) $payment->id],
-            'payment_intent' => ['id' => 'pi_test_old', 'object' => 'payment_intent'],
-        ];
+        $client = new class($session) implements ClientInterface {
+            public array $calls = [];
 
-        ApiRequestor::setHttpClient(new class($session) implements ClientInterface {
             public function __construct(private array $session)
             {
             }
 
             public function request($method, $absUrl, $headers, $params, $hasFile, $apiMode = 'v1', $maxNetworkRetries = null)
             {
+                $this->calls[] = [$method, $absUrl, $params];
+
+                if (str_contains($absUrl, '/v1/refunds')) {
+                    return [json_encode(['id' => 're_test_1', 'object' => 'refund', 'status' => 'succeeded']), 200, []];
+                }
+
                 return [json_encode($this->session), 200, []];
             }
-        });
+        };
+
+        ApiRequestor::setHttpClient($client);
+
+        return $client;
+    }
+
+    public function test_success_refunds_an_old_paid_stripe_session(): void
+    {
+        $payment = $this->pendingPayment();
+        $payment->update(['reference' => 'cs_test_new']);
+
+        $client = $this->fakeStripeCalls([
+            'id' => 'cs_test_old',
+            'object' => 'checkout.session',
+            'payment_status' => 'paid',
+            'amount_total' => 1790,
+            'metadata' => ['payment_id' => (string) $payment->id],
+            'payment_intent' => ['id' => 'pi_test_old', 'object' => 'payment_intent'],
+        ]);
 
         try {
             $this->get('/checkout/success?session_id=cs_test_old')
-                ->assertRedirect(route('payment.checkout', ['booking' => $payment->booking_id]))
-                ->assertSessionHas('status', 'That payment session is out of date. Please check out again.');
+                ->assertRedirect(route('payment.history'))
+                ->assertSessionHas('status', CheckoutController::OLD_SESSION_REFUNDED_MESSAGE);
         } finally {
             ApiRequestor::setHttpClient(null);
         }
 
+        $refunds = array_values(array_filter($client->calls, fn ($call) => str_ends_with($call[1], '/v1/refunds')));
+        $this->assertCount(1, $refunds);
+        $this->assertSame('pi_test_old', $refunds[0][2]['payment_intent']);
         $this->assertSame('pending', $payment->fresh()->status);
+        $this->assertSame('cs_test_new', $payment->fresh()->reference);
+    }
+
+    public function test_paying_again_after_the_old_session_was_paid_goes_to_success(): void
+    {
+        $payment = $this->pendingPayment();
+        $payment->update(['reference' => 'cs_test_old', 'due_at' => now()->addMinutes(10)]);
+
+        $client = $this->fakeStripeCalls([
+            'id' => 'cs_test_old',
+            'object' => 'checkout.session',
+            'status' => 'complete',
+            'payment_status' => 'paid',
+            'amount_total' => 1790,
+            'metadata' => ['payment_id' => (string) $payment->id],
+            'payment_intent' => [
+                'id' => 'pi_test_old',
+                'object' => 'payment_intent',
+                'latest_charge' => [
+                    'id' => 'ch_test_old',
+                    'object' => 'charge',
+                    'payment_method_details' => ['type' => 'card', 'card' => ['last4' => '4242']],
+                ],
+            ],
+        ]);
+
+        try {
+            $this->post('/checkout/gateway', ['payment_id' => $payment->id, 'method' => 'card'])
+                ->assertRedirect(route('payment.success', ['session_id' => 'cs_test_old']));
+
+            $this->post('/checkout', ['booking_id' => $payment->booking_id])
+                ->assertRedirect(route('payment.success', ['session_id' => 'cs_test_old']));
+
+            $this->assertSame('17.90', $payment->fresh()->amount);
+
+            $this->get('/checkout/success?session_id=cs_test_old')->assertOk();
+        } finally {
+            ApiRequestor::setHttpClient(null);
+        }
+
+        foreach ($client->calls as $call) {
+            $this->assertStringContainsString('/v1/checkout/sessions/cs_test_old', $call[1]);
+            $this->assertStringEndsNotWith('/expire', $call[1]);
+        }
+
+        $this->assertSame('paid', $payment->fresh()->status);
+        $this->assertSame('pi_test_old', $payment->fresh()->reference);
+        $this->assertSame(1, Payment::where('booking_id', $payment->booking_id)->count());
+    }
+
+    public function test_pay_rechecks_promo_uses_before_stripe(): void
+    {
+        $promo = PromoCode::create([
+            'code' => 'ONCE',
+            'discount_type' => 'fixed',
+            'discount_value' => 1,
+            'starts_at' => now()->subDay(),
+            'ends_at' => now()->addMonth(),
+            'max_uses' => 1,
+        ]);
+        $payment = $this->pendingPayment();
+        $payment->update(['promo_code_id' => $promo->id, 'due_at' => now()->addMinutes(10)]);
+
+        $other = $this->demoMember()->bookings()->where('id', '!=', $payment->booking_id)->first();
+        Payment::create([
+            'booking_id' => $other->id,
+            'type' => 'booking',
+            'status' => 'paid',
+            'subtotal' => 15.00,
+            'discount' => 1,
+            'sst' => 0.84,
+            'fee' => 2.00,
+            'amount' => 16.84,
+            'promo_code_id' => $promo->id,
+        ]);
+
+        $this->post('/checkout/gateway', ['payment_id' => $payment->id, 'method' => 'card'])
+            ->assertRedirect(route('payment.checkout', ['booking' => $payment->booking_id]))
+            ->assertSessionHas('status', 'That promo code has no uses left. Please check out again.');
+
+        $this->assertNull($payment->fresh()->method);
     }
 
     public function test_each_strategy_sends_allowed_payment_method_types(): void

@@ -29,6 +29,8 @@ class CheckoutController extends Controller
 
     const CANCELLED_WHILE_PAYING_MESSAGE = 'This booking was cancelled while you were paying, so your payment is being refunded.';
 
+    const OLD_SESSION_REFUNDED_MESSAGE = 'You paid on a payment page that was already closed, so that payment is being refunded.';
+
     public function show(Request $request)
     {
         $request->validate(['promo' => ['nullable', 'string', 'max:32']]);
@@ -71,7 +73,7 @@ class CheckoutController extends Controller
         $promoError = null;
 
         if ($code) {
-            $promo = $this->findPromo($code);
+            $promo = $this->findPromo($code, $booking->id);
 
             if (! $promo) {
                 $promoError = $code . " isn't a valid promo code right now. Your price hasn't changed.";
@@ -107,7 +109,7 @@ class CheckoutController extends Controller
         $promo = null;
 
         if (! empty($data['promo_code'])) {
-            $promo = $this->findPromo($data['promo_code']);
+            $promo = $this->findPromo($data['promo_code'], $booking->id);
 
             if (! $promo) {
                 return redirect()->route('payment.checkout', ['booking' => $booking->id, 'promo' => $data['promo_code']]);
@@ -126,20 +128,35 @@ class CheckoutController extends Controller
             return $this->freeBooking($booking->id);
         }
 
-        $payment = Payment::updateOrCreate(
-            ['booking_id' => $booking->id, 'type' => 'booking', 'status' => 'pending'],
-            [
-                'subtotal' => $breakdown['subtotal'],
-                'discount' => $breakdown['discount'],
-                'sst' => $breakdown['sst'],
-                'fee' => $breakdown['fee'],
-                'amount' => $breakdown['amount'],
-                'promo_code_id' => $promo?->id,
-                'due_at' => now()->addMinutes(15),
-            ]
-        );
+        $old = $booking->payments()->where('type', 'booking')->where('status', 'pending')->first();
+        $alreadyPaid = $this->expireSession($old?->reference);
 
-        $this->expireSession($payment->reference);
+        if ($alreadyPaid) {
+            return $alreadyPaid;
+        }
+
+        $payment = DB::transaction(function () use ($booking, $breakdown, $promo) {
+            if ($promo && $this->promoUsedUp(PromoCode::lockForUpdate()->find($promo->id), $booking->id)) {
+                return null;
+            }
+
+            return Payment::updateOrCreate(
+                ['booking_id' => $booking->id, 'type' => 'booking', 'status' => 'pending'],
+                [
+                    'subtotal' => $breakdown['subtotal'],
+                    'discount' => $breakdown['discount'],
+                    'sst' => $breakdown['sst'],
+                    'fee' => $breakdown['fee'],
+                    'amount' => $breakdown['amount'],
+                    'promo_code_id' => $promo?->id,
+                    'due_at' => now()->addMinutes(15),
+                ]
+            );
+        });
+
+        if (! $payment) {
+            return redirect()->route('payment.checkout', ['booking' => $booking->id, 'promo' => $data['promo_code']]);
+        }
 
         return redirect()->route('payment.gateway', ['payment' => $payment->id]);
     }
@@ -194,12 +211,27 @@ class CheckoutController extends Controller
             return redirect()->route('payment.gateway', ['payment' => $payment->id])->withErrors(['member' => $notAllowed]);
         }
 
+        if ($payment->promo_code_id) {
+            $promoUsedUp = DB::transaction(function () use ($payment) {
+                return $this->promoUsedUp(PromoCode::lockForUpdate()->find($payment->promo_code_id), $payment->booking_id);
+            });
+
+            if ($promoUsedUp) {
+                return redirect()->route('payment.checkout', ['booking' => $payment->booking_id])
+                    ->with('status', 'That promo code has no uses left. Please check out again.');
+            }
+        }
+
         if (! config('services.stripe.secret')) {
             return redirect()->route('payment.gateway', ['payment' => $payment->id])
                 ->withErrors(['stripe' => 'Stripe keys are not set. Add STRIPE_KEY and STRIPE_SECRET to local-dev/.env and restart the web container.']);
         }
 
-        $this->expireSession($payment->reference);
+        $alreadyPaid = $this->expireSession($payment->reference);
+
+        if ($alreadyPaid) {
+            return $alreadyPaid;
+        }
 
         $context = new PaymentContext($this->strategyFor($data['method']));
 
@@ -241,13 +273,16 @@ class CheckoutController extends Controller
             })
             ->find((int) $session->metadata->payment_id);
 
-        if (! $payment || $session->payment_status !== 'paid' || $session->amount_total !== (int) round($payment->amount * 100)) {
+        if (! $payment || $session->payment_status !== 'paid') {
             abort(404);
         }
 
         if ($payment->reference !== $session->id && $payment->reference !== $session->payment_intent->id) {
-            return redirect()->route('payment.checkout', ['booking' => $payment->booking_id])
-                ->with('status', 'That payment session is out of date. Please check out again.');
+            return $this->refundOldSession($session);
+        }
+
+        if ($session->amount_total !== (int) round($payment->amount * 100)) {
+            abort(404);
         }
 
         $justPaid = DB::transaction(function () use ($payment, $session) {
@@ -306,13 +341,16 @@ class CheckoutController extends Controller
             ->where('member_id', Member::current()?->user_id)
             ->find((int) $session->metadata->share_id);
 
-        if (! $share || $session->payment_status !== 'paid' || $session->amount_total !== (int) round($share->amount * 100)) {
+        if (! $share || $session->payment_status !== 'paid') {
             abort(404);
         }
 
         if ($share->reference !== $session->id && $share->reference !== $session->payment_intent->id) {
-            return redirect()->route('payment.split-status', ['payment' => $share->payment_id])
-                ->with('status', 'That payment session is out of date. Please pay your share again.');
+            return $this->refundOldSession($session);
+        }
+
+        if ($session->amount_total !== (int) round($share->amount * 100)) {
+            abort(404);
         }
 
         $justPaid = DB::transaction(function () use ($share, $session) {
@@ -328,6 +366,10 @@ class CheckoutController extends Controller
         });
 
         $share->refresh();
+
+        if ($share->status === 'expired') {
+            return $this->refundOldSession($session);
+        }
 
         if ($share->payment->booking->status === 'cancelled') {
             if ($justPaid) {
@@ -526,15 +568,42 @@ class CheckoutController extends Controller
     protected function expireSession($reference)
     {
         if (! $reference || ! config('services.stripe.secret')) {
-            return;
+            return null;
         }
 
         $stripe = new StripeClient(config('services.stripe.secret'));
 
         try {
-            $stripe->checkout->sessions->expire($reference);
+            $session = $stripe->checkout->sessions->retrieve($reference);
+
+            if ($session->status === 'complete' && $session->payment_status === 'paid') {
+                return redirect()->route('payment.success', ['session_id' => $session->id]);
+            }
+
+            if ($session->status === 'open') {
+                $stripe->checkout->sessions->expire($reference);
+            }
         } catch (ApiErrorException $e) {
         }
+
+        return null;
+    }
+
+    protected function refundOldSession($session)
+    {
+        $stripe = new StripeClient(config('services.stripe.secret'));
+
+        try {
+            $stripe->refunds->create(
+                ['payment_intent' => $session->payment_intent->id],
+                ['idempotency_key' => 'refund-' . $session->id]
+            );
+        } catch (ApiErrorException $e) {
+            return redirect()->route('payment.history')
+                ->with('status', 'You paid on a payment page that was already closed, but the refund failed. Please contact the sports office.');
+        }
+
+        return redirect()->route('payment.history')->with('status', self::OLD_SESSION_REFUNDED_MESSAGE);
     }
 
     private function findBooking($id)
@@ -562,18 +631,41 @@ class CheckoutController extends Controller
         return $booking->payments()->where('status', 'paid')->exists();
     }
 
-    private function findPromo($code)
+    private function findPromo($code, $bookingId)
     {
         $promo = PromoCode::where('code', strtoupper($code))
             ->where('starts_at', '<=', now())
             ->where('ends_at', '>', now())
             ->first();
 
-        if ($promo && $promo->max_uses !== null && $promo->payments()->where('status', 'paid')->count() >= $promo->max_uses) {
+        if ($promo && $this->promoUsedUp($promo, $bookingId)) {
             return null;
         }
 
         return $promo;
+    }
+
+    private function promoUsedUp($promo, $bookingId)
+    {
+        if (! $promo) {
+            return true;
+        }
+
+        if ($promo->max_uses === null) {
+            return false;
+        }
+
+        $used = $promo->payments()
+            ->where('booking_id', '!=', $bookingId)
+            ->where(function ($query) {
+                $query->where('status', 'paid')
+                    ->orWhere(function ($query) {
+                        $query->where('status', 'pending')->where('due_at', '>', now());
+                    });
+            })
+            ->count();
+
+        return $used >= $promo->max_uses;
     }
 
     protected function breakdown(Booking $booking, $promo)
