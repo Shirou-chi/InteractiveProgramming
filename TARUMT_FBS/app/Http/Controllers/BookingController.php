@@ -233,7 +233,7 @@ class BookingController extends Controller
             }
         }
 
-        $daysLeft = (int) ceil(now()->diffInDays($ban->ends_at));
+        $daysLeft = $ban->ends_at ? (int) ceil(now()->diffInDays($ban->ends_at)) : null;
 
         return view('booking.banned', compact('ban', 'daysLeft', 'facility', 'nextHour', 'courts'));
     }

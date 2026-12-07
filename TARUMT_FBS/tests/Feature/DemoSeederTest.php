@@ -61,4 +61,16 @@ class DemoSeederTest extends TestCase
         $this->assertSame(7, Booking::count());
         $this->assertSame('confirmed', $booking->fresh()->status);
     }
+
+    public function test_reseeding_keeps_the_decided_event_request(): void
+    {
+        $this->seed(DemoSeeder::class);
+        $request = Booking::where('purpose', 'Inter-faculty badminton friendly')->firstOrFail();
+        $request->update(['status' => 'cancelled', 'reject_reason' => 'Hall is closed']);
+
+        $this->seed(DemoSeeder::class);
+
+        $this->assertSame(7, Booking::count());
+        $this->assertSame('cancelled', $request->fresh()->status);
+    }
 }

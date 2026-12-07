@@ -223,14 +223,16 @@ class DemoSeeder extends Seeder
         $requestStartsAt = today()->addDays(20)->setTime(14, 0);
 
         $request = Booking::firstOrNew(
-            ['member_id' => $secondMember->user_id, 'unit_id' => $units[0]->id]
+            ['member_id' => $secondMember->user_id, 'unit_id' => $units[0]->id, 'purpose' => 'Inter-faculty badminton friendly']
         );
+
+        if (! $request->exists) {
+            $request->status = 'pending';
+        }
 
         $request->booking_as = 'student';
         $request->starts_at = $requestStartsAt;
         $request->ends_at = $requestStartsAt->copy()->setTime(18, 0);
-        $request->status = 'pending';
-        $request->purpose = 'Inter-faculty badminton friendly';
         $request->qr_token ??= Str::random(32);
         $request->save();
 

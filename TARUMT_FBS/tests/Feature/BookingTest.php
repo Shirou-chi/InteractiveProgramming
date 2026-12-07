@@ -218,6 +218,25 @@ class BookingTest extends TestCase
         $this->book($this->court(1), '2026-12-08 09:00')->assertRedirectContains('/ticket');
     }
 
+    public function test_ban_without_an_end_date_blocks_booking(): void
+    {
+        Penalty::create([
+            'member_id' => $this->demoMember()->user_id,
+            'amount' => 0,
+            'reason' => 'Repeated no-shows',
+            'type' => 'ban',
+            'ends_at' => null,
+            'status' => 'active',
+        ]);
+
+        $this->book($this->court(1), '2026-12-08 09:00')->assertRedirectContains('/book/banned');
+
+        $this->get('/book/banned')
+            ->assertOk()
+            ->assertSee('This ban has no end date.')
+            ->assertSee('Repeated no-shows');
+    }
+
     public function test_appealed_ban_blocks_but_a_fine_does_not(): void
     {
         $penalty = Penalty::create([

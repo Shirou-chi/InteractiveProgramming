@@ -100,12 +100,7 @@ class BookingRules
 
     public static function activeBan(Member $member)
     {
-        return $member->penalties()
-            ->where('type', 'ban')
-            ->whereIn('status', ['active', 'appealed'])
-            ->where('ends_at', '>', now())
-            ->orderByDesc('ends_at')
-            ->first();
+        return PenaltyService::activeBan($member);
     }
 
     public static function priceFor(Facility $facility, $role, Carbon $date)
