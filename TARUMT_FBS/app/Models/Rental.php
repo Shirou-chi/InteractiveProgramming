@@ -52,21 +52,22 @@ class Rental extends Model
         return $this->equipment->rental_price * $this->quantity * self::DAMAGE_TIMES_PRICE;
     }
 
-    public function savePenalty(): Penalty
+    public function savePenalty(): ?Penalty
     {
-        $penalty = Penalty::firstOrNew(['rental_id' => $this->id]);
+        $penalty = Penalty::where('rental_id', $this->id)->lockForUpdate()->first();
 
+        if ($penalty && $penalty->status !== 'active') {
+            return null;
+        }
+
+        $penalty = $penalty ?: new Penalty(['rental_id' => $this->id]);
         $penalty->fill([
             'member_id' => $this->booking->member_id,
             'amount' => $this->penaltyAmount(),
             'reason' => ucfirst($this->return_status) . ' equipment return: ' . $this->quantity . ' x ' . $this->equipment->name,
             'type' => 'fine',
+            'status' => 'active',
         ]);
-
-        if (! in_array($penalty->status, ['lifted', 'appealed'])) {
-            $penalty->status = 'active';
-        }
-
         $penalty->save();
 
         return $penalty;
