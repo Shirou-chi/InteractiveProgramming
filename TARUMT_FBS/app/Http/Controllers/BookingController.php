@@ -9,6 +9,7 @@ use App\Models\Unit;
 use App\Services\BookingRules;
 use App\Services\FacilityServiceClient;
 use App\Services\PaymentStatusClient;
+use App\Services\RefundService;
 use App\States\BookingContext;
 use App\States\BookingStateException;
 use Illuminate\Http\Request;
@@ -319,7 +320,7 @@ class BookingController extends Controller
         }
 
         return redirect()->route('booking.my-bookings')
-            ->with('status', 'Booking cancelled. ' . $booking->unit->name . ' is free for others now.');
+            ->with('status', 'Booking cancelled. ' . $booking->unit->name . ' is free for others now.' . $this->refund($booking));
     }
 
     public function reschedule(Request $request, $booking)
@@ -366,6 +367,35 @@ class BookingController extends Controller
 
         return redirect()->route('booking.show-ticket', ['booking' => $booking->id])
             ->with('status', 'Moved to ' . $startsAt->format('D j M, H:i') . '.');
+    }
+
+    private function refund(Booking $booking)
+    {
+        $paid = $booking->payments()
+            ->where(function ($query) {
+                $query->where('status', 'paid')->orWhereHas('shares', function ($query) {
+                    $query->where('status', 'paid');
+                });
+            })
+            ->exists();
+
+        if (! $paid) {
+            return '';
+        }
+
+        try {
+            $refunded = RefundService::refundBooking($booking, 'Booking cancelled before cut-off');
+        } catch (\Throwable $e) {
+            report($e);
+
+            return ' We could not start your refund. Please request one from your payment history.';
+        }
+
+        if ($refunded > 0) {
+            return ' Your payment is being refunded to your original payment method.';
+        }
+
+        return ' We could not refund you automatically. The Sports Office will review your refund.';
     }
 
     private function confirmIfPaid(Booking $booking)
