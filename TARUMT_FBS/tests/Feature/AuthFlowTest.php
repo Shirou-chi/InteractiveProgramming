@@ -2,7 +2,7 @@
 
 namespace Tests\Feature;
 
-use App\Mail\RegistrationCodeMail;
+use App\Mail\BasicMail;
 use App\Models\Admin;
 use App\Models\EmailOtp;
 use App\Models\Member;
@@ -16,9 +16,11 @@ class AuthFlowTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_verification_email_renders_the_code(): void
+    protected function setUp(): void
     {
-        $this->assertStringContainsString('123456', (new RegistrationCodeMail('123456'))->render());
+        parent::setUp();
+
+        $this->withoutVite();
     }
 
     public function test_student_can_verify_email_register_and_sign_in(): void
@@ -128,9 +130,11 @@ class AuthFlowTest extends TestCase
         $this->post(route('register.resend'))->assertRedirect(route('register-otp'));
 
         $newCode = null;
-        Mail::assertSent(RegistrationCodeMail::class, function (RegistrationCodeMail $mail) use (&$newCode, $oldCode): bool {
-            if ($mail->code !== $oldCode) {
-                $newCode = $mail->code;
+        Mail::assertSent(BasicMail::class, function (BasicMail $mail) use (&$newCode, $oldCode): bool {
+            preg_match('/\d{6}/', $mail->messageText, $match);
+
+            if ($match[0] !== $oldCode) {
+                $newCode = $match[0];
             }
 
             return true;
@@ -150,7 +154,7 @@ class AuthFlowTest extends TestCase
         Admin::query()->create(['user_id' => $adminUser->id, 'granted_at' => now()]);
 
         $this->get(route('home'))->assertRedirect(route('login'));
-        $this->get(route('member.admin.users'))->assertRedirect(route('login'));
+        $this->get(route('member.admin.users'))->assertRedirect(route('admin-login'));
         $this->post(route('login.submit'), ['email' => $memberUser->email, 'password' => 'wrong'])
             ->assertSessionHasErrors('email');
         $this->post(route('login.submit'), ['email' => $adminUser->email, 'password' => 'Password1234'])
@@ -164,7 +168,7 @@ class AuthFlowTest extends TestCase
             ->assertRedirect(route('admin-home'));
         $this->get(route('admin-home'))->assertOk();
         $this->post(route('logout'))->assertRedirect(route('login'));
-        $this->get(route('admin-home'))->assertRedirect(route('login'));
+        $this->get(route('admin-home'))->assertRedirect(route('admin-login'));
     }
 
     private function startRegistration(string $type, string $email): string
@@ -177,8 +181,9 @@ class AuthFlowTest extends TestCase
         ])->assertRedirect(route('register-otp'));
 
         $code = null;
-        Mail::assertSent(RegistrationCodeMail::class, function (RegistrationCodeMail $mail) use (&$code): bool {
-            $code = $mail->code;
+        Mail::assertSent(BasicMail::class, function (BasicMail $mail) use (&$code): bool {
+            preg_match('/\d{6}/', $mail->messageText, $match);
+            $code = $match[0];
 
             return true;
         });

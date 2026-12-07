@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Admin;
 use App\Models\PromoCode;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -10,6 +11,8 @@ class PromoCodeController extends Controller
 {
     public function index(Request $request)
     {
+        abort_unless(Admin::current(), 403);
+
         $codes = PromoCode::withCount('payments')->orderByDesc('id')->get();
         $activeCount = PromoCode::where('starts_at', '<=', now())->where('ends_at', '>', now())->count();
         $editing = PromoCode::find($request->integer('edit'));
@@ -19,6 +22,8 @@ class PromoCodeController extends Controller
 
     public function store(Request $request)
     {
+        abort_unless(Admin::current(), 403);
+
         $data = $request->validate($this->rules($request));
 
         PromoCode::create($data);
@@ -28,6 +33,8 @@ class PromoCodeController extends Controller
 
     public function update(Request $request, PromoCode $promoCode)
     {
+        abort_unless(Admin::current(), 403);
+
         $data = $request->validate($this->rules($request, $promoCode->id));
 
         $promoCode->update($data);
@@ -37,6 +44,8 @@ class PromoCodeController extends Controller
 
     public function deactivate(PromoCode $promoCode)
     {
+        abort_unless(Admin::current(), 403);
+
         if ($promoCode->starts_at > now()) {
             $promoCode->starts_at = now();
         }
