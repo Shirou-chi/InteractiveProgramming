@@ -3,6 +3,7 @@
 use App\Http\Controllers\BookingController;
 use App\Http\Controllers\BookingLookupController;
 use App\Http\Controllers\BookingServiceStubController;
+use App\Http\Controllers\CheckInController;
 use App\Http\Controllers\CheckoutController;
 use App\Http\Controllers\EventPaymentController;
 use App\Http\Controllers\EventRequestController;
@@ -64,7 +65,9 @@ Route::get('/matches', [OpenMatchController::class, 'index'])->name('booking.ope
 Route::get('/matches/post', [OpenMatchController::class, 'create'])->name('booking.post-spare');
 Route::post('/matches', [OpenMatchController::class, 'store'])->name('booking.post-spare.store');
 Route::post('/matches/{match}/join', [OpenMatchController::class, 'join'])->whereNumber('match')->name('booking.open-match.join');
-Route::view('/admin/check-in', 'booking.admin.check-in')->name('booking.admin.check-in');
+Route::get('/admin/check-in', [CheckInController::class, 'index'])->name('booking.admin.check-in');
+Route::post('/admin/check-in', [CheckInController::class, 'store'])->name('booking.admin.check-in.store');
+Route::post('/admin/check-in/no-shows', [CheckInController::class, 'noShows'])->name('booking.admin.no-shows');
 Route::get('/admin/events', [EventRequestController::class, 'pending'])->name('booking.admin.event-approval');
 Route::post('/admin/events/{booking}/approve', [EventRequestController::class, 'approve'])->whereNumber('booking')->name('booking.admin.event-approve');
 Route::post('/admin/events/{booking}/reject', [EventRequestController::class, 'reject'])->whereNumber('booking')->name('booking.admin.event-reject');

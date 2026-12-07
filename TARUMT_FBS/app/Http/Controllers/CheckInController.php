@@ -1,0 +1,92 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\Admin;
+use App\Models\Booking;
+use App\States\BookingContext;
+use App\States\BookingStateException;
+use Illuminate\Http\Request;
+use Illuminate\Support\Str;
+
+class CheckInController extends Controller
+{
+    const WINDOW_MINUTES = 15;
+
+    public function index()
+    {
+        $this->admin();
+
+        $today = Booking::with('member.user', 'unit.facility')
+            ->whereDate('starts_at', today())
+            ->where('status', '!=', 'cancelled')
+            ->orderBy('starts_at')
+            ->get();
+
+        $checkedIn = Booking::with('member.user', 'unit.facility', 'bookingParticipants')->find(session('checked_in'));
+
+        return view('booking.admin.check-in', compact('today', 'checkedIn'));
+    }
+
+    public function store(Request $request)
+    {
+        $this->admin();
+
+        $data = $request->validate([
+            'qr_token' => ['required', 'string', 'max:64'],
+        ]);
+
+        $booking = Booking::where('qr_token', $data['qr_token'])->first();
+
+        if (! $booking) {
+            return back()->withErrors(['qr_token' => 'No booking matches this code.']);
+        }
+
+        $opens = $booking->starts_at->copy()->subMinutes(self::WINDOW_MINUTES);
+        $closes = $booking->starts_at->copy()->addMinutes(self::WINDOW_MINUTES);
+
+        if (now()->lt($opens) || now()->gt($closes)) {
+            return back()->withErrors(['qr_token' => 'Wrong time: ' . $this->code($booking) . ' is for ' . $booking->starts_at->format('D j M, H:i') . '. Check-in opens 15 minutes before the start and closes 15 minutes after.']);
+        }
+
+        try {
+            (new BookingContext($booking))->checkIn();
+        } catch (BookingStateException $e) {
+            return back()->withErrors(['qr_token' => $e->getMessage()]);
+        }
+
+        return redirect()->route('booking.admin.check-in')->with('checked_in', $booking->id);
+    }
+
+    public function noShows()
+    {
+        $this->admin();
+
+        $late = Booking::where('status', 'confirmed')
+            ->whereNull('checked_in_at')
+            ->where('starts_at', '<', now()->subMinutes(self::WINDOW_MINUTES))
+            ->get();
+
+        foreach ($late as $booking) {
+            (new BookingContext($booking))->markNoShow();
+        }
+
+        return redirect()->route('booking.admin.check-in')->with('status', 'Marked ' . $late->count() . ' ' . Str::plural('booking', $late->count()) . ' as no-show.');
+    }
+
+    private function code(Booking $booking)
+    {
+        return 'BK-' . str_pad($booking->id, 5, '0', STR_PAD_LEFT);
+    }
+
+    private function admin()
+    {
+        $admin = Admin::current();
+
+        if (! $admin) {
+            abort(404);
+        }
+
+        return $admin;
+    }
+}
