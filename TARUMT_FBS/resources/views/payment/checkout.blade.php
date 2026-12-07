@@ -22,6 +22,12 @@
             <h1 class="mb-2">Check and pay</h1>
             <p class="text-body-secondary mb-0">You have no booking waiting for payment.</p>
         </header>
+    @elseif (isset($refused))
+        <header class="mb-4 mb-md-5">
+            <h1 class="mb-2">Check and pay</h1>
+            <p class="text-body-secondary mb-0">{{ $booking->unit->facility->name . ' ' . $booking->unit->name }} · {{ $booking->starts_at->format('D j M, H:i') }}-{{ $booking->ends_at->format('H:i') }}</p>
+        </header>
+        <div class="alert alert-danger" role="alert">{{ $refused }}</div>
     @else
         @php
             $place = $booking->unit->facility->name . ' ' . $booking->unit->name;
@@ -31,6 +37,11 @@
         <header class="mb-4 mb-md-5">
             <h1 class="mb-2">Check and pay</h1>
             <p class="text-body-secondary mb-3">{{ $place }} · {{ $booking->starts_at->format('D j M, H:i') }}-{{ $booking->ends_at->format('H:i') }} · {{ $breakdown['day_type'] }} rate</p>
+            @if ($service)
+                <p class="text-body-secondary mb-3">Players: {{ $service['players'] ?? '-' }} · Status: {{ $service['status'] ?? '-' }}</p>
+            @else
+                <p class="small text-body-secondary mb-3">Booking service unavailable, so players and status aren't shown.</p>
+            @endif
             <ol class="list-unstyled d-flex align-items-center gap-2 mb-0" aria-label="Booking steps">
                 <li class="d-flex align-items-center gap-2"><span class="step-num active"><i class="bi bi-check-lg" aria-hidden="true"></i></span>Slot <span class="visually-hidden">(done)</span></li>
                 <li class="step-line active" aria-hidden="true"></li>

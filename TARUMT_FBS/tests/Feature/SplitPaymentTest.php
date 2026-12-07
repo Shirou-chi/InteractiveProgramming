@@ -8,6 +8,7 @@ use App\Models\PaymentShare;
 use App\Models\User;
 use Database\Seeders\DemoSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Http;
 use Stripe\ApiRequestor;
 use Stripe\HttpClient\ClientInterface;
 use Tests\TestCase;
@@ -23,6 +24,11 @@ class SplitPaymentTest extends TestCase
         $this->withoutVite();
         $this->seed(DemoSeeder::class);
         config(['services.stripe.key' => null, 'services.stripe.secret' => null]);
+
+        Http::fake([
+            '*/api/stub/booking-details*' => Http::response(['status' => 200, 'status_message' => 'Booking Found', 'data' => ['status' => 'confirmed', 'players' => 2]]),
+            '*/api/stub/member-eligibility*' => Http::response(['status' => 200, 'status_message' => 'Member Found', 'data' => ['accountStatus' => 'active', 'banned' => false, 'banUntil' => null]]),
+        ]);
     }
 
     private function pendingPayment(): Payment
