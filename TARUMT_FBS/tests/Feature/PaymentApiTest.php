@@ -1,0 +1,154 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Booking;
+use App\Models\Payment;
+use Database\Seeders\DemoSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Http;
+use Tests\TestCase;
+
+class PaymentApiTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->withoutVite();
+        $this->seed(DemoSeeder::class);
+    }
+
+    public function test_missing_request_id_is_an_invalid_request(): void
+    {
+        $this->getJson('/api/payment-status?timeStamp=2026-12-07 10:00:00&bookingID=1')
+            ->assertStatus(400)
+            ->assertJsonStructure(['status', 'status_message', 'requestID', 'timeStamp', 'data'])
+            ->assertJsonPath('status', 400)
+            ->assertJsonPath('status_message', 'Invalid Request');
+    }
+
+    public function test_non_integer_booking_id_is_an_invalid_request(): void
+    {
+        $this->getJson('/api/payment-status?requestID=R1&timeStamp=2026-12-07 10:00:00&bookingID=abc')
+            ->assertStatus(400)
+            ->assertJsonPath('requestID', 'R1');
+    }
+
+    public function test_unknown_booking_has_no_payment(): void
+    {
+        $this->getJson('/api/payment-status?requestID=R2&timeStamp=2026-12-07 10:00:00&bookingID=999999')
+            ->assertOk()
+            ->assertJsonPath('status', 200)
+            ->assertJsonPath('status_message', 'Payment Not Found')
+            ->assertJsonPath('data', null);
+    }
+
+    public function test_paid_payment_is_found(): void
+    {
+        $booking = Booking::first();
+        Payment::where('booking_id', $booking->id)->delete();
+        Payment::create([
+            'booking_id' => $booking->id,
+            'type' => 'booking',
+            'status' => 'paid',
+            'subtotal' => 15.00,
+            'discount' => 0,
+            'sst' => 0.90,
+            'fee' => 2.00,
+            'amount' => 17.90,
+            'receipt_no' => 'RCP-20261207-00001',
+            'paid_at' => '2026-12-07 10:15:00',
+        ]);
+
+        $this->getJson('/api/payment-status?requestID=M3-abc&timeStamp=2026-12-07 10:00:00&bookingID=' . $booking->id)
+            ->assertOk()
+            ->assertJsonPath('status_message', 'Payment Found')
+            ->assertJsonPath('requestID', 'M3-abc')
+            ->assertJsonPath('data.bookingID', $booking->id)
+            ->assertJsonPath('data.paymentStatus', 'paid')
+            ->assertJsonPath('data.amount', '17.90')
+            ->assertJsonPath('data.receiptNo', 'RCP-20261207-00001')
+            ->assertJsonPath('data.paidAt', '2026-12-07 10:15:00');
+    }
+
+    public function test_stub_returns_booking_details(): void
+    {
+        $booking = Booking::with('unit.facility')->first();
+
+        $this->getJson('/api/stub/booking-details?requestID=M4-1&timeStamp=2026-12-07 10:00:00&bookingID=' . $booking->id)
+            ->assertOk()
+            ->assertJsonPath('status_message', 'Booking Found')
+            ->assertJsonPath('requestID', 'M4-1')
+            ->assertJsonPath('data.facility', $booking->unit->facility->name)
+            ->assertJsonPath('data.unit', $booking->unit->name)
+            ->assertJsonPath('data.status', $booking->status);
+    }
+
+    public function test_lookup_page_shows_booking_from_the_service(): void
+    {
+        Http::fake([
+            '*' => Http::response([
+                'status' => 200,
+                'status_message' => 'Booking Found',
+                'requestID' => 'M4-1',
+                'timeStamp' => '2026-12-07 10:00:00',
+                'data' => [
+                    'bookingID' => 7,
+                    'facility' => 'Fake Squash Hall',
+                    'unit' => 'Court 2',
+                    'startsAt' => '2026-12-08 19:00:00',
+                    'endsAt' => '2026-12-08 20:00:00',
+                    'status' => 'confirmed',
+                ],
+            ]),
+        ]);
+
+        $this->get('/payments/booking-lookup?bookingID=7')
+            ->assertOk()
+            ->assertSee('Fake Squash Hall')
+            ->assertSee('Court 2');
+
+        Http::assertSent(function ($request) {
+            return $request['bookingID'] == 7
+                && str_starts_with($request['requestID'], 'M4-')
+                && $request['timeStamp'] !== null;
+        });
+    }
+
+    public function test_lookup_page_shows_the_status_message_when_not_found(): void
+    {
+        Http::fake([
+            '*' => Http::response([
+                'status' => 200,
+                'status_message' => 'Booking Not Found',
+                'requestID' => 'M4-1',
+                'timeStamp' => '2026-12-07 10:00:00',
+                'data' => null,
+            ]),
+        ]);
+
+        $this->get('/payments/booking-lookup?bookingID=999999')
+            ->assertOk()
+            ->assertSee('Booking Not Found');
+    }
+
+    public function test_lookup_page_shows_unavailable_when_the_service_fails(): void
+    {
+        Http::fake([
+            '*' => Http::sequence()
+                ->push('Server Error', 500)
+                ->pushFailedConnection(),
+        ]);
+
+        $this->get('/payments/booking-lookup?bookingID=1')
+            ->assertOk()
+            ->assertSee('Booking service unavailable');
+
+        $this->get('/payments/booking-lookup?bookingID=1')
+            ->assertOk()
+            ->assertSee('Booking service unavailable');
+    }
+}
