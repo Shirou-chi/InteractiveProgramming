@@ -16,7 +16,7 @@ class HomeController extends Controller
         $bookings = $member->bookings()
             ->with('unit.facility')
             ->whereNull('purpose')
-            ->where('status', '!=', 'cancelled')
+            ->whereNotIn('status', ['cancelled', 'no_show', 'rejected'])
             ->where('ends_at', '>', now())
             ->orderBy('starts_at')
             ->limit(3)
@@ -27,6 +27,9 @@ class HomeController extends Controller
             ->where('status', 'pending')
             ->whereHas('payment', function ($query) {
                 $query->where('status', 'pending')
+                    ->where(function ($query) {
+                        $query->whereNull('due_at')->orWhere('due_at', '>', now());
+                    })
                     ->whereHas('booking', function ($query) {
                         $query->where('status', '!=', 'cancelled');
                     });

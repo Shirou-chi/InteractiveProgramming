@@ -99,6 +99,24 @@ class HomePagesTest extends TestCase
         $this->get($shareLink)->assertOk();
     }
 
+    public function test_member_home_skips_no_shows_and_expired_shares(): void
+    {
+        $member = $this->newMember('Late Player', 'late@student.tarc.edu.my', 'M7002');
+        $owner = $this->newMember('Owner Player', 'owner@student.tarc.edu.my', 'M7003');
+        $this->booking($member, now()->subMinutes(20), ['status' => 'no_show']);
+        $payment = $this->pendingPayment($this->booking($owner, today()->addDay()->setTime(9, 0)));
+        $payment->due_at = now()->subHour();
+        $payment->save();
+        $payment->shares()->create(['member_id' => $member->user_id, 'amount' => 7.77, 'status' => 'pending']);
+
+        $this->actingAs($member->user)
+            ->get(route('home'))
+            ->assertOk()
+            ->assertDontSee('No-show')
+            ->assertDontSee('7.77')
+            ->assertDontSee('payment=' . $payment->id, false);
+    }
+
     public function test_member_home_shows_an_active_ban(): void
     {
         $member = $this->demoMember();
