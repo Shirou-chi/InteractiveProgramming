@@ -24,12 +24,13 @@ class ServiceClientTest extends TestCase
 
         $this->withoutVite();
         $this->seed(DemoSeeder::class);
+        $this->actingAs(User::where('email', 'demo@student.tarc.edu.my')->firstOrFail());
         config(['services.stripe.key' => null, 'services.stripe.secret' => null]);
     }
 
     private function alumniBooking(): Booking
     {
-        $booking = Member::current()->bookings()->whereNull('purpose')->first();
+        $booking = $this->demoMember()->bookings()->whereNull('purpose')->first();
         $booking->update([
             'booking_as' => 'alumni',
             'starts_at' => '2027-01-06 19:00:00',
@@ -132,7 +133,7 @@ class ServiceClientTest extends TestCase
 
     public function test_member_stub_returns_role_status_and_ban(): void
     {
-        $member = Member::current();
+        $member = $this->demoMember();
         $url = '/api/stub/member-eligibility?requestID=M4-1&timeStamp=2026-12-07 10:00:00&userID=' . $member->user_id;
 
         $this->getJson($url)
@@ -155,7 +156,7 @@ class ServiceClientTest extends TestCase
 
     public function test_member_stub_ignores_lifted_and_expired_bans(): void
     {
-        $member = Member::current();
+        $member = $this->demoMember();
         $url = '/api/stub/member-eligibility?requestID=M4-1&timeStamp=2026-12-07 10:00:00&userID=' . $member->user_id;
 
         Penalty::create(['member_id' => $member->user_id, 'amount' => 0, 'reason' => 'Lifted', 'type' => 'ban', 'ends_at' => '2099-01-03 10:00:00', 'status' => 'lifted']);
@@ -168,7 +169,7 @@ class ServiceClientTest extends TestCase
 
     public function test_member_stub_ignores_rental_penalties(): void
     {
-        $member = Member::current();
+        $member = $this->demoMember();
         $url = '/api/stub/member-eligibility?requestID=M4-1&timeStamp=2026-12-07 10:00:00&userID=' . $member->user_id;
 
         Penalty::create(['member_id' => $member->user_id, 'amount' => 5, 'reason' => 'Late return', 'type' => 'rental', 'ends_at' => '2099-01-03 10:00:00', 'status' => 'active']);
@@ -247,7 +248,7 @@ class ServiceClientTest extends TestCase
             ->assertSee("Your account can't make payments right now. Banned until 2099-01-03 10:00:00.");
 
         Http::assertSent(function ($request) {
-            return $request['userID'] == Member::current()->user_id;
+            return $request['userID'] == $this->demoMember()->user_id;
         });
     }
 
@@ -283,7 +284,7 @@ class ServiceClientTest extends TestCase
     {
         $this->fakeServices([], ['accountStatus' => 'active', 'banned' => true, 'banUntil' => null]);
         $payment = $this->pendingPayment();
-        $share = $payment->shares()->create(['member_id' => Member::current()->user_id, 'amount' => 17.90, 'status' => 'pending']);
+        $share = $payment->shares()->create(['member_id' => $this->demoMember()->user_id, 'amount' => 17.90, 'status' => 'pending']);
 
         $this->followingRedirects()
             ->post('/split/shares/' . $share->id . '/pay', ['method' => 'card'])

@@ -66,7 +66,7 @@ class RefundServiceTest extends TestCase
 
     private function paidPayment(): Payment
     {
-        $booking = Member::current()->bookings()->first();
+        $booking = $this->demoMember()->bookings()->first();
 
         return Payment::create([
             'booking_id' => $booking->id,
@@ -104,7 +104,7 @@ class RefundServiceTest extends TestCase
         $this->assertNull($refund->reviewed_by);
         $this->assertNotNull($refund->requested_at);
 
-        $email = Member::current()->user->email;
+        $email = $this->demoMember()->user->email;
         Mail::assertSent(BasicMail::class, function ($mail) use ($email) {
             $mail->assertSeeInHtml('RM17.90');
             $mail->assertSeeInHtml('refunded to your original payment method');
@@ -158,7 +158,7 @@ class RefundServiceTest extends TestCase
         $payment->update(['method' => 'split', 'card_last4' => null, 'reference' => null]);
         $friend = User::create(['name' => 'Other Student', 'email' => 'other@student.tarc.edu.my', 'password' => 'password', 'status' => 'active']);
         Member::create(['user_id' => $friend->id, 'member_no' => 'M0002', 'joined_at' => now(), 'email' => $friend->email]);
-        $done = $payment->shares()->create(['member_id' => Member::current()->user_id, 'amount' => 8.95, 'status' => 'refunded', 'reference' => 'pi_share_1']);
+        $done = $payment->shares()->create(['member_id' => $this->demoMember()->user_id, 'amount' => 8.95, 'status' => 'refunded', 'reference' => 'pi_share_1']);
         $left = $payment->shares()->create(['member_id' => $friend->id, 'amount' => 8.95, 'status' => 'paid', 'reference' => 'pi_share_2']);
 
         $this->assertSame(1, RefundService::refundBooking($payment->booking, 'Booking cancelled before cut-off'));
@@ -177,7 +177,7 @@ class RefundServiceTest extends TestCase
         $payment->update(['status' => 'pending', 'reference' => 'cs_test_old', 'card_last4' => null, 'receipt_no' => null, 'paid_at' => null]);
         $friend = User::create(['name' => 'Other Student', 'email' => 'other@student.tarc.edu.my', 'password' => 'password', 'status' => 'active']);
         Member::create(['user_id' => $friend->id, 'member_no' => 'M0002', 'joined_at' => now(), 'email' => $friend->email]);
-        $mine = $payment->shares()->create(['member_id' => Member::current()->user_id, 'amount' => 8.95, 'status' => 'pending']);
+        $mine = $payment->shares()->create(['member_id' => $this->demoMember()->user_id, 'amount' => 8.95, 'status' => 'pending']);
         $theirs = $payment->shares()->create(['member_id' => $friend->id, 'amount' => 8.95, 'status' => 'paid', 'reference' => 'pi_share_2']);
 
         $this->assertSame(1, RefundService::refundBooking($payment->booking, 'Booking cancelled before cut-off'));
