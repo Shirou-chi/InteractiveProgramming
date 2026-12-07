@@ -82,7 +82,10 @@ class RefundController extends Controller
             abort(403);
         }
 
-        if ($refund->payment->status !== 'paid') {
+        $unfinishedSplit = $refund->payment->status === 'pending'
+            && $refund->payment->shares()->where('status', 'paid')->exists();
+
+        if ($refund->payment->status !== 'paid' && ! $unfinishedSplit) {
             return redirect()->route('payment.admin.refunds', ['refund' => $refund->id])
                 ->withErrors(['refund' => 'This payment is no longer paid, so it cannot be refunded.']);
         }
