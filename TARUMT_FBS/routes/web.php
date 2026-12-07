@@ -8,6 +8,7 @@ use App\Http\Controllers\PaymentApiController;
 use App\Http\Controllers\PaymentHistoryController;
 use App\Http\Controllers\PromoCodeController;
 use App\Http\Controllers\RefundController;
+use App\Http\Controllers\ReportController;
 use App\Http\Controllers\SplitPaymentController;
 use Illuminate\Support\Facades\Route;
 
@@ -78,7 +79,8 @@ Route::post('/admin/promo-codes/{promoCode}/deactivate', [PromoCodeController::c
 Route::get('/admin/refunds', [RefundController::class, 'index'])->name('payment.admin.refunds');
 Route::post('/admin/refunds/{refund}/approve', [RefundController::class, 'approve'])->name('payment.admin.refunds.approve');
 Route::post('/admin/refunds/{refund}/reject', [RefundController::class, 'reject'])->name('payment.admin.refunds.reject');
-Route::view('/admin/reports', 'payment.admin.reports')->name('payment.admin.reports');
+Route::get('/admin/reports', [ReportController::class, 'index'])->name('payment.admin.reports');
+Route::get('/admin/reports/export.csv', [ReportController::class, 'export'])->name('payment.admin.reports.export');
 
 Route::get('/api/payment-status', [PaymentApiController::class, 'status'])->name('payment.api.status');
 Route::get('/api/stub/booking-details', [BookingServiceStubController::class, 'details'])->name('payment.api.stub-booking-details');

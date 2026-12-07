@@ -1,0 +1,194 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Booking;
+use App\Models\Category;
+use App\Models\Facility;
+use App\Models\Member;
+use App\Models\Payment;
+use App\Models\Refund;
+use App\Models\Unit;
+use Database\Seeders\DemoSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Str;
+use Tests\TestCase;
+
+class ReportTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private string $range = 'from=2026-11-01&to=2026-12-07';
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->withoutVite();
+        $this->travelTo('2026-12-07 10:00:00');
+        $this->seed(DemoSeeder::class);
+
+        $karaoke = Facility::create([
+            'category_id' => Category::create(['name' => 'Recreation'])->id,
+            'name' => 'Karaoke',
+            'building' => 'Student Centre',
+            'booking_mode' => 'unit',
+            'opens_at' => '10:00',
+            'closes_at' => '22:00',
+        ]);
+        $room = Unit::create(['facility_id' => $karaoke->id, 'name' => 'Room 1', 'floor' => '1', 'min_pax' => 1, 'max_pax' => 8]);
+        $court = Unit::where('name', 'Court 1')->first();
+
+        $played = $this->booking($court, '2026-11-02 20:00:00', '2026-11-02 22:00:00', 'confirmed');
+        $missed = $this->booking($court, '2026-11-03 20:00:00', '2026-11-03 21:00:00', 'no-show');
+        $sang = $this->booking($room, '2026-11-04 10:00:00', '2026-11-04 11:30:00', 'confirmed');
+        $this->booking($court, '2026-11-05 20:00:00', '2026-11-05 21:00:00', 'cancelled');
+        $this->booking($court, '2026-12-07 15:00:00', '2026-12-07 16:00:00', 'confirmed');
+        $old = $this->booking($court, '2026-10-15 20:00:00', '2026-10-15 21:00:00', 'confirmed');
+
+        $this->payment($played, 'paid', 50.00, '2026-11-02 12:00:00');
+        $this->payment($played, 'pending', 99.00, null);
+        $this->payment($old, 'paid', 70.00, '2026-10-15 12:00:00');
+        $refunded = $this->payment($missed, 'refunded', 30.00, '2026-11-03 12:00:00');
+        $rejected = $this->payment($sang, 'paid', 20.00, '2026-11-04 09:00:00');
+
+        Refund::create(['payment_id' => $refunded->id, 'amount' => 30.00, 'reason' => 'Sick', 'status' => 'approved', 'requested_at' => now()]);
+        Refund::create(['payment_id' => $rejected->id, 'amount' => 20.00, 'reason' => 'Changed mind', 'status' => 'rejected', 'requested_at' => now()]);
+    }
+
+    private function booking(Unit $unit, string $startsAt, string $endsAt, string $status): Booking
+    {
+        return Booking::create([
+            'member_id' => Member::current()->user_id,
+            'unit_id' => $unit->id,
+            'booking_as' => 'student',
+            'starts_at' => $startsAt,
+            'ends_at' => $endsAt,
+            'status' => $status,
+            'qr_token' => Str::random(32),
+        ]);
+    }
+
+    private function payment(Booking $booking, string $status, float $amount, ?string $paidAt): Payment
+    {
+        return Payment::create([
+            'booking_id' => $booking->id,
+            'type' => 'booking',
+            'status' => $status,
+            'subtotal' => $amount,
+            'discount' => 0,
+            'sst' => 0,
+            'fee' => 0,
+            'amount' => $amount,
+            'paid_at' => $paidAt,
+        ]);
+    }
+
+    private function csv(string $type): array
+    {
+        $response = $this->get('/admin/reports/export.csv?type=' . $type . '&' . $this->range)->assertOk();
+
+        $this->assertStringStartsWith('text/csv', $response->headers->get('Content-Type'));
+
+        return explode("\n", trim($response->streamedContent()));
+    }
+
+    public function test_page_shows_real_numbers(): void
+    {
+        $this->get('/admin/reports?' . $this->range)
+            ->assertOk()
+            ->assertSee('1 Nov 2026 to 7 Dec 2026')
+            ->assertSee('RM70.00')
+            ->assertSee('RM30.00 refunded')
+            ->assertSee('33.3%')
+            ->assertSee('20:00')
+            ->assertSee('type=revenue', false);
+    }
+
+    public function test_revenue_per_category_is_paid_minus_approved_refunds(): void
+    {
+        $this->assertSame([
+            'Category,"Paid (RM)","Refunded (RM)","Revenue (RM)"',
+            'Recreation,20.00,0.00,20.00',
+            'Sports,80.00,30.00,50.00',
+            'Total,100.00,30.00,70.00',
+        ], $this->csv('revenue'));
+    }
+
+    public function test_usage_counts_bookings_and_hours_per_facility(): void
+    {
+        $this->assertSame([
+            'Facility,Bookings,"Booked hours"',
+            'Badminton,3,4.0',
+            'Karaoke,1,1.5',
+        ], $this->csv('usage'));
+    }
+
+    public function test_peak_hours_count_bookings_by_start_hour(): void
+    {
+        $rows = $this->csv('peak');
+
+        $this->assertSame('"Start hour",Bookings', $rows[0]);
+        $this->assertCount(15, $rows);
+        $this->assertContains('08:00,0', $rows);
+        $this->assertContains('10:00,1', $rows);
+        $this->assertContains('15:00,1', $rows);
+        $this->assertContains('20:00,2', $rows);
+        $this->assertContains('21:00,0', $rows);
+    }
+
+    public function test_no_show_rate_uses_past_bookings_only(): void
+    {
+        $this->assertSame([
+            'Facility,"Past bookings",No-shows,"No-show rate (%)"',
+            'Badminton,2,1,50.0',
+            'Karaoke,1,0,0.0',
+            '"All facilities",3,1,33.3',
+        ], $this->csv('noshow'));
+    }
+
+    public function test_csv_filename_names_the_type_and_dates(): void
+    {
+        $this->get('/admin/reports/export.csv?type=revenue&' . $this->range)
+            ->assertDownload('m4-revenue-2026-11-01-to-2026-12-07.csv');
+    }
+
+    public function test_cells_that_look_like_formulas_are_escaped(): void
+    {
+        Category::create(['name' => '=1+2']);
+
+        $rows = $this->csv('revenue');
+
+        $this->assertContains("'=1+2,0.00,0.00,0.00", $rows);
+        $this->assertNotContains('=1+2,0.00,0.00,0.00', $rows);
+    }
+
+    public function test_cells_starting_with_a_tab_are_escaped(): void
+    {
+        Category::create(['name' => "\t=1+2"]);
+
+        $rows = implode("\n", $this->csv('revenue'));
+
+        $this->assertStringContainsString("'\t=1+2", $rows);
+    }
+
+    public function test_bad_dates_are_rejected(): void
+    {
+        $this->get('/admin/reports?from=2026-12-07&to=2026-11-01')
+            ->assertRedirect(route('payment.admin.reports'))
+            ->assertSessionHasErrors('to');
+        $this->get('/admin/reports?from=yesterday&to=2026-11-01')
+            ->assertSessionHasErrors('from');
+        $this->get('/admin/reports/export.csv?type=revenue&from=2026-12-07&to=2026-11-01')
+            ->assertSessionHasErrors('to');
+        $this->get('/admin/reports/export.csv?type=everything&' . $this->range)
+            ->assertSessionHasErrors('type');
+    }
+
+    public function test_default_range_is_the_last_30_days(): void
+    {
+        $this->get('/admin/reports')
+            ->assertOk()
+            ->assertSee('8 Nov 2026 to 7 Dec 2026');
+    }
+}
