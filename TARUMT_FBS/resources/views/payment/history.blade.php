@@ -13,7 +13,7 @@
             ['date' => '23 Nov', 'title' => 'Split share · Badminton Court 1', 'sub' => 'Requested by Chong Mei Ling', 'badge' => 'unpaid', 'badgeLabel' => null, 'amount' => 'RM4.48', 'action' => 'Pay', 'route' => 'payment.split-status'],
             ['date' => '14 Nov', 'title' => 'Pickleball Court 2 + 2 paddles', 'sub' => 'Visa 4421', 'badge' => 'paid', 'badgeLabel' => null, 'amount' => 'RM28.62', 'action' => 'Receipt', 'route' => 'payment.success'],
             ['date' => '12 Nov', 'title' => 'Futsal Court 1 · Tarcian Run closure', 'sub' => 'Visa 4421', 'badge' => 'refunded', 'badgeLabel' => null, 'amount' => 'RM134.50', 'action' => 'Details', 'route' => 'payment.success'],
-            ['date' => '2 Nov', 'title' => 'Swimming Pool · guest Grace Wong', 'sub' => 'Touch \'n Go', 'badge' => 'paid', 'badgeLabel' => null, 'amount' => 'RM7.30', 'action' => 'Receipt', 'route' => 'payment.success'],
+            ['date' => '2 Nov', 'title' => 'Swimming Pool · Session 2', 'sub' => 'Touch \'n Go', 'badge' => 'paid', 'badgeLabel' => null, 'amount' => 'RM7.30', 'action' => 'Receipt', 'route' => 'payment.success'],
         ],
         'October 2026' => [
             ['date' => '28 Oct', 'title' => 'Tennis Court 1 · cancelled after cut-off', 'sub' => 'FPX · CIMB', 'badge' => 'pending', 'badgeLabel' => 'No refund', 'amount' => 'RM55.00', 'action' => 'Ask for a refund', 'route' => 'payment.refund-request'],

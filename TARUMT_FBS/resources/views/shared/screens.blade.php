@@ -12,7 +12,7 @@
             ['S.09', 'Admin login', 'admin-login'],
         ]],
         'M1 Member & Access' => ['Pee Yong Qin', [
-            ['1.01', 'Profile: Alumni ID and family', 'member.profile'],
+            ['1.01', 'Profile: Alumni ID', 'member.profile'],
             ['1.02', 'Penalty and appeal', 'member.penalty'],
             ['1.03', 'Notification centre and email preferences', 'member.notifications'],
             ['1.04', 'Users: search and manage', 'member.admin.users'],

@@ -19,12 +19,6 @@
         'verified' => 'Verified by Nurul Huda, 12 Nov 2026',
     ];
 
-    $family = [
-        ['name' => 'Grace Wong', 'relation' => 'Spouse'],
-        ['name' => 'Ethan Wong', 'relation' => 'Child · 9'],
-        ['name' => 'Chloe Wong', 'relation' => 'Child · 6'],
-    ];
-
     $ban = null;
 @endphp
 
@@ -61,8 +55,8 @@
     </header>
 
     <div class="row g-4 g-xl-5">
-        <div class="col-lg-7 card-stack">
-            <section class="card m1-alumni-card" aria-labelledby="alumni-title">
+        <div class="col-lg-6">
+            <section class="card m1-alumni-card h-100" aria-labelledby="alumni-title">
                 <div class="card-body">
                     <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
                         <h2 id="alumni-title" class="h3 mb-0">Alumni ID</h2>
@@ -85,8 +79,10 @@
                     </ul>
                 </div>
             </section>
+        </div>
 
-            <section class="card" aria-labelledby="details-title">
+        <div class="col-lg-6">
+            <section class="card h-100" aria-labelledby="details-title">
                 <div class="card-body">
                     <h2 id="details-title" class="h3 mb-3">Details</h2>
                     <form id="profile-form" action="{{ route('member.profile') }}" method="get" class="row g-3">
@@ -101,58 +97,6 @@
                     </form>
                 </div>
             </section>
-        </div>
-
-        <div class="col-lg-5 card-stack">
-            <section class="card" aria-labelledby="family-title">
-                <div class="card-body">
-                    <h2 id="family-title" class="h3 mb-2">Family members</h2>
-                    <p class="small text-body-secondary mb-2">Staff and Alumni can bring a spouse and children. Add them once, then tick them when you book a court.</p>
-                    @foreach ($family as $person)
-                        <button type="button" class="d-flex align-items-center gap-3 w-100 py-3 bg-transparent border-0 text-body text-start {{ $loop->last ? '' : 'border-bottom' }}"
-                                data-bs-toggle="modal" data-bs-target="#family-modal" aria-label="Edit {{ $person['name'] }}">
-                            <span class="flex-grow-1">
-                                <span class="d-block fw-medium">{{ $person['name'] }}</span>
-                                <span class="small text-body-secondary">{{ $person['relation'] }}</span>
-                            </span>
-                            <i class="bi bi-chevron-right text-body-secondary" aria-hidden="true"></i>
-                        </button>
-                    @endforeach
-                </div>
-                <div class="card-footer px-4 py-3">
-                    <button type="button" class="btn btn-secondary w-100" data-bs-toggle="modal" data-bs-target="#family-modal">Add family member</button>
-                </div>
-            </section>
-        </div>
-    </div>
-
-    <div class="modal fade" id="family-modal" tabindex="-1" aria-labelledby="family-modal-title" aria-hidden="true">
-        <div class="modal-dialog modal-dialog-centered">
-            <form class="modal-content" action="{{ route('member.profile') }}" method="get">
-                <div class="modal-header">
-                    <h2 class="modal-title fs-3" id="family-modal-title">Family member</h2>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-                </div>
-                <div class="modal-body">
-                    <div class="mb-3">
-                        <label for="family-name" class="form-label">Full name</label>
-                        <input type="text" id="family-name" class="form-control" placeholder="e.g. Grace Wong" required>
-                    </div>
-                    <div class="row g-3">
-                        <div class="col-7">
-                            <x-dropdown label="Relationship" name="relation" id="family-relation" :options="['Spouse', 'Child']" />
-                        </div>
-                        <div class="col-5">
-                            <label for="family-age" class="form-label">Age</label>
-                            <input type="number" id="family-age" class="form-control" min="0" max="120">
-                        </div>
-                    </div>
-                </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
-                    <button type="submit" class="btn btn-primary">Save</button>
-                </div>
-            </form>
         </div>
     </div>
 @endsection

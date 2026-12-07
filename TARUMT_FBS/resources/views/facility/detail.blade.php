@@ -18,7 +18,7 @@
         ['icon' => 'bi-calendar', 'text' => 'Book up to 7 days ahead. New days open at 21:30.'],
         ['icon' => 'bi-arrow-counterclockwise', 'text' => 'Cancel before 17:00 on the day for a full refund.'],
         ['icon' => 'bi-activity', 'text' => '1 or 2 hours, one booking per person per day.'],
-        ['icon' => 'bi-people', 'text' => '2 to 8 players. Staff may bring spouse, children and students; Alumni spouse and children.'],
+        ['icon' => 'bi-people', 'text' => '2 to 8 players.'],
         ['icon' => 'bi-qr-code-scan', 'text' => 'Check in at the Sports Complex counter. After 15 minutes the court is released.'],
         ['icon' => 'bi-slash-circle', 'text' => 'No-show: 3-day ban for Students. You can appeal once.'],
     ];
