@@ -70,7 +70,7 @@ class M4AccessTest extends TestCase
         ApiRequestor::setHttpClient($client);
 
         try {
-            $this->post('/admin/refunds/' . $refund->id . '/approve')->assertRedirect(route('login'));
+            $this->post('/admin/refunds/' . $refund->id . '/approve')->assertRedirect(route('admin-login'));
         } finally {
             ApiRequestor::setHttpClient(null);
         }
