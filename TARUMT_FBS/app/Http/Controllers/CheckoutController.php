@@ -95,6 +95,8 @@ class CheckoutController extends Controller
             ]
         );
 
+        $this->expireSession($payment);
+
         return redirect()->route('payment.gateway', ['payment' => $payment->id]);
     }
 
@@ -104,6 +106,11 @@ class CheckoutController extends Controller
 
         if ($payment->status !== 'pending') {
             abort(404);
+        }
+
+        if ($payment->due_at && $payment->due_at->isPast()) {
+            return redirect()->route('payment.checkout', ['booking' => $payment->booking_id])
+                ->with('status', 'Payment time ran out. Please check out again.');
         }
 
         return view('payment.gateway', compact('payment'));
@@ -122,23 +129,30 @@ class CheckoutController extends Controller
             abort(404);
         }
 
+        if ($payment->due_at && $payment->due_at->isPast()) {
+            return redirect()->route('payment.checkout', ['booking' => $payment->booking_id])
+                ->with('status', 'Payment time ran out. Please check out again.');
+        }
+
         if (! config('services.stripe.secret')) {
             return redirect()->route('payment.gateway', ['payment' => $payment->id])
                 ->withErrors(['stripe' => 'Stripe keys are not set. Add STRIPE_KEY and STRIPE_SECRET to local-dev/.env and restart the web container.']);
         }
 
+        $this->expireSession($payment);
+
         $context = new PaymentContext($this->strategyFor($data['method']));
 
         try {
-            $url = $context->executePayment($payment);
+            $session = $context->executePayment($payment);
         } catch (ApiErrorException $e) {
             return redirect()->route('payment.gateway', ['payment' => $payment->id])
                 ->withErrors(['stripe' => $e->getMessage()]);
         }
 
-        $payment->update(['method' => $data['method']]);
+        $payment->update(['method' => $data['method'], 'reference' => $session->id]);
 
-        return redirect()->away($url);
+        return redirect()->away($session->url);
     }
 
     public function success(Request $request)
@@ -161,6 +175,11 @@ class CheckoutController extends Controller
 
         if ($session->payment_status !== 'paid' || $session->amount_total !== (int) round($payment->amount * 100)) {
             abort(404);
+        }
+
+        if ($payment->reference !== $session->id && $payment->reference !== $session->payment_intent->id) {
+            return redirect()->route('payment.checkout', ['booking' => $payment->booking_id])
+                ->with('status', 'That payment session is out of date. Please check out again.');
         }
 
         if ($payment->status !== 'paid') {
@@ -202,7 +221,8 @@ class CheckoutController extends Controller
     {
         $payment = Payment::with('booking.unit.facility')
             ->whereHas('booking', function ($query) {
-                $query->where('member_id', Member::current()?->user_id);
+                $query->where('member_id', Member::current()?->user_id)
+                    ->where('status', '!=', 'cancelled');
             })
             ->find($id);
 
@@ -211,6 +231,20 @@ class CheckoutController extends Controller
         }
 
         return $payment;
+    }
+
+    private function expireSession(Payment $payment)
+    {
+        if (! $payment->reference || ! config('services.stripe.secret')) {
+            return;
+        }
+
+        $stripe = new StripeClient(config('services.stripe.secret'));
+
+        try {
+            $stripe->checkout->sessions->expire($payment->reference);
+        } catch (ApiErrorException $e) {
+        }
     }
 
     private function findBooking($id)

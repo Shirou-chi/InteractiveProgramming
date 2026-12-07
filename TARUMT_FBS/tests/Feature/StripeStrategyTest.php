@@ -13,6 +13,8 @@ use App\Strategies\StripeFpxPayment;
 use App\Strategies\StripeGrabPayPayment;
 use Database\Seeders\DemoSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Stripe\ApiRequestor;
+use Stripe\HttpClient\ClientInterface;
 use Tests\TestCase;
 
 class StripeStrategyTest extends TestCase
@@ -136,6 +138,66 @@ class StripeStrategyTest extends TestCase
     public function test_success_without_a_session_returns_404(): void
     {
         $this->get('/checkout/success')->assertNotFound();
+    }
+
+    public function test_cancelled_booking_payment_returns_404(): void
+    {
+        $payment = $this->pendingPayment();
+        $payment->booking->update(['status' => 'cancelled']);
+
+        $this->get('/checkout/gateway?payment=' . $payment->id)->assertNotFound();
+        $this->post('/checkout/gateway', ['payment_id' => $payment->id, 'method' => 'card'])->assertNotFound();
+    }
+
+    public function test_expired_payment_sends_member_back_to_checkout(): void
+    {
+        $payment = $this->pendingPayment();
+        $payment->update(['due_at' => now()->subMinute()]);
+
+        $this->get('/checkout/gateway?payment=' . $payment->id)
+            ->assertRedirect(route('payment.checkout', ['booking' => $payment->booking_id]))
+            ->assertSessionHas('status', 'Payment time ran out. Please check out again.');
+
+        $this->post('/checkout/gateway', ['payment_id' => $payment->id, 'method' => 'card'])
+            ->assertRedirect(route('payment.checkout', ['booking' => $payment->booking_id]))
+            ->assertSessionHas('status', 'Payment time ran out. Please check out again.');
+    }
+
+    public function test_success_rejects_an_old_stripe_session(): void
+    {
+        $payment = $this->pendingPayment();
+        $payment->update(['reference' => 'cs_test_new']);
+        config(['services.stripe.secret' => 'sk_test_fake']);
+
+        $session = [
+            'id' => 'cs_test_old',
+            'object' => 'checkout.session',
+            'payment_status' => 'paid',
+            'amount_total' => 1790,
+            'metadata' => ['payment_id' => (string) $payment->id],
+            'payment_intent' => ['id' => 'pi_test_old', 'object' => 'payment_intent'],
+        ];
+
+        ApiRequestor::setHttpClient(new class($session) implements ClientInterface {
+            public function __construct(private array $session)
+            {
+            }
+
+            public function request($method, $absUrl, $headers, $params, $hasFile, $apiMode = 'v1', $maxNetworkRetries = null)
+            {
+                return [json_encode($this->session), 200, []];
+            }
+        });
+
+        try {
+            $this->get('/checkout/success?session_id=cs_test_old')
+                ->assertRedirect(route('payment.checkout', ['booking' => $payment->booking_id]))
+                ->assertSessionHas('status', 'That payment session is out of date. Please check out again.');
+        } finally {
+            ApiRequestor::setHttpClient(null);
+        }
+
+        $this->assertSame('pending', $payment->fresh()->status);
     }
 
     public function test_success_page_shows_the_real_receipt(): void

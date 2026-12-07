@@ -31,6 +31,6 @@ class StripeCardPayment implements PaymentStrategy
             'cancel_url' => route('payment.gateway', ['payment' => $payment->id]),
         ]);
 
-        return $session->url;
+        return $session;
     }
 }
