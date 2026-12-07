@@ -16,6 +16,7 @@ use App\Http\Controllers\CheckoutController;
 use App\Http\Controllers\EventPaymentController;
 use App\Http\Controllers\EventRequestController;
 use App\Http\Controllers\HomeController;
+use App\Http\Controllers\LandingController;
 use App\Http\Controllers\MemberApiController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\OpenMatchController;
@@ -28,7 +29,7 @@ use App\Http\Controllers\ReportController;
 use App\Http\Controllers\SplitPaymentController;
 use Illuminate\Support\Facades\Route;
 
-Route::view('/', 'shared.landing')->name('landing');
+Route::get('/', [LandingController::class, 'index'])->name('landing');
 Route::get('/home', [HomeController::class, 'index'])->middleware(['auth', 'can:access-member'])->name('home');
 Route::view('/login', 'shared.login')->name('login');
 Route::post('/login', [LoginController::class, 'member'])->middleware('throttle:login')->name('login.submit');
