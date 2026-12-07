@@ -23,6 +23,7 @@ class SplitPaymentTest extends TestCase
 
         $this->withoutVite();
         $this->seed(DemoSeeder::class);
+        $this->actingAs(User::where('email', 'demo@student.tarc.edu.my')->firstOrFail());
         config(['services.stripe.key' => null, 'services.stripe.secret' => null]);
 
         Http::fake([
@@ -33,7 +34,7 @@ class SplitPaymentTest extends TestCase
 
     private function pendingPayment(): Payment
     {
-        $booking = Member::current()->bookings()->first();
+        $booking = $this->demoMember()->bookings()->first();
         $booking->update(['booking_as' => 'alumni']);
 
         return Payment::create([
@@ -96,7 +97,7 @@ class SplitPaymentTest extends TestCase
 
         $shares = $payment->shares()->get();
         $this->assertCount(3, $shares);
-        $this->assertSame('5.98', $shares->firstWhere('member_id', Member::current()->user_id)->amount);
+        $this->assertSame('5.98', $shares->firstWhere('member_id', $this->demoMember()->user_id)->amount);
         $this->assertSame('5.96', $shares->firstWhere('member_id', $aisyah->user_id)->amount);
         $this->assertSame('5.96', $shares->firstWhere('member_id', $lim->user_id)->amount);
         $this->assertSame(1790, $shares->sum(fn ($share) => (int) round($share->amount * 100)));
@@ -152,7 +153,7 @@ class SplitPaymentTest extends TestCase
         $this->get('/split/new?payment=' . $payment->id)->assertNotFound();
 
         $mine = $this->pendingPayment();
-        $this->share($mine, Member::current(), 8.95);
+        $this->share($mine, $this->demoMember(), 8.95);
         $friendShare = $this->share($mine, $other, 8.95);
 
         $this->post('/split/shares/' . $friendShare->id . '/pay', ['method' => 'card'])->assertNotFound();
@@ -164,7 +165,7 @@ class SplitPaymentTest extends TestCase
         $payment = $this->pendingPayment();
         $friend = $this->member('Aisyah Rahman', 'aisyah@student.tarc.edu.my', 'M0002');
         $this->share($payment, $friend, 8.95, 'paid');
-        $mine = $this->share($payment, Member::current(), 8.95);
+        $mine = $this->share($payment, $this->demoMember(), 8.95);
 
         $this->fakeStripe([
             'id' => 'cs_test_share',
@@ -199,7 +200,7 @@ class SplitPaymentTest extends TestCase
         $payment = $this->pendingPayment();
         $friend = $this->member('Aisyah Rahman', 'aisyah@student.tarc.edu.my', 'M0002');
         $this->share($payment, $friend, 8.95);
-        $mine = $this->share($payment, Member::current(), 8.95);
+        $mine = $this->share($payment, $this->demoMember(), 8.95);
         $mine->update(['reference' => 'cs_test_share']);
 
         $this->fakeStripe([
@@ -223,7 +224,7 @@ class SplitPaymentTest extends TestCase
         $aisyah = $this->member('Aisyah Rahman', 'aisyah@student.tarc.edu.my', 'M0002');
         $lim = $this->member('Lim Wei Jie', 'limwj@student.tarc.edu.my', 'M0003');
         $payment->update(['due_at' => now()->subMinute()]);
-        $mine = $this->share($payment, Member::current(), 5.98);
+        $mine = $this->share($payment, $this->demoMember(), 5.98);
         $this->share($payment, $aisyah, 5.96, 'paid');
         $limShare = $this->share($payment, $lim, 5.96);
 
@@ -246,7 +247,7 @@ class SplitPaymentTest extends TestCase
         $payment = $this->pendingPayment();
         $lim = $this->member('Lim Wei Jie', 'limwj@student.tarc.edu.my', 'M0003');
         $payment->update(['due_at' => now()->addHour()]);
-        $mine = $this->share($payment, Member::current(), 8.95);
+        $mine = $this->share($payment, $this->demoMember(), 8.95);
         $limShare = $this->share($payment, $lim, 8.95);
 
         $this->post('/split/pay-rest?payment=' . $payment->id)
@@ -265,7 +266,7 @@ class SplitPaymentTest extends TestCase
         $aisyah = $this->member('Aisyah Rahman', 'aisyah@student.tarc.edu.my', 'M0002');
         $lim = $this->member('Lim Wei Jie', 'limwj@student.tarc.edu.my', 'M0003');
         $payment->update(['due_at' => now()->subMinute()]);
-        $mine = $this->share($payment, Member::current(), 5.98);
+        $mine = $this->share($payment, $this->demoMember(), 5.98);
         $aisyahShare = $this->share($payment, $aisyah, 5.96);
         $aisyahShare->update(['reference' => 'cs_test_aisyah']);
         $limShare = $this->share($payment, $lim, 5.96);
@@ -294,7 +295,7 @@ class SplitPaymentTest extends TestCase
         $payment = $this->pendingPayment();
         $aisyah = $this->member('Aisyah Rahman', 'aisyah@student.tarc.edu.my', 'M0002');
         $payment->update(['due_at' => now()->subMinute()]);
-        $this->share($payment, Member::current(), 8.95, 'paid');
+        $this->share($payment, $this->demoMember(), 8.95, 'paid');
         $aisyahShare = $this->share($payment, $aisyah, 8.95);
         $aisyahShare->update(['reference' => 'cs_test_aisyah']);
 
@@ -321,7 +322,7 @@ class SplitPaymentTest extends TestCase
         $payment = $this->pendingPayment();
         $lim = $this->member('Lim Wei Jie', 'limwj@student.tarc.edu.my', 'M0003');
         $payment->update(['due_at' => now()->subMinute()]);
-        $mine = $this->share($payment, Member::current(), 8.95);
+        $mine = $this->share($payment, $this->demoMember(), 8.95);
         $limShare = $this->share($payment, $lim, 8.95);
         $limShare->update(['reference' => 'cs_test_lim']);
 
@@ -334,7 +335,7 @@ class SplitPaymentTest extends TestCase
     public function test_share_success_on_an_expired_share_shows_the_closed_error(): void
     {
         $payment = $this->pendingPayment();
-        $mine = $this->share($payment, Member::current(), 8.95, 'expired');
+        $mine = $this->share($payment, $this->demoMember(), 8.95, 'expired');
         $mine->update(['reference' => 'cs_test_share']);
 
         $this->fakeStripe([
@@ -364,7 +365,7 @@ class SplitPaymentTest extends TestCase
         $payment->booking->update(['member_id' => $booker->user_id]);
         $payment->update(['due_at' => now()->subMinute()]);
         $this->share($payment, $booker, 8.95);
-        $mine = $this->share($payment, Member::current(), 8.95);
+        $mine = $this->share($payment, $this->demoMember(), 8.95);
 
         $this->post('/split/shares/' . $mine->id . '/pay', ['method' => 'card'])
             ->assertRedirect(route('payment.split-status', ['payment' => $payment->id]))
@@ -382,7 +383,7 @@ class SplitPaymentTest extends TestCase
     public function test_paying_a_share_without_stripe_keys_shows_an_error(): void
     {
         $payment = $this->pendingPayment();
-        $mine = $this->share($payment, Member::current(), 17.90);
+        $mine = $this->share($payment, $this->demoMember(), 17.90);
 
         $this->followingRedirects()
             ->post('/split/shares/' . $mine->id . '/pay', ['method' => 'card'])
