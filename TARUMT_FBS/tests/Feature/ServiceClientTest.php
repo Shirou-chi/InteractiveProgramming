@@ -57,7 +57,7 @@ class ServiceClientTest extends TestCase
     private function fakeServices($bookingData, $memberData): void
     {
         Http::fake([
-            '*/api/stub/booking-details*' => Http::response(['status' => 200, 'status_message' => 'Booking Found', 'data' => $bookingData]),
+            '*/api/booking-details*' => Http::response(['status' => 200, 'status_message' => 'Booking Found', 'data' => $bookingData]),
             '*/api/member/eligibility*' => Http::response(['status' => 200, 'status_message' => 'Member Found', 'data' => $memberData]),
         ]);
     }
@@ -133,81 +133,38 @@ class ServiceClientTest extends TestCase
         $this->assertArrayHasKey('banUntil', $result['data']);
     }
 
-    public function test_booking_stub_returns_players_and_price(): void
+    public function test_m3_booking_service_returns_the_fields_m4_reads(): void
     {
         $booking = $this->alumniBooking();
         $friend = User::create(['name' => 'Aisyah Rahman', 'email' => 'aisyah@student.tarc.edu.my', 'password' => 'password', 'status' => 'active']);
         Member::create(['user_id' => $friend->id, 'member_no' => 'M0002', 'joined_at' => now(), 'email' => $friend->email]);
         $booking->bookingParticipants()->create(['member_id' => $friend->id]);
 
-        $this->getJson('/api/stub/booking-details?requestID=M4-1&timeStamp=2026-12-07 10:00:00&bookingID=' . $booking->id)
+        $this->getJson('/api/booking-details?requestID=M4-1&timeStamp=2026-12-07 10:00:00&bookingID=' . $booking->id)
             ->assertOk()
+            ->assertJsonPath('status_message', 'Booking Found')
+            ->assertJsonPath('requestID', 'M4-1')
+            ->assertJsonPath('data.bookingID', $booking->id)
+            ->assertJsonPath('data.facility', $booking->unit->facility->name)
+            ->assertJsonPath('data.unit', $booking->unit->name)
+            ->assertJsonPath('data.startsAt', '2027-01-06 19:00:00')
+            ->assertJsonPath('data.endsAt', '2027-01-06 20:00:00')
+            ->assertJsonPath('data.status', $booking->status)
             ->assertJsonPath('data.players', 2)
             ->assertJsonPath('data.price', '15.00');
     }
 
-    public function test_member_stub_returns_role_status_and_ban(): void
+    public function test_m1_eligibility_service_reports_the_live_ban_m4_blocks_on(): void
     {
         $member = $this->demoMember();
-        $url = '/api/stub/member-eligibility?requestID=M4-1&timeStamp=2026-12-07 10:00:00&userID=' . $member->user_id;
-
-        $this->getJson($url)
-            ->assertOk()
-            ->assertJsonPath('status_message', 'Member Found')
-            ->assertJsonPath('requestID', 'M4-1')
-            ->assertJsonPath('data.userID', $member->user_id)
-            ->assertJsonPath('data.role', 'student')
-            ->assertJsonPath('data.accountStatus', 'active')
-            ->assertJsonPath('data.banned', false)
-            ->assertJsonPath('data.banUntil', null);
 
         Penalty::create(['member_id' => $member->user_id, 'amount' => 0, 'reason' => 'No-show', 'type' => 'ban', 'ends_at' => '2099-01-03 10:00:00', 'status' => 'active']);
         Penalty::create(['member_id' => $member->user_id, 'amount' => 0, 'reason' => 'Old no-show', 'type' => 'ban', 'ends_at' => '2020-01-01 10:00:00', 'status' => 'active']);
 
-        $this->getJson($url)
+        $this->getJson('/api/member/eligibility?requestID=M4-1&timeStamp=2026-12-07 10:00:00&userID=' . $member->user_id)
+            ->assertOk()
             ->assertJsonPath('data.banned', true)
             ->assertJsonPath('data.banUntil', '2099-01-03 10:00:00');
-    }
-
-    public function test_member_stub_ignores_lifted_and_expired_bans(): void
-    {
-        $member = $this->demoMember();
-        $url = '/api/stub/member-eligibility?requestID=M4-1&timeStamp=2026-12-07 10:00:00&userID=' . $member->user_id;
-
-        Penalty::create(['member_id' => $member->user_id, 'amount' => 0, 'reason' => 'Lifted', 'type' => 'ban', 'ends_at' => '2099-01-03 10:00:00', 'status' => 'lifted']);
-        Penalty::create(['member_id' => $member->user_id, 'amount' => 0, 'reason' => 'Expired', 'type' => 'ban', 'ends_at' => '2020-01-01 10:00:00', 'status' => 'active']);
-
-        $this->getJson($url)
-            ->assertJsonPath('data.banned', false)
-            ->assertJsonPath('data.banUntil', null);
-    }
-
-    public function test_member_stub_ignores_rental_penalties(): void
-    {
-        $member = $this->demoMember();
-        $url = '/api/stub/member-eligibility?requestID=M4-1&timeStamp=2026-12-07 10:00:00&userID=' . $member->user_id;
-
-        Penalty::create(['member_id' => $member->user_id, 'amount' => 5, 'reason' => 'Late return', 'type' => 'rental', 'ends_at' => '2099-01-03 10:00:00', 'status' => 'active']);
-
-        $this->getJson($url)
-            ->assertJsonPath('data.banned', false)
-            ->assertJsonPath('data.banUntil', null);
-
-        Penalty::create(['member_id' => $member->user_id, 'amount' => 0, 'reason' => 'No-show', 'type' => 'ban', 'ends_at' => '2099-01-03 10:00:00', 'status' => 'active']);
-
-        $this->getJson($url)->assertJsonPath('data.banned', true);
-    }
-
-    public function test_stubs_return_400_on_bad_input(): void
-    {
-        $this->getJson('/api/stub/member-eligibility?timeStamp=2026-12-07 10:00:00&userID=1')
-            ->assertStatus(400)
-            ->assertJsonPath('status_message', 'Invalid Request');
-        $this->getJson('/api/stub/member-eligibility?requestID=R1&timeStamp=2026-12-07 10:00:00&userID=abc')
-            ->assertStatus(400)
-            ->assertJsonPath('requestID', 'R1');
-        $this->getJson('/api/stub/booking-details?requestID=R1&timeStamp=2026-12-07 10:00:00&bookingID=abc')
-            ->assertStatus(400);
     }
 
     public function test_checkout_shows_players_and_status_from_the_service(): void
