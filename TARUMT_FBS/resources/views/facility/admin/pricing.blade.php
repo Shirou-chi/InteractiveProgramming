@@ -3,14 +3,14 @@
 @section('title', 'Pricing')
 
 @php
-    $bands = ['weekday' => 'Weekday', 'weekday_peak' => 'Weekday peak', 'weekend' => 'Weekend', 'weekend_peak' => 'Weekend peak'];
+    $bands = ['weekday' => 'Weekday', 'weekend' => 'Weekend'];
     $prices = [
-        ['role' => 'student', 'label' => 'Student', 'weekday' => '0.00', 'weekday_peak' => '0.00', 'weekend' => '100.00', 'weekend_peak' => '100.00'],
-        ['role' => 'staff', 'label' => 'Staff', 'weekday' => '0.00', 'weekday_peak' => '0.00', 'weekend' => '100.00', 'weekend_peak' => '100.00'],
-        ['role' => 'alumni', 'label' => 'Alumni', 'weekday' => '100.00', 'weekday_peak' => '100.00', 'weekend' => '125.00', 'weekend_peak' => '125.00'],
-        ['role' => 'public', 'label' => 'Public', 'weekday' => '120.00', 'weekday_peak' => '120.00', 'weekend' => '150.00', 'weekend_peak' => '-15.00'],
-        ['role' => null, 'label' => 'Guest of Staff', 'weekday' => '50.00', 'weekday_peak' => '50.00', 'weekend' => '100.00', 'weekend_peak' => '100.00'],
-        ['role' => null, 'label' => 'Guest of Alumni', 'weekday' => '60.00', 'weekday_peak' => '60.00', 'weekend' => '125.00', 'weekend_peak' => '125.00'],
+        ['role' => 'student', 'label' => 'Student', 'weekday' => '0.00', 'weekend' => '100.00'],
+        ['role' => 'staff', 'label' => 'Staff', 'weekday' => '0.00', 'weekend' => '100.00'],
+        ['role' => 'alumni', 'label' => 'Alumni', 'weekday' => '100.00', 'weekend' => '125.00'],
+        ['role' => 'public', 'label' => 'Public', 'weekday' => '120.00', 'weekend' => '-15.00'],
+        ['role' => null, 'label' => 'Guest of Staff', 'weekday' => '50.00', 'weekend' => '100.00'],
+        ['role' => null, 'label' => 'Guest of Alumni', 'weekday' => '60.00', 'weekend' => '125.00'],
     ];
 
     $facilities = ['Badminton Hall', 'Futsal Court', 'Pickleball', 'Tennis', 'Swimming Pool'];
@@ -85,7 +85,7 @@
                         </table>
                     </div>
                     <p id="pricing-error" class="d-flex gap-2 text-danger mb-0" role="alert">
-                        <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>Public, weekend peak can't be negative. Enter 0.00 or more.
+                        <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>Public, weekend can't be negative. Enter 0.00 or more.
                     </p>
                 </div>
             </form>

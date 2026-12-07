@@ -6,15 +6,15 @@
 
 @php
     $prices = [
-        ['role' => 'student', 'weekday' => 'Free', 'peak' => 'Free', 'weekend' => 'Free'],
-        ['role' => 'staff', 'weekday' => 'Free', 'peak' => 'Free', 'weekend' => 'Free'],
-        ['role' => 'alumni', 'weekday' => 'RM15.00', 'peak' => 'RM15.00', 'weekend' => 'RM15.00', 'mine' => true],
-        ['role' => 'public', 'weekday' => 'Not open', 'peak' => 'Not open', 'weekend' => 'RM25.00'],
-        ['role' => 'Guest of Staff / Alumni', 'weekday' => 'RM15.00', 'peak' => 'RM15.00', 'weekend' => 'RM25.00'],
+        ['role' => 'student', 'weekday' => 'Free', 'weekend' => 'Free'],
+        ['role' => 'staff', 'weekday' => 'Free', 'weekend' => 'Free'],
+        ['role' => 'alumni', 'weekday' => 'RM15.00', 'weekend' => 'RM15.00', 'mine' => true],
+        ['role' => 'public', 'weekday' => 'Not open', 'weekend' => 'RM25.00'],
+        ['role' => 'Guest of Staff / Alumni', 'weekday' => 'RM15.00', 'weekend' => 'RM25.00'],
     ];
 
     $rules = [
-        ['icon' => 'bi-clock', 'text' => 'Open 09:00-21:00. Peak 19:00-21:00 on weekdays.'],
+        ['icon' => 'bi-clock', 'text' => 'Open 09:00-21:00.'],
         ['icon' => 'bi-calendar', 'text' => 'Book up to 7 days ahead. New days open at 21:30.'],
         ['icon' => 'bi-arrow-counterclockwise', 'text' => 'Cancel before 17:00 on the day for a full refund.'],
         ['icon' => 'bi-activity', 'text' => '1 or 2 hours, one booking per person per day.'],
@@ -73,7 +73,6 @@
                                     <tr class="overline">
                                         <th scope="col">Role</th>
                                         <th scope="col" class="text-end">Weekday</th>
-                                        <th scope="col" class="text-end">Peak 19-21</th>
                                         <th scope="col" class="text-end">Weekend</th>
                                     </tr>
                                 </thead>
@@ -88,7 +87,7 @@
                                                     {{ $row['role'] }}
                                                 @endif
                                             </th>
-                                            @foreach (['weekday', 'peak', 'weekend'] as $band)
+                                            @foreach (['weekday', 'weekend'] as $band)
                                                 <td class="text-end {{ $cell }} {{ $row[$band] === 'Not open' ? 'text-body-secondary' : 'font-monospace' }}">{{ $row[$band] }}</td>
                                             @endforeach
                                         </tr>
