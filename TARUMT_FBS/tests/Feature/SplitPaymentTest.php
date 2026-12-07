@@ -10,6 +10,7 @@ use App\Models\PaymentShare;
 use App\Models\User;
 use Database\Seeders\DemoSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use Stripe\ApiRequestor;
@@ -64,20 +65,33 @@ class SplitPaymentTest extends TestCase
         return $payment->shares()->create(['member_id' => $member->user_id, 'amount' => $amount, 'status' => $status]);
     }
 
-    private function fakeStripe(array $session): void
+    private function fakeStripe(array $session)
     {
         config(['services.stripe.secret' => 'sk_test_fake']);
 
-        ApiRequestor::setHttpClient(new class($session) implements ClientInterface {
+        $client = new class($session) implements ClientInterface {
+            public array $calls = [];
+
             public function __construct(private array $session)
             {
             }
 
             public function request($method, $absUrl, $headers, $params, $hasFile, $apiMode = 'v1', $maxNetworkRetries = null)
             {
+                $this->calls[] = [$method, $absUrl, $params];
+
                 return [json_encode($this->session), 200, []];
             }
-        });
+        };
+
+        ApiRequestor::setHttpClient($client);
+
+        return $client;
+    }
+
+    private function refundCalls($client): array
+    {
+        return array_values(array_filter($client->calls, fn ($call) => str_ends_with($call[1], '/v1/refunds')));
     }
 
     protected function tearDown(): void
@@ -335,13 +349,13 @@ class SplitPaymentTest extends TestCase
         $this->assertSame('8.95', $mine->fresh()->amount);
     }
 
-    public function test_share_success_on_an_expired_share_shows_the_closed_error(): void
+    public function test_share_paid_after_it_expired_is_refunded(): void
     {
         $payment = $this->pendingPayment();
         $mine = $this->share($payment, $this->demoMember(), 8.95, 'expired');
         $mine->update(['reference' => 'cs_test_share']);
 
-        $this->fakeStripe([
+        $client = $this->fakeStripe([
             'id' => 'cs_test_share',
             'object' => 'checkout.session',
             'payment_status' => 'paid',
@@ -351,13 +365,163 @@ class SplitPaymentTest extends TestCase
         ]);
 
         $this->get('/checkout/success?session_id=cs_test_share')
-            ->assertRedirect(route('payment.split-status', ['payment' => $payment->id]))
-            ->assertSessionHasErrors(['stripe' => 'This share was closed. Please contact the booker.'])
-            ->assertSessionMissing('status');
+            ->assertRedirect(route('payment.history'))
+            ->assertSessionHas('status', CheckoutController::OLD_SESSION_REFUNDED_MESSAGE);
 
+        $refunds = $this->refundCalls($client);
+        $this->assertCount(1, $refunds);
+        $this->assertSame('pi_test_share', $refunds[0][2]['payment_intent']);
         $this->assertSame('expired', $mine->fresh()->status);
-        $this->assertSame('cs_test_share', $mine->fresh()->reference);
         $this->assertSame('pending', $payment->fresh()->status);
+    }
+
+    public function test_share_success_on_an_old_session_refunds_it(): void
+    {
+        $payment = $this->pendingPayment();
+        $mine = $this->share($payment, $this->demoMember(), 8.95);
+        $mine->update(['reference' => 'cs_test_new']);
+
+        $client = $this->fakeStripe([
+            'id' => 'cs_test_old',
+            'object' => 'checkout.session',
+            'payment_status' => 'paid',
+            'amount_total' => 895,
+            'metadata' => ['share_id' => (string) $mine->id],
+            'payment_intent' => ['id' => 'pi_test_old', 'object' => 'payment_intent'],
+        ]);
+
+        $this->get('/checkout/success?session_id=cs_test_old')
+            ->assertRedirect(route('payment.history'))
+            ->assertSessionHas('status', CheckoutController::OLD_SESSION_REFUNDED_MESSAGE);
+
+        $refunds = $this->refundCalls($client);
+        $this->assertCount(1, $refunds);
+        $this->assertSame('pi_test_old', $refunds[0][2]['payment_intent']);
+        $this->assertSame('pending', $mine->fresh()->status);
+        $this->assertSame('cs_test_new', $mine->fresh()->reference);
+    }
+
+    public function test_paying_a_share_whose_old_session_was_paid_goes_to_success(): void
+    {
+        $payment = $this->pendingPayment();
+        $friend = $this->member('Aisyah Rahman', 'aisyah@student.tarc.edu.my', 'M0002');
+        $this->share($payment, $friend, 8.95);
+        $mine = $this->share($payment, $this->demoMember(), 8.95);
+        $mine->update(['reference' => 'cs_test_share']);
+
+        $client = $this->fakeStripe([
+            'id' => 'cs_test_share',
+            'object' => 'checkout.session',
+            'status' => 'complete',
+            'payment_status' => 'paid',
+            'amount_total' => 895,
+            'metadata' => ['share_id' => (string) $mine->id],
+            'payment_intent' => ['id' => 'pi_test_share', 'object' => 'payment_intent'],
+        ]);
+
+        $this->post('/split/shares/' . $mine->id . '/pay', ['method' => 'card'])
+            ->assertRedirect(route('payment.success', ['session_id' => 'cs_test_share']));
+
+        $this->assertCount(1, $client->calls);
+        $this->assertSame('get', $client->calls[0][0]);
+        $this->assertSame('cs_test_share', $mine->fresh()->reference);
+
+        $this->get('/checkout/success?session_id=cs_test_share')
+            ->assertSessionHas('status', 'Your share is paid.');
+
+        $this->assertSame('paid', $mine->fresh()->status);
+    }
+
+    public function test_splitting_twice_at_the_same_time_keeps_one_set_of_shares(): void
+    {
+        $payment = $this->pendingPayment();
+        $this->member('Aisyah Rahman', 'aisyah@student.tarc.edu.my', 'M0002');
+        $other = $this->member('Lim Wei Jie', 'limwj@student.tarc.edu.my', 'M0003');
+        $checked = false;
+        $raced = false;
+
+        DB::listen(function ($query) use ($payment, $other, &$checked, &$raced) {
+            if (! $checked && str_contains($query->sql, 'payment_shares')) {
+                $checked = true;
+            } elseif ($checked && ! $raced && str_contains($query->sql, 'members')) {
+                $raced = true;
+                $this->share($payment, $other, 17.90);
+            }
+        });
+
+        $this->post('/split', ['payment_id' => $payment->id, 'emails' => ['aisyah@student.tarc.edu.my']])
+            ->assertRedirect(route('payment.history'))
+            ->assertSessionHas('status', 'This bill is already split.');
+
+        $this->assertTrue($raced);
+        $this->assertCount(1, $payment->shares()->get());
+    }
+
+    public function test_split_stops_when_a_full_payment_started_meanwhile(): void
+    {
+        $payment = $this->pendingPayment();
+        $this->member('Aisyah Rahman', 'aisyah@student.tarc.edu.my', 'M0002');
+        $checked = false;
+        $raced = false;
+
+        DB::listen(function ($query) use ($payment, &$checked, &$raced) {
+            if (! $checked && str_contains($query->sql, 'payment_shares')) {
+                $checked = true;
+            } elseif ($checked && ! $raced && str_contains($query->sql, 'members')) {
+                $raced = true;
+                Payment::whereKey($payment->id)->update(['reference' => 'cs_test_racing']);
+            }
+        });
+
+        $this->post('/split', ['payment_id' => $payment->id, 'emails' => ['aisyah@student.tarc.edu.my']])
+            ->assertRedirect(route('payment.history'))
+            ->assertSessionHas('status', 'This payment changed while you were splitting it. Please check it again.');
+
+        $this->assertTrue($raced);
+        $this->assertCount(0, $payment->shares()->get());
+    }
+
+    public function test_split_and_pay_share_stop_when_the_old_session_cannot_be_checked(): void
+    {
+        $payment = $this->pendingPayment();
+        $payment->update(['reference' => 'cs_test_old']);
+        $this->member('Aisyah Rahman', 'aisyah@student.tarc.edu.my', 'M0002');
+        config(['services.stripe.secret' => 'sk_test_fake']);
+
+        $client = new class implements ClientInterface {
+            public array $calls = [];
+
+            public function request($method, $absUrl, $headers, $params, $hasFile, $apiMode = 'v1', $maxNetworkRetries = null)
+            {
+                $this->calls[] = [$method, $absUrl, $params];
+
+                return [json_encode(['error' => ['type' => 'invalid_request_error', 'message' => 'Stripe is down']]), 400, []];
+            }
+        };
+
+        ApiRequestor::setHttpClient($client);
+        $pickPage = route('payment.split-pick', ['payment' => $payment->id]);
+
+        $this->from($pickPage)
+            ->post('/split', ['payment_id' => $payment->id, 'emails' => ['aisyah@student.tarc.edu.my']])
+            ->assertRedirect($pickPage)
+            ->assertSessionHasErrors(['stripe' => CheckoutController::SESSION_CHECK_FAILED_MESSAGE]);
+
+        $this->assertCount(0, $payment->shares()->get());
+        $this->assertSame('cs_test_old', $payment->fresh()->reference);
+
+        $mine = $this->share($payment, $this->demoMember(), 17.90);
+        $mine->update(['reference' => 'cs_test_share']);
+        $statusPage = route('payment.split-status', ['payment' => $payment->id]);
+
+        $this->from($statusPage)
+            ->post('/split/shares/' . $mine->id . '/pay', ['method' => 'card'])
+            ->assertRedirect($statusPage)
+            ->assertSessionHasErrors(['stripe' => CheckoutController::SESSION_CHECK_FAILED_MESSAGE]);
+
+        $this->assertCount(2, $client->calls);
+        $this->assertSame('get', $client->calls[1][0]);
+        $this->assertSame('cs_test_share', $mine->fresh()->reference);
     }
 
     public function test_deadline_passed_blocks_other_players_from_paying(): void

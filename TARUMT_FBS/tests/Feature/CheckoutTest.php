@@ -205,6 +205,41 @@ class CheckoutTest extends TestCase
         $this->assertNull(Payment::first()->promo_code_id);
     }
 
+    public function test_promo_held_by_an_unexpired_pending_payment_counts_as_used(): void
+    {
+        $booking = $this->alumniBooking();
+        $promo = PromoCode::create([
+            'code' => 'ONCE',
+            'discount_type' => 'fixed',
+            'discount_value' => 1,
+            'starts_at' => now()->subDay(),
+            'ends_at' => now()->addMonth(),
+            'max_uses' => 1,
+        ]);
+        $other = $this->demoMember()->bookings()->where('id', '!=', $booking->id)->first();
+        $held = Payment::create([
+            'booking_id' => $other->id,
+            'type' => 'booking',
+            'status' => 'pending',
+            'subtotal' => 15.00,
+            'discount' => 1,
+            'sst' => 0.84,
+            'fee' => 2.00,
+            'amount' => 16.84,
+            'promo_code_id' => $promo->id,
+            'due_at' => now()->addMinutes(10),
+        ]);
+
+        $this->post('/checkout', ['booking_id' => $booking->id, 'promo_code' => 'ONCE'])
+            ->assertRedirect(route('payment.checkout', ['booking' => $booking->id, 'promo' => 'ONCE']));
+        $this->assertSame(0, $booking->payments()->count());
+
+        $held->update(['due_at' => now()->subMinute()]);
+
+        $this->post('/checkout', ['booking_id' => $booking->id, 'promo_code' => 'ONCE']);
+        $this->assertSame($promo->id, $booking->payments()->first()->promo_code_id);
+    }
+
     public function test_someone_elses_booking_returns_404(): void
     {
         $user = User::create(['name' => 'Other Student', 'email' => 'other@student.tarc.edu.my', 'password' => 'password', 'status' => 'active']);

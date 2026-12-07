@@ -10,7 +10,7 @@
     $bottomLinks = [
         ['route' => 'home', 'icon' => 'bi-house', 'label' => 'Home', 'patterns' => ['home']],
         ['route' => 'booking.my-bookings', 'icon' => 'bi-ticket-perforated', 'label' => 'Bookings', 'patterns' => ['bookings*', 'events*']],
-        ['route' => 'member.notifications', 'icon' => 'bi-bell', 'label' => 'Alerts', 'patterns' => ['notifications']],
+        ['route' => 'booking.open-match', 'icon' => 'bi-people', 'label' => 'Matches', 'patterns' => ['matches*']],
         ['route' => 'member.profile', 'icon' => 'bi-person', 'label' => 'Profile', 'patterns' => ['profile', 'penalties']],
     ];
 
@@ -93,12 +93,15 @@
         <header class="d-flex d-md-none align-items-center gap-2 px-3 py-2 border-bottom">
             <a href="{{ route('home') }}" class="brand-mark" aria-label="TAR UMT Facility Booking home">T</a>
             <span class="h4 mb-0 ms-1">@yield('title', 'Home')</span>
-            <button type="button" class="btn btn-secondary rounded-circle ms-auto px-2 py-1" data-theme-toggle aria-label="Toggle colour theme">
+            <button type="button" class="btn btn-secondary rounded-circle icon-btn ms-auto px-2 py-1" data-theme-toggle aria-label="Toggle colour theme">
                 <i class="bi bi-sun" aria-hidden="true"></i>
                 <i class="bi bi-moon" aria-hidden="true"></i>
             </button>
-            <a href="{{ route('member.notifications') }}" class="btn btn-secondary rounded-circle px-2 py-1" aria-label="Notifications">
+            <a href="{{ route('member.notifications') }}" class="btn btn-secondary rounded-circle icon-btn position-relative px-2 py-1" aria-label="Notifications{{ $bellUnread > 0 ? ', ' . $bellUnread . ' unread' : '' }}">
                 <i class="bi bi-bell" aria-hidden="true"></i>
+                @if ($bellUnread > 0)
+                    <span class="dot text-primary position-absolute top-0 end-0"></span>
+                @endif
             </a>
         </header>
 

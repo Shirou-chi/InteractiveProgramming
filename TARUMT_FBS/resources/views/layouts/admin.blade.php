@@ -92,7 +92,7 @@
 
     <div class="admin-main">
         <header class="status-strip d-flex align-items-center gap-3">
-            <button class="btn btn-secondary btn-sm d-lg-none" type="button" data-bs-toggle="offcanvas" data-bs-target="#adminNav" aria-controls="adminNav" aria-label="Open menu">
+            <button class="btn btn-secondary btn-sm icon-btn d-lg-none" type="button" data-bs-toggle="offcanvas" data-bs-target="#adminNav" aria-controls="adminNav" aria-label="Open menu">
                 <i class="bi bi-list" aria-hidden="true"></i>
             </button>
             <span class="text-body">Sports Office</span>
@@ -113,7 +113,7 @@
                 <i class="bi bi-search position-absolute top-50 translate-middle-y ms-3 text-body-secondary" aria-hidden="true"></i>
                 <input id="admin-search" type="search" name="q" class="form-control form-control-sm ps-5 bg-transparent border-secondary-subtle" placeholder="Search members or codes">
             </form>
-            <button type="button" class="btn btn-secondary btn-sm" data-theme-toggle aria-label="Toggle colour theme">
+            <button type="button" class="btn btn-secondary btn-sm icon-btn" data-theme-toggle aria-label="Toggle colour theme">
                 <i class="bi bi-sun" aria-hidden="true"></i>
                 <i class="bi bi-moon" aria-hidden="true"></i>
             </button>
