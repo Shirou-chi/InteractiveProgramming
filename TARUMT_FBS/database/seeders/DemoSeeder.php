@@ -3,6 +3,7 @@
 namespace Database\Seeders;
 
 use App\Models\Admin;
+use App\Models\AlumniProfile;
 use App\Models\Booking;
 use App\Models\Category;
 use App\Models\Facility;
@@ -97,6 +98,33 @@ class DemoSeeder extends Seeder
             ['amount' => 0]
         );
 
+        $gym = Facility::firstOrCreate(
+            ['name' => 'Gymnasium', 'building' => 'Sports Complex'],
+            [
+                'category_id' => Category::firstOrCreate(['name' => 'Fitness'])->id,
+                'booking_mode' => 'shared',
+                'opens_at' => '07:00',
+                'closes_at' => '23:00',
+                'allow_alumni' => true,
+                'allow_public' => false,
+                'photo' => 'gym2.jpg',
+            ]
+        );
+
+        Unit::firstOrCreate(
+            ['facility_id' => $gym->id, 'name' => 'Gym floor 1'],
+            ['floor' => '1F', 'min_pax' => 1, 'max_pax' => 20]
+        );
+
+        foreach (['student', 'staff', 'alumni'] as $role) {
+            foreach (['weekday', 'weekend'] as $dayType) {
+                Price::firstOrCreate(
+                    ['facility_id' => $gym->id, 'role' => $role, 'day_type' => $dayType],
+                    ['amount' => 0]
+                );
+            }
+        }
+
         for ($i = 0; $i < 3; $i++) {
             $startsAt = today()->addDays($i + 1)->setTime(19, 0);
 
@@ -126,6 +154,52 @@ class DemoSeeder extends Seeder
         $event->approved_by = $adminUser->id;
         $event->qr_token ??= Str::random(32);
         $event->save();
+
+        $secondUser = User::updateOrCreate(
+            ['email' => 'demo2@student.tarc.edu.my'],
+            ['name' => 'Demo Student Two', 'password' => Hash::make('password'), 'status' => 'active', 'email_verified_at' => now()]
+        );
+
+        $secondMember = Member::firstOrCreate(
+            ['user_id' => $secondUser->id],
+            ['member_no' => 'M9002', 'joined_at' => now(), 'email' => $secondUser->email]
+        );
+
+        StudentProfile::firstOrCreate(
+            ['member_id' => $secondMember->user_id],
+            ['student_id' => '24WMR09002', 'programme' => 'Software Engineering']
+        );
+
+        $alumniUser = User::updateOrCreate(
+            ['email' => 'demo.alumni@example.com'],
+            ['name' => 'Demo Alumni', 'password' => Hash::make('password'), 'status' => 'active', 'email_verified_at' => now()]
+        );
+
+        $alumniMember = Member::firstOrCreate(
+            ['user_id' => $alumniUser->id],
+            ['member_no' => 'M9010', 'joined_at' => now(), 'email' => $alumniUser->email]
+        );
+
+        AlumniProfile::firstOrCreate(
+            ['member_id' => $alumniMember->user_id],
+            ['alumni_id' => 'A20-09003', 'graduation_year' => 2020, 'former_programme' => 'Software Engineering', 'verified_at' => now(), 'verified_by' => $adminUser->id]
+        );
+
+        $pendingStartsAt = today()->addDays(5)->setTime(10, 0);
+
+        $pending = Booking::firstOrNew(
+            ['member_id' => $alumniMember->user_id, 'unit_id' => $units[1]->id]
+        );
+
+        if (! $pending->exists) {
+            $pending->status = 'pending';
+        }
+
+        $pending->booking_as = 'alumni';
+        $pending->starts_at = $pendingStartsAt;
+        $pending->ends_at = $pendingStartsAt->copy()->addHour();
+        $pending->qr_token ??= Str::random(32);
+        $pending->save();
 
         PromoCode::updateOrCreate(
             ['code' => 'WELCOME10'],

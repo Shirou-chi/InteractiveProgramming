@@ -3,30 +3,47 @@
 @section('title', 'Your ticket')
 
 @php
+    $facility = $booking->unit->facility;
+    $code = 'BK-' . str_pad($booking->id, 5, '0', STR_PAD_LEFT);
+    $checkInBy = $booking->starts_at->copy()->addMinutes(15)->format('H:i');
+
+    if ($paid > 0) {
+        $paidText = 'RM' . number_format($paid, 2);
+    } elseif ($booking->status === 'pending') {
+        $paidText = 'Not paid yet';
+    } else {
+        $paidText = 'Free';
+    }
+
     $details = [
-        ['Name', 'Aisyah Rahman'],
-        ['Players', '4'],
-        ['Equipment', '2 rackets'],
-        ['Paid', 'Free'],
+        ['Name', $booking->member->user->name],
+        ['Players', $booking->bookingParticipants->count() + 1],
+        ['Paid', $paidText],
     ];
 
-    $changes = [
-        ['icon' => 'bi-arrow-left-right', 'title' => 'Reschedule', 'text' => 'Once, until 17:00 today.', 'route' => 'booking.cancel-reschedule'],
-        ['icon' => 'bi-x-lg', 'title' => 'Cancel', 'text' => 'Free booking, so nothing to refund. Releases the court to others.', 'route' => 'booking.cancel-reschedule'],
-        ['icon' => 'bi-tools', 'title' => 'Report damage', 'text' => 'Broken net, light or floor on your court.', 'route' => 'facility.report-damage'],
-    ];
+    $changes = [];
+    if ($isOwner) {
+        $changes[] = ['icon' => 'bi-arrow-left-right', 'title' => 'Reschedule', 'text' => 'Up to 2 hours before the start.', 'href' => route('booking.manage', ['booking' => $booking->id])];
+        $changes[] = ['icon' => 'bi-x-lg', 'title' => 'Cancel', 'text' => 'Releases the court to others.', 'href' => route('booking.manage', ['booking' => $booking->id])];
+    }
+    $changes[] = ['icon' => 'bi-tools', 'title' => 'Report damage', 'text' => 'Broken net, light or floor on your court.', 'href' => route('facility.report-damage')];
 @endphp
 
 @section('content')
+    @if (session('status'))
+        <div class="alert alert-success" role="status">{{ session('status') }}</div>
+    @endif
+
     <header class="mb-4 mb-md-5">
-        <h1 class="mb-2">Your ticket: Badminton Court 02</h1>
-        <p class="text-body-secondary mb-0">Show the QR code at the Sports Complex counter. Turn your screen brightness up.</p>
+        <h1 class="mb-2">Your ticket: {{ $facility->name }} {{ $booking->unit->name }}</h1>
+        <p class="text-body-secondary mb-0">Show the QR code at the {{ $facility->building }} counter. Turn your screen brightness up.</p>
     </header>
 
     <div class="row g-4 g-xl-5">
         <div class="col-lg-5">
-            <x-ticket layout="vertical" facility="Badminton" venue="Sports Complex GF" start="19:00" end="20:00" court="02"
-                      date="Mon 23 Nov 2026" check-in-by="19:15" code="BK-2611-04830" status="confirmed" class="h-100" />
+            <x-ticket layout="vertical" :facility="$facility->name" :venue="$facility->building" :start="$booking->starts_at->format('H:i')" :end="$booking->ends_at->format('H:i')"
+                      :court="Str::after($booking->unit->name, 'Court ')" :date="$booking->starts_at->format('D j M Y')" :check-in-by="$checkInBy" :code="$code"
+                      :status="str_replace('_', '-', $booking->status)" :qr="$booking->qr_token" class="h-100" />
         </div>
 
         <div class="col-lg-7 card-stack">
@@ -40,14 +57,10 @@
                         @endforeach
                         <dt class="col-5 col-sm-4 fw-normal text-body-secondary pt-2">Check in by</dt>
                         <dd class="col-7 col-sm-8 mb-0 pt-2">
-                            <span class="font-monospace fw-medium text-warning">19:15</span>
-                            <span class="d-block small text-body-secondary">If you're not scanned by then, the court goes to the next person and Students get a 3-day ban.</span>
+                            <span class="font-monospace fw-medium text-warning">{{ $checkInBy }}</span>
+                            <span class="d-block small text-body-secondary">If you're not scanned by then, the court goes to the next person and you may get a ban.</span>
                         </dd>
                     </dl>
-                </div>
-                <div class="card-footer d-flex flex-wrap gap-2">
-                    <a href="#" class="btn btn-secondary"><i class="bi bi-calendar-plus me-2" aria-hidden="true"></i>Add to calendar</a>
-                    <a href="#" class="btn btn-secondary"><i class="bi bi-file-earmark-text me-2" aria-hidden="true"></i>PDF receipt</a>
                 </div>
             </section>
 
@@ -55,7 +68,7 @@
                 <div class="card-body pb-2">
                     <h2 id="changes-title" class="h3 mb-2">Need to change something?</h2>
                     @foreach ($changes as $change)
-                        <a href="{{ route($change['route']) }}" class="d-flex align-items-center gap-3 py-3 text-body text-decoration-none {{ $loop->last ? '' : 'border-bottom' }}">
+                        <a href="{{ $change['href'] }}" class="d-flex align-items-center gap-3 py-3 text-body text-decoration-none {{ $loop->last ? '' : 'border-bottom' }}">
                             <i class="bi {{ $change['icon'] }} fs-5 text-body-secondary" aria-hidden="true"></i>
                             <span class="flex-grow-1">
                                 <span class="d-block fw-medium">{{ $change['title'] }}</span>

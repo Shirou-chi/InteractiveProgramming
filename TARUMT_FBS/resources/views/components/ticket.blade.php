@@ -11,6 +11,7 @@
     'paid' => null,
     'code',
     'status' => 'confirmed',
+    'qr' => null,
 ])
 @if ($layout === 'vertical')
     <article {{ $attributes->merge(['class' => 'ticket ticket-vertical']) }} aria-label="Booking {{ $code }}: {{ $facility }}, {{ $start }} to {{ $end }}">
@@ -27,7 +28,21 @@
         </div>
 
         <div class="ticket-stub">
-            <i class="bi bi-qr-code ticket-qr" role="img" aria-label="QR code for {{ $code }}"></i>
+            @if ($qr)
+                <div class="ticket-qr" data-qr="{{ $qr }}" role="img" aria-label="QR code for {{ $code }}"></div>
+                @once
+                    @push('scripts')
+                        <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js" integrity="sha512-CNgIRecGo7nphbeZ04Sc13ka07paqdeTu0WR1IM4kNcpmBAUSHSQX0FslNhTDadL4O5SAGapGt4FodqL8My0mA==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+                        <script>
+                            document.querySelectorAll('[data-qr]').forEach(function (el) {
+                                new QRCode(el, { text: el.dataset.qr, width: 160, height: 160 });
+                            });
+                        </script>
+                    @endpush
+                @endonce
+            @else
+                <i class="bi bi-qr-code ticket-qr" role="img" aria-label="QR code for {{ $code }}"></i>
+            @endif
             <span class="font-monospace">{{ $code }}</span>
             <span>Check in by {{ $checkInBy }}</span>
         </div>
