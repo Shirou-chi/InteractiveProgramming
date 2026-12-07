@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\Admin;
 use App\Models\Booking;
 use App\Models\Member;
+use App\Models\OpenMatch;
 use App\Models\Price;
 use App\Models\PromoCode;
 use App\Models\Unit;
@@ -42,7 +43,8 @@ class DemoSeederTest extends TestCase
         $this->assertSame(1, Admin::count());
         $this->assertSame(5, Unit::count());
         $this->assertSame(8, Price::count());
-        $this->assertSame(5, Booking::count());
+        $this->assertSame(7, Booking::count());
+        $this->assertSame(1, OpenMatch::count());
         $this->assertSame(2, PromoCode::count());
     }
 }

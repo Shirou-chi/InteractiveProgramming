@@ -1,0 +1,157 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\Booking;
+use App\Models\BookingParticipant;
+use App\Models\Member;
+use App\Models\OpenMatch;
+use App\Services\BookingRules;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+
+class OpenMatchController extends Controller
+{
+    public function index()
+    {
+        $member = $this->member();
+
+        $matches = $this->openMatches()
+            ->with('booking.unit.facility', 'booking.member.user', 'booking.bookingParticipants.member.user')
+            ->get()
+            ->sortBy(fn ($match) => $match->booking->starts_at);
+
+        return view('booking.open-match', compact('member', 'matches'));
+    }
+
+    public function join($match)
+    {
+        $member = $this->member();
+
+        $message = DB::transaction(function () use ($match, $member) {
+            $match = $this->openMatches()->lockForUpdate()->find($match);
+
+            if (! $match) {
+                abort(404);
+            }
+
+            $booking = $match->booking;
+            $players = 1 + $booking->bookingParticipants()->count();
+
+            if ($booking->member_id == $member->user_id || $booking->bookingParticipants()->where('member_id', $member->user_id)->exists()) {
+                return 'You are already playing in this match.';
+            }
+
+            if ($players >= $match->target_pax) {
+                return 'This match is full.';
+            }
+
+            BookingParticipant::create(['booking_id' => $booking->id, 'member_id' => $member->user_id]);
+
+            if ($players + 1 >= $match->target_pax) {
+                $match->status = 'closed';
+                $match->save();
+            }
+
+            return null;
+        });
+
+        if ($message) {
+            return back()->withErrors(['match' => $message]);
+        }
+
+        return redirect()->route('booking.open-match')->with('status', 'You joined the match. It is in My bookings now.');
+    }
+
+    public function create(Request $request)
+    {
+        $request->validate(['booking' => ['nullable', 'integer']]);
+
+        $bookings = $this->shareableBookings()->whereDoesntHave('openMatch')->with('unit.facility', 'bookingParticipants')->get();
+        $picked = $bookings->firstWhere('id', $request->integer('booking')) ?? $bookings->first();
+        $players = $picked ? 1 + $picked->bookingParticipants->count() : 0;
+
+        return view('booking.post-spare', compact('bookings', 'picked', 'players'));
+    }
+
+    public function store(Request $request)
+    {
+        $data = $request->validate([
+            'booking_id' => ['required', 'integer'],
+            'target_pax' => ['required', 'integer'],
+        ]);
+
+        $booking = $this->shareableBookings()->with('unit')->find($data['booking_id']);
+
+        if (! $booking) {
+            abort(404);
+        }
+
+        $players = 1 + $booking->bookingParticipants()->count();
+
+        $request->validate([
+            'target_pax' => ['integer', 'min:' . ($players + 1), 'max:' . $booking->unit->max_pax],
+        ]);
+
+        $posted = DB::transaction(function () use ($booking, $data) {
+            Booking::lockForUpdate()->find($booking->id);
+
+            if ($booking->openMatch()->exists()) {
+                return false;
+            }
+
+            OpenMatch::create(['booking_id' => $booking->id, 'status' => 'open', 'target_pax' => $data['target_pax']]);
+
+            return true;
+        });
+
+        if (! $posted) {
+            return back()->withErrors(['booking_id' => 'You already posted spare places for this booking.']);
+        }
+
+        return redirect()->route('booking.open-match')->with('status', 'Spare places posted. Others can join now.');
+    }
+
+    private function openMatches()
+    {
+        return OpenMatch::where('status', 'open')
+            ->whereHas('booking', function ($query) {
+                $this->stillOn($query);
+            });
+    }
+
+    private function shareableBookings()
+    {
+        $query = $this->member()->bookings()
+            ->whereNull('purpose')
+            ->whereHas('unit.facility', function ($query) {
+                $query->where('booking_mode', '!=', 'shared');
+            })
+            ->orderBy('starts_at');
+
+        return $this->stillOn($query);
+    }
+
+    private function stillOn($query)
+    {
+        return $query->where('starts_at', '>', now())
+            ->where(function ($query) {
+                $query->where('status', 'confirmed')
+                    ->orWhere(function ($query) {
+                        $query->where('status', 'pending')
+                            ->where('created_at', '>', now()->subMinutes(BookingRules::PENDING_HOLD_MINUTES));
+                    });
+            });
+    }
+
+    private function member()
+    {
+        $member = Member::current();
+
+        if (! $member) {
+            abort(404);
+        }
+
+        return $member;
+    }
+}
