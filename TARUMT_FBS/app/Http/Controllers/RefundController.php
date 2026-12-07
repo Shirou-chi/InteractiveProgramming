@@ -96,7 +96,14 @@ class RefundController extends Controller
         $stripe = new StripeClient(config('services.stripe.secret'));
 
         try {
-            $stripe->refunds->create(['payment_intent' => $refund->payment->reference]);
+            if ($refund->payment->method === 'split') {
+                foreach ($refund->payment->shares()->where('status', 'paid')->get() as $share) {
+                    $stripe->refunds->create(['payment_intent' => $share->reference]);
+                    $share->update(['status' => 'refunded']);
+                }
+            } else {
+                $stripe->refunds->create(['payment_intent' => $refund->payment->reference]);
+            }
         } catch (ApiErrorException $e) {
             return redirect()->route('payment.admin.refunds', ['refund' => $refund->id])
                 ->withErrors(['stripe' => $e->getMessage()]);

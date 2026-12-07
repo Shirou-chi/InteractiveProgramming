@@ -26,7 +26,7 @@ class StripeCardPayment implements PaymentStrategy
             ],
             'metadata' => $metadata,
             'success_url' => route('payment.success') . '?session_id={CHECKOUT_SESSION_ID}',
-            'cancel_url' => url()->previous(),
+            'cancel_url' => route('payment.history'),
         ]);
 
         return $session;

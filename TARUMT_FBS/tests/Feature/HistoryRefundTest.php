@@ -249,6 +249,48 @@ class HistoryRefundTest extends TestCase
         $this->assertSame('refunded', $payment->fresh()->status);
     }
 
+    public function test_approve_split_payment_refunds_each_paid_share(): void
+    {
+        $payment = $this->paidPayment();
+        $payment->update(['method' => 'split', 'card_last4' => null, 'reference' => null]);
+        $mine = $payment->shares()->create(['member_id' => Member::current()->user_id, 'amount' => 8.95, 'status' => 'paid', 'reference' => 'pi_share_1']);
+        $friend = $payment->shares()->create(['member_id' => $this->otherMember()->user_id, 'amount' => 8.95, 'status' => 'paid', 'reference' => 'pi_share_2']);
+        $refund = $this->pendingRefund($payment);
+        config(['services.stripe.secret' => 'sk_test_fake']);
+
+        $client = new class implements ClientInterface {
+            public $calls = [];
+
+            public function request($method, $absUrl, $headers, $params, $hasFile, $apiMode = 'v1', $maxNetworkRetries = null)
+            {
+                $this->calls[] = [$method, $absUrl, $params];
+
+                return [json_encode(['id' => 're_test_' . count($this->calls), 'object' => 'refund', 'status' => 'succeeded']), 200, []];
+            }
+        };
+
+        ApiRequestor::setHttpClient($client);
+
+        try {
+            $this->post('/admin/refunds/' . $refund->id . '/approve')
+                ->assertRedirect(route('payment.admin.refunds', ['refund' => $refund->id]))
+                ->assertSessionHas('status', 'Refund of RM17.90 approved.');
+        } finally {
+            ApiRequestor::setHttpClient(null);
+        }
+
+        $this->assertCount(2, $client->calls);
+        $this->assertSame('pi_share_1', $client->calls[0][2]['payment_intent']);
+        $this->assertSame('pi_share_2', $client->calls[1][2]['payment_intent']);
+
+        $this->assertSame('approved', $refund->fresh()->status);
+        $this->assertSame('17.90', $refund->fresh()->amount);
+        $this->assertNull($refund->fresh()->payment_share_id);
+        $this->assertSame('refunded', $payment->fresh()->status);
+        $this->assertSame('refunded', $mine->fresh()->status);
+        $this->assertSame('refunded', $friend->fresh()->status);
+    }
+
     public function test_refund_on_a_payment_that_is_not_paid_is_blocked(): void
     {
         $payment = $this->paidPayment();
