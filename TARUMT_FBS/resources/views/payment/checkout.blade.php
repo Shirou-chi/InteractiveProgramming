@@ -15,6 +15,10 @@
         <div class="alert alert-success" role="status">{{ session('status') }}</div>
     @endif
 
+    @error('stripe')
+        <div class="alert alert-danger" role="alert">{{ $message }}</div>
+    @enderror
+
     @if (! $booking)
         <header class="mb-4 mb-md-5">
             <h1 class="mb-2">Check and pay</h1>

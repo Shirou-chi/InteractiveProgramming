@@ -328,3 +328,76 @@ document.querySelectorAll('[data-theme-choice]').forEach((radio) => {
 
 lightQuery.addEventListener('change', showTheme);
 showTheme();
+
+function submitButtons(form) {
+    return Array.from(form.elements).filter((element) => element.type === 'submit' || element.type === 'image');
+}
+
+document.addEventListener('submit', (event) => {
+    const form = event.target;
+    if (form.hasAttribute('data-no-guard') || (form.getAttribute('method') || 'get').toLowerCase() !== 'post') {
+        return;
+    }
+    if (form.dataset.submitting) {
+        event.preventDefault();
+        return;
+    }
+    if (event.defaultPrevented || !form.checkValidity()) {
+        return;
+    }
+
+    const buttons = submitButtons(form);
+    const submitter = event.submitter || buttons[0];
+    if (submitter && submitter.name) {
+        const input = document.createElement('input');
+        input.type = 'hidden';
+        input.name = submitter.name;
+        input.value = submitter.value;
+        input.dataset.guardInput = '';
+        form.append(input);
+    }
+
+    buttons.forEach((button) => {
+        if (!button.disabled) {
+            button.disabled = true;
+            button.dataset.guardDisabled = '';
+        }
+    });
+    if (submitter) {
+        const busyLabel = submitter.dataset.busyLabel || 'Please wait…';
+        if (submitter.tagName === 'INPUT') {
+            submitter.dataset.guardLabel = submitter.value;
+            submitter.value = busyLabel;
+        } else {
+            submitter.dataset.guardLabel = submitter.innerHTML;
+            submitter.textContent = busyLabel;
+        }
+    }
+    form.dataset.submitting = 'true';
+    form.setAttribute('aria-busy', 'true');
+});
+
+window.addEventListener('pageshow', (event) => {
+    if (!event.persisted) {
+        return;
+    }
+    document.querySelectorAll('form[data-submitting]').forEach((form) => {
+        form.querySelectorAll('[data-guard-input]').forEach((input) => input.remove());
+        submitButtons(form).forEach((button) => {
+            if (button.dataset.guardLabel !== undefined) {
+                if (button.tagName === 'INPUT') {
+                    button.value = button.dataset.guardLabel;
+                } else {
+                    button.innerHTML = button.dataset.guardLabel;
+                }
+                delete button.dataset.guardLabel;
+            }
+            if (button.dataset.guardDisabled !== undefined) {
+                button.disabled = false;
+                delete button.dataset.guardDisabled;
+            }
+        });
+        delete form.dataset.submitting;
+        form.removeAttribute('aria-busy');
+    });
+});

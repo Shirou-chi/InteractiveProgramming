@@ -28,6 +28,18 @@ class RefundService
                     $refundedShares[] = $share;
                 }
 
+                foreach ($payment->shares()->where('status', 'pending')->whereNotNull('reference')->get() as $share) {
+                    $session = $stripe->checkout->sessions->retrieve($share->reference);
+
+                    if ($session->status === 'complete' && $session->payment_status === 'paid') {
+                        $stripe->refunds->create(['payment_intent' => $session->payment_intent]);
+                        $share->update(['status' => 'refunded', 'reference' => $session->payment_intent]);
+                        $refundedShares[] = $share;
+                    } elseif ($session->status === 'open') {
+                        $stripe->checkout->sessions->expire($share->reference);
+                    }
+                }
+
                 $payment->shares()->where('status', 'pending')->update(['status' => 'expired']);
             } else {
                 $stripe->refunds->create(['payment_intent' => $payment->reference]);

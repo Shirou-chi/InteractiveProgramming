@@ -35,7 +35,7 @@
                         <span class="brand-mark">T</span>
                         <span class="lh-sm"><strong class="d-block small">TAR UMT</strong><small class="text-body-secondary">Facility Booking</small></span>
                     </a>
-                    <button type="button" class="btn btn-secondary rounded-circle ms-auto px-2 py-1" data-theme-toggle aria-label="Toggle colour theme">
+                    <button type="button" class="btn btn-secondary rounded-circle icon-btn ms-auto px-2 py-1" data-theme-toggle aria-label="Toggle colour theme">
                         <i class="bi bi-sun" aria-hidden="true"></i>
                         <i class="bi bi-moon" aria-hidden="true"></i>
                     </button>

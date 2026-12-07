@@ -203,6 +203,52 @@ class RefundServiceTest extends TestCase
         Mail::assertSentCount(1);
     }
 
+    public function test_pending_shares_with_open_sessions_are_refunded_or_closed(): void
+    {
+        $payment = $this->paidPayment();
+        $payment->update(['status' => 'pending', 'reference' => null, 'card_last4' => null, 'receipt_no' => null, 'paid_at' => null]);
+        $friend = User::create(['name' => 'Other Student', 'email' => 'other@student.tarc.edu.my', 'password' => 'password', 'status' => 'active']);
+        Member::create(['user_id' => $friend->id, 'member_no' => 'M0002', 'joined_at' => now(), 'email' => $friend->email]);
+        $third = User::create(['name' => 'Third Student', 'email' => 'third@student.tarc.edu.my', 'password' => 'password', 'status' => 'active']);
+        Member::create(['user_id' => $third->id, 'member_no' => 'M0003', 'joined_at' => now(), 'email' => $third->email]);
+        $mine = $payment->shares()->create(['member_id' => $this->demoMember()->user_id, 'amount' => 5.98, 'status' => 'paid', 'reference' => 'pi_mine']);
+        $late = $payment->shares()->create(['member_id' => $friend->id, 'amount' => 5.96, 'status' => 'pending', 'reference' => 'cs_late']);
+        $open = $payment->shares()->create(['member_id' => $third->id, 'amount' => 5.96, 'status' => 'pending', 'reference' => 'cs_open']);
+
+        $this->client = new class implements ClientInterface {
+            public $calls = [];
+
+            public function request($method, $absUrl, $headers, $params, $hasFile, $apiMode = 'v1', $maxNetworkRetries = null)
+            {
+                $this->calls[] = [$method, $absUrl, $params];
+
+                if (str_ends_with($absUrl, '/cs_late')) {
+                    return [json_encode(['id' => 'cs_late', 'object' => 'checkout.session', 'status' => 'complete', 'payment_status' => 'paid', 'payment_intent' => 'pi_late']), 200, []];
+                }
+
+                if (str_contains($absUrl, '/cs_open')) {
+                    return [json_encode(['id' => 'cs_open', 'object' => 'checkout.session', 'status' => 'open', 'payment_status' => 'unpaid']), 200, []];
+                }
+
+                return [json_encode(['id' => 're_test_' . count($this->calls), 'object' => 'refund', 'status' => 'succeeded']), 200, []];
+            }
+        };
+        ApiRequestor::setHttpClient($this->client);
+
+        $this->assertSame(1, RefundService::refundBooking($payment->booking, 'Booking cancelled before cut-off'));
+
+        $refunded = array_values(array_filter($this->client->calls, fn ($call) => str_ends_with($call[1], '/v1/refunds')));
+        $this->assertSame(['pi_mine', 'pi_late'], array_map(fn ($call) => $call[2]['payment_intent'], $refunded));
+        $this->assertTrue(collect($this->client->calls)->contains(fn ($call) => str_ends_with($call[1], '/cs_open/expire')));
+
+        $this->assertSame('refunded', $mine->fresh()->status);
+        $this->assertSame('refunded', $late->fresh()->status);
+        $this->assertSame('pi_late', $late->fresh()->reference);
+        $this->assertSame('expired', $open->fresh()->status);
+        $this->assertSame('refunded', $payment->fresh()->status);
+        $this->assertSame('11.94', Refund::sole()->amount);
+    }
+
     public function test_calling_refund_booking_twice_refunds_once(): void
     {
         $payment = $this->paidPayment();
