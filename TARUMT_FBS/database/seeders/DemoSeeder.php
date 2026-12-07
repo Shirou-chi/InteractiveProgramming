@@ -117,6 +117,33 @@ class DemoSeeder extends Seeder
         $event->qr_token ??= Str::random(32);
         $event->save();
 
+        $secondUser = User::updateOrCreate(
+            ['email' => 'demo2@student.tarc.edu.my'],
+            ['name' => 'Demo Student Two', 'password' => Hash::make('password'), 'status' => 'active', 'email_verified_at' => now()]
+        );
+
+        $secondMember = Member::firstOrCreate(
+            ['user_id' => $secondUser->id],
+            ['member_no' => 'M9002', 'joined_at' => now(), 'email' => $secondUser->email]
+        );
+
+        StudentProfile::firstOrCreate(
+            ['member_id' => $secondMember->user_id],
+            ['student_id' => '24WMR09002', 'programme' => 'Software Engineering']
+        );
+
+        $pendingStartsAt = today()->addDays(5)->setTime(10, 0);
+
+        $pending = Booking::firstOrNew(
+            ['member_id' => $member->user_id, 'unit_id' => $units[1]->id, 'status' => 'pending']
+        );
+
+        $pending->booking_as = 'student';
+        $pending->starts_at = $pendingStartsAt;
+        $pending->ends_at = $pendingStartsAt->copy()->addHour();
+        $pending->qr_token ??= Str::random(32);
+        $pending->save();
+
         PromoCode::updateOrCreate(
             ['code' => 'WELCOME10'],
             ['discount_type' => 'percent', 'discount_value' => 10, 'starts_at' => now(), 'ends_at' => now()->addMonths(3), 'max_uses' => 100]
