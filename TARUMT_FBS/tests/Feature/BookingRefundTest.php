@@ -128,6 +128,19 @@ class BookingRefundTest extends TestCase
         $this->assertSame('pending', Refund::sole()->status);
     }
 
+    public function test_booking_already_cancelled_by_a_closure_is_not_refunded_again(): void
+    {
+        $booking = $this->booking('cancelled');
+        $payment = $this->payment($booking);
+        $payment->update(['status' => 'refunded']);
+        Refund::create(['payment_id' => $payment->id, 'amount' => 17.90, 'reason' => 'Automatic: Facility closed: flood', 'status' => 'approved', 'requested_at' => now()]);
+
+        $this->post('/bookings/' . $booking->id . '/cancel')->assertSessionHasErrors('booking');
+
+        $this->assertCount(0, $this->stripe->calls);
+        $this->assertSame(1, Refund::count());
+    }
+
     public function test_unpaid_booking_cancel_does_not_refund(): void
     {
         $booking = $this->booking('pending');
