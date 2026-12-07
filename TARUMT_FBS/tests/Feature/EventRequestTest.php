@@ -13,6 +13,7 @@ use App\Models\User;
 use Database\Seeders\DemoSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
@@ -99,6 +100,7 @@ class EventRequestTest extends TestCase
         $this->send(['to' => '08:00'])->assertSessionHasErrors('to');
         $this->send(['from' => '09:30'])->assertSessionHasErrors('from');
         $this->send(['date' => '2026-12-07'])->assertSessionHasErrors('date');
+        $this->send(['date' => '2027-12-08'])->assertSessionHasErrors('date');
         $this->send(['from' => '07:00'])->assertSessionHasErrors('from');
         $this->send(['unit_id' => Unit::where('name', 'Gym floor 1')->first()->id])->assertNotFound();
 
@@ -223,12 +225,16 @@ class EventRequestTest extends TestCase
         $deposit = $event->payments()->create($parts + ['type' => 'deposit', 'status' => 'pending', 'due_at' => now()->addDays(5)]);
         $event->payments()->create($parts + ['type' => 'balance', 'status' => 'pending', 'due_at' => now()->addDays(10)]);
 
-        $this->get('/events')->assertOk()->assertSee('Pay deposit');
+        $this->get('/events')->assertOk()->assertSee('Pay deposit')->assertSee('Deposit due Sat 12 Dec 2026, 10:00');
         $this->assertSame('pending', $event->fresh()->status);
 
         $deposit->update(['status' => 'paid', 'receipt_no' => 'RCP-20261207-00009', 'paid_at' => now()]);
 
-        $this->get('/events')->assertOk()->assertSee(route('booking.show-ticket', ['booking' => $event->id]), false);
+        $this->get('/events')->assertOk()->assertSee('Deposit paid. Open your ticket')->assertDontSee('Pay deposit');
+        Http::assertNothingSent();
+        $this->assertSame('pending', $event->fresh()->status);
+
+        $this->get('/bookings/' . $event->id . '/ticket')->assertOk()->assertSee('Deposit received. Your event is confirmed.');
         $this->assertSame('confirmed', $event->fresh()->status);
         $this->assertDatabaseHas('notifications', [
             'user_id' => $event->member_id,
@@ -236,17 +242,17 @@ class EventRequestTest extends TestCase
             'message' => 'Club welcome day on Sat 19 Dec 2026, 09:00-12:00 is confirmed. We received your deposit.',
         ]);
 
-        $this->get('/events')->assertOk();
+        $this->get('/bookings/' . $event->id . '/ticket')->assertOk();
         $this->assertSame(1, Notification::where('type', 'event_decision')->count());
     }
 
     public function test_approved_event_blocks_the_court(): void
     {
         $event = $this->myRequest();
-        $event->update(['starts_at' => '2026-12-08 09:00:00', 'ends_at' => '2026-12-08 12:00:00', 'approved_by' => $this->demoAdmin()->user_id]);
+        $event->update(['starts_at' => '2026-12-09 09:00:00', 'ends_at' => '2026-12-09 12:00:00', 'approved_by' => $this->demoAdmin()->user_id]);
         $this->travel(20)->minutes();
 
-        $this->post('/book', ['unit_id' => $this->court(2)->id, 'starts_at' => '2026-12-08 10:00', 'hours' => 1])->assertRedirectContains('/book/full');
+        $this->post('/book', ['unit_id' => $this->court(2)->id, 'starts_at' => '2026-12-09 10:00', 'hours' => 1])->assertRedirectContains('/book/full');
     }
 
     public function test_waiting_event_request_keeps_holding_its_slot(): void
@@ -320,6 +326,92 @@ class EventRequestTest extends TestCase
         $this->asAdmin()->post('/admin/events/999999/approve')->assertNotFound();
 
         $this->assertSame('confirmed', $normal->fresh()->status);
+    }
+
+    public function test_approve_that_lost_a_race_says_already_decided(): void
+    {
+        $event = $this->myRequest();
+        $this->changeOnFirstLoad($event, ['approved_by' => $this->demoAdmin()->user_id]);
+
+        $this->asAdmin()->post('/admin/events/' . $event->id . '/approve')
+            ->assertSessionHasErrors(['booking' => 'This request was already decided.']);
+
+        Mail::assertNothingSent();
+        $this->assertSame(0, Notification::where('type', 'event_decision')->count());
+    }
+
+    public function test_reject_that_lost_a_race_says_already_decided(): void
+    {
+        $event = $this->myRequest();
+        $this->changeOnFirstLoad($event, ['approved_by' => $this->demoAdmin()->user_id]);
+
+        $this->asAdmin()->post('/admin/events/' . $event->id . '/reject', ['reason' => 'Hall is closed'])
+            ->assertSessionHasErrors(['booking' => 'This request was already decided.']);
+
+        $this->assertSame('pending', $event->fresh()->status);
+        $this->assertNull($event->fresh()->reject_reason);
+        Mail::assertNothingSent();
+        $this->assertSame(0, Notification::where('type', 'event_decision')->count());
+    }
+
+    public function test_approved_event_with_an_overdue_deposit_is_cancelled(): void
+    {
+        $parts = ['subtotal' => 100, 'sst' => 6, 'fee' => 0, 'amount' => 106];
+        $overdue = $this->myRequest('Overdue day');
+        $paid = $this->myRequest('Paid day');
+        $waiting = $this->myRequest('Waiting day');
+
+        foreach ([$overdue, $paid, $waiting] as $event) {
+            $event->update(['approved_by' => $this->demoAdmin()->user_id]);
+        }
+
+        $overdue->payments()->create($parts + ['type' => 'deposit', 'status' => 'pending', 'due_at' => now()->subHour()]);
+        $paid->payments()->create($parts + ['type' => 'deposit', 'status' => 'paid', 'due_at' => now()->subHour(), 'paid_at' => now()->subDay()]);
+        $waiting->payments()->create($parts + ['type' => 'deposit', 'status' => 'pending', 'due_at' => now()->addDay()]);
+
+        $this->asAdmin()->get('/admin/events')->assertOk();
+
+        $this->assertSame('cancelled', $overdue->fresh()->status);
+        $this->assertSame('Deposit not paid in time', $overdue->fresh()->reject_reason);
+        $this->assertSame('pending', $paid->fresh()->status);
+        $this->assertSame('pending', $waiting->fresh()->status);
+        $this->assertDatabaseHas('notifications', [
+            'user_id' => $overdue->member_id,
+            'type' => 'event_decision',
+            'message' => 'Overdue day on Sat 19 Dec 2026, 09:00-12:00 was cancelled because the deposit was not paid in time.',
+        ]);
+
+        $this->asAdmin()->get('/admin/events')->assertOk();
+        $this->assertSame(1, Notification::where('type', 'event_decision')->count());
+    }
+
+    public function test_approved_event_without_a_deposit_expires_a_day_before_it_starts(): void
+    {
+        $soon = $this->myRequest('Soon day');
+        $soon->update(['starts_at' => '2026-12-08 09:00:00', 'ends_at' => '2026-12-08 12:00:00', 'approved_by' => $this->demoAdmin()->user_id]);
+        $later = $this->myRequest('Later day');
+        $later->update(['approved_by' => $this->demoAdmin()->user_id]);
+        $this->travel(20)->minutes();
+
+        $this->post('/book', ['unit_id' => $this->court(2)->id, 'starts_at' => '2026-12-08 10:00', 'hours' => 1])->assertRedirectContains('/ticket');
+
+        $this->assertSame('cancelled', $soon->fresh()->status);
+        $this->assertSame('Deposit not paid in time', $soon->fresh()->reject_reason);
+
+        $this->get('/book')->assertOk();
+        $this->assertSame('pending', $later->fresh()->status);
+    }
+
+    private function changeOnFirstLoad(Booking $booking, array $changes)
+    {
+        $done = false;
+
+        Booking::retrieved(function ($loaded) use ($booking, $changes, &$done) {
+            if (! $done && $loaded->id === $booking->id) {
+                $done = true;
+                DB::table('bookings')->where('id', $booking->id)->update($changes);
+            }
+        });
     }
 
     public function test_seeded_request_shows_on_the_admin_page(): void

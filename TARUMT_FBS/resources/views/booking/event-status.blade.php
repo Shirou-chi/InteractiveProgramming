@@ -27,6 +27,8 @@
                 } else {
                     $badge = [str_replace('_', '-', $event->status), null];
                 }
+
+                $deposit = $event->payments->firstWhere('type', 'deposit');
             @endphp
             <div class="col-lg-6">
                 <article class="card h-100" aria-labelledby="event-{{ $event->id }}-title">
@@ -42,13 +44,20 @@
                             <p class="small mb-0"><span class="text-danger">Reason:</span> {{ $event->reject_reason }}</p>
                         @elseif ($event->status === 'pending' && ! $event->approved_by)
                             <p class="small text-body-secondary mb-0">Sent {{ $event->created_at->format('D j M, H:i') }}. Replies usually take 3 working days.</p>
+                        @elseif ($event->status === 'pending' && $deposit && $deposit->status === 'paid')
+                            <p class="small text-body-secondary mb-0">Deposit paid. Open your ticket to confirm the booking.</p>
+                        @elseif ($event->status === 'pending' && $deposit)
+                            <p class="small text-body-secondary mb-0">Deposit due {{ $deposit->due_at->format('D j M Y, H:i') }}. Unpaid events are cancelled after this.</p>
                         @elseif ($event->status === 'pending')
                             <p class="small text-body-secondary mb-0">Approved. Pay the 50% deposit within 14 days to keep the venue.</p>
                         @endif
                     </div>
                     @if ($event->status === 'pending' && $event->approved_by)
-                        <div class="card-footer px-4 py-3">
-                            <a href="{{ route('payment.event-deposit', ['booking' => $event->id]) }}" class="btn btn-primary">Pay deposit</a>
+                        <div class="card-footer d-flex flex-wrap gap-2 px-4 py-3">
+                            @if (! $deposit || $deposit->status !== 'paid')
+                                <a href="{{ route('payment.event-deposit', ['booking' => $event->id]) }}" class="btn btn-primary">Pay deposit</a>
+                            @endif
+                            <a href="{{ route('booking.show-ticket', ['booking' => $event->id]) }}" class="btn btn-secondary">Ticket</a>
                         </div>
                     @elseif ($event->status === 'confirmed')
                         <div class="card-footer d-flex flex-wrap gap-2 px-4 py-3">

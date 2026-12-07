@@ -30,7 +30,7 @@
             <a href="#venues" class="link-body-emphasis text-decoration-none text-body-secondary">Facilities</a>
             <a href="#how" class="link-body-emphasis text-decoration-none text-body-secondary">How it works</a>
         </nav>
-        <button type="button" class="btn btn-secondary btn-sm" data-theme-toggle aria-label="Toggle colour theme">
+        <button type="button" class="btn btn-secondary btn-sm icon-btn" data-theme-toggle aria-label="Toggle colour theme">
             <i class="bi bi-sun" aria-hidden="true"></i>
             <i class="bi bi-moon" aria-hidden="true"></i>
         </button>
