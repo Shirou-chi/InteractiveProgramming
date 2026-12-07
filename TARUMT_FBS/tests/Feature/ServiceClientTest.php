@@ -58,7 +58,7 @@ class ServiceClientTest extends TestCase
     {
         Http::fake([
             '*/api/stub/booking-details*' => Http::response(['status' => 200, 'status_message' => 'Booking Found', 'data' => $bookingData]),
-            '*/api/stub/member-eligibility*' => Http::response(['status' => 200, 'status_message' => 'Member Found', 'data' => $memberData]),
+            '*/api/member/eligibility*' => Http::response(['status' => 200, 'status_message' => 'Member Found', 'data' => $memberData]),
         ]);
     }
 
@@ -100,7 +100,7 @@ class ServiceClientTest extends TestCase
         $this->assertSame(['userID' => 5, 'banned' => false], EligibilityClient::check(5));
 
         Http::assertSent(function ($request) {
-            return str_starts_with($request->url(), 'http://localhost:8000/api/stub/member-eligibility?')
+            return str_starts_with($request->url(), 'http://localhost:8000/api/member/eligibility?')
                 && $request['userID'] == 5
                 && str_starts_with($request['requestID'], 'M4-');
         });

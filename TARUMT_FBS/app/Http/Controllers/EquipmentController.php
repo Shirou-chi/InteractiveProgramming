@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Equipment;
 use App\Models\Facility;
 use App\Models\Rental;
+use App\Observers\NotificationCenter;
 use App\Services\AvailabilityService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -83,17 +84,27 @@ class EquipmentController extends Controller
                 ->withErrors(['return_status' => 'This booking has not started yet, so nothing can be returned.']);
         }
 
-        $penalty = DB::transaction(function () use ($rental, $data) {
+        [$penalty, $notice] = DB::transaction(function () use ($rental, $data) {
+            $changed = Rental::whereKey($rental->id)->lockForUpdate()->value('return_status') !== $data['return_status'];
             $rental->update(['return_status' => $data['return_status']]);
+            $item = $rental->quantity . ' x ' . $rental->equipment->name;
 
             if ($rental->return_status === 'returned') {
-                $rental->penalty?->update(['status' => 'cancelled']);
+                $old = $rental->penalty;
+                $cancelled = $old && $old->status !== 'cancelled';
+                $old?->update(['status' => 'cancelled']);
 
-                return null;
+                return [null, $changed && $cancelled ? 'Your RM' . number_format($old->amount, 2) . ' fine for ' . $item . ' is cancelled. It was marked returned.' : null];
             }
 
-            return $rental->savePenalty();
+            $penalty = $rental->savePenalty();
+
+            return [$penalty, $changed ? 'You have a RM' . number_format($penalty->amount, 2) . ' fine for returning ' . $item . ' ' . $rental->return_status . '.' : null];
         });
+
+        if ($notice) {
+            NotificationCenter::send($rental->booking->member->user, 'ban', $notice, route('member.penalty'));
+        }
 
         $name = $rental->booking->member->user->name;
         $redirect = redirect()->route('facility.admin.equipment')
