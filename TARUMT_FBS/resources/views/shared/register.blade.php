@@ -72,8 +72,11 @@
 
         <div id="alumni-fields" class="mb-4" hidden>
             <label for="alumni-id" class="form-label">Alumni ID</label>
-            <input type="text" id="alumni-id" class="form-control font-monospace" placeholder="A19-04432" aria-describedby="alumni-id-help">
+            <input type="text" id="alumni-id" name="alumni_id" class="form-control font-monospace @error('alumni_id') is-invalid @enderror" value="{{ old('alumni_id') }}" placeholder="A19-04432" aria-describedby="alumni-id-help">
             <div id="alumni-id-help" class="form-text">Format: A, your graduation year, then 5 digits, e.g. A19-04432</div>
+            @error('alumni_id')
+                <div class="invalid-feedback">{{ $message }}</div>
+            @enderror
 
             <label class="dropzone d-flex align-items-center gap-2 px-3 py-2 mt-3 small text-body-secondary">
                 <input type="file" class="visually-hidden" accept="image/jpeg,image/png,application/pdf">

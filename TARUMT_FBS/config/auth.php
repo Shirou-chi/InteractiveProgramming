@@ -114,8 +114,6 @@ return [
 
     'password_timeout' => env('AUTH_PASSWORD_TIMEOUT', 10800),
 
-    // When nobody is logged in, Member::current() and Admin::current() use the demo accounts.
-    // Switch this off once every module's routes need login.
     'demo_fallback' => env('AUTH_DEMO_FALLBACK', true),
 
 ];

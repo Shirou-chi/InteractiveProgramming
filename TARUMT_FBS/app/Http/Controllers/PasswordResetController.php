@@ -18,7 +18,6 @@ class PasswordResetController extends Controller
         $email = strtolower($data['email']);
         $key = 'forgot:' . $email . '|' . $request->ip();
 
-        // Brute force and email spam: 3 reset requests per email and IP every 15 minutes.
         if (RateLimiter::tooManyAttempts($key, 3)) {
             $minutes = (int) ceil(RateLimiter::availableIn($key) / 60);
 
@@ -42,7 +41,6 @@ class PasswordResetController extends Controller
             EmailService::send($email, 'Reset your password', 'Use the button to choose a new password. The link works once and expires in 60 minutes. If you did not ask for it, you can ignore this email.', 'Reset password', route('password.reset', ['token' => $token, 'email' => $email]));
         }
 
-        // Same message either way, so nobody can find out which emails have accounts.
         return back()->with('status', 'If that email has an account, we sent a reset link.');
     }
 
@@ -54,7 +52,6 @@ class PasswordResetController extends Controller
     public function update(Request $request)
     {
         $data = $request->validate([
-            // size:64 stops a 6-digit sign-in code from being used as a reset token.
             'token' => ['required', 'string', 'size:64'],
             'email' => ['required', 'email'],
             'password' => ['required', 'string', 'min:8', 'confirmed'],

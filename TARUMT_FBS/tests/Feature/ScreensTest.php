@@ -13,7 +13,6 @@ class ScreensTest extends TestCase
     {
         parent::setUp();
 
-        // Login rules are tested in M1AuthTest. Here we only check that every screen renders.
         $this->withoutMiddleware([Authenticate::class, EnsureAdmin::class]);
     }
 

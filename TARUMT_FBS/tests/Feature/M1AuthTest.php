@@ -81,6 +81,39 @@ class M1AuthTest extends TestCase
         $this->assertDatabaseMissing('users', ['email' => 'ali@gmail.com']);
     }
 
+    public function test_alumni_register_creates_unverified_alumni_profile(): void
+    {
+        $alumni = [
+            'account_type' => 'alumni',
+            'name' => 'Daniel Wong',
+            'email' => 'daniel.wong88@gmail.com',
+            'alumni_id' => 'a19-04432',
+            'password' => 'password123',
+            'password_confirmation' => 'password123',
+        ];
+
+        $this->from('/register')->post('/register', ['alumni_id' => 'X123'] + $alumni)->assertSessionHasErrors('alumni_id');
+        $this->from('/register')->post('/register', $alumni)->assertRedirect('/register/verify');
+
+        $profile = User::where('email', 'daniel.wong88@gmail.com')->first()->member->alumniProfile;
+        $this->assertSame('A19-04432', $profile->alumni_id);
+        $this->assertSame(2019, $profile->graduation_year);
+        $this->assertNull($profile->verified_at);
+
+        $this->from('/register')->post('/register', ['email' => 'someone.else@gmail.com'] + $alumni)
+            ->assertSessionHasErrors(['alumni_id' => 'This Alumni ID is already registered.']);
+    }
+
+    public function test_sixth_register_attempt_from_one_ip_is_throttled(): void
+    {
+        for ($i = 0; $i < 5; $i++) {
+            $this->from('/register')->post('/register', ['account_type' => 'public']);
+        }
+
+        $this->from('/register')->post('/register', ['account_type' => 'public'])
+            ->assertSessionHasErrors(['email' => 'Too many sign-up attempts. Try again in 15 minutes.']);
+    }
+
     public function test_pending_email_can_register_again(): void
     {
         $this->registerStudent();
@@ -203,6 +236,7 @@ class M1AuthTest extends TestCase
     {
         $user = User::where('email', 'demo@student.tarc.edu.my')->first();
         $this->actingAs($user)->withSession(['cart' => 'x']);
+        $this->get('/profile')->assertSee('action="' . route('logout') . '"', false);
 
         $this->post('/logout')->assertRedirect('/login');
 

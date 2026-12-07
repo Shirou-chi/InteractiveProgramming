@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\AlumniProfile;
 use App\Models\Member;
 use App\Models\PublicProfile;
 use App\Models\StaffProfile;
@@ -12,28 +13,51 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 
 class RegisterController extends Controller
 {
     public function store(Request $request)
     {
-        $request->merge(['email' => strtolower(trim((string) $request->input('email')))]);
+        $key = 'register:' . $request->ip();
+
+        if (RateLimiter::tooManyAttempts($key, 5)) {
+            $minutes = (int) ceil(RateLimiter::availableIn($key) / 60);
+
+            return back()->withErrors(['email' => 'Too many sign-up attempts. Try again in ' . $minutes . ' ' . Str::plural('minute', $minutes) . '.'])->onlyInput('email', 'name', 'account_type');
+        }
+
+        RateLimiter::hit($key, 15 * 60);
+
+        $request->merge([
+            'email' => strtolower(trim((string) $request->input('email'))),
+            'alumni_id' => strtoupper(trim((string) $request->input('alumni_id'))),
+        ]);
+
+        $pendingUser = User::where('email', $request->input('email'))->where('status', 'pending')->first();
 
         $data = $request->validate([
-            'account_type' => ['required', 'in:tarumt,public'],
+            'account_type' => ['required', 'in:tarumt,alumni,public'],
             'name' => ['required', 'string', 'max:150'],
             'email' => [
                 'required', 'email', 'max:254',
                 Rule::when($request->input('account_type') === 'tarumt', ['ends_with:@student.tarc.edu.my,@tarc.edu.my']),
-                // A pending account can sign up again.
                 Rule::unique('users', 'email')->whereNot('status', 'pending'),
+            ],
+            'alumni_id' => [
+                Rule::when($request->input('account_type') === 'alumni', [
+                    'required', 'regex:/^A\d{2}-\d{5}$/',
+                    Rule::unique('alumni_profiles', 'alumni_id')->ignore($pendingUser?->id, 'member_id'),
+                ]),
             ],
             'password' => ['required', 'string', 'min:8', 'confirmed'],
         ], [
-            'account_type.in' => 'Alumni sign-up opens soon. Choose Student or staff, or Public guest.',
             'email.ends_with' => 'Use your @student.tarc.edu.my or @tarc.edu.my email.',
             'email.unique' => 'This email already has an account. Sign in instead.',
+            'alumni_id.regex' => 'Alumni ID looks like A19-04432.',
+            'alumni_id.unique' => 'This Alumni ID is already registered.',
         ]);
 
         $user = User::where('email', $data['email'])->first();
@@ -79,7 +103,6 @@ class RegisterController extends Controller
 
         session()->forget(['otp_flow', 'otp_email']);
         Auth::login($user);
-        // New session id after login stops session fixation.
         $request->session()->regenerate();
 
         return redirect()->route('home');
@@ -114,11 +137,17 @@ class RegisterController extends Controller
             'email' => $user->email,
         ]);
 
-        // The sign-up form has no ID or programme fields, so use the part before @ for now.
         $idFromEmail = substr(explode('@', $data['email'])[0], 0, 32);
 
         if ($data['account_type'] === 'public') {
             PublicProfile::create(['member_id' => $member->user_id]);
+        } elseif ($data['account_type'] === 'alumni') {
+            AlumniProfile::create([
+                'member_id' => $member->user_id,
+                'alumni_id' => $data['alumni_id'],
+                'graduation_year' => 2000 + (int) substr($data['alumni_id'], 1, 2),
+                'former_programme' => 'Not set',
+            ]);
         } elseif (str_ends_with($data['email'], '@student.tarc.edu.my')) {
             StudentProfile::create(['member_id' => $member->user_id, 'student_id' => $idFromEmail, 'programme' => 'Not set']);
         } else {
@@ -126,7 +155,6 @@ class RegisterController extends Controller
         }
     }
 
-    // M0001, M0002, ...
     private function nextMemberNo()
     {
         $last = Member::orderByDesc('member_no')->lockForUpdate()->value('member_no');

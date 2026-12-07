@@ -8,7 +8,6 @@ use Illuminate\Support\Facades\Auth;
 
 class EnsureAdmin
 {
-    // Only let in a logged-in user whose admin access has not been revoked.
     public function handle(Request $request, Closure $next)
     {
         $admin = Auth::user()?->admin;

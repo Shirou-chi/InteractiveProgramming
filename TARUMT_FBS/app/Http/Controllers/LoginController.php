@@ -48,7 +48,6 @@ class LoginController extends Controller
         $isAdmin = session('otp_flow') === 'admin-login';
         Auth::loginUsingId(session('pending_user_id'), (bool) session('login_remember'));
         session()->forget(['otp_flow', 'otp_email', 'pending_user_id', 'login_remember']);
-        // New session id after login stops session fixation.
         $request->session()->regenerate();
 
         RateLimiter::clear($email . '|' . $request->ip());
@@ -79,7 +78,6 @@ class LoginController extends Controller
         return redirect()->route('login');
     }
 
-    // Step 1 of both logins: check the password, then email a code. Nobody is logged in yet.
     private function checkPassword(Request $request, $flow)
     {
         $data = $request->validate([
@@ -90,7 +88,6 @@ class LoginController extends Controller
         $email = strtolower($data['email']);
         $key = $email . '|' . $request->ip();
 
-        // Brute force: 5 wrong passwords per email and IP, then locked for 15 minutes.
         if (RateLimiter::tooManyAttempts($key, 5)) {
             $minutes = (int) ceil(RateLimiter::availableIn($key) / 60);
 
@@ -128,7 +125,6 @@ class LoginController extends Controller
             return back()->withErrors(['email' => 'Admin accounts sign in on the admin page.'])->onlyInput('email');
         }
 
-        // New session id after login stops session fixation.
         $request->session()->regenerate();
         session([
             'otp_flow' => $flow,
@@ -152,7 +148,6 @@ class LoginController extends Controller
         }
     }
 
-    // A code is only accepted inside the login flow that asked for it.
     private function inLoginFlow()
     {
         return in_array(session('otp_flow'), ['login', 'admin-login']) && session('pending_user_id');

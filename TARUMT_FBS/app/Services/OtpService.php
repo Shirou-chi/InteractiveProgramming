@@ -9,7 +9,6 @@ use Illuminate\Support\Str;
 
 class OtpService
 {
-    // Make a new 6-digit code for this email and send it. Any older code stops working.
     public static function issue($email)
     {
         $code = sprintf('%06d', random_int(0, 999999));
@@ -25,7 +24,6 @@ class OtpService
         return EmailService::send($email, 'Your TAR UMT FBS code', 'Your code is ' . $code . '. It expires in 10 minutes. If you did not ask for it, you can ignore this email.');
     }
 
-    // Send a new code, but only once every 60 seconds per email.
     public static function resend($email)
     {
         $key = 'otp-resend:' . $email;
@@ -40,12 +38,10 @@ class OtpService
         return true;
     }
 
-    // True if the code is right and not expired. A used code is deleted, so it works once.
     public static function check($email, $code)
     {
         $key = 'otp:' . $email;
 
-        // Brute force: after 5 wrong codes the email is locked for 15 minutes.
         if (RateLimiter::tooManyAttempts($key, 5)) {
             return false;
         }

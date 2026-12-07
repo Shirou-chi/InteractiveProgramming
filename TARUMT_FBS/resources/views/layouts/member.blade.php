@@ -58,6 +58,12 @@
                 @yield('user-initials', 'AR')
             @endif
         </a>
+        @auth
+            <form action="{{ route('logout') }}" method="post" class="w-100">
+                @csrf
+                <button type="submit" class="rail-link bg-transparent border-0" aria-label="Sign out"><i class="bi bi-box-arrow-right" aria-hidden="true"></i></button>
+            </form>
+        @endauth
     </nav>
     </div>
 
@@ -89,6 +95,12 @@
             <a href="{{ route('member.notifications') }}" class="btn btn-secondary rounded-circle px-2 py-1" aria-label="Notifications">
                 <i class="bi bi-bell" aria-hidden="true"></i>
             </a>
+            @auth
+                <form action="{{ route('logout') }}" method="post">
+                    @csrf
+                    <button type="submit" class="btn btn-secondary rounded-circle px-2 py-1" aria-label="Sign out"><i class="bi bi-box-arrow-right" aria-hidden="true"></i></button>
+                </form>
+            @endauth
         </header>
 
         <main id="main" class="px-3 px-md-5 py-4 py-md-5">
