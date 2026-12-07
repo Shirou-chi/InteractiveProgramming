@@ -8,6 +8,7 @@ use App\Models\Facility;
 use App\Services\PhotoUpload;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 
 class FacilityAdminController extends Controller
 {
@@ -76,7 +77,7 @@ class FacilityAdminController extends Controller
         return [
             'category_id' => ['required', 'integer', 'exists:categories,id'],
             'name' => ['required', 'string', 'max:150'],
-            'building' => ['required', 'string', 'max:150'],
+            'building' => ['required', Rule::in(Facility::VENUES)],
             'booking_mode' => ['required', 'in:unit,shared'],
             'allow_alumni' => ['nullable', 'boolean'],
             'allow_public' => ['nullable', 'boolean'],

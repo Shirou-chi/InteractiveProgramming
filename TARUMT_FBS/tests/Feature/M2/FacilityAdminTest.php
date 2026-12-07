@@ -146,6 +146,42 @@ class FacilityAdminTest extends TestCase
         $this->assertFalse($tennis->allow_public);
     }
 
+    public function test_venue_must_be_one_of_the_listed_venues(): void
+    {
+        $this->seedAll();
+        $tennis = $this->facility('Tennis', 'Sports Complex');
+        $payload = ['category_id' => $tennis->category_id, 'name' => 'Table Tennis', 'building' => 'Moon Base', 'booking_mode' => 'unit'];
+
+        $this->post('/admin/facilities', $payload + ['opens_at' => '09:00', 'closes_at' => '21:00'])
+            ->assertSessionHasErrors('building', null, 'newFacility');
+        $this->assertDatabaseMissing('facilities', ['name' => 'Table Tennis']);
+
+        $this->put('/admin/facilities/' . $tennis->id, $payload)->assertSessionHasErrors('building');
+        $this->assertSame('Sports Complex', $tennis->fresh()->building);
+
+        $this->put('/admin/facilities/' . $tennis->id, ['building' => 'Skyfield Arena'] + $payload)->assertSessionHasNoErrors();
+        $this->assertSame('Skyfield Arena', $tennis->fresh()->building);
+    }
+
+    public function test_every_seeded_venue_is_in_the_venue_list(): void
+    {
+        $this->seedAll();
+
+        $this->assertEqualsCanonicalizing(Facility::VENUES, Facility::distinct()->pluck('building')->all());
+    }
+
+    public function test_facility_form_shows_the_venue_options(): void
+    {
+        $this->seedAll();
+        $tennis = $this->facility('Tennis', 'Sports Complex');
+
+        $this->get('/admin/facilities?facility=' . $tennis->id)->assertOk()
+            ->assertSee('data-value="Skyfield Arena"', false)
+            ->assertSee('data-value="Outdoor Facilities"', false)
+            ->assertSee('<input type="hidden" name="building" value="Sports Complex">', false)
+            ->assertDontSee('<select', false);
+    }
+
     public function test_facility_with_bookings_cannot_be_deleted(): void
     {
         $this->seedAll();
