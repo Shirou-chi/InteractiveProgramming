@@ -363,4 +363,24 @@ class AvailabilityApiTest extends TestCase
                 ->assertSee('value="' . today()->toDateString() . '"', false);
         }
     }
+
+    public function test_staff_is_not_allowed_without_a_staff_price(): void
+    {
+        $this->tennis->prices()->where('role', 'staff')->delete();
+
+        $this->api(['role' => 'staff'])
+            ->assertOk()
+            ->assertJson(['status_message' => 'Role Not Allowed', 'data' => null]);
+
+        $this->api(['role' => 'student'])->assertJson(['status_message' => 'Availability Found', 'data' => ['price' => '0.00']]);
+    }
+
+    public function test_availability_api_allows_sixty_requests_a_minute(): void
+    {
+        foreach (range(1, 60) as $i) {
+            $this->api(['facilityID' => 999999])->assertOk()->assertJson(['status_message' => 'Facility Not Found']);
+        }
+
+        $this->api(['facilityID' => 999999])->assertStatus(429);
+    }
 }

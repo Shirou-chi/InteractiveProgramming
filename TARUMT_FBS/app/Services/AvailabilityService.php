@@ -23,7 +23,7 @@ class AvailabilityService
     public static function priceFor(Facility $facility, string $role, string $dayType): ?string
     {
         if (in_array($role, ['student', 'staff'])) {
-            return $facility->prices->whereIn('role', ['student', 'staff'])->isNotEmpty() ? '0.00' : null;
+            return $facility->hasPriceFor($role) ? '0.00' : null;
         }
 
         if (! in_array($role, $facility->outsiderRoles())) {

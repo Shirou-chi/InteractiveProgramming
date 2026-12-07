@@ -248,6 +248,7 @@ class FacilityAdminTest extends TestCase
     {
         $this->seedAll();
         $court = Unit::where('name', 'Court 1')->whereHas('facility', fn ($query) => $query->where('name', 'Badminton'))->firstOrFail();
+        $court->bookings()->update(['status' => 'cancelled']);
 
         $this->put('/admin/units/' . $court->id, ['name' => 'Court 1', 'floor' => '1F', 'min_pax' => 2, 'max_pax' => 6])->assertSessionHasNoErrors();
         $court->refresh();
@@ -481,5 +482,63 @@ class FacilityAdminTest extends TestCase
         $this->assertSame('confirmed', $started->fresh()->status);
         $this->assertSame(0, Refund::count());
         $this->assertSame(1, Notification::where('type', 'booking_reminder')->count());
+    }
+
+    private function futureBooking(Unit $unit, int $hour, string $status = 'confirmed'): Booking
+    {
+        $startsAt = today()->addDays(2)->setTime($hour, 0);
+
+        return Booking::create([
+            'member_id' => User::where('email', 'demo@student.tarc.edu.my')->value('id'),
+            'unit_id' => $unit->id,
+            'booking_as' => 'student',
+            'starts_at' => $startsAt,
+            'ends_at' => $startsAt->copy()->addHour(),
+            'status' => $status,
+            'qr_token' => Str::random(32),
+        ]);
+    }
+
+    private function unitForm(Unit $unit, int $maxPax, bool $active = true): array
+    {
+        return ['name' => $unit->name, 'floor' => $unit->floor, 'min_pax' => 1, 'max_pax' => $maxPax] + ($active ? ['is_active' => '1'] : []);
+    }
+
+    public function test_unit_with_upcoming_bookings_cannot_be_deactivated_or_shrunk_below_its_players(): void
+    {
+        $this->seedAll();
+        $court = $this->facility('Tennis', 'Sports Complex')->units()->where('name', 'Court 1')->firstOrFail();
+        $booking = $this->futureBooking($court, 10);
+        Member::where('user_id', '!=', $booking->member_id)->take(2)->get()
+            ->each(fn ($member) => $booking->bookingParticipants()->create(['member_id' => $member->user_id]));
+
+        $this->put('/admin/units/' . $court->id, $this->unitForm($court, 4, false))->assertSessionHas('error');
+        $this->assertTrue($court->fresh()->is_active);
+
+        $this->put('/admin/units/' . $court->id, $this->unitForm($court, 2))->assertSessionHas('error');
+        $this->assertSame(4, $court->fresh()->max_pax);
+
+        $this->put('/admin/units/' . $court->id, $this->unitForm($court, 3))->assertSessionHasNoErrors()->assertSessionMissing('error');
+        $this->assertSame(3, $court->fresh()->max_pax);
+
+        $booking->update(['status' => 'cancelled']);
+        $this->put('/admin/units/' . $court->id, $this->unitForm($court, 3, false))->assertSessionMissing('error');
+        $this->assertFalse($court->fresh()->is_active);
+    }
+
+    public function test_shared_unit_max_players_cannot_drop_below_a_full_session(): void
+    {
+        $this->seedAll();
+        $gym = $this->facility('Gymnasium', 'Sports Complex')->units()->firstOrFail();
+
+        foreach ([10, 10, 10, 11] as $hour) {
+            $this->futureBooking($gym, $hour);
+        }
+
+        $this->put('/admin/units/' . $gym->id, $this->unitForm($gym, 2))->assertSessionHas('error');
+        $this->assertSame(20, $gym->fresh()->max_pax);
+
+        $this->put('/admin/units/' . $gym->id, $this->unitForm($gym, 3))->assertSessionMissing('error');
+        $this->assertSame(3, $gym->fresh()->max_pax);
     }
 }

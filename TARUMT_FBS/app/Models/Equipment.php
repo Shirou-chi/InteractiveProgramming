@@ -44,15 +44,6 @@ class Equipment extends Model
         return max(0, $this->stock - $rented);
     }
 
-    public function freeNow(): int
-    {
-        $rented = $this->rentedQuantity(function ($query) {
-            $query->where('starts_at', '<=', now());
-        });
-
-        return max(0, $this->stock - $rented);
-    }
-
     private function rentedQuantity($bookingFilter): int
     {
         return (int) $this->rentals()
