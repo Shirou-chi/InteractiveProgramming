@@ -153,6 +153,19 @@ class ServiceClientTest extends TestCase
             ->assertJsonPath('data.banUntil', '2099-01-03 10:00:00');
     }
 
+    public function test_member_stub_ignores_lifted_and_expired_bans(): void
+    {
+        $member = Member::current();
+        $url = '/api/stub/member-eligibility?requestID=M4-1&timeStamp=2026-12-07 10:00:00&userID=' . $member->user_id;
+
+        Penalty::create(['member_id' => $member->user_id, 'amount' => 0, 'reason' => 'Lifted', 'type' => 'ban', 'ends_at' => '2099-01-03 10:00:00', 'status' => 'lifted']);
+        Penalty::create(['member_id' => $member->user_id, 'amount' => 0, 'reason' => 'Expired', 'type' => 'ban', 'ends_at' => '2020-01-01 10:00:00', 'status' => 'active']);
+
+        $this->getJson($url)
+            ->assertJsonPath('data.banned', false)
+            ->assertJsonPath('data.banUntil', null);
+    }
+
     public function test_stubs_return_400_on_bad_input(): void
     {
         $this->getJson('/api/stub/member-eligibility?timeStamp=2026-12-07 10:00:00&userID=1')
@@ -194,6 +207,18 @@ class ServiceClientTest extends TestCase
             ->assertOk()
             ->assertSee("so it can't be paid")
             ->assertDontSee('Pay RM17.90');
+    }
+
+    public function test_submitting_checkout_is_refused_when_the_service_says_no_show(): void
+    {
+        $this->fakeServices(['status' => 'no-show', 'players' => 2], []);
+        $booking = $this->alumniBooking();
+
+        $this->followingRedirects()
+            ->post('/checkout', ['booking_id' => $booking->id])
+            ->assertSee("so it can't be paid");
+
+        $this->assertSame(0, Payment::count());
     }
 
     public function test_pay_is_blocked_when_banned(): void

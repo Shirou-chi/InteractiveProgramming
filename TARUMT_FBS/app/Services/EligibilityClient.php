@@ -8,7 +8,6 @@ use Illuminate\Support\Str;
 
 class EligibilityClient
 {
-    // Ask the role and eligibility service (M1) about one user. Returns the data array, or null.
     public static function check($userId)
     {
         $url = config('services.member_service.url') ?: rtrim(config('app.url'), '/') . '/api/stub/member-eligibility';

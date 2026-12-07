@@ -5,7 +5,6 @@ namespace App\Http\Controllers;
 use App\Models\Member;
 use Illuminate\Http\Request;
 
-// Stub of M1's role and eligibility service. Replaced when M1 publishes the real one.
 class MemberServiceStubController extends Controller
 {
     public function eligibility(Request $request)
@@ -32,14 +31,16 @@ class MemberServiceStubController extends Controller
             $role = 'public';
         }
 
-        // A ban is active while its end date is in the future
-        $banUntil = $member->penalties()->where('ends_at', '>', now())->max('ends_at');
+        $bans = $member->penalties()->where('status', 'active')->where(function ($query) {
+            $query->whereNull('ends_at')->orWhere('ends_at', '>', now());
+        });
+        $banUntil = $bans->max('ends_at');
 
         $data = [
             'userID' => $member->user_id,
             'role' => $role,
             'accountStatus' => $member->user->status,
-            'banned' => $banUntil !== null,
+            'banned' => $bans->exists(),
             'banUntil' => $banUntil ? date('Y-m-d H:i:s', strtotime($banUntil)) : null,
         ];
 

@@ -6,7 +6,6 @@ use App\Models\Booking;
 use App\Models\Price;
 use Illuminate\Http\Request;
 
-// Stub of M3's booking details service. Replaced when M3 publishes the real one.
 class BookingServiceStubController extends Controller
 {
     public function details(Request $request)

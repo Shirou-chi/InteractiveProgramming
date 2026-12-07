@@ -48,10 +48,9 @@ class CheckoutController extends Controller
         }
 
         $service = BookingServiceClient::details($booking->id);
+        $refused = $this->refusal($service);
 
-        if ($service && in_array($service['status'] ?? '', ['cancelled', 'no-show'])) {
-            $refused = 'The booking service says this booking is ' . $service['status'] . ", so it can't be paid.";
-
+        if ($refused) {
             return view('payment.checkout', compact('booking', 'refused'));
         }
 
@@ -87,6 +86,10 @@ class CheckoutController extends Controller
 
         if ($this->isPaid($booking)) {
             return redirect()->route('payment.checkout')->with('status', 'That booking is already paid.');
+        }
+
+        if ($this->refusal(BookingServiceClient::details($booking->id))) {
+            return redirect()->route('payment.checkout', ['booking' => $booking->id]);
         }
 
         $promo = null;
@@ -316,7 +319,6 @@ class CheckoutController extends Controller
         return null;
     }
 
-    // Ask the member service (M1) if the current member may pay. Returns an error message, or null.
     protected function eligibilityError()
     {
         $member = EligibilityClient::check(Member::current()->user_id);
@@ -388,6 +390,15 @@ class CheckoutController extends Controller
         }
 
         return $booking;
+    }
+
+    private function refusal($service)
+    {
+        if ($service && in_array($service['status'] ?? '', ['cancelled', 'no-show'])) {
+            return 'The booking service says this booking is ' . $service['status'] . ", so it can't be paid.";
+        }
+
+        return null;
     }
 
     private function isPaid(Booking $booking)

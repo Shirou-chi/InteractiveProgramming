@@ -8,10 +8,8 @@ use Illuminate\Support\Str;
 
 class BookingServiceClient
 {
-    // Message to show when details() returns null
     public static $message = null;
 
-    // Ask the booking details service (M3) about one booking. Returns the data array, or null.
     public static function details($bookingId)
     {
         $url = config('services.booking_service.url') ?: rtrim(config('app.url'), '/') . '/api/stub/booking-details';
