@@ -5,6 +5,7 @@
 @php
     $unit = $units->first();
     $max = $unit->max_pax;
+    $free = $rate !== null && (float) $rate === 0.0;
 @endphp
 
 @section('content')
@@ -105,8 +106,8 @@
                     </dl>
                 </div>
                 <div class="card-footer px-4 py-3">
-                    <button type="submit" class="btn btn-primary w-100 mb-2" data-spot-book @disabled(! $picked)>Book my spot</button>
-                    <p class="small text-body-secondary text-center mb-0">Your spot stays pending until it is paid.</p>
+                    <button type="submit" class="btn btn-primary w-100 mb-2" data-spot-book @disabled(! $picked)>{{ $free ? 'Confirm booking' : 'Book my spot' }}</button>
+                    <p class="small text-body-secondary text-center mb-0">{{ $free ? 'Your spot is confirmed straight away.' : 'Your spot stays pending until it is paid.' }}</p>
                 </div>
             </form>
         </div>
