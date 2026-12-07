@@ -18,7 +18,7 @@ class CheckoutController extends Controller
         if ($request->filled('booking')) {
             $booking = $this->findBooking($request->integer('booking'));
         } else {
-            $booking = Member::current()?->bookings()
+            $booking = Member::current()?->bookings()->where('status', '!=', 'cancelled')
                 ->whereDoesntHave('payments', function ($query) {
                     $query->where('status', 'paid');
                 })
@@ -94,7 +94,7 @@ class CheckoutController extends Controller
 
     private function findBooking($id)
     {
-        $booking = Member::current()?->bookings()->with('unit.facility')->find($id);
+        $booking = Member::current()?->bookings()->where('status', '!=', 'cancelled')->with('unit.facility')->find($id);
 
         if (! $booking) {
             abort(404);

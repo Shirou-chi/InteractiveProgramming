@@ -127,4 +127,13 @@ class CheckoutTest extends TestCase
         $this->post('/checkout', ['booking_id' => $booking->id])->assertNotFound();
         $this->assertSame(0, Payment::count());
     }
+
+    public function test_cancelled_booking_returns_404(): void
+    {
+        $booking = $this->alumniBooking();
+        $booking->update(['status' => 'cancelled']);
+
+        $this->post('/checkout', ['booking_id' => $booking->id])->assertNotFound();
+        $this->assertSame(0, Payment::count());
+    }
 }
