@@ -9,6 +9,7 @@ use App\Http\Controllers\BookingLookupController;
 use App\Http\Controllers\BookingServiceStubController;
 use App\Http\Controllers\CheckoutController;
 use App\Http\Controllers\EventPaymentController;
+use App\Http\Controllers\MemberServiceStubController;
 use App\Http\Controllers\PaymentApiController;
 use App\Http\Controllers\PaymentHistoryController;
 use App\Http\Controllers\PromoCodeController;
@@ -105,6 +106,7 @@ Route::get('/payments', [PaymentHistoryController::class, 'index'])->name('payme
 Route::get('/payments/refund', [RefundController::class, 'create'])->name('payment.refund-request');
 Route::post('/payments/refund', [RefundController::class, 'store'])->name('payment.refund-request.store');
 Route::get('/payments/{payment}/receipt', [PaymentHistoryController::class, 'receipt'])->name('payment.receipt');
+Route::get('/payments/{payment}/calendar.ics', [PaymentHistoryController::class, 'calendar'])->name('payment.calendar');
 Route::get('/payments/booking-lookup', [BookingLookupController::class, 'show'])->name('payment.booking-lookup');
 Route::middleware(['auth', 'can:access-admin'])->group(function (): void {
     Route::get('/admin/promo-codes', [PromoCodeController::class, 'index'])->name('payment.admin.promo-codes');
@@ -120,3 +122,4 @@ Route::middleware(['auth', 'can:access-admin'])->group(function (): void {
 
 Route::get('/api/payment-status', [PaymentApiController::class, 'status'])->name('payment.api.status');
 Route::get('/api/stub/booking-details', [BookingServiceStubController::class, 'details'])->name('payment.api.stub-booking-details');
+Route::get('/api/stub/member-eligibility', [MemberServiceStubController::class, 'eligibility'])->name('payment.api.stub-member-eligibility');

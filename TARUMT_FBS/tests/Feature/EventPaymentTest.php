@@ -77,6 +77,26 @@ class EventPaymentTest extends TestCase
         $this->assertSame(2, $booking->payments()->count());
     }
 
+    public function test_student_event_pays_the_highest_rate(): void
+    {
+        $booking = $this->event();
+        $booking->update(['booking_as' => 'student']);
+
+        $this->get('/events/payment?booking=' . $booking->id)
+            ->assertOk()
+            ->assertSee('RM65.60')
+            ->assertSee('Pay deposit RM32.80');
+        [$deposit, $balance] = $this->parts($booking);
+
+        $this->assertSame('30.00', $deposit->subtotal);
+        $this->assertSame('1.80', $deposit->sst);
+        $this->assertSame('1.00', $deposit->fee);
+        $this->assertSame('32.80', $deposit->amount);
+        $this->assertSame('30.00', $balance->subtotal);
+        $this->assertSame('32.80', $balance->amount);
+        $this->assertSame(6560, (int) round($deposit->amount * 100) + (int) round($balance->amount * 100));
+    }
+
     public function test_odd_cents_still_add_up_to_the_full_amount(): void
     {
         Price::where('role', 'alumni')->where('day_type', 'weekday')->update(['amount' => 15.75]);

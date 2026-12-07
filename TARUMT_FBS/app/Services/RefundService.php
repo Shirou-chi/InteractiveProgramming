@@ -1,0 +1,121 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\Booking;
+use App\Models\Member;
+use App\Models\Payment;
+use App\Models\Refund;
+use Stripe\Exception\ApiErrorException;
+use Stripe\StripeClient;
+
+class RefundService
+{
+    public static function refundPayment(Payment $payment)
+    {
+        if (! config('services.stripe.secret')) {
+            return ['ok' => false, 'message' => 'Stripe keys are not set. Add STRIPE_KEY and STRIPE_SECRET to local-dev/.env and restart the web container.'];
+        }
+
+        $stripe = new StripeClient(config('services.stripe.secret'));
+        $refundedShares = [];
+
+        try {
+            if ($payment->method === 'split' || $payment->status === 'pending') {
+                foreach ($payment->shares()->where('status', 'paid')->get() as $share) {
+                    $stripe->refunds->create(['payment_intent' => $share->reference]);
+                    $share->update(['status' => 'refunded']);
+                    $refundedShares[] = $share;
+                }
+
+                $payment->shares()->where('status', 'pending')->update(['status' => 'expired']);
+            } else {
+                $stripe->refunds->create(['payment_intent' => $payment->reference]);
+            }
+        } catch (ApiErrorException $e) {
+            return ['ok' => false, 'message' => $e->getMessage()];
+        }
+
+        $payment->update(['status' => 'refunded']);
+
+        return ['ok' => true, 'shares' => $refundedShares];
+    }
+
+    public static function refundBooking(Booking $booking, string $reason)
+    {
+        $refunded = 0;
+
+        $payments = $booking->payments()
+            ->where(function ($query) {
+                $query->where('status', 'paid')
+                    ->orWhere(function ($query) {
+                        $query->where('status', 'pending')->whereHas('shares', function ($query) {
+                            $query->where('status', 'paid');
+                        });
+                    });
+            })
+            ->get();
+
+        foreach ($payments as $payment) {
+            if (self::hasOpenRefund($payment)) {
+                continue;
+            }
+
+            $result = self::refundPayment($payment);
+
+            if (! $result['ok']) {
+                $left = $payment->shares()->where('status', 'paid')->sum('amount');
+                self::createRefund($payment, $left > 0 ? $left : $payment->amount, $reason, 'pending');
+
+                continue;
+            }
+
+            if (count($result['shares']) === 0) {
+                self::createRefund($payment, $payment->amount, $reason, 'approved');
+                self::emailMember($booking, $booking->member, $payment->amount);
+            } else {
+                $amount = 0;
+
+                foreach ($result['shares'] as $share) {
+                    $amount = $amount + $share->amount;
+                    self::emailMember($booking, $share->member, $share->amount);
+                }
+
+                self::createRefund($payment, $amount, $reason, 'approved');
+            }
+
+            $refunded++;
+        }
+
+        return $refunded;
+    }
+
+    public static function hasOpenRefund(Payment $payment)
+    {
+        return $payment->refunds()->whereIn('status', ['pending', 'approved'])->exists();
+    }
+
+    private static function createRefund(Payment $payment, $amount, $reason, $status)
+    {
+        Refund::create([
+            'payment_id' => $payment->id,
+            'amount' => $amount,
+            'reason' => substr('Automatic: ' . $reason, 0, 255),
+            'status' => $status,
+            'reviewed_by' => null,
+            'requested_at' => now(),
+        ]);
+    }
+
+    private static function emailMember(Booking $booking, Member $member, $amount)
+    {
+        $place = $booking->unit->facility->name . ' ' . $booking->unit->name;
+        $when = $booking->starts_at->format('D j M, H:i');
+
+        EmailService::send(
+            $member->user->email,
+            'Your refund of RM' . number_format($amount, 2),
+            'RM' . number_format($amount, 2) . ' for your booking at ' . $place . ' on ' . $when . ' has been refunded to your original payment method.'
+        );
+    }
+}

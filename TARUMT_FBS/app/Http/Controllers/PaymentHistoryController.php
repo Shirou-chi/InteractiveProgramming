@@ -41,4 +41,40 @@ class PaymentHistoryController extends Controller
 
         return view('payment.success', compact('payment'));
     }
+
+    public function calendar(Payment $payment)
+    {
+        if ($payment->status !== 'paid' || $payment->booking->member_id != Member::current()?->user_id) {
+            abort(404);
+        }
+
+        $payment->load('booking.unit.facility');
+        $booking = $payment->booking;
+        $facility = $booking->unit->facility;
+
+        $lines = [
+            'BEGIN:VCALENDAR',
+            'VERSION:2.0',
+            'PRODID:-//TAR UMT Facility Booking//EN',
+            'BEGIN:VEVENT',
+            'UID:payment-' . $payment->id . '@' . parse_url(config('app.url'), PHP_URL_HOST),
+            'DTSTAMP:' . now()->utc()->format('Ymd\THis\Z'),
+            'DTSTART:' . $booking->starts_at->copy()->shiftTimezone('Asia/Kuala_Lumpur')->utc()->format('Ymd\THis\Z'),
+            'DTEND:' . $booking->ends_at->copy()->shiftTimezone('Asia/Kuala_Lumpur')->utc()->format('Ymd\THis\Z'),
+            'SUMMARY:' . $this->icsText($facility->name . ' ' . $booking->unit->name . ' booking'),
+            'LOCATION:' . $this->icsText($facility->building),
+            'END:VEVENT',
+            'END:VCALENDAR',
+        ];
+
+        return response(implode("\r\n", $lines) . "\r\n", 200, [
+            'Content-Type' => 'text/calendar; charset=utf-8',
+            'Content-Disposition' => 'attachment; filename="booking-' . $booking->id . '.ics"',
+        ]);
+    }
+
+    private function icsText($text)
+    {
+        return str_replace(['\\', ',', ';', "\r\n", "\n"], ['\\\\', '\,', '\;', '\n', '\n'], $text);
+    }
 }
