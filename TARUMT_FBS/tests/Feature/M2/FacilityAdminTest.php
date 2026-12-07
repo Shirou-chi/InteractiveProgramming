@@ -1,0 +1,279 @@
+<?php
+
+namespace Tests\Feature\M2;
+
+use App\Models\Category;
+use App\Models\Closure;
+use App\Models\Facility;
+use App\Models\Price;
+use App\Models\Unit;
+use Database\Seeders\DemoSeeder;
+use Database\Seeders\FacilitySeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+class FacilityAdminTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->withoutVite();
+    }
+
+    private function seedAll(): void
+    {
+        $this->seed(DemoSeeder::class);
+        $this->seed(FacilitySeeder::class);
+    }
+
+    private function facility(string $name, string $building): Facility
+    {
+        return Facility::where('name', $name)->where('building', $building)->firstOrFail();
+    }
+
+    public function test_admin_pages_return_403_without_an_admin(): void
+    {
+        foreach (['/admin/facilities', '/admin/schedule', '/admin/pricing', '/admin/closures'] as $url) {
+            $this->get($url)->assertForbidden();
+        }
+
+        $this->post('/admin/facilities', ['name' => 'Table Tennis'])->assertForbidden();
+        $this->assertSame(0, Facility::count());
+    }
+
+    public function test_admin_pages_show_data_from_the_database(): void
+    {
+        $this->seedAll();
+        $pool = $this->facility('Swimming Pool', 'Club House');
+
+        $this->get('/admin/facilities?facility=' . $pool->id)->assertOk()->assertSee('Swimming Pool')->assertSee('Pool 1')->assertSee('Fitness');
+        $this->get('/admin/facilities?facility=' . $pool->id . '&unit=' . $pool->units()->first()->id)->assertOk()->assertSee('Edit Pool 1');
+        $this->get('/admin/schedule?facility=' . $pool->id)->assertOk()->assertSee('07:00-09:00')->assertSee('40 spots');
+        $this->get('/admin/pricing?facility=' . $pool->id)->assertOk()->assertSee('value="8.00"', false);
+        $this->get('/admin/closures')->assertOk()->assertSee('No upcoming closures');
+    }
+
+    public function test_admin_can_create_a_facility(): void
+    {
+        $this->seedAll();
+
+        $this->post('/admin/facilities', [
+            'category_id' => Category::first()->id,
+            'name' => 'Table Tennis',
+            'building' => 'Club House',
+            'booking_mode' => 'unit',
+            'allow_alumni' => '1',
+            'opens_at' => '09:00',
+            'closes_at' => '21:00',
+        ])->assertRedirect()->assertSessionHas('status');
+
+        $facility = Facility::where('name', 'Table Tennis')->firstOrFail();
+        $this->assertTrue($facility->allow_alumni);
+        $this->assertFalse($facility->allow_public);
+    }
+
+    public function test_facility_create_rejects_bad_input(): void
+    {
+        $this->seedAll();
+
+        $this->post('/admin/facilities', [
+            'category_id' => 9999,
+            'name' => str_repeat('a', 151),
+            'building' => 'Club House',
+            'booking_mode' => 'hourly',
+            'opens_at' => '21:00',
+            'closes_at' => '09:00',
+        ])->assertSessionHasErrors(['category_id', 'name', 'booking_mode', 'closes_at'], null, 'newFacility');
+
+        $this->from('/admin/facilities')->followingRedirects()->post('/admin/facilities', ['name' => '', 'opens_at' => '21:00', 'closes_at' => '09:00'])
+            ->assertOk()
+            ->assertSee('The name field is required.')
+            ->assertSee("getElementById('facility-modal')", false);
+
+        $this->assertDatabaseMissing('facilities', ['building' => 'Club House', 'booking_mode' => 'hourly']);
+    }
+
+    public function test_admin_can_update_a_facility(): void
+    {
+        $this->seedAll();
+        $tennis = $this->facility('Tennis', 'Sports Complex');
+
+        $this->put('/admin/facilities/' . $tennis->id, [
+            'category_id' => $tennis->category_id,
+            'name' => 'Tennis Courts',
+            'building' => 'Sports Complex',
+            'booking_mode' => 'unit',
+            'allow_alumni' => '1',
+        ])->assertRedirect()->assertSessionHas('status');
+
+        $tennis->refresh();
+        $this->assertSame('Tennis Courts', $tennis->name);
+        $this->assertFalse($tennis->allow_public);
+    }
+
+    public function test_facility_with_bookings_cannot_be_deleted(): void
+    {
+        $this->seedAll();
+        $badminton = Facility::where('name', 'Badminton')->firstOrFail();
+
+        $this->delete('/admin/facilities/' . $badminton->id)->assertRedirect()->assertSessionHas('error');
+
+        $this->assertDatabaseHas('facilities', ['id' => $badminton->id]);
+    }
+
+    public function test_facility_without_bookings_is_deleted_with_its_units_and_prices(): void
+    {
+        $this->seedAll();
+        $squash = $this->facility('Squash', 'Club House');
+
+        $this->delete('/admin/facilities/' . $squash->id)->assertRedirect()->assertSessionHas('status');
+
+        $this->assertDatabaseMissing('facilities', ['id' => $squash->id]);
+        $this->assertSame(0, Unit::where('facility_id', $squash->id)->count());
+        $this->assertSame(0, Price::where('facility_id', $squash->id)->count());
+    }
+
+    public function test_duplicate_unit_name_in_the_same_facility_is_rejected(): void
+    {
+        $this->seedAll();
+        $badminton = Facility::where('name', 'Badminton')->firstOrFail();
+        $unit = ['name' => 'Court 1', 'floor' => 'GF', 'min_pax' => 2, 'max_pax' => 4, 'is_active' => '1'];
+
+        $this->post('/admin/facilities/' . $badminton->id . '/units', $unit)->assertSessionHasErrors('name', null, 'unit');
+        $this->assertSame(1, Unit::where('facility_id', $badminton->id)->where('name', 'Court 1')->count());
+
+        $pool = $this->facility('Swimming Pool', 'Club House');
+        $this->post('/admin/facilities/' . $pool->id . '/units', $unit)->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('units', ['facility_id' => $pool->id, 'name' => 'Court 1']);
+    }
+
+    public function test_unit_max_players_must_not_be_below_min_players(): void
+    {
+        $this->seedAll();
+        $badminton = Facility::where('name', 'Badminton')->firstOrFail();
+
+        $this->post('/admin/facilities/' . $badminton->id . '/units', ['name' => 'Court 9', 'floor' => 'GF', 'min_pax' => 4, 'max_pax' => 2])
+            ->assertSessionHasErrors('max_pax', null, 'unit');
+    }
+
+    public function test_unit_can_be_updated_and_unit_with_bookings_cannot_be_deleted(): void
+    {
+        $this->seedAll();
+        $court = Unit::where('name', 'Court 1')->whereHas('facility', fn ($query) => $query->where('name', 'Badminton'))->firstOrFail();
+
+        $this->put('/admin/units/' . $court->id, ['name' => 'Court 1', 'floor' => '1F', 'min_pax' => 2, 'max_pax' => 6])->assertSessionHasNoErrors();
+        $court->refresh();
+        $this->assertSame(6, $court->max_pax);
+        $this->assertFalse($court->is_active);
+
+        $this->delete('/admin/units/' . $court->id)->assertSessionHas('error');
+        $this->assertDatabaseHas('units', ['id' => $court->id]);
+    }
+
+    public function test_hours_change_is_blocked_by_a_future_booking_outside_the_new_hours(): void
+    {
+        $this->seedAll();
+        $badminton = Facility::where('name', 'Badminton')->firstOrFail();
+
+        $this->put('/admin/schedule/' . $badminton->id, ['opens_at' => '08:00', 'closes_at' => '18:00'])->assertSessionHas('error');
+        $this->assertStringStartsWith('22:00', $badminton->fresh()->closes_at);
+
+        $this->put('/admin/schedule/' . $badminton->id, ['opens_at' => '09:00', 'closes_at' => '21:00'])->assertSessionHas('status');
+        $this->assertStringStartsWith('21:00', $badminton->fresh()->closes_at);
+    }
+
+    public function test_hours_must_close_after_they_open(): void
+    {
+        $this->seedAll();
+        $squash = $this->facility('Squash', 'Club House');
+
+        $this->put('/admin/schedule/' . $squash->id, ['opens_at' => '22:00', 'closes_at' => '08:00'])->assertSessionHasErrors('closes_at');
+    }
+
+    public function test_saving_prices_twice_makes_no_duplicates(): void
+    {
+        $this->seedAll();
+        $tennis = $this->facility('Tennis', 'Sports Complex');
+        $prices = ['prices' => ['alumni' => ['weekday' => '22', 'weekend' => '25'], 'public' => ['weekday' => '30', 'weekend' => '35.50']]];
+
+        $this->put('/admin/pricing/' . $tennis->id, $prices)->assertSessionHasNoErrors();
+        $this->put('/admin/pricing/' . $tennis->id, $prices)->assertSessionHasNoErrors();
+
+        $this->assertSame(8, Price::where('facility_id', $tennis->id)->count());
+        $this->assertSame('35.50', Price::where(['facility_id' => $tennis->id, 'role' => 'public', 'day_type' => 'weekend'])->value('amount'));
+        $this->assertSame('0.00', Price::where(['facility_id' => $tennis->id, 'role' => 'student', 'day_type' => 'weekday'])->value('amount'));
+    }
+
+    public function test_empty_price_deletes_that_row(): void
+    {
+        $this->seedAll();
+        $tennis = $this->facility('Tennis', 'Sports Complex');
+
+        $this->put('/admin/pricing/' . $tennis->id, ['prices' => ['alumni' => ['weekday' => '20', 'weekend' => '20'], 'public' => ['weekday' => '', 'weekend' => '']]])
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame(0, Price::where(['facility_id' => $tennis->id, 'role' => 'public'])->count());
+        $this->assertSame(2, Price::where(['facility_id' => $tennis->id, 'role' => 'alumni'])->count());
+    }
+
+    public function test_negative_or_huge_price_is_rejected(): void
+    {
+        $this->seedAll();
+        $tennis = $this->facility('Tennis', 'Sports Complex');
+
+        $this->put('/admin/pricing/' . $tennis->id, ['prices' => ['alumni' => ['weekday' => '-5', 'weekend' => '10000']]])
+            ->assertSessionHasErrors(['prices.alumni.weekday', 'prices.alumni.weekend']);
+    }
+
+    public function test_closure_rejects_a_unit_from_another_facility(): void
+    {
+        $this->seedAll();
+        $pool = $this->facility('Swimming Pool', 'Club House');
+        $tennisCourt = $this->facility('Tennis', 'Sports Complex')->units()->first();
+
+        $this->post('/admin/closures', [
+            'facility_id' => $pool->id,
+            'unit_id' => $tennisCourt->id,
+            'reason' => 'Pool maintenance',
+            'starts_at' => now()->addDay()->format('Y-m-d\TH:i'),
+            'ends_at' => now()->addDays(2)->format('Y-m-d\TH:i'),
+        ])->assertSessionHasErrors('unit_id');
+
+        $this->assertSame(0, Closure::count());
+    }
+
+    public function test_closure_rejects_bad_dates_and_missing_reason(): void
+    {
+        $this->seedAll();
+        $pool = $this->facility('Swimming Pool', 'Club House');
+
+        $this->post('/admin/closures', [
+            'facility_id' => $pool->id,
+            'reason' => '',
+            'starts_at' => now()->addDays(2)->format('Y-m-d\TH:i'),
+            'ends_at' => now()->addDay()->format('Y-m-d\TH:i'),
+        ])->assertSessionHasErrors(['reason', 'ends_at']);
+    }
+
+    public function test_closure_can_be_added_listed_and_removed(): void
+    {
+        $this->seedAll();
+        $pool = $this->facility('Swimming Pool', 'Club House');
+
+        $this->post('/admin/closures', [
+            'facility_id' => $pool->id,
+            'unit_id' => $pool->units()->first()->id,
+            'reason' => 'Pool maintenance: water treatment',
+            'starts_at' => now()->addDay()->format('Y-m-d\TH:i'),
+            'ends_at' => now()->addDays(2)->format('Y-m-d\TH:i'),
+        ])->assertSessionHasNoErrors();
+
+        $this->get('/admin/closures')->assertOk()->assertSee('Pool maintenance: water treatment');
+
+        $this->delete('/admin/closures/' . Closure::first()->id)->assertSessionHas('status');
+        $this->assertSame(0, Closure::count());
+    }
+}

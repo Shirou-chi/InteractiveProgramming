@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasManyThrough;
 use Illuminate\Support\Str;
 
 class Facility extends Model
@@ -40,6 +41,11 @@ class Facility extends Model
         return $this->hasMany(Unit::class);
     }
 
+    public function bookings(): HasManyThrough
+    {
+        return $this->hasManyThrough(Booking::class, Unit::class);
+    }
+
     public function equipment(): HasMany
     {
         return $this->hasMany(Equipment::class);
@@ -64,6 +70,10 @@ class Facility extends Model
     {
         if ($this->photo === null) {
             return null;
+        }
+
+        if (str_contains($this->photo, 'facility-photos/')) {
+            return route('facility.photo', $this);
         }
 
         return asset('images/facilities/' . $this->photo);

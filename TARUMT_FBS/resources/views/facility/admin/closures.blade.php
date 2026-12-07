@@ -3,22 +3,21 @@
 @section('title', 'Closures')
 
 @php
-    $closures = [
-        ['when' => 'Sun 29 Nov · All day', 'what' => 'Futsal Court', 'reason' => 'Closed due to Tarcian Run', 'refund' => ['info', '6 refunded']],
-        ['when' => 'Sun 29 Nov · 07:00-13:00', 'what' => 'All of Skyfield Arena', 'reason' => 'Tarcian Run 2026', 'refund' => ['info', '31 refunded']],
-        ['when' => 'Sat 28 Nov · 17:30-19:30', 'what' => 'Badminton · Court 3', 'reason' => 'CoQ Badminton class', 'refund' => ['neutral', 'None']],
-        ['when' => '1-3 Dec', 'what' => 'Swimming Pool', 'reason' => 'Pool maintenance: water treatment', 'refund' => ['warning', '48 to refund']],
-    ];
-
-    $facilities = ['Swimming Pool', 'Badminton Hall', 'Futsal Court', 'Gymnasium', 'All of Skyfield Arena'];
-    $reason = 'Pool maintenance: water treatment';
+    $facilityOptions = [];
+    foreach ($facilities as $facility) {
+        $facilityOptions[$facility->id] = $facility->name . ' · ' . $facility->building;
+    }
 @endphp
 
 @section('content')
     <header class="mb-4 mb-md-5">
         <h1 class="mb-2">Closures</h1>
-        <p class="text-body-secondary mb-0">Members see your reason on the grid instead of "Fully booked". Booked members are refunded automatically.</p>
+        <p class="text-body-secondary mb-0">Members see your reason on the grid instead of "Fully booked".</p>
     </header>
+
+    @if (session('status'))
+        <div class="alert alert-success" role="status">{{ session('status') }}</div>
+    @endif
 
     <div class="row g-4 g-xl-5">
         <div class="col-xl-7">
@@ -26,82 +25,82 @@
                 <div class="card-body">
                     <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
                         <h2 id="list-title" class="h3 mb-0">Scheduled closures</h2>
-                        <div class="d-flex gap-2" role="group" aria-label="Show">
-                            <a href="{{ route('facility.admin.closures') }}" class="btn btn-sm chip active" aria-current="page">Upcoming · 4</a>
-                            <a href="{{ route('facility.admin.closures') }}" class="btn btn-sm chip">Past</a>
-                        </div>
+                        <span class="btn btn-sm chip active">Upcoming · {{ $closures->count() }}</span>
                     </div>
 
-                    @foreach ($closures as $closure)
+                    @forelse ($closures as $closure)
                         <div class="d-flex align-items-center gap-3 py-3 {{ $loop->last ? '' : 'border-bottom' }}">
                             <div class="flex-grow-1">
-                                <p class="fw-semibold mb-0">{{ $closure['what'] }}</p>
-                                <p class="small text-body-secondary mb-0">{{ $closure['when'] }}</p>
-                                <p class="small text-warning mb-0">"{{ $closure['reason'] }}"</p>
+                                <p class="fw-semibold mb-0">{{ $closure->facility->name }} · {{ $closure->unit?->name ?? 'All units' }}</p>
+                                <p class="small text-body-secondary mb-0">{{ $closure->facility->building }} · {{ $closure->starts_at->format('D j M H:i') }} to {{ $closure->ends_at->format('D j M H:i') }}</p>
+                                <p class="small text-warning mb-0">"{{ $closure->reason }}"</p>
                             </div>
-                            <x-status-badge :type="$closure['refund'][0]" :label="$closure['refund'][1]" />
-                            <div class="dropdown">
-                                <button type="button" class="btn btn-sm text-body-secondary" data-bs-toggle="dropdown" aria-expanded="false" aria-label="More for {{ $closure['what'] }}">
-                                    <i class="bi bi-three-dots" aria-hidden="true"></i>
-                                </button>
-                                <ul class="dropdown-menu dropdown-menu-end">
-                                    <li><a class="dropdown-item" href="#">Edit closure</a></li>
-                                    <li><a class="dropdown-item text-danger" href="#">Reopen now</a></li>
-                                </ul>
-                            </div>
+                            <form action="{{ route('facility.admin.closures.destroy', $closure) }}" method="post" onsubmit="return confirm('Reopen now and remove this closure?')">
+                                @csrf
+                                @method('DELETE')
+                                <button type="submit" class="btn btn-sm btn-outline-danger">Reopen now</button>
+                            </form>
                         </div>
-                    @endforeach
+                    @empty
+                        <p class="text-body-secondary mb-0">No upcoming closures.</p>
+                    @endforelse
                 </div>
             </section>
         </div>
 
         <div class="col-xl-5">
-            <form class="card h-100" method="get" action="{{ route('facility.admin.closures') }}" aria-labelledby="new-title">
+            <form class="card h-100" method="post" action="{{ route('facility.admin.closures.store') }}" aria-labelledby="new-title">
+                @csrf
                 <div class="card-body">
                     <h2 id="new-title" class="h3 mb-3">New closure</h2>
                     <div class="row g-3 mb-3">
                         <div class="col-sm-6 col-xl-12 col-xxl-6">
-                            <x-dropdown label="Facility" name="facility" id="closure-facility" :options="$facilities" />
+                            <x-dropdown label="Facility" name="facility_id" id="closure-facility" :options="$facilityOptions" :selected="old('facility_id')" />
+                            @error('facility_id')
+                                <div class="text-danger small mt-1">{{ $message }}</div>
+                            @enderror
                         </div>
                         <div class="col-sm-6 col-xl-12 col-xxl-6">
-                            <x-dropdown label="Units" name="units" id="closure-units" :options="['All units', 'Lane 1-4', 'Lane 5-8']" />
+                            <label for="closure-unit" class="form-label">Units</label>
+                            <select id="closure-unit" name="unit_id" class="form-select @error('unit_id') is-invalid @enderror">
+                                <option value="">All units</option>
+                                @foreach ($facilities as $facility)
+                                    <optgroup label="{{ $facility->name }} · {{ $facility->building }}">
+                                        @foreach ($facility->units as $unit)
+                                            <option value="{{ $unit->id }}" @selected((string) old('unit_id') === (string) $unit->id)>{{ $unit->name }}</option>
+                                        @endforeach
+                                    </optgroup>
+                                @endforeach
+                            </select>
+                            @error('unit_id')
+                                <div class="invalid-feedback">{{ $message }}</div>
+                            @enderror
                         </div>
                         <div class="col-6">
                             <label for="closure-from" class="form-label">From</label>
-                            <input id="closure-from" name="from" class="form-control" value="1 Dec, 09:00">
+                            <input type="datetime-local" id="closure-from" name="starts_at" class="form-control @error('starts_at') is-invalid @enderror" value="{{ old('starts_at') }}">
+                            @error('starts_at')
+                                <div class="invalid-feedback">{{ $message }}</div>
+                            @enderror
                         </div>
                         <div class="col-6">
                             <label for="closure-to" class="form-label">To</label>
-                            <input id="closure-to" name="to" class="form-control" value="3 Dec, 21:00">
+                            <input type="datetime-local" id="closure-to" name="ends_at" class="form-control @error('ends_at') is-invalid @enderror" value="{{ old('ends_at') }}">
+                            @error('ends_at')
+                                <div class="invalid-feedback">{{ $message }}</div>
+                            @enderror
                         </div>
                     </div>
                     <div class="mb-3">
                         <label for="closure-reason" class="form-label">Reason members see</label>
-                        <input id="closure-reason" name="reason" class="form-control" value="{{ $reason }}" maxlength="60" aria-describedby="closure-reason-help">
-                        <div id="closure-reason-help" class="form-text">{{ strlen($reason) }} / 60 characters</div>
-                    </div>
-
-                    <div class="alert alert-warning d-flex gap-3 mb-3">
-                        <i class="bi bi-exclamation-triangle fs-5" aria-hidden="true"></i>
-                        <div>
-                            <p class="fw-semibold mb-0">48 bookings in this range</p>
-                            <p class="text-body mb-0">Cancelled and refunded to the original payer (RM212.00), with a notification.</p>
-                        </div>
-                    </div>
-
-                    <button class="btn btn-link p-0 text-body text-decoration-underline" type="button"
-                            data-bs-toggle="collapse" data-bs-target="#grid-preview" aria-expanded="false" aria-controls="grid-preview">
-                        Preview on the grid
-                    </button>
-                    <div id="grid-preview" class="collapse">
-                        <div class="row g-2 pt-3">
-                            <div class="col-6"><x-slot-cell state="closed" time="15:00" label="Pool maintenance" /></div>
-                            <div class="col-6"><x-slot-cell state="closed" time="17:00" label="Pool maintenance" /></div>
-                        </div>
+                        <input id="closure-reason" name="reason" class="form-control @error('reason') is-invalid @enderror" value="{{ old('reason') }}" maxlength="255" placeholder="e.g. Pool maintenance: water treatment">
+                        @error('reason')
+                            <div class="invalid-feedback">{{ $message }}</div>
+                        @enderror
                     </div>
                 </div>
                 <div class="card-footer px-4 py-3">
-                    <button type="submit" class="btn btn-primary">Close and refund 48 bookings</button>
+                    <button type="submit" class="btn btn-primary">Add closure</button>
                 </div>
             </form>
         </div>
