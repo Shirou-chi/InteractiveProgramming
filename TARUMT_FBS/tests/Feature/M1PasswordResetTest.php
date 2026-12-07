@@ -223,6 +223,30 @@ class M1PasswordResetTest extends TestCase
         $this->resetWith(Str::random(64))->assertTooManyRequests();
     }
 
+    public function test_reset_limit_is_per_email_so_one_email_cannot_lock_out_another(): void
+    {
+        for ($i = 1; $i <= 5; $i++) {
+            $this->resetWith(Str::random(64))->assertSessionHasErrors('token');
+        }
+
+        $this->resetWith(Str::random(64))->assertTooManyRequests();
+
+        $this->post(route('password.update'), [
+            'token' => Str::random(64),
+            'email' => 'farid@example.com',
+            'password' => 'NewPassword123',
+            'password_confirmation' => 'NewPassword123',
+        ])->assertSessionHasErrors('token');
+    }
+
+    public function test_forgot_password_keeps_the_typed_email(): void
+    {
+        $this->from(route('forgot-password'))->followingRedirects()
+            ->post(route('password.email'), ['email' => 'aisyah@example.com'])
+            ->assertSee('value="aisyah@example.com"', false)
+            ->assertSee($this->message);
+    }
+
     public function test_signed_in_member_cannot_open_reset_pages(): void
     {
         $user = $this->member('aisyah@example.com');

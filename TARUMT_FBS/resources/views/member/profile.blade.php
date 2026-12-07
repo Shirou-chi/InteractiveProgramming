@@ -40,10 +40,10 @@
         @foreach ([
             ['value' => $member->bookings_count, 'label' => 'Total bookings', 'icon' => 'bi-calendar-check'],
             ['value' => $upcomingCount, 'label' => 'Upcoming bookings', 'icon' => 'bi-clock-history'],
-            ['value' => $member->penalties_count, 'label' => 'Penalties recorded', 'icon' => 'bi-flag'],
+            ['value' => $member->penalties_count, 'label' => 'Penalties recorded', 'icon' => 'bi-flag', 'url' => route('member.penalty')],
         ] as $stat)
             <div class="col"><div class="card h-100"><div class="card-body d-flex align-items-start justify-content-between gap-3">
-                <div><span class="score-num d-block mb-2">{{ number_format($stat['value']) }}</span><span class="small text-body-secondary">{{ $stat['label'] }}</span></div>
+                <div><span class="score-num d-block mb-2">{{ number_format($stat['value']) }}</span>@isset($stat['url'])<a href="{{ $stat['url'] }}" class="small stretched-link">{{ $stat['label'] }}</a>@else<span class="small text-body-secondary">{{ $stat['label'] }}</span>@endisset</div>
                 <i class="bi {{ $stat['icon'] }} m1-profile-stat-icon" aria-hidden="true"></i>
             </div></div></div>
         @endforeach
