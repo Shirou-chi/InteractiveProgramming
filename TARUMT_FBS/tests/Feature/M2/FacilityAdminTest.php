@@ -2,11 +2,14 @@
 
 namespace Tests\Feature\M2;
 
+use App\Models\Admin;
 use App\Models\Category;
 use App\Models\Closure;
 use App\Models\Facility;
+use App\Models\Member;
 use App\Models\Price;
 use App\Models\Unit;
+use App\Models\User;
 use Database\Seeders\DemoSeeder;
 use Database\Seeders\FacilitySeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -21,6 +24,10 @@ class FacilityAdminTest extends TestCase
         parent::setUp();
 
         $this->withoutVite();
+
+        $admin = User::factory()->create();
+        Admin::create(['user_id' => $admin->id, 'granted_at' => now()]);
+        $this->actingAs($admin);
     }
 
     private function seedAll(): void
@@ -34,9 +41,25 @@ class FacilityAdminTest extends TestCase
         return Facility::where('name', $name)->where('building', $building)->firstOrFail();
     }
 
-    public function test_admin_pages_return_403_without_an_admin(): void
+    public function test_guest_is_sent_to_login_on_admin_and_member_pages(): void
     {
-        foreach (['/admin/facilities', '/admin/schedule', '/admin/pricing', '/admin/closures'] as $url) {
+        auth()->logout();
+
+        foreach (['/admin/facilities', '/admin/schedule', '/admin/pricing', '/admin/closures', '/facilities/report-damage', '/facilities/equipment'] as $url) {
+            $this->get($url)->assertRedirect(route('login'));
+        }
+
+        $this->post('/admin/facilities', ['name' => 'Table Tennis'])->assertRedirect(route('login'));
+        $this->assertSame(0, Facility::count());
+    }
+
+    public function test_member_gets_403_on_admin_pages(): void
+    {
+        $user = User::factory()->create();
+        Member::create(['user_id' => $user->id, 'member_no' => 'M0000001', 'joined_at' => now()]);
+        $this->actingAs($user);
+
+        foreach (['/admin/facilities', '/admin/schedule', '/admin/pricing', '/admin/closures', '/admin/damage-reports', '/admin/equipment'] as $url) {
             $this->get($url)->assertForbidden();
         }
 

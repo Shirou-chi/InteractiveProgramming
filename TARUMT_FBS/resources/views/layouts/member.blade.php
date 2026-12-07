@@ -15,6 +15,8 @@
     ];
 
     $now = now('Asia/Kuala_Lumpur');
+    $displayName = auth()->user()?->name ?? 'Member';
+    $displayInitials = strtoupper(mb_substr($displayName, 0, 2));
 @endphp
 <!DOCTYPE html>
 <html lang="en" data-bs-theme="dark">
@@ -51,13 +53,19 @@
             <i class="bi bi-bell" aria-hidden="true"></i>
             <span class="dot text-primary position-absolute top-0 end-0 me-3 mt-3"></span>
         </a>
-        <a href="{{ route('member.profile') }}" class="avatar mt-2" aria-label="Profile: @yield('user-name', 'Aisyah Rahman')" data-user-avatar="@yield('user-initials', 'AR')">
+        <a href="{{ route('member.profile') }}" class="avatar mt-2" aria-label="Profile: @yield('user-name', $displayName)" data-user-avatar="@yield('user-initials', $displayInitials)">
             @hasSection('user-photo')
                 <img src="@yield('user-photo')" alt="">
             @else
-                @yield('user-initials', 'AR')
+                @yield('user-initials', $displayInitials)
             @endif
         </a>
+        @auth
+            <form action="{{ route('logout') }}" method="post" class="mt-2">
+                @csrf
+                <button type="submit" class="rail-link bg-transparent border-0" aria-label="Sign out"><i class="bi bi-box-arrow-right" aria-hidden="true"></i>Sign out</button>
+            </form>
+        @endauth
     </nav>
     </div>
 
@@ -112,6 +120,12 @@
                 <i class="bi {{ $link['icon'] }}" aria-hidden="true"></i>{{ $link['label'] }}
             </a>
         @endforeach
+        @auth
+            <form action="{{ route('logout') }}" method="post">
+                @csrf
+                <button type="submit" class="rail-link bg-transparent border-0"><i class="bi bi-box-arrow-right" aria-hidden="true"></i>Sign out</button>
+            </form>
+        @endauth
     </nav>
 
     @stack('scripts')
