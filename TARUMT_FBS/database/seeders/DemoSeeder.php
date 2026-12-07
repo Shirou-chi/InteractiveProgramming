@@ -188,8 +188,12 @@ class DemoSeeder extends Seeder
         $pendingStartsAt = today()->addDays(5)->setTime(10, 0);
 
         $pending = Booking::firstOrNew(
-            ['member_id' => $alumniMember->user_id, 'unit_id' => $units[1]->id, 'status' => 'pending']
+            ['member_id' => $alumniMember->user_id, 'unit_id' => $units[1]->id]
         );
+
+        if (! $pending->exists) {
+            $pending->status = 'pending';
+        }
 
         $pending->booking_as = 'alumni';
         $pending->starts_at = $pendingStartsAt;
