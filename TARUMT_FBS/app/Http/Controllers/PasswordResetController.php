@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\EmailOtp;
 use App\Models\User;
 use App\Services\EmailService;
+use App\Services\OtpService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
@@ -31,7 +32,7 @@ class PasswordResetController extends Controller
         if ($user) {
             $token = Str::random(64);
 
-            EmailOtp::where('email', $email)->delete();
+            EmailOtp::where('email', $email)->where('expires_at', '<=', now())->delete();
             EmailOtp::create([
                 'email' => $email,
                 'code_hash' => Hash::make($token),
@@ -58,10 +59,10 @@ class PasswordResetController extends Controller
         ]);
 
         $email = strtolower($data['email']);
-        $row = EmailOtp::where('email', $email)->first();
+        $row = OtpService::findLiveRow($email, $data['token']);
         $user = User::where('email', $email)->first();
 
-        if (! $row || ! $user || $row->expires_at->isPast() || ! Hash::check($data['token'], $row->code_hash)) {
+        if (! $row || ! $user) {
             return back()->withErrors(['email' => 'This reset link is invalid or has expired.']);
         }
 

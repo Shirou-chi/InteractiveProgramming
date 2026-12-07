@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Admin;
+use App\Models\AlumniProfile;
 use App\Models\AuditLog;
 use App\Models\EmailOtp;
 use App\Models\Member;
@@ -100,6 +101,7 @@ class M1AuthTest extends TestCase
         $this->assertSame(2019, $profile->graduation_year);
         $this->assertNull($profile->verified_at);
 
+        User::where('email', 'daniel.wong88@gmail.com')->update(['status' => 'active']);
         $this->from('/register')->post('/register', ['email' => 'someone.else@gmail.com'] + $alumni)
             ->assertSessionHasErrors(['alumni_id' => 'This Alumni ID is already registered.']);
     }
@@ -112,6 +114,85 @@ class M1AuthTest extends TestCase
 
         $this->from('/register')->post('/register', ['account_type' => 'public'])
             ->assertSessionHasErrors(['email' => 'Too many sign-up attempts. Try again in 15 minutes.']);
+    }
+
+    public function test_pending_account_cannot_hold_an_alumni_id(): void
+    {
+        $alumni = [
+            'account_type' => 'alumni',
+            'name' => 'Daniel Wong',
+            'alumni_id' => 'A19-04432',
+            'password' => 'password123',
+            'password_confirmation' => 'password123',
+        ];
+
+        $this->from('/register')->post('/register', ['email' => 'squatter@gmail.com'] + $alumni);
+        $this->from('/register')->post('/register', ['email' => 'daniel.wong88@gmail.com'] + $alumni)->assertRedirect('/register/verify');
+
+        $this->assertSame(1, AlumniProfile::where('alumni_id', 'A19-04432')->count());
+        $this->assertSame('daniel.wong88@gmail.com', AlumniProfile::where('alumni_id', 'A19-04432')->first()->member->user->email);
+    }
+
+    public function test_re_register_in_another_session_does_not_change_the_account(): void
+    {
+        $this->registerStudent();
+        $firstSession = session()->all();
+        session()->flush();
+
+        $this->from('/register')->post('/register', [
+            'account_type' => 'public',
+            'name' => 'Someone Else',
+            'email' => 'ali.hassan@student.tarc.edu.my',
+            'password' => 'other-password',
+            'password_confirmation' => 'other-password',
+        ])->assertRedirect('/register/verify');
+
+        $user = User::where('email', 'ali.hassan@student.tarc.edu.my')->first();
+        $this->assertSame('Ali Hassan', $user->name);
+        $this->assertTrue(Hash::check('password123', $user->password));
+
+        session()->flush();
+        session()->put($firstSession);
+        $this->setKnownCode('ali.hassan@student.tarc.edu.my');
+        $this->post('/register/verify', ['digits' => str_split('123456')])->assertRedirect('/home');
+
+        $user->refresh();
+        $this->assertSame('active', $user->status);
+        $this->assertTrue(Hash::check('password123', $user->password));
+        $this->assertNotNull($user->member->studentProfile);
+    }
+
+    public function test_re_register_applies_new_details_after_the_code(): void
+    {
+        $this->registerStudent();
+        $this->from('/register')->post('/register', [
+            'account_type' => 'public',
+            'name' => 'Ali New',
+            'email' => 'ali.hassan@student.tarc.edu.my',
+            'password' => 'other-password',
+            'password_confirmation' => 'other-password',
+        ]);
+        $this->setKnownCode('ali.hassan@student.tarc.edu.my');
+
+        $this->post('/register/verify', ['digits' => str_split('123456')])->assertRedirect('/home');
+
+        $user = User::where('email', 'ali.hassan@student.tarc.edu.my')->first();
+        $this->assertSame('Ali New', $user->name);
+        $this->assertTrue(Hash::check('other-password', $user->password));
+        $this->assertNull($user->member->studentProfile);
+        $this->assertNotNull($user->member->publicProfile);
+    }
+
+    public function test_member_no_uses_the_highest_number(): void
+    {
+        foreach (['M9999', 'M10000'] as $memberNo) {
+            $user = User::create(['name' => $memberNo, 'email' => strtolower($memberNo) . '@gmail.com', 'password' => 'password', 'status' => 'active']);
+            Member::create(['user_id' => $user->id, 'member_no' => $memberNo, 'joined_at' => now()]);
+        }
+
+        $this->registerStudent();
+
+        $this->assertSame('M10001', User::where('email', 'ali.hassan@student.tarc.edu.my')->first()->member->member_no);
     }
 
     public function test_pending_email_can_register_again(): void
@@ -211,6 +292,54 @@ class M1AuthTest extends TestCase
 
         $this->passwordStep()->assertSessionHasErrors(['email' => 'Your account is suspended']);
         $this->assertSame(0, EmailOtp::count());
+    }
+
+    public function test_user_suspended_before_the_code_is_not_logged_in(): void
+    {
+        $this->passwordStep();
+        $this->setKnownCode('demo@student.tarc.edu.my');
+        User::where('email', 'demo@student.tarc.edu.my')->update(['status' => 'suspended']);
+
+        $this->post('/login/verify', ['digits' => str_split('123456')])
+            ->assertRedirect('/login')
+            ->assertSessionHasErrors(['email' => 'Your account is suspended']);
+        $this->assertGuest();
+    }
+
+    public function test_suspended_user_loses_access_after_login(): void
+    {
+        $this->from('/login')->post('/login', ['email' => 'demo@student.tarc.edu.my', 'password' => 'password', 'remember' => '1']);
+        $this->setKnownCode('demo@student.tarc.edu.my');
+        $this->post('/login/verify', ['digits' => str_split('123456')]);
+        $this->assertAuthenticated();
+        $this->assertNotNull(User::where('email', 'demo@student.tarc.edu.my')->value('remember_token'));
+
+        User::where('email', 'demo@student.tarc.edu.my')->update(['status' => 'suspended']);
+        Auth::forgetGuards();
+
+        $this->get('/profile')->assertRedirect('/login')->assertSessionHasErrors(['email' => 'Your account is suspended']);
+        $this->assertGuest();
+    }
+
+    public function test_suspended_admin_is_kept_out_of_admin_pages(): void
+    {
+        $admin = User::where('email', 'admin@tarc.edu.my')->first();
+        $admin->update(['status' => 'suspended']);
+
+        $this->actingAs($admin)->get('/admin/users')->assertRedirect('/admin/login');
+    }
+
+    public function test_forgot_password_keeps_a_pending_login_code(): void
+    {
+        $this->passwordStep();
+        $this->setKnownCode('demo@student.tarc.edu.my');
+
+        $this->from('/forgot-password')->post('/forgot-password', ['email' => 'demo@student.tarc.edu.my']);
+        $this->assertSame(2, EmailOtp::where('email', 'demo@student.tarc.edu.my')->count());
+
+        $this->post('/login/verify', ['digits' => str_split('123456')])->assertRedirect('/home');
+        $this->assertAuthenticated();
+        $this->assertSame(1, EmailOtp::where('email', 'demo@student.tarc.edu.my')->count());
     }
 
     public function test_admin_login_needs_an_active_admin_row(): void

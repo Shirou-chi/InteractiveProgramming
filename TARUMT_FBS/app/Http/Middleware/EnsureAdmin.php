@@ -10,9 +10,10 @@ class EnsureAdmin
 {
     public function handle(Request $request, Closure $next)
     {
-        $admin = Auth::user()?->admin;
+        $user = Auth::user();
+        $admin = $user?->admin;
 
-        if (! $admin || $admin->revoked_at !== null) {
+        if (! $admin || $admin->revoked_at !== null || $user->status !== 'active') {
             return redirect()->route('admin-login');
         }
 

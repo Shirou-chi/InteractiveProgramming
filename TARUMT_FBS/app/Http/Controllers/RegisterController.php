@@ -36,8 +36,6 @@ class RegisterController extends Controller
             'alumni_id' => strtoupper(trim((string) $request->input('alumni_id'))),
         ]);
 
-        $pendingUser = User::where('email', $request->input('email'))->where('status', 'pending')->first();
-
         $data = $request->validate([
             'account_type' => ['required', 'in:tarumt,alumni,public'],
             'name' => ['required', 'string', 'max:150'],
@@ -49,7 +47,7 @@ class RegisterController extends Controller
             'alumni_id' => [
                 Rule::when($request->input('account_type') === 'alumni', [
                     'required', 'regex:/^A\d{2}-\d{5}$/',
-                    Rule::unique('alumni_profiles', 'alumni_id')->ignore($pendingUser?->id, 'member_id'),
+                    Rule::unique('alumni_profiles', 'alumni_id')->where(fn ($query) => $query->whereNotIn('member_id', $this->pendingUserIds())),
                 ]),
             ],
             'password' => ['required', 'string', 'min:8', 'confirmed'],
@@ -60,16 +58,21 @@ class RegisterController extends Controller
             'alumni_id.unique' => 'This Alumni ID is already registered.',
         ]);
 
-        $user = User::where('email', $data['email'])->first();
+        $changes = null;
 
-        if ($user) {
-            $user->update(['name' => $data['name'], 'password' => Hash::make($data['password'])]);
+        if (User::where('email', $data['email'])->exists()) {
+            $changes = [
+                'name' => $data['name'],
+                'password_hash' => Hash::make($data['password']),
+                'account_type' => $data['account_type'],
+                'alumni_id' => $data['alumni_id'] ?? null,
+            ];
         } else {
             DB::transaction(fn () => $this->createAccount($data));
         }
 
         OtpService::issue($data['email']);
-        session(['otp_flow' => 'register', 'otp_email' => $data['email']]);
+        session(['otp_flow' => 'register', 'otp_email' => $data['email'], 'register_changes' => $changes]);
 
         return redirect()->route('register-otp');
     }
@@ -97,11 +100,21 @@ class RegisterController extends Controller
         }
 
         $user = User::where('email', $email)->first();
-        $user->status = 'active';
-        $user->email_verified_at = now();
-        $user->save();
+        $changes = session('register_changes');
 
-        session()->forget(['otp_flow', 'otp_email']);
+        DB::transaction(function () use ($user, $changes) {
+            if ($changes) {
+                $user->name = $changes['name'];
+                $user->password = $changes['password_hash'];
+                $this->replaceProfile($user->member, $changes['account_type'], $user->email, $changes['alumni_id']);
+            }
+
+            $user->status = 'active';
+            $user->email_verified_at = now();
+            $user->save();
+        });
+
+        session()->forget(['otp_flow', 'otp_email', 'register_changes']);
         Auth::login($user);
         $request->session()->regenerate();
 
@@ -137,28 +150,50 @@ class RegisterController extends Controller
             'email' => $user->email,
         ]);
 
-        $idFromEmail = substr(explode('@', $data['email'])[0], 0, 32);
+        $this->createProfile($member, $data['account_type'], $data['email'], $data['alumni_id'] ?? null);
+    }
 
-        if ($data['account_type'] === 'public') {
+    private function replaceProfile($member, $accountType, $email, $alumniId)
+    {
+        StudentProfile::where('member_id', $member->user_id)->delete();
+        StaffProfile::where('member_id', $member->user_id)->delete();
+        AlumniProfile::where('member_id', $member->user_id)->delete();
+        PublicProfile::where('member_id', $member->user_id)->delete();
+
+        $this->createProfile($member, $accountType, $email, $alumniId);
+    }
+
+    private function createProfile($member, $accountType, $email, $alumniId)
+    {
+        $idFromEmail = substr(explode('@', $email)[0], 0, 32);
+
+        if ($accountType === 'public') {
             PublicProfile::create(['member_id' => $member->user_id]);
-        } elseif ($data['account_type'] === 'alumni') {
+        } elseif ($accountType === 'alumni') {
+            AlumniProfile::where('alumni_id', $alumniId)->whereIn('member_id', $this->pendingUserIds())->delete();
+
             AlumniProfile::create([
                 'member_id' => $member->user_id,
-                'alumni_id' => $data['alumni_id'],
-                'graduation_year' => 2000 + (int) substr($data['alumni_id'], 1, 2),
+                'alumni_id' => $alumniId,
+                'graduation_year' => 2000 + (int) substr($alumniId, 1, 2),
                 'former_programme' => 'Not set',
             ]);
-        } elseif (str_ends_with($data['email'], '@student.tarc.edu.my')) {
+        } elseif (str_ends_with($email, '@student.tarc.edu.my')) {
             StudentProfile::create(['member_id' => $member->user_id, 'student_id' => $idFromEmail, 'programme' => 'Not set']);
         } else {
             StaffProfile::create(['member_id' => $member->user_id, 'staff_id' => $idFromEmail, 'department' => 'Not set']);
         }
     }
 
+    private function pendingUserIds()
+    {
+        return User::select('id')->where('status', 'pending');
+    }
+
     private function nextMemberNo()
     {
-        $last = Member::orderByDesc('member_no')->lockForUpdate()->value('member_no');
-        $next = $last ? (int) substr($last, 1) + 1 : 1;
+        $numbers = Member::lockForUpdate()->pluck('member_no')->map(fn ($memberNo) => (int) substr($memberNo, 1));
+        $next = $numbers->max() + 1;
 
         return 'M' . str_pad($next, 4, '0', STR_PAD_LEFT);
     }

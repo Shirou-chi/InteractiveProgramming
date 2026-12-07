@@ -46,8 +46,15 @@ class LoginController extends Controller
         }
 
         $isAdmin = session('otp_flow') === 'admin-login';
-        Auth::loginUsingId(session('pending_user_id'), (bool) session('login_remember'));
+        $user = User::find(session('pending_user_id'));
+        $remember = (bool) session('login_remember');
         session()->forget(['otp_flow', 'otp_email', 'pending_user_id', 'login_remember']);
+
+        if (! $user || $user->status !== 'active') {
+            return redirect()->route($isAdmin ? 'admin-login' : 'login')->withErrors(['email' => 'Your account is suspended']);
+        }
+
+        Auth::login($user, $remember);
         $request->session()->regenerate();
 
         RateLimiter::clear($email . '|' . $request->ip());
@@ -109,7 +116,7 @@ class LoginController extends Controller
 
         if ($user->status === 'pending') {
             OtpService::issue($email);
-            session(['otp_flow' => 'register', 'otp_email' => $email]);
+            session(['otp_flow' => 'register', 'otp_email' => $email, 'register_changes' => null]);
 
             return redirect()->route('register-otp')->with('status', 'Verify your email first. We sent you a new code.');
         }

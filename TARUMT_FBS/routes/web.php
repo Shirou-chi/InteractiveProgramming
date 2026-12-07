@@ -43,7 +43,7 @@ Route::middleware('guest')->group(function () {
 
 Route::post('/logout', [LoginController::class, 'destroy'])->middleware('auth')->name('logout');
 
-Route::middleware('auth')->group(function () {
+Route::middleware(['auth', 'active'])->group(function () {
     Route::view('/profile', 'member.profile')->name('member.profile');
     Route::view('/penalties', 'member.penalty')->name('member.penalty');
     Route::view('/notifications', 'member.notifications')->name('member.notifications');

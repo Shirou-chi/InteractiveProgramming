@@ -46,9 +46,9 @@ class OtpService
             return false;
         }
 
-        $otp = EmailOtp::where('email', $email)->first();
+        $otp = preg_match('/^\d{6}$/', $code) ? self::findLiveRow($email, $code) : null;
 
-        if (! $otp || $otp->expires_at->isPast() || ! Hash::check($code, $otp->code_hash)) {
+        if (! $otp) {
             RateLimiter::hit($key, 15 * 60);
 
             return false;
@@ -58,6 +58,19 @@ class OtpService
         RateLimiter::clear($key);
 
         return true;
+    }
+
+    public static function findLiveRow($email, $secret)
+    {
+        $rows = EmailOtp::where('email', $email)->where('expires_at', '>', now())->get();
+
+        foreach ($rows as $row) {
+            if (Hash::check($secret, $row->code_hash)) {
+                return $row;
+            }
+        }
+
+        return null;
     }
 
     public static function wrongCodeMessage($email)
