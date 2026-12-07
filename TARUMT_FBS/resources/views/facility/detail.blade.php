@@ -33,7 +33,7 @@
                 <span class="btn btn-primary disabled" aria-disabled="true">See times and book</span>
             @else
                 <a href="{{ route('booking.event-request') }}" class="btn btn-secondary">Request for an event</a>
-                <a href="{{ route('booking.grid') }}" class="btn btn-primary">See times and book</a>
+                <a href="{{ route('booking.grid', $facility) }}" class="btn btn-primary">See times and book</a>
             @endif
         </div>
     </header>

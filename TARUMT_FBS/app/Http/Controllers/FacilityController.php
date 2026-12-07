@@ -19,10 +19,12 @@ class FacilityController extends Controller
         $data = $request->validate([
             'q' => 'nullable|string|max:100',
             'category' => 'nullable|integer',
+            'mine' => 'nullable|boolean',
         ]);
 
         $q = $data['q'] ?? null;
         $category = $data['category'] ?? null;
+        $mine = (bool) ($data['mine'] ?? false);
 
         $facilities = Facility::with(['units', 'prices'])
             ->when($q, function ($query) use ($q) {
@@ -34,6 +36,12 @@ class FacilityController extends Controller
             ->orderBy('id')
             ->get();
 
+        if ($mine) {
+            $member = $request->user() ? Member::current() : null;
+            $role = $member ? (EligibilityClient::check($member->user_id)['role'] ?? $member->accountType()) : 'public';
+            $facilities = $facilities->filter(fn ($facility) => in_array($role, $facility->bookableRoles()))->values();
+        }
+
         $venues = $facilities->groupBy('building')->map(function ($items) {
             return $items->groupBy(fn ($facility) => $facility->floorName());
         });
@@ -44,6 +52,7 @@ class FacilityController extends Controller
             'categories' => Category::orderBy('name')->get(),
             'q' => $q,
             'category' => $category,
+            'mine' => $mine,
         ]);
     }
 
