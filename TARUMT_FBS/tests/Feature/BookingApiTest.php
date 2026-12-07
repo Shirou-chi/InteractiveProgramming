@@ -6,8 +6,10 @@ use App\Models\Booking;
 use App\Models\BookingParticipant;
 use App\Models\Member;
 use App\Models\Unit;
+use App\Services\NoShowClient;
 use Database\Seeders\DemoSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use Tests\TestCase;
 
@@ -131,5 +133,24 @@ class BookingApiTest extends TestCase
             ->assertJsonPath('data.0.unit', 'Court 4')
             ->assertJsonPath('data.0.startsAt', '2026-12-04 09:00:00')
             ->assertJsonPath('data.0.markedAt', '2026-12-07 10:00:00');
+    }
+
+    public function test_m1_no_show_client_reads_the_m3_no_shows_api(): void
+    {
+        config(['services.booking_noshow.url' => 'http://localhost/api/no-shows']);
+        $booking = $this->makeBooking($this->secondMember(), 'student', '2026-12-04 09:00:00', 1, 'no_show');
+
+        Http::fake(function ($request) {
+            $url = parse_url($request->url());
+            $response = $this->getJson($url['path'] . '?' . $url['query']);
+
+            return Http::response($response->json(), $response->status());
+        });
+
+        $data = NoShowClient::fetch();
+
+        $this->assertSame(['bookingID', 'memberID', 'facility', 'unit', 'startsAt', 'markedAt'], array_keys($data[0]));
+        $this->assertSame($booking->id, $data[0]['bookingID']);
+        $this->assertSame($this->secondMember()->user_id, $data[0]['memberID']);
     }
 }
