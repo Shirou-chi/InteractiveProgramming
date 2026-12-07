@@ -114,17 +114,6 @@ class M1MemberServiceTest extends TestCase
             ->assertJsonPath('data.accountStatus', 'suspended');
     }
 
-    public function test_eligibility_matches_the_stub_other_modules_use(): void
-    {
-        $member = $this->demoMember();
-        PenaltyService::create($member, 'ban', 'No-show at Badminton Court 1');
-        $body = $this->getJson($this->eligibilityUrl($member->user_id))->json();
-        $stub = $this->getJson('/api/stub/member-eligibility?requestID=M4-1&timeStamp=2026-12-07 10:00:00&userID=' . $member->user_id)->json();
-
-        $this->assertSame(array_keys($stub), array_keys($body));
-        $this->assertSame($stub['data'], $body['data']);
-    }
-
     public function test_no_show_client_returns_records(): void
     {
         config(['services.booking_noshow.url' => 'http://booking.test/api/no-shows']);

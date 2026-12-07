@@ -12,7 +12,7 @@ class BookingServiceClient
 
     public static function details($bookingId)
     {
-        $url = config('services.booking_service.url') ?: rtrim(config('app.url'), '/') . '/api/stub/booking-details';
+        $url = config('services.booking_service.url') ?: rtrim(config('app.url'), '/') . '/api/booking-details';
         self::$message = 'Booking service unavailable';
 
         try {
