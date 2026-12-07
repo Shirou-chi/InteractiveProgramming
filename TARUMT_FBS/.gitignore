@@ -24,4 +24,9 @@ _ide_helper.php
 Homestead.json
 Homestead.yaml
 Thumbs.db
-/.claude/skills
+/.agents
+/.claude
+/.mcp.json
+/AGENTS.md
+/CLAUDE.md
+/boost.json
