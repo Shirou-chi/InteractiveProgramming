@@ -1,0 +1,66 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+
+class Payment extends Model
+{
+    protected $fillable = [
+        'booking_id',
+        'amount',
+        'status',
+        'penalty_id',
+        'promo_code_id',
+        'type',
+        'method',
+        'reference',
+        'receipt_no',
+        'subtotal',
+        'sst',
+        'fee',
+        'discount',
+        'due_at',
+        'paid_at',
+    ];
+
+    protected function casts(): array
+    {
+        return [
+            'amount' => 'decimal:2',
+            'subtotal' => 'decimal:2',
+            'sst' => 'decimal:2',
+            'fee' => 'decimal:2',
+            'discount' => 'decimal:2',
+            'due_at' => 'datetime',
+            'paid_at' => 'datetime',
+        ];
+    }
+
+    public function booking(): BelongsTo
+    {
+        return $this->belongsTo(Booking::class);
+    }
+
+    public function penalty(): BelongsTo
+    {
+        return $this->belongsTo(Penalty::class);
+    }
+
+    public function promoCode(): BelongsTo
+    {
+        return $this->belongsTo(PromoCode::class);
+    }
+
+    public function shares(): HasMany
+    {
+        return $this->hasMany(PaymentShare::class);
+    }
+
+    public function refunds(): HasMany
+    {
+        return $this->hasMany(Refund::class);
+    }
+}
