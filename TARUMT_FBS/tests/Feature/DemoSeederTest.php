@@ -40,8 +40,8 @@ class DemoSeederTest extends TestCase
         $this->assertSame(3, User::count());
         $this->assertSame(2, Member::count());
         $this->assertSame(1, Admin::count());
-        $this->assertSame(4, Unit::count());
-        $this->assertSame(4, Price::count());
+        $this->assertSame(5, Unit::count());
+        $this->assertSame(8, Price::count());
         $this->assertSame(5, Booking::count());
         $this->assertSame(2, PromoCode::count());
     }

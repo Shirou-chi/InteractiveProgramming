@@ -21,6 +21,8 @@ class BookingController extends Controller
 
     const DAYS_AHEAD = 7;
 
+    const PENDING_HOLD_MINUTES = 15;
+
     public function grid(Request $request, ?Facility $facility = null)
     {
         $request->validate(['date' => ['nullable', 'date_format:Y-m-d']]);
@@ -43,6 +45,10 @@ class BookingController extends Controller
 
     public function unit(Request $request, ?Facility $facility = null)
     {
+        if (! $request->filled('date') || ! $request->filled('time')) {
+            return redirect()->route('booking.grid', $facility ? ['facility' => $facility->id] : []);
+        }
+
         $data = $request->validate([
             'date' => ['required', 'date_format:Y-m-d'],
             'time' => ['required', 'date_format:H:i'],
@@ -156,6 +162,10 @@ class BookingController extends Controller
 
     public function alternatives(Request $request)
     {
+        if (! $request->filled('unit') || ! $request->filled('starts_at')) {
+            return redirect()->route('booking.grid');
+        }
+
         $data = $request->validate([
             'unit' => ['required', 'integer'],
             'starts_at' => ['required', 'date_format:Y-m-d H:i'],
@@ -317,6 +327,10 @@ class BookingController extends Controller
             return back()->withErrors(['starts_at' => 'That time is outside opening hours.']);
         }
 
+        if ($startsAt->isWeekend() !== $booking->starts_at->isWeekend()) {
+            return back()->withErrors(['starts_at' => 'This move changes the price. Cancel and book again instead.']);
+        }
+
         try {
             $moved = DB::transaction(function () use ($booking, $startsAt, $endsAt) {
                 if (! $this->hasRoom($booking->unit, $startsAt, $endsAt, $booking->id)) {
@@ -343,6 +357,10 @@ class BookingController extends Controller
     {
         $memberId = $this->member()->user_id;
         $booking = Booking::with('unit.facility', 'member.user', 'bookingParticipants')->find($id);
+
+        if ($booking && $booking->purpose && ! $canBeParticipant) {
+            abort(404);
+        }
 
         if ($booking && $booking->member_id == $memberId) {
             return $booking;
@@ -485,7 +503,11 @@ class BookingController extends Controller
     private function bookingsBetween(Facility $facility, Carbon $from, Carbon $to)
     {
         return Booking::whereIn('unit_id', $facility->units()->pluck('id'))
-            ->where('status', '!=', 'cancelled')
+            ->whereNotIn('status', ['cancelled', 'no_show'])
+            ->where(function ($query) {
+                $query->where('status', '!=', 'pending')
+                    ->orWhere('created_at', '>', now()->subMinutes(self::PENDING_HOLD_MINUTES));
+            })
             ->where('starts_at', '<', $to)
             ->where('ends_at', '>', $from)
             ->get();

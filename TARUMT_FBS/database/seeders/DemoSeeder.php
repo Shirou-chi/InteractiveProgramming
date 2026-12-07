@@ -87,6 +87,43 @@ class DemoSeeder extends Seeder
             ['amount' => 18]
         );
 
+        $gym = Facility::firstOrCreate(
+            ['name' => 'Gym'],
+            [
+                'category_id' => $category->id,
+                'building' => 'Sports Complex',
+                'booking_mode' => 'shared',
+                'opens_at' => '08:00',
+                'closes_at' => '22:00',
+                'allow_alumni' => true,
+            ]
+        );
+
+        Unit::firstOrCreate(
+            ['facility_id' => $gym->id, 'name' => 'Gym floor'],
+            ['floor' => '1F', 'min_pax' => 1, 'max_pax' => 20]
+        );
+
+        Price::firstOrCreate(
+            ['facility_id' => $gym->id, 'role' => 'student', 'day_type' => 'weekday'],
+            ['amount' => 5]
+        );
+
+        Price::firstOrCreate(
+            ['facility_id' => $gym->id, 'role' => 'alumni', 'day_type' => 'weekday'],
+            ['amount' => 8]
+        );
+
+        Price::firstOrCreate(
+            ['facility_id' => $gym->id, 'role' => 'student', 'day_type' => 'weekend'],
+            ['amount' => 6]
+        );
+
+        Price::firstOrCreate(
+            ['facility_id' => $gym->id, 'role' => 'alumni', 'day_type' => 'weekend'],
+            ['amount' => 10]
+        );
+
         for ($i = 0; $i < 3; $i++) {
             $startsAt = today()->addDays($i + 1)->setTime(19, 0);
 

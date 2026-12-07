@@ -343,6 +343,57 @@ class BookingTest extends TestCase
         $this->post('/bookings/' . $booking->id . '/cancel')->assertNotFound();
     }
 
+    public function test_event_booking_cannot_be_managed_here(): void
+    {
+        $event = Member::current()->bookings()->whereNotNull('purpose')->first();
+
+        $this->get('/bookings/' . $event->id . '/ticket')->assertOk();
+        $this->get('/bookings/' . $event->id . '/manage')->assertNotFound();
+        $this->post('/bookings/' . $event->id . '/cancel')->assertNotFound();
+        $this->post('/bookings/' . $event->id . '/reschedule', ['starts_at' => '2026-12-09 09:00'])->assertNotFound();
+
+        $this->assertSame('confirmed', $event->fresh()->status);
+    }
+
+    public function test_reschedule_from_weekday_to_weekend_is_blocked(): void
+    {
+        $booking = $this->myBooking('2026-12-09 09:00:00');
+
+        $this->post('/bookings/' . $booking->id . '/reschedule', ['starts_at' => '2026-12-12 09:00'])
+            ->assertSessionHasErrors(['starts_at' => 'This move changes the price. Cancel and book again instead.']);
+        $this->assertSame('2026-12-09 09:00', $booking->fresh()->starts_at->format('Y-m-d H:i'));
+    }
+
+    public function test_unpaid_pending_booking_stops_blocking_after_the_hold(): void
+    {
+        Booking::create([
+            'member_id' => Member::current()->user_id,
+            'unit_id' => $this->court(1)->id,
+            'booking_as' => 'student',
+            'starts_at' => '2026-12-08 09:00:00',
+            'ends_at' => '2026-12-08 10:00:00',
+            'status' => 'pending',
+            'qr_token' => Str::random(32),
+        ]);
+
+        $this->book($this->court(1), '2026-12-08 09:00')->assertRedirectContains('/book/full');
+
+        $this->travel(16)->minutes();
+
+        $this->book($this->court(1), '2026-12-08 09:00')->assertRedirectContains('/checkout');
+    }
+
+    public function test_seeded_shared_session_page_opens(): void
+    {
+        $this->get('/book/session')->assertOk()->assertSee('Gym');
+    }
+
+    public function test_booking_pages_without_params_go_to_the_grid(): void
+    {
+        $this->get('/book/unit')->assertRedirect(route('booking.grid'));
+        $this->get('/book/full')->assertRedirect(route('booking.grid'));
+    }
+
     public function test_second_demo_member_is_seeded(): void
     {
         $this->assertTrue(User::where('email', 'demo2@student.tarc.edu.my')->exists());
