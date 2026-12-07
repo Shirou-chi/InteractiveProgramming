@@ -58,7 +58,7 @@ class ServiceClientTest extends TestCase
     {
         Http::fake([
             '*/api/stub/booking-details*' => Http::response(['status' => 200, 'status_message' => 'Booking Found', 'data' => $bookingData]),
-            '*/api/stub/member-eligibility*' => Http::response(['status' => 200, 'status_message' => 'Member Found', 'data' => $memberData]),
+            '*/api/member/eligibility*' => Http::response(['status' => 200, 'status_message' => 'Member Found', 'data' => $memberData]),
         ]);
     }
 
@@ -100,7 +100,7 @@ class ServiceClientTest extends TestCase
         $this->assertSame(['userID' => 5, 'banned' => false], EligibilityClient::check(5));
 
         Http::assertSent(function ($request) {
-            return str_starts_with($request->url(), 'http://localhost:8000/api/stub/member-eligibility?')
+            return str_starts_with($request->url(), 'http://localhost:8000/api/member/eligibility?')
                 && $request['userID'] == 5
                 && str_starts_with($request['requestID'], 'M4-');
         });
@@ -116,6 +116,21 @@ class ServiceClientTest extends TestCase
 
         $this->assertNull(EligibilityClient::check(5));
         $this->assertNull(EligibilityClient::check(5));
+    }
+
+    public function test_m1_eligibility_service_returns_the_fields_m4_reads(): void
+    {
+        $member = User::where('email', 'demo@student.tarc.edu.my')->firstOrFail()->member;
+
+        $result = $this->getJson('/api/member/eligibility?requestID=M4-1&timeStamp=2026-12-08 10:00:00&userID=' . $member->user_id)
+            ->assertOk()
+            ->json();
+
+        $this->assertSame('M4-1', $result['requestID']);
+        $this->assertSame($member->user_id, $result['data']['userID']);
+        $this->assertSame('active', $result['data']['accountStatus']);
+        $this->assertFalse($result['data']['banned']);
+        $this->assertArrayHasKey('banUntil', $result['data']);
     }
 
     public function test_booking_stub_returns_players_and_price(): void
