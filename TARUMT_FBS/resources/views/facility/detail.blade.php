@@ -145,9 +145,6 @@
                         </div>
                         <button type="submit" class="btn btn-secondary">Show</button>
                     </form>
-                    @error('date')
-                        <div class="alert alert-danger" role="alert">{{ $message }}</div>
-                    @enderror
                     @forelse ($slotsByUnit as $unit => $unitSlots)
                         <div class="py-2 {{ $loop->last ? '' : 'border-bottom' }}">
                             <p class="fw-semibold mb-2">{{ $unit }}</p>

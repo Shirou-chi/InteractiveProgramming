@@ -186,15 +186,15 @@ class FacilityCatalogueTest extends TestCase
         $this->assertSame('22:00', end($slots)['ends_at']->format('H:i'));
     }
 
-    public function test_shared_facility_gives_two_hour_sessions_with_spots(): void
+    public function test_shared_facility_gives_one_hour_sessions_with_spots(): void
     {
         $pool = Facility::with('units')->where('name', 'Swimming Pool')->first();
 
         $slots = FacilityTypeService::creatorFor($pool)->slotsFor($pool, '2026-12-08');
 
-        $this->assertCount(7, $slots);
+        $this->assertCount(14, $slots);
         $this->assertSame('07:00', $slots[0]['starts_at']->format('H:i'));
-        $this->assertSame('09:00', $slots[0]['ends_at']->format('H:i'));
+        $this->assertSame('08:00', $slots[0]['ends_at']->format('H:i'));
         $this->assertSame(40, $slots[0]['spots']);
     }
 

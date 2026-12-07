@@ -63,7 +63,7 @@
                     <h2 id="slots-title" class="h3 mb-1">Slots members see</h2>
                     <p class="small text-body-secondary mb-2">
                         @if ($facility->booking_mode === 'shared')
-                            Shared: members book one spot in a fixed 2-hour session.
+                            Shared: members book one spot in a fixed 1-hour session.
                         @else
                             Unit-Based: members book a whole unit for 1 hour. Each active unit gets these slots.
                         @endif

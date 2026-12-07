@@ -11,6 +11,7 @@ use Database\Seeders\DemoSeeder;
 use Database\Seeders\FacilitySeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use Tests\TestCase;
@@ -197,6 +198,8 @@ class AvailabilityApiTest extends TestCase
         $oldHold = $this->book('Court 3', '2027-01-04 19:00:00', '2027-01-04 20:00:00', 'pending');
         Booking::where('id', $oldHold->id)->update(['created_at' => now()->subHour()]);
         $this->book('Court 3', '2027-01-04 20:00:00', '2027-01-04 21:00:00', 'pending');
+        $this->book('Court 1', '2027-01-04 18:00:00', '2027-01-04 19:00:00', 'rejected');
+        $this->book('Court 1', '2027-01-04 19:00:00', '2027-01-04 20:00:00', 'no_show');
 
         $response = $this->api();
 
@@ -205,6 +208,20 @@ class AvailabilityApiTest extends TestCase
         $this->assertTrue($this->slot($response, 'Court 3', '2027-01-04 18:00:00')['available']);
         $this->assertTrue($this->slot($response, 'Court 3', '2027-01-04 19:00:00')['available']);
         $this->assertSame('Booked', $this->slot($response, 'Court 3', '2027-01-04 20:00:00')['reason']);
+        $this->assertTrue($this->slot($response, 'Court 1', '2027-01-04 18:00:00')['available']);
+        $this->assertTrue($this->slot($response, 'Court 1', '2027-01-04 19:00:00')['available']);
+    }
+
+    public function test_slots_that_already_started_are_past(): void
+    {
+        $this->travelTo(Carbon::parse('2027-01-04 12:30:00'));
+
+        $response = $this->api();
+
+        $this->assertSame([false, 'Past'], [$this->slot($response, 'Court 1', '2027-01-04 08:00:00')['available'], $this->slot($response, 'Court 1', '2027-01-04 08:00:00')['reason']]);
+        $this->assertSame('Past', $this->slot($response, 'Court 2', '2027-01-04 12:00:00')['reason']);
+        $this->assertTrue($this->slot($response, 'Court 2', '2027-01-04 13:00:00')['available']);
+        $this->assertTrue($this->api(['date' => '2027-01-05'])->json('data.slots.0.available'));
     }
 
     public function test_shared_facility_counts_spots_left(): void
@@ -218,7 +235,7 @@ class AvailabilityApiTest extends TestCase
 
         $response = $this->api(['facilityID' => $pool->id, 'role' => 'public'])
             ->assertJsonPath('data.bookingMode', 'shared')
-            ->assertJsonPath('data.slotMinutes', 120)
+            ->assertJsonPath('data.slotMinutes', 60)
             ->assertJsonPath('data.price', '8.00');
 
         $this->assertSame(2, $this->slot($response, 'Pool 1', '2027-01-04 07:00:00')['spotsLeft']);
@@ -293,7 +310,18 @@ class AvailabilityApiTest extends TestCase
             ->assertSee('Times on ' . $day->format('D j M'))
             ->assertSee('08:00-09:00 · Inter-faculty tournament');
 
-        $this->get('/facilities/' . $this->tennis->id . '?date=' . today()->addDays(8)->toDateString())->assertSessionHasErrors('date');
-        $this->get('/facilities/' . $this->tennis->id . '?date=2026-13-40')->assertSessionHasErrors('date');
+    }
+
+    public function test_detail_page_falls_back_to_today_for_a_bad_date(): void
+    {
+        Http::fake();
+
+        foreach ([today()->addDays(8)->toDateString(), today()->subDay()->toDateString(), '2026-13-40', 'abc'] as $date) {
+            $this->get('/facilities/' . $this->tennis->id . '?date=' . $date)
+                ->assertOk()
+                ->assertSessionHasNoErrors()
+                ->assertSee("Today's times")
+                ->assertSee('value="' . today()->toDateString() . '"', false);
+        }
     }
 }

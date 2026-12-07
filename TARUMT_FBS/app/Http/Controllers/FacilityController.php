@@ -10,6 +10,7 @@ use App\Services\AvailabilityService;
 use App\Services\EligibilityClient;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\Validator;
 
 class FacilityController extends Controller
 {
@@ -48,11 +49,11 @@ class FacilityController extends Controller
 
     public function show(Request $request, Facility $facility)
     {
-        $data = $request->validate([
-            'date' => 'nullable|date_format:Y-m-d|after_or_equal:today|before_or_equal:' . today()->addDays(7)->toDateString(),
+        $validator = Validator::make($request->query(), [
+            'date' => 'required|date_format:Y-m-d|after_or_equal:today|before_or_equal:' . today()->addDays(7)->toDateString(),
         ]);
 
-        $date = $data['date'] ?? today()->toDateString();
+        $date = $validator->fails() ? today()->toDateString() : $request->query('date');
 
         $facility->load(['units', 'prices', 'equipment']);
 

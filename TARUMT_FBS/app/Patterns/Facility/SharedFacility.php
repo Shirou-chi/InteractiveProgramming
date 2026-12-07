@@ -19,15 +19,15 @@ class SharedFacility implements FacilityType
         $startsAt = Carbon::parse($date . ' ' . $facility->opens_at);
         $closesAt = Carbon::parse($date . ' ' . $facility->closes_at);
 
-        while ($startsAt->copy()->addHours(2)->lte($closesAt)) {
+        while ($startsAt->copy()->addHour()->lte($closesAt)) {
             $slots[] = [
                 'unit' => $unit->name,
                 'unit_id' => $unit->id,
                 'starts_at' => $startsAt->copy(),
-                'ends_at' => $startsAt->copy()->addHours(2),
+                'ends_at' => $startsAt->copy()->addHour(),
                 'spots' => $unit->max_pax,
             ];
-            $startsAt->addHours(2);
+            $startsAt->addHour();
         }
 
         return $slots;
@@ -35,11 +35,11 @@ class SharedFacility implements FacilityType
 
     public function bookingLabel(): string
     {
-        return '2-hour shared sessions';
+        return '1-hour shared sessions';
     }
 
     public function slotMinutes(): int
     {
-        return 120;
+        return 60;
     }
 }

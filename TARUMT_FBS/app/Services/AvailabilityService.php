@@ -13,6 +13,8 @@ class AvailabilityService
 {
     const PENDING_HOLD_MINUTES = 15;
 
+    const NOT_TAKEN_STATUSES = ['cancelled', 'no_show', 'rejected'];
+
     public static function dayType(string $date): string
     {
         return Carbon::parse($date)->isWeekend() ? 'weekend' : 'weekday';
@@ -67,7 +69,7 @@ class AvailabilityService
     private static function takenBookings($unitIds, Carbon $from, Carbon $to)
     {
         return Booking::whereIn('unit_id', $unitIds)
-            ->whereNotIn('status', ['cancelled', 'no_show'])
+            ->whereNotIn('status', self::NOT_TAKEN_STATUSES)
             ->where(function ($query) {
                 $query->where('status', '!=', 'pending')
                     ->orWhere('created_at', '>', now()->subMinutes(self::PENDING_HOLD_MINUTES));
@@ -96,7 +98,9 @@ class AvailabilityService
         $room = $shared ? $slot['spots'] : 1;
         $reason = null;
 
-        if ($closure) {
+        if ($startsAt->lte(now())) {
+            $reason = 'Past';
+        } elseif ($closure) {
             $reason = $closure->reason;
         } elseif (in_array($unitId, $brokenUnitIds)) {
             $reason = 'Under repair';
