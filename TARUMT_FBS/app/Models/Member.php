@@ -30,6 +30,13 @@ class Member extends Model
         ];
     }
 
+    public static function current(): ?Member
+    {
+        return Member::whereHas('user', function ($query) {
+            $query->where('email', 'demo@student.tarc.edu.my');
+        })->first();
+    }
+
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
