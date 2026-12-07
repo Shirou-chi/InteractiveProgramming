@@ -3,7 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Booking;
-use App\Models\Member;
+use App\Models\User;
 use App\States\BookingContext;
 use App\States\BookingStateException;
 use Database\Seeders\DemoSeeder;
@@ -23,7 +23,7 @@ class BookingStateTest extends TestCase
 
     private function bookingWith(string $status): Booking
     {
-        $booking = Member::current()->bookings()->whereNull('purpose')->first();
+        $booking = User::where('email', 'demo@student.tarc.edu.my')->first()->member->bookings()->whereNull('purpose')->first();
         $booking->update(['status' => $status]);
 
         return $booking;

@@ -1,5 +1,10 @@
 <?php
 
+use App\Http\Controllers\Auth\LoginController;
+use App\Http\Controllers\Auth\RegistrationController;
+use App\Http\Controllers\AdminUserController;
+use App\Http\Controllers\AdminAlumniReviewController;
+use App\Http\Controllers\MemberProfileController;
 use App\Http\Controllers\BookingController;
 use App\Http\Controllers\BookingLookupController;
 use App\Http\Controllers\BookingServiceStubController;
@@ -17,33 +22,49 @@ use App\Http\Controllers\SplitPaymentController;
 use Illuminate\Support\Facades\Route;
 
 Route::view('/', 'shared.landing')->name('landing');
-Route::view('/home', 'shared.home')->name('home');
+Route::view('/home', 'shared.home')->middleware(['auth', 'can:access-member'])->name('home');
 Route::view('/login', 'shared.login')->name('login');
+Route::post('/login', [LoginController::class, 'member'])->middleware('throttle:login')->name('login.submit');
 Route::view('/register', 'shared.register')->name('register');
+Route::post('/register', [RegistrationController::class, 'sendCode'])->middleware('throttle:registration')->name('register.send-code');
 Route::view('/register/verify', 'shared.register-otp')->name('register-otp');
+Route::post('/register/verify', [RegistrationController::class, 'verifyCode'])->middleware('throttle:verification')->name('register.verify');
+Route::post('/register/resend', [RegistrationController::class, 'resendCode'])->middleware('throttle:registration')->name('register.resend');
+Route::view('/register/details', 'shared.register-details')->name('register-details');
+Route::post('/register/details', [RegistrationController::class, 'complete'])->middleware('throttle:registration')->name('register.complete');
 Route::view('/forgot-password', 'shared.forgot-password')->name('forgot-password');
 Route::view('/admin/login', 'shared.admin-login')->name('admin-login');
-Route::view('/admin', 'shared.admin-home')->name('admin-home');
+Route::post('/admin/login', [LoginController::class, 'admin'])->middleware('throttle:login')->name('admin-login.submit');
+Route::view('/admin', 'shared.admin-home')->middleware(['auth', 'can:access-admin'])->name('admin-home');
+Route::post('/logout', [LoginController::class, 'logout'])->middleware('auth')->name('logout');
 Route::view('/screens', 'shared.screens')->name('screens');
 
-Route::view('/profile', 'member.profile')->name('member.profile');
-Route::view('/penalties', 'member.penalty')->name('member.penalty');
-Route::view('/notifications', 'member.notifications')->name('member.notifications');
-Route::view('/admin/users', 'member.admin.users')->name('member.admin.users');
-Route::view('/admin/users/detail', 'member.admin.user-detail')->name('member.admin.user-detail');
-Route::view('/admin/appeals', 'member.admin.appeals')->name('member.admin.appeals');
-Route::view('/admin/audit-log', 'member.admin.audit-log')->name('member.admin.audit-log');
+Route::get('/profile', [MemberProfileController::class, 'show'])->middleware(['auth', 'can:access-member'])->name('member.profile');
+Route::patch('/profile', [MemberProfileController::class, 'update'])->middleware(['auth', 'can:access-member'])->name('member.profile.update');
+Route::post('/profile/alumni/resubmit', [MemberProfileController::class, 'resubmitAlumni'])->middleware(['auth', 'can:access-member'])->name('member.profile.alumni.resubmit');
+Route::view('/penalties', 'member.penalty')->middleware(['auth', 'can:access-member'])->name('member.penalty');
+Route::view('/notifications', 'member.notifications')->middleware(['auth', 'can:access-member'])->name('member.notifications');
+Route::middleware(['auth', 'can:access-admin'])->group(function (): void {
+    Route::get('/admin/users', [AdminUserController::class, 'index'])->name('member.admin.users');
+    Route::get('/admin/users/{user}', [AdminUserController::class, 'show'])->name('member.admin.user-detail');
+    Route::post('/admin/users/{user}/suspend', [AdminUserController::class, 'suspend'])->name('member.admin.users.suspend');
+    Route::post('/admin/users/{user}/restore', [AdminUserController::class, 'restore'])->name('member.admin.users.restore');
+    Route::post('/admin/users/{user}/alumni/approve', [AdminAlumniReviewController::class, 'approve'])->name('member.admin.alumni.approve');
+    Route::post('/admin/users/{user}/alumni/reject', [AdminAlumniReviewController::class, 'reject'])->name('member.admin.alumni.reject');
+});
+Route::view('/admin/appeals', 'member.admin.appeals')->middleware(['auth', 'can:access-admin'])->name('member.admin.appeals');
+Route::get('/admin/audit-log', [AdminUserController::class, 'auditLog'])->middleware(['auth', 'can:access-admin'])->name('member.admin.audit-log');
 
 Route::view('/facilities', 'facility.browse')->name('facility.browse');
 Route::view('/facilities/badminton', 'facility.detail')->name('facility.detail');
 Route::view('/facilities/report-damage', 'facility.report-damage')->name('facility.report-damage');
 Route::view('/facilities/equipment', 'facility.equipment')->name('facility.equipment');
-Route::view('/admin/facilities', 'facility.admin.facilities')->name('facility.admin.facilities');
-Route::view('/admin/schedule', 'facility.admin.schedule')->name('facility.admin.schedule');
-Route::view('/admin/pricing', 'facility.admin.pricing')->name('facility.admin.pricing');
-Route::view('/admin/closures', 'facility.admin.closures')->name('facility.admin.closures');
-Route::view('/admin/damage-reports', 'facility.admin.damage-reports')->name('facility.admin.damage-reports');
-Route::view('/admin/equipment', 'facility.admin.equipment')->name('facility.admin.equipment');
+Route::view('/admin/facilities', 'facility.admin.facilities')->middleware(['auth', 'can:access-admin'])->name('facility.admin.facilities');
+Route::view('/admin/schedule', 'facility.admin.schedule')->middleware(['auth', 'can:access-admin'])->name('facility.admin.schedule');
+Route::view('/admin/pricing', 'facility.admin.pricing')->middleware(['auth', 'can:access-admin'])->name('facility.admin.pricing');
+Route::view('/admin/closures', 'facility.admin.closures')->middleware(['auth', 'can:access-admin'])->name('facility.admin.closures');
+Route::view('/admin/damage-reports', 'facility.admin.damage-reports')->middleware(['auth', 'can:access-admin'])->name('facility.admin.damage-reports');
+Route::view('/admin/equipment', 'facility.admin.equipment')->middleware(['auth', 'can:access-admin'])->name('facility.admin.equipment');
 
 Route::get('/book/full', [BookingController::class, 'alternatives'])->name('booking.alternatives');
 Route::get('/book/banned', [BookingController::class, 'banned'])->name('booking.banned');
@@ -88,15 +109,17 @@ Route::get('/payments/refund', [RefundController::class, 'create'])->name('payme
 Route::post('/payments/refund', [RefundController::class, 'store'])->name('payment.refund-request.store');
 Route::get('/payments/{payment}/receipt', [PaymentHistoryController::class, 'receipt'])->name('payment.receipt');
 Route::get('/payments/booking-lookup', [BookingLookupController::class, 'show'])->name('payment.booking-lookup');
-Route::get('/admin/promo-codes', [PromoCodeController::class, 'index'])->name('payment.admin.promo-codes');
-Route::post('/admin/promo-codes', [PromoCodeController::class, 'store'])->name('payment.admin.promo-codes.store');
-Route::put('/admin/promo-codes/{promoCode}', [PromoCodeController::class, 'update'])->name('payment.admin.promo-codes.update');
-Route::post('/admin/promo-codes/{promoCode}/deactivate', [PromoCodeController::class, 'deactivate'])->name('payment.admin.promo-codes.deactivate');
-Route::get('/admin/refunds', [RefundController::class, 'index'])->name('payment.admin.refunds');
-Route::post('/admin/refunds/{refund}/approve', [RefundController::class, 'approve'])->name('payment.admin.refunds.approve');
-Route::post('/admin/refunds/{refund}/reject', [RefundController::class, 'reject'])->name('payment.admin.refunds.reject');
-Route::get('/admin/reports', [ReportController::class, 'index'])->name('payment.admin.reports');
-Route::get('/admin/reports/export.csv', [ReportController::class, 'export'])->name('payment.admin.reports.export');
+Route::middleware(['auth', 'can:access-admin'])->group(function (): void {
+    Route::get('/admin/promo-codes', [PromoCodeController::class, 'index'])->name('payment.admin.promo-codes');
+    Route::post('/admin/promo-codes', [PromoCodeController::class, 'store'])->name('payment.admin.promo-codes.store');
+    Route::put('/admin/promo-codes/{promoCode}', [PromoCodeController::class, 'update'])->name('payment.admin.promo-codes.update');
+    Route::post('/admin/promo-codes/{promoCode}/deactivate', [PromoCodeController::class, 'deactivate'])->name('payment.admin.promo-codes.deactivate');
+    Route::get('/admin/refunds', [RefundController::class, 'index'])->name('payment.admin.refunds');
+    Route::post('/admin/refunds/{refund}/approve', [RefundController::class, 'approve'])->name('payment.admin.refunds.approve');
+    Route::post('/admin/refunds/{refund}/reject', [RefundController::class, 'reject'])->name('payment.admin.refunds.reject');
+    Route::get('/admin/reports', [ReportController::class, 'index'])->name('payment.admin.reports');
+    Route::get('/admin/reports/export.csv', [ReportController::class, 'export'])->name('payment.admin.reports.export');
+});
 
 Route::get('/api/payment-status', [PaymentApiController::class, 'status'])->name('payment.api.status');
 Route::get('/api/stub/booking-details', [BookingServiceStubController::class, 'details'])->name('payment.api.stub-booking-details');

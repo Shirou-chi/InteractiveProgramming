@@ -13,6 +13,7 @@ use App\Models\Unit;
 use App\Models\User;
 use Database\Seeders\DemoSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Str;
 use Tests\TestCase;
 
@@ -27,6 +28,17 @@ class BookingTest extends TestCase
         $this->withoutVite();
         $this->travelTo('2026-12-07 10:00:00');
         $this->seed(DemoSeeder::class);
+        $this->actingAs(User::where('email', 'demo@student.tarc.edu.my')->first());
+    }
+
+    private function member(): Member
+    {
+        return User::where('email', 'demo@student.tarc.edu.my')->first()->member;
+    }
+
+    private function secondUser(): User
+    {
+        return User::where('email', 'demo2@student.tarc.edu.my')->first();
     }
 
     private function court(int $number): Unit
@@ -41,12 +53,8 @@ class BookingTest extends TestCase
 
     private function secondMemberBooking(): Booking
     {
-        $other = Member::whereHas('user', function ($query) {
-            $query->where('email', 'demo2@student.tarc.edu.my');
-        })->first();
-
         return Booking::create([
-            'member_id' => $other->user_id,
+            'member_id' => $this->secondUser()->id,
             'unit_id' => $this->court(3)->id,
             'booking_as' => 'student',
             'starts_at' => '2026-12-10 15:00:00',
@@ -59,7 +67,7 @@ class BookingTest extends TestCase
     private function myBooking(string $startsAt, string $status = 'confirmed'): Booking
     {
         return Booking::create([
-            'member_id' => Member::current()->user_id,
+            'member_id' => $this->member()->user_id,
             'unit_id' => $this->court(2)->id,
             'booking_as' => 'student',
             'starts_at' => $startsAt,
@@ -113,15 +121,15 @@ class BookingTest extends TestCase
         $this->assertSame('confirmed', $booking->status);
         $this->assertSame('student', $booking->booking_as);
         $this->assertSame(0, $booking->payments()->count());
-        $this->assertSame(Member::current()->user_id, $booking->member_id);
+        $this->assertSame($this->member()->user_id, $booking->member_id);
         $this->assertSame('2026-12-08 11:00', $booking->ends_at->format('Y-m-d H:i'));
         $this->assertSame(32, strlen($booking->qr_token));
     }
 
     public function test_alumni_with_a_paid_price_stays_pending_and_goes_to_checkout(): void
     {
-        Member::current()->studentProfile()->delete();
-        Member::current()->alumniProfile()->create([
+        $this->member()->studentProfile()->delete();
+        $this->member()->alumniProfile()->create([
             'graduation_year' => 2020,
             'former_programme' => 'Diploma in Computer Science',
             'alumni_id' => 'A0001',
@@ -180,7 +188,7 @@ class BookingTest extends TestCase
     public function test_banned_member_is_sent_to_the_banned_page(): void
     {
         Penalty::create([
-            'member_id' => Member::current()->user_id,
+            'member_id' => $this->member()->user_id,
             'amount' => 0,
             'reason' => 'No-show on Sat 5 Dec',
             'type' => 'ban',
@@ -202,7 +210,7 @@ class BookingTest extends TestCase
     public function test_expired_ban_does_not_block_booking(): void
     {
         Penalty::create([
-            'member_id' => Member::current()->user_id,
+            'member_id' => $this->member()->user_id,
             'amount' => 0,
             'reason' => 'Old ban',
             'type' => 'ban',
@@ -215,7 +223,7 @@ class BookingTest extends TestCase
 
     public function test_role_not_allowed_on_facility_cannot_book(): void
     {
-        Member::current()->studentProfile()->delete();
+        $this->member()->studentProfile()->delete();
 
         $this->book($this->court(1), '2026-12-08 09:00')->assertSessionHasErrors('unit_id');
         $this->assertNull(Booking::where('booking_as', 'public')->first());
@@ -267,7 +275,7 @@ class BookingTest extends TestCase
 
     public function test_old_ticket_link_opens_the_next_booking(): void
     {
-        $next = Member::current()->bookings()->whereNull('purpose')->orderBy('starts_at')->first();
+        $next = $this->member()->bookings()->whereNull('purpose')->orderBy('starts_at')->first();
 
         $this->get('/bookings/ticket')->assertRedirect(route('booking.show-ticket', ['booking' => $next->id]));
         $this->get('/bookings/manage')->assertRedirect(route('booking.manage', ['booking' => $next->id]));
@@ -342,7 +350,8 @@ class BookingTest extends TestCase
 
     public function test_another_members_booking_returns_404(): void
     {
-        $booking = $this->secondMemberBooking();
+        $booking = $this->myBooking('2026-12-10 15:00:00');
+        $this->actingAs($this->secondUser());
 
         $this->get('/bookings/' . $booking->id . '/ticket')->assertNotFound();
         $this->get('/bookings/' . $booking->id . '/manage')->assertNotFound();
@@ -356,7 +365,7 @@ class BookingTest extends TestCase
     public function test_participant_can_see_the_ticket_but_not_change_it(): void
     {
         $booking = $this->secondMemberBooking();
-        BookingParticipant::create(['booking_id' => $booking->id, 'member_id' => Member::current()->user_id]);
+        BookingParticipant::create(['booking_id' => $booking->id, 'member_id' => $this->member()->user_id]);
 
         $this->get('/bookings/' . $booking->id . '/ticket')->assertOk()->assertDontSee('Reschedule');
         $this->get('/bookings/' . $booking->id . '/manage')->assertNotFound();
@@ -365,7 +374,7 @@ class BookingTest extends TestCase
 
     public function test_event_booking_cannot_be_managed_here(): void
     {
-        $event = Member::current()->bookings()->whereNotNull('purpose')->first();
+        $event = $this->member()->bookings()->whereNotNull('purpose')->first();
 
         $this->get('/bookings/' . $event->id . '/ticket')->assertOk();
         $this->get('/bookings/' . $event->id . '/manage')->assertNotFound();
@@ -387,7 +396,7 @@ class BookingTest extends TestCase
     public function test_unpaid_pending_booking_stops_blocking_after_the_hold(): void
     {
         Booking::create([
-            'member_id' => Member::current()->user_id,
+            'member_id' => $this->member()->user_id,
             'unit_id' => $this->court(1)->id,
             'booking_as' => 'student',
             'starts_at' => '2026-12-08 09:00:00',
@@ -417,6 +426,14 @@ class BookingTest extends TestCase
     public function test_second_demo_member_is_seeded(): void
     {
         $this->assertTrue(User::where('email', 'demo2@student.tarc.edu.my')->exists());
-        $this->assertSame(1, Member::current()->bookings()->where('status', 'pending')->count());
+        $this->assertSame(1, $this->member()->bookings()->where('status', 'pending')->count());
+    }
+
+    public function test_guest_is_sent_to_login(): void
+    {
+        Auth::logout();
+
+        $this->get('/bookings')->assertRedirect(route('login'));
+        $this->post('/book')->assertRedirect(route('login'));
     }
 }

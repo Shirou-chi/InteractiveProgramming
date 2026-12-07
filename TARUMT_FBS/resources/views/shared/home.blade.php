@@ -27,7 +27,7 @@
 @section('content')
     <header class="d-flex flex-wrap align-items-end justify-content-between gap-3 mb-4 mb-md-5">
         <div>
-            <h1 class="mb-2">Good evening, Aisyah.</h1>
+            <h1 class="mb-2">Good evening, {{ auth()->user()?->name ?? 'Member' }}.</h1>
             <p class="text-body-secondary mb-0">Your next booking is tonight at 19:00.</p>
         </div>
         <a href="{{ route('facility.browse') }}" class="btn btn-primary">Book a court</a>
