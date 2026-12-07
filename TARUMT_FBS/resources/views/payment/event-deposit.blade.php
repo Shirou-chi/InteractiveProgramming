@@ -4,19 +4,26 @@
 
 @php
     $place = $booking->unit->facility->name . ' ' . $booking->unit->name;
-
-    $summary = [
-        ['label' => $place . ' · ' . ucfirst($booking->booking_as) . ' rate', 'amount' => (float) $deposit->subtotal + (float) $balance->subtotal],
-        ['label' => 'SST 6%', 'amount' => (float) $deposit->sst + (float) $balance->sst],
-        ['label' => 'Platform fee', 'amount' => (float) $deposit->fee + (float) $balance->fee],
-    ];
 @endphp
 
 @section('content')
     <header class="mb-4 mb-md-5">
         <h1 class="mb-2">Pay for {{ $booking->purpose }}</h1>
-        <p class="text-body-secondary mb-0">{{ $place }} · {{ $booking->starts_at->format('D j M, H:i') }}-{{ $booking->ends_at->format('H:i') }} · request approved {{ $booking->updated_at->format('D j M') }}</p>
+        <p class="text-body-secondary mb-0">{{ $place }} · {{ $booking->starts_at->format('D j M, H:i') }}-{{ $booking->ends_at->format('H:i') }}</p>
     </header>
+
+    @if (! $parts)
+        <div class="alert alert-info" role="status">
+            <i class="bi bi-hourglass-split me-2" aria-hidden="true"></i>Waiting for admin approval. You can pay the deposit once the sports office approves your request.
+        </div>
+    @else
+    @php
+        $summary = [
+            ['label' => $place . ' · ' . ucfirst($booking->booking_as) . ' rate', 'amount' => (float) $deposit->subtotal + (float) $balance->subtotal],
+            ['label' => 'SST 6%', 'amount' => (float) $deposit->sst + (float) $balance->sst],
+            ['label' => 'Platform fee', 'amount' => (float) $deposit->fee + (float) $balance->fee],
+        ];
+    @endphp
 
     @if (session('status'))
         <div class="alert alert-warning" role="status">{{ session('status') }}</div>
@@ -61,8 +68,9 @@
                         More details
                     </button>
                     <ul id="plan-more" class="collapse small text-body-secondary mt-3 mb-0 ps-3">
-                        <li>Booking <span class="font-monospace">#{{ $booking->id }}</span>, approved {{ $booking->updated_at->format('D j M') }}.</li>
-                        <li>The deposit is due 14 days after approval. The balance is due 7 days before the event.</li>
+                        <li>Booking <span class="font-monospace">#{{ $booking->id }}</span>.</li>
+                        <li>The deposit is due 14 days after approval, or 7 days before the event if that comes first. The balance is due 7 days before the event.</li>
+                        <li>Each part gets at least 24 hours to pay.</li>
                         <li>This page shows a reminder 3 days before each deadline.</li>
                     </ul>
                 </div>
@@ -101,4 +109,5 @@
             </section>
         </div>
     </div>
+    @endif
 @endsection

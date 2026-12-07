@@ -29,6 +29,25 @@ class PaymentApiController extends Controller
             'paidAt' => $payment->paid_at?->format('Y-m-d H:i:s'),
         ];
 
+        $parts = Payment::where('booking_id', $payment->booking_id)->whereIn('type', ['deposit', 'balance'])->get();
+
+        if ($parts->isNotEmpty()) {
+            $paid = $parts->where('status', 'paid');
+            $latest = $paid->sortBy('paid_at')->last();
+
+            if ($paid->count() === $parts->count()) {
+                $data['paymentStatus'] = 'paid';
+            } elseif ($paid->count() > 0) {
+                $data['paymentStatus'] = 'partially_paid';
+            } else {
+                $data['paymentStatus'] = 'pending';
+            }
+
+            $data['amount'] = number_format($parts->sum('amount'), 2, '.', '');
+            $data['receiptNo'] = $latest?->receipt_no;
+            $data['paidAt'] = $latest?->paid_at?->format('Y-m-d H:i:s');
+        }
+
         return $this->response(200, 'Payment Found', $data, $requestID);
     }
 

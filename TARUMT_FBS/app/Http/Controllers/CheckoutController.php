@@ -37,7 +37,7 @@ class CheckoutController extends Controller
             }
         }
 
-        if ($booking->approved_by && $booking->purpose) {
+        if ($booking->purpose) {
             return redirect()->route('payment.event-deposit', ['booking' => $booking->id]);
         }
 
@@ -71,7 +71,7 @@ class CheckoutController extends Controller
 
         $booking = $this->findBooking($data['booking_id']);
 
-        if ($booking->approved_by && $booking->purpose) {
+        if ($booking->purpose) {
             return redirect()->route('payment.event-deposit', ['booking' => $booking->id]);
         }
 

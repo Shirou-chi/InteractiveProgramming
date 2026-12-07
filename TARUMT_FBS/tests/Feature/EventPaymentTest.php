@@ -79,17 +79,26 @@ class EventPaymentTest extends TestCase
 
     public function test_odd_cents_still_add_up_to_the_full_amount(): void
     {
-        Price::where('role', 'alumni')->where('day_type', 'weekday')->update(['amount' => 15.25]);
+        Price::where('role', 'alumni')->where('day_type', 'weekday')->update(['amount' => 15.75]);
         $booking = $this->event('2027-01-06 09:00:00', '2027-01-06 10:00:00');
 
         $this->get('/events/payment?booking=' . $booking->id)->assertOk();
         [$deposit, $balance] = $this->parts($booking);
 
-        $this->assertSame('9.09', $deposit->amount);
-        $this->assertSame('9.08', $balance->amount);
+        $this->assertSame('7.88', $deposit->subtotal);
+        $this->assertSame('0.48', $deposit->sst);
+        $this->assertSame('9.36', $deposit->amount);
+        $this->assertSame('7.87', $balance->subtotal);
+        $this->assertSame('0.47', $balance->sst);
+        $this->assertSame('9.34', $balance->amount);
 
-        foreach (['subtotal' => 1525, 'sst' => 92, 'fee' => 200, 'amount' => 1817] as $field => $sen) {
+        foreach (['subtotal' => 1575, 'sst' => 95, 'fee' => 200, 'amount' => 1870] as $field => $sen) {
             $this->assertSame($sen, (int) round($deposit->$field * 100) + (int) round($balance->$field * 100));
+        }
+
+        foreach ([$deposit, $balance] as $part) {
+            $lines = (int) round($part->subtotal * 100) - (int) round($part->discount * 100) + (int) round($part->sst * 100) + (int) round($part->fee * 100);
+            $this->assertSame((int) round($part->amount * 100), $lines);
         }
     }
 
@@ -102,6 +111,56 @@ class EventPaymentTest extends TestCase
 
         $this->assertSame('2026-12-09 09:00:00', $deposit->due_at->format('Y-m-d H:i:s'));
         $this->assertSame('2026-12-09 09:00:00', $balance->due_at->format('Y-m-d H:i:s'));
+    }
+
+    public function test_deadlines_come_from_when_the_parts_are_made_not_updated_at(): void
+    {
+        $this->travelTo('2026-11-01 10:00:00');
+        $booking = $this->event();
+        $this->travelTo('2026-12-07 10:00:00');
+
+        $this->get('/events/payment?booking=' . $booking->id)
+            ->assertOk()
+            ->assertDontSee('approved Sun 1 Nov')
+            ->assertDontSee('request approved');
+        [$deposit, $balance] = $this->parts($booking);
+
+        $this->assertSame('2026-12-21 10:00:00', $deposit->due_at->format('Y-m-d H:i:s'));
+        $this->assertSame('2026-12-30 09:00:00', $balance->due_at->format('Y-m-d H:i:s'));
+    }
+
+    public function test_late_approval_still_gets_a_day_to_pay(): void
+    {
+        $booking = $this->event('2026-12-10 09:00:00', '2026-12-10 13:00:00');
+
+        $this->get('/events/payment?booking=' . $booking->id)->assertOk()->assertSee('Pay deposit');
+        [$deposit, $balance] = $this->parts($booking);
+
+        $this->assertSame('2026-12-08 10:00:00', $deposit->due_at->format('Y-m-d H:i:s'));
+        $this->assertSame('2026-12-08 10:00:00', $balance->due_at->format('Y-m-d H:i:s'));
+    }
+
+    public function test_refunded_or_cancelled_parts_show_their_status_and_cannot_be_paid(): void
+    {
+        $booking = $this->event();
+        $this->get('/events/payment?booking=' . $booking->id);
+        [$deposit, $balance] = $this->parts($booking);
+
+        $deposit->update(['status' => 'refunded']);
+        $balance->update(['status' => 'cancelled']);
+        $this->travelTo('2027-01-02 10:00:00');
+
+        $this->get('/events/payment?booking=' . $booking->id)
+            ->assertOk()
+            ->assertSee('Refunded')
+            ->assertSee('Cancelled')
+            ->assertDontSee('Due in')
+            ->assertDontSee('Overdue')
+            ->assertDontSee('Reminder:')
+            ->assertDontSee('Pay deposit')
+            ->assertDontSee('Pay balance');
+        $this->get('/checkout/gateway?payment=' . $deposit->id)->assertNotFound();
+        $this->get('/checkout/gateway?payment=' . $balance->id)->assertNotFound();
     }
 
     public function test_balance_is_payable_only_after_the_deposit(): void
@@ -160,6 +219,21 @@ class EventPaymentTest extends TestCase
         $this->get('/checkout?booking=' . $booking->id)->assertRedirect($page);
         $this->post('/checkout', ['booking_id' => $booking->id])->assertRedirect($page);
         $this->assertSame(0, Payment::where('type', 'booking')->count());
+    }
+
+    public function test_unapproved_event_waits_for_admin_approval(): void
+    {
+        $booking = $this->event();
+        $booking->update(['approved_by' => null]);
+        $page = route('payment.event-deposit', ['booking' => $booking->id]);
+
+        $this->get('/checkout?booking=' . $booking->id)->assertRedirect($page);
+        $this->post('/checkout', ['booking_id' => $booking->id])->assertRedirect($page);
+        $this->get($page)
+            ->assertOk()
+            ->assertSee('Waiting for admin approval')
+            ->assertDontSee('Pay deposit');
+        $this->assertSame(0, $booking->payments()->count());
     }
 
     public function test_event_payments_cannot_be_split(): void

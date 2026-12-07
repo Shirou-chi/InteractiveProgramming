@@ -13,14 +13,18 @@ class EventPaymentController extends CheckoutController
     public function show(Request $request)
     {
         $booking = Member::current()?->bookings()
-            ->whereNotNull('approved_by')
             ->whereNotNull('purpose')
+            ->where('purpose', '!=', '')
             ->where('status', '!=', 'cancelled')
             ->with('unit.facility')
             ->find($request->integer('booking'));
 
         if (! $booking) {
             abort(404);
+        }
+
+        if (! $booking->approved_by) {
+            return view('payment.event-deposit', ['booking' => $booking, 'parts' => null]);
         }
 
         DB::transaction(function () use ($booking) {
@@ -42,6 +46,8 @@ class EventPaymentController extends CheckoutController
 
             if ($payment->status === 'paid') {
                 $pill = ['paid', 'Paid'];
+            } elseif ($payment->status !== 'pending') {
+                $pill = [$payment->status, ucfirst($payment->status)];
             } elseif ($overdue) {
                 $pill = ['failed', 'Overdue'];
             } elseif ($waiting) {
@@ -71,12 +77,18 @@ class EventPaymentController extends CheckoutController
     private function createParts(Booking $booking)
     {
         $full = $this->breakdown($booking, null);
-        $balanceDue = $booking->starts_at->copy()->subDays(7);
-        $deposit = ['type' => 'deposit', 'status' => 'pending', 'due_at' => $booking->updated_at->copy()->addDays(14)->min($balanceDue)];
-        $balance = ['type' => 'balance', 'status' => 'pending', 'due_at' => $balanceDue];
+        $earliest = now()->addDay();
+        $weekBefore = $booking->starts_at->copy()->subDays(7);
+        $deposit = ['type' => 'deposit', 'status' => 'pending', 'due_at' => now()->addDays(14)->min($weekBefore)->max($earliest)];
+        $balance = ['type' => 'balance', 'status' => 'pending', 'due_at' => $weekBefore->copy()->max($earliest)];
+
+        foreach (['subtotal', 'discount', 'sst', 'fee'] as $field) {
+            $deposit[$field] = round($full[$field] / 2, 2);
+        }
+
+        $deposit['amount'] = round($deposit['subtotal'] - $deposit['discount'] + $deposit['sst'] + $deposit['fee'], 2);
 
         foreach (['subtotal', 'discount', 'sst', 'fee', 'amount'] as $field) {
-            $deposit[$field] = round($full[$field] / 2, 2);
             $balance[$field] = round($full[$field] - $deposit[$field], 2);
         }
 
