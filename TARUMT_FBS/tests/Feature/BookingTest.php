@@ -259,12 +259,14 @@ class BookingTest extends TestCase
 
         $this->get('/bookings')
             ->assertOk()
-            ->assertSee('Upcoming · 4')
-            ->assertSee('Badminton Court 1')
-            ->assertSee('Pay now');
+            ->assertSee('Upcoming · 3')
+            ->assertSee('Badminton Court 1');
 
         $this->get('/bookings?filter=past')->assertOk()->assertSee('09:00-10:00')->assertDontSee('19:00-20:00');
         $this->get('/bookings?filter=nope')->assertSessionHasErrors('filter');
+
+        $this->actingAs(User::where('email', 'demo.alumni@example.com')->first());
+        $this->get('/bookings')->assertOk()->assertSee('Pay now');
     }
 
     public function test_old_ticket_link_opens_the_next_booking(): void
@@ -420,7 +422,10 @@ class BookingTest extends TestCase
     public function test_second_demo_member_is_seeded(): void
     {
         $this->assertTrue(User::where('email', 'demo2@student.tarc.edu.my')->exists());
-        $this->assertSame(1, $this->demoMember()->bookings()->where('status', 'pending')->count());
+        $alumni = User::where('email', 'demo.alumni@example.com')->first()->member;
+
+        $this->assertNotNull($alumni->alumniProfile);
+        $this->assertSame(1, $alumni->bookings()->where('status', 'pending')->where('booking_as', 'alumni')->count());
     }
 
     public function test_guest_is_sent_to_login(): void
