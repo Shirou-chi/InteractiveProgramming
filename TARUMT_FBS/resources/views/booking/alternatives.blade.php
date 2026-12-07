@@ -1,31 +1,38 @@
 @extends('layouts.member')
 
 @section('title', 'Slot taken')
-@section('user-initials', 'DW')
-@section('user-name', 'Daniel Wong')
 
 @php
-    $sameCourt = [
-        ['when' => 'Fri 27 Nov · 19:00', 'place' => 'Futsal Court 1', 'why' => '1 day earlier', 'price' => 'RM134.50', 'href' => route('booking.book-unit')],
-        ['when' => 'Sat 28 Nov · 13:00', 'place' => 'Futsal Court 1', 'why' => 'Same day, 4 h earlier', 'price' => 'RM134.50', 'href' => route('booking.book-unit')],
-        ['when' => 'Wed 2 Dec · 17:00', 'place' => 'Futsal Court 1 · opens Tue 21:30', 'why' => 'Same time next week', 'price' => 'RM107.00', 'href' => route('booking.book-unit')],
-    ];
+    $price = $rate !== null ? 'RM' . number_format($rate * $hours, 2) : '';
 
-    $otherPlaces = [
-        ['when' => 'Sat 28 Nov · 17:00', 'place' => 'Basketball 3x3 · Outdoor', 'why' => 'Same time, open-air', 'price' => 'RM55.00', 'href' => route('booking.book-unit')],
-        ['when' => 'Sat 28 Nov · 17:00', 'place' => 'Multipurpose Hall', 'why' => 'Event request, 2-3 days to approve', 'price' => 'Quote', 'href' => route('booking.event-request')],
-    ];
+    $sameOptions = [];
+    foreach ($sameUnit as $startsAt) {
+        if ($startsAt->isSameDay($wanted)) {
+            $gap = (int) abs($wanted->diffInHours($startsAt));
+            $why = 'Same day, ' . $gap . ' h ' . ($startsAt->lt($wanted) ? 'earlier' : 'later');
+        } else {
+            $gap = (int) abs($wanted->copy()->startOfDay()->diffInDays($startsAt->copy()->startOfDay()));
+            $why = $gap . ' ' . Str::plural('day', $gap) . ' ' . ($startsAt->lt($wanted) ? 'earlier' : 'later');
+        }
+
+        $sameOptions[] = ['when' => $startsAt, 'unit' => $unit, 'why' => $why];
+    }
+
+    $otherOptions = [];
+    foreach ($otherUnits as $other) {
+        $otherOptions[] = ['when' => $wanted, 'unit' => $other, 'why' => 'Same time'];
+    }
 
     $groups = [
-        ['Same court, nearest times', $sameCourt],
-        ['Other places that fit 10 players', $otherPlaces],
+        [$unit->name . ', nearest times', $sameOptions],
+        ['Other courts at the same time', $otherOptions],
     ];
 @endphp
 
 @section('content')
     <header class="mb-4 mb-md-5">
-        <h1 class="mb-2">17:00 was just taken</h1>
-        <p class="text-body-secondary mb-0">Futsal Court 1, Sat 28 Nov. Someone booked it while you were looking. Here's what's closest.</p>
+        <h1 class="mb-2">{{ $wanted->format('H:i') }} was just taken</h1>
+        <p class="text-body-secondary mb-0">{{ $facility->name }} {{ $unit->name }}, {{ $wanted->format('D j M') }}. Someone booked it while you were looking. Here's what's closest.</p>
     </header>
 
     <div class="row g-4 g-xl-5">
@@ -34,30 +41,33 @@
                 <section class="card" aria-label="{{ $group[0] }}">
                     <div class="card-body pb-2">
                         <h2 class="h3 mb-2">{{ $group[0] }}</h2>
-                        @foreach ($group[1] as $option)
-                            <div class="money-row money-row-3 py-3 {{ $loop->last ? '' : 'border-bottom' }}">
+                        @forelse ($group[1] as $option)
+                            <form action="{{ route('booking.store') }}" method="post" class="money-row money-row-3 py-3 {{ $loop->last ? '' : 'border-bottom' }}">
+                                @csrf
+                                <input type="hidden" name="unit_id" value="{{ $option['unit']->id }}">
+                                <input type="hidden" name="starts_at" value="{{ $option['when']->format('Y-m-d H:i') }}">
+                                <input type="hidden" name="hours" value="{{ $hours }}">
                                 <div>
-                                    <p class="fw-semibold mb-0">{{ $option['when'] }}</p>
-                                    <p class="small text-body-secondary mb-0">{{ $option['place'] }} · {{ $option['why'] }}</p>
+                                    <p class="fw-semibold mb-0">{{ $option['when']->format('D j M · H:i') }}</p>
+                                    <p class="small text-body-secondary mb-0">{{ $facility->name }} {{ $option['unit']->name }} · {{ $option['why'] }}</p>
                                 </div>
-                                <span class="money-row-amount">{{ $option['price'] }}</span>
-                                <a href="{{ $option['href'] }}" class="btn btn-sm {{ $loop->parent->first && $loop->first ? 'btn-primary' : 'btn-secondary' }}">Book</a>
-                            </div>
-                        @endforeach
+                                <span class="money-row-amount">{{ $price }}</span>
+                                <button type="submit" class="btn btn-sm {{ $loop->parent->first && $loop->first ? 'btn-primary' : 'btn-secondary' }}">Book</button>
+                            </form>
+                        @empty
+                            <p class="text-body-secondary py-3 mb-0">Nothing free in the next 7 days.</p>
+                        @endforelse
                     </div>
                 </section>
             @endforeach
         </div>
 
         <div class="col-lg-4 card-stack">
-            <section class="card" aria-labelledby="notify-title">
+            <section class="card" aria-labelledby="grid-title">
                 <div class="card-body">
-                    <h2 id="notify-title" class="h3 mb-2">Tell me if it frees up</h2>
-                    <p class="text-body-secondary">If someone cancels 17:00, you're told first and get 10 minutes to book it.</p>
-                    <div class="form-check form-switch mb-0">
-                        <input class="form-check-input" type="checkbox" role="switch" id="notify-me" checked>
-                        <label class="form-check-label" for="notify-me">Notify me</label>
-                    </div>
+                    <h2 id="grid-title" class="h3 mb-2">See every time</h2>
+                    <p class="text-body-secondary">Go back to the week view to pick another day or time.</p>
+                    <a href="{{ route('booking.grid', ['facility' => $facility->id, 'date' => $wanted->toDateString()]) }}" class="btn btn-secondary">Back to times</a>
                 </div>
             </section>
         </div>

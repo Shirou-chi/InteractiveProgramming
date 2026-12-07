@@ -11,6 +11,7 @@
     'paid' => null,
     'code',
     'status' => 'confirmed',
+    'qr' => null,
 ])
 @if ($layout === 'vertical')
     <article {{ $attributes->merge(['class' => 'ticket ticket-vertical']) }} aria-label="Booking {{ $code }}: {{ $facility }}, {{ $start }} to {{ $end }}">
@@ -27,7 +28,11 @@
         </div>
 
         <div class="ticket-stub">
-            <i class="bi bi-qr-code ticket-qr" role="img" aria-label="QR code for {{ $code }}"></i>
+            @if ($qr)
+                <img src="{{ $qr }}" class="ticket-qr" width="180" height="180" alt="QR code for {{ $code }}">
+            @else
+                <i class="bi bi-qr-code ticket-qr" role="img" aria-label="QR code for {{ $code }}"></i>
+            @endif
             <span class="font-monospace">{{ $code }}</span>
             <span>Check in by {{ $checkInBy }}</span>
         </div>

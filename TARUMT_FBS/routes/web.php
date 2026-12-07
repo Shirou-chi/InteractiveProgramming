@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\BookingController;
 use App\Http\Controllers\BookingLookupController;
 use App\Http\Controllers\BookingServiceStubController;
 use App\Http\Controllers\CheckoutController;
@@ -41,14 +42,19 @@ Route::view('/admin/closures', 'facility.admin.closures')->name('facility.admin.
 Route::view('/admin/damage-reports', 'facility.admin.damage-reports')->name('facility.admin.damage-reports');
 Route::view('/admin/equipment', 'facility.admin.equipment')->name('facility.admin.equipment');
 
-Route::view('/book/badminton', 'booking.grid')->name('booking.grid');
-Route::view('/book/badminton/unit', 'booking.book-unit')->name('booking.book-unit');
-Route::view('/book/gym/session', 'booking.book-shared')->name('booking.book-shared');
-Route::view('/book/full', 'booking.alternatives')->name('booking.alternatives');
-Route::view('/book/banned', 'booking.banned')->name('booking.banned');
-Route::view('/bookings', 'booking.my-bookings')->name('booking.my-bookings');
-Route::view('/bookings/ticket', 'booking.ticket')->name('booking.ticket');
-Route::view('/bookings/manage', 'booking.cancel-reschedule')->name('booking.cancel-reschedule');
+Route::get('/book/full', [BookingController::class, 'alternatives'])->name('booking.alternatives');
+Route::get('/book/banned', [BookingController::class, 'banned'])->name('booking.banned');
+Route::get('/book/session/{facility?}', [BookingController::class, 'shared'])->whereNumber('facility')->name('booking.book-shared');
+Route::get('/book/unit/{facility?}', [BookingController::class, 'unit'])->whereNumber('facility')->name('booking.book-unit');
+Route::post('/book', [BookingController::class, 'store'])->name('booking.store');
+Route::get('/book/{facility?}', [BookingController::class, 'grid'])->whereNumber('facility')->name('booking.grid');
+Route::get('/bookings', [BookingController::class, 'index'])->name('booking.my-bookings');
+Route::get('/bookings/ticket', [BookingController::class, 'nextTicket'])->name('booking.ticket');
+Route::get('/bookings/manage', [BookingController::class, 'nextManage'])->name('booking.cancel-reschedule');
+Route::get('/bookings/{booking}/ticket', [BookingController::class, 'ticket'])->whereNumber('booking')->name('booking.show-ticket');
+Route::get('/bookings/{booking}/manage', [BookingController::class, 'manage'])->whereNumber('booking')->name('booking.manage');
+Route::post('/bookings/{booking}/cancel', [BookingController::class, 'cancel'])->whereNumber('booking')->name('booking.cancel');
+Route::post('/bookings/{booking}/reschedule', [BookingController::class, 'reschedule'])->whereNumber('booking')->name('booking.reschedule');
 Route::view('/events/new', 'booking.event-request')->name('booking.event-request');
 Route::view('/events', 'booking.event-status')->name('booking.event-status');
 Route::view('/matches', 'booking.open-match')->name('booking.open-match');
