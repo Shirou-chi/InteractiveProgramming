@@ -14,6 +14,8 @@ class BookingRules
 {
     const PENDING_HOLD_MINUTES = 15;
 
+    const MAX_UNPAID_HOLDS = 2;
+
     public static function hasRoom(Unit $unit, Carbon $startsAt, Carbon $endsAt, $ignoreId = null)
     {
         Unit::lockForUpdate()->find($unit->id);
@@ -53,16 +55,35 @@ class BookingRules
 
     public static function bookingsBetween(Facility $facility, Carbon $from, Carbon $to)
     {
-        return Booking::whereIn('unit_id', $facility->units()->pluck('id'))
-            ->whereNotIn('status', ['cancelled', 'no_show'])
+        return self::activeBookings()
+            ->whereIn('unit_id', $facility->units()->pluck('id'))
+            ->where('starts_at', '<', $to)
+            ->where('ends_at', '>', $from)
+            ->get();
+    }
+
+    public static function activeBookings()
+    {
+        return Booking::whereNotIn('status', ['cancelled', 'no_show'])
             ->where(function ($query) {
                 $query->where('status', '!=', 'pending')
                     ->orWhereNotNull('approved_by')
                     ->orWhereNotNull('purpose')
                     ->orWhere('created_at', '>', now()->subMinutes(self::PENDING_HOLD_MINUTES));
+            });
+    }
+
+    public static function unpaidHolds(Member $member)
+    {
+        return Booking::with('unit.facility')
+            ->where('member_id', $member->user_id)
+            ->where('status', 'pending')
+            ->whereNull('purpose')
+            ->where('created_at', '>', now()->subMinutes(self::PENDING_HOLD_MINUTES))
+            ->whereDoesntHave('payments', function ($query) {
+                $query->where('status', 'paid');
             })
-            ->where('starts_at', '<', $to)
-            ->where('ends_at', '>', $from)
+            ->orderBy('starts_at')
             ->get();
     }
 

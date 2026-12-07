@@ -140,9 +140,33 @@ class BookingController extends Controller
             return back()->withErrors(['starts_at' => $facility->name . ' is open ' . substr($facility->opens_at, 0, 5) . '-' . substr($facility->closes_at, 0, 5) . '.']);
         }
 
-        $booking = DB::transaction(function () use ($unit, $member, $role, $startsAt, $endsAt) {
+        $price = BookingRules::priceFor($facility, $role, $startsAt);
+        $free = $price !== null && (float) $price === 0.0;
+        $holds = collect();
+
+        $booking = DB::transaction(function () use ($unit, $member, $role, $startsAt, $endsAt, $free, &$holds) {
+            Member::lockForUpdate()->find($member->user_id);
+
             if (! BookingRules::hasRoom($unit, $startsAt, $endsAt)) {
                 return null;
+            }
+
+            $clash = BookingRules::activeBookings()
+                ->where('member_id', $member->user_id)
+                ->where('starts_at', '<', $endsAt)
+                ->where('ends_at', '>', $startsAt)
+                ->exists();
+
+            if ($clash) {
+                return 'You already have a booking at this time.';
+            }
+
+            if (! $free) {
+                $holds = BookingRules::unpaidHolds($member);
+
+                if ($holds->count() >= BookingRules::MAX_UNPAID_HOLDS) {
+                    return 'Finish paying or cancel these first:';
+                }
             }
 
             return Booking::create([
@@ -160,9 +184,17 @@ class BookingController extends Controller
             return redirect()->route('booking.alternatives', ['unit' => $unit->id, 'starts_at' => $data['starts_at'], 'hours' => $hours]);
         }
 
-        $price = BookingRules::priceFor($facility, $role, $startsAt);
+        if (is_string($booking)) {
+            $links = $holds->map(fn ($hold) => [
+                'label' => $hold->unit->facility->name . ' ' . $hold->unit->name . ' · ' . $hold->starts_at->format('D j M H:i'),
+                'pay' => route('payment.checkout', ['booking' => $hold->id]),
+                'cancel' => route('booking.manage', ['booking' => $hold->id]),
+            ])->all();
 
-        if ($price !== null && (float) $price === 0.0) {
+            return back()->withErrors(['starts_at' => $booking])->with('unpaid_holds', $links);
+        }
+
+        if ($free) {
             (new BookingContext($booking))->confirm();
             $this->tellConfirmed($booking);
 
