@@ -177,7 +177,7 @@ class ReportController extends Controller
             if ($booking->starts_at->isPast()) {
                 $rows[$id]['past']++;
 
-                if ($booking->status === 'no-show') {
+                if ($booking->status === 'no_show') {
                     $rows[$id]['noShows']++;
                 }
             }

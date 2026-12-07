@@ -1,0 +1,93 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Member;
+use App\Models\Payment;
+use App\Models\User;
+use Database\Seeders\DemoSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+class ReceiptPrintTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->withoutVite();
+        $this->seed(DemoSeeder::class);
+    }
+
+    private function paidPayment(): Payment
+    {
+        $booking = Member::current()->bookings()->first();
+        $booking->update(['starts_at' => '2026-12-10 14:00:00', 'ends_at' => '2026-12-10 15:00:00']);
+
+        return Payment::create([
+            'booking_id' => $booking->id,
+            'type' => 'booking',
+            'status' => 'paid',
+            'subtotal' => 15.00,
+            'discount' => 0,
+            'sst' => 0.90,
+            'fee' => 2.00,
+            'amount' => 17.90,
+            'method' => 'card',
+            'card_last4' => '4242',
+            'reference' => 'pi_test_123',
+            'receipt_no' => 'RCP-20261207-00001',
+            'paid_at' => now(),
+        ]);
+    }
+
+    private function otherMember(): Member
+    {
+        $user = User::create(['name' => 'Other Student', 'email' => 'other@student.tarc.edu.my', 'password' => 'password', 'status' => 'active']);
+
+        return Member::create(['user_id' => $user->id, 'member_no' => 'M0002', 'joined_at' => now(), 'email' => $user->email]);
+    }
+
+    public function test_receipt_has_print_button_and_calendar_link(): void
+    {
+        $payment = $this->paidPayment();
+
+        $this->get('/payments/' . $payment->id . '/receipt')
+            ->assertOk()
+            ->assertSee('onclick="window.print()"', false)
+            ->assertSee(route('payment.calendar', $payment))
+            ->assertDontSee('href="#"', false);
+    }
+
+    public function test_calendar_file_for_own_paid_payment(): void
+    {
+        $payment = $this->paidPayment();
+        $payment->booking->unit->facility->update(['building' => "Block A, Level 2\r\nWing B"]);
+
+        $response = $this->get('/payments/' . $payment->id . '/calendar.ics')->assertOk();
+
+        $this->assertStringStartsWith('text/calendar', $response->headers->get('Content-Type'));
+        $this->assertStringContainsString('booking-' . $payment->booking_id . '.ics', $response->headers->get('Content-Disposition'));
+
+        $body = $response->getContent();
+        $this->assertStringContainsString("DTSTART:20261210T060000Z\r\n", $body);
+        $this->assertStringContainsString("DTEND:20261210T070000Z\r\n", $body);
+        $this->assertStringContainsString('SUMMARY:Badminton Court 1 booking', $body);
+        $this->assertStringContainsString('LOCATION:Block A\, Level 2\nWing B', $body);
+        $this->assertSame(substr_count($body, "\r\n"), substr_count($body, "\r"));
+    }
+
+    public function test_calendar_is_404_for_others_and_unpaid(): void
+    {
+        $unpaid = $this->paidPayment();
+        $unpaid->update(['status' => 'pending', 'receipt_no' => null]);
+        $this->get('/payments/' . $unpaid->id . '/calendar.ics')->assertNotFound();
+
+        $other = $this->paidPayment();
+        $other->update(['receipt_no' => 'RCP-OTHER-00001']);
+        $other->booking->update(['member_id' => $this->otherMember()->user_id]);
+        $this->get('/payments/' . $other->id . '/calendar.ics')->assertNotFound();
+    }
+}
