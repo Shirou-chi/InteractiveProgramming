@@ -248,4 +248,59 @@ class HistoryRefundTest extends TestCase
         $this->assertSame(Admin::current()->user_id, $refund->fresh()->reviewed_by);
         $this->assertSame('refunded', $payment->fresh()->status);
     }
+
+    public function test_refund_on_a_payment_that_is_not_paid_is_blocked(): void
+    {
+        $payment = $this->paidPayment();
+        $refund = $this->pendingRefund($payment);
+        $payment->update(['status' => 'refunded']);
+        config(['services.stripe.secret' => 'sk_test_fake']);
+
+        $client = new class implements ClientInterface {
+            public $calls = [];
+
+            public function request($method, $absUrl, $headers, $params, $hasFile, $apiMode = 'v1', $maxNetworkRetries = null)
+            {
+                $this->calls[] = [$method, $absUrl, $params];
+
+                return [json_encode(['id' => 're_test_2', 'object' => 'refund', 'status' => 'succeeded']), 200, []];
+            }
+        };
+
+        ApiRequestor::setHttpClient($client);
+
+        try {
+            $this->post('/admin/refunds/' . $refund->id . '/approve')
+                ->assertRedirect(route('payment.admin.refunds', ['refund' => $refund->id]))
+                ->assertSessionHasErrors('refund');
+        } finally {
+            ApiRequestor::setHttpClient(null);
+        }
+
+        $this->assertCount(0, $client->calls);
+        $this->assertSame('pending', $refund->fresh()->status);
+
+        $this->post('/payments/refund', ['payment_id' => $payment->id, 'reason' => 'Again', 'confirm' => '1'])->assertNotFound();
+        $this->assertSame(1, Refund::count());
+    }
+
+    public function test_approve_and_reject_need_an_admin(): void
+    {
+        $refund = $this->pendingRefund($this->paidPayment());
+        User::where('email', 'admin@tarc.edu.my')->update(['email' => 'former.admin@tarc.edu.my']);
+        config(['services.stripe.secret' => 'sk_test_fake']);
+
+        $this->post('/admin/refunds/' . $refund->id . '/approve')->assertForbidden();
+        $this->post('/admin/refunds/' . $refund->id . '/reject')->assertForbidden();
+
+        $this->assertSame('pending', $refund->fresh()->status);
+        $this->assertNull($refund->fresh()->reviewed_by);
+    }
+
+    public function test_refund_form_without_payment_goes_back_to_history(): void
+    {
+        $this->get('/payments/refund')
+            ->assertRedirect(route('payment.history'))
+            ->assertSessionHas('status', 'Pick a payment to refund.');
+    }
 }

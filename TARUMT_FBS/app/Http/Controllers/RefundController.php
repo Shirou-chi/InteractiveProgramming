@@ -14,6 +14,10 @@ class RefundController extends Controller
 {
     public function create(Request $request)
     {
+        if (! $request->filled('payment')) {
+            return redirect()->route('payment.history')->with('status', 'Pick a payment to refund.');
+        }
+
         $payment = $this->findPaidPayment($request->integer('payment'));
 
         if ($this->hasOpenRefund($payment)) {
@@ -73,6 +77,17 @@ class RefundController extends Controller
             abort(404);
         }
 
+        $admin = Admin::current();
+
+        if (! $admin) {
+            abort(403);
+        }
+
+        if ($refund->payment->status !== 'paid') {
+            return redirect()->route('payment.admin.refunds', ['refund' => $refund->id])
+                ->withErrors(['refund' => 'This payment is no longer paid, so it cannot be refunded.']);
+        }
+
         if (! config('services.stripe.secret')) {
             return redirect()->route('payment.admin.refunds', ['refund' => $refund->id])
                 ->withErrors(['stripe' => 'Stripe keys are not set. Add STRIPE_KEY and STRIPE_SECRET to local-dev/.env and restart the web container.']);
@@ -87,7 +102,7 @@ class RefundController extends Controller
                 ->withErrors(['stripe' => $e->getMessage()]);
         }
 
-        $refund->update(['status' => 'approved', 'reviewed_by' => Admin::current()->user_id]);
+        $refund->update(['status' => 'approved', 'reviewed_by' => $admin->user_id]);
         $refund->payment->update(['status' => 'refunded']);
 
         return redirect()->route('payment.admin.refunds', ['refund' => $refund->id])
@@ -100,7 +115,13 @@ class RefundController extends Controller
             abort(404);
         }
 
-        $refund->update(['status' => 'rejected', 'reviewed_by' => Admin::current()->user_id]);
+        $admin = Admin::current();
+
+        if (! $admin) {
+            abort(403);
+        }
+
+        $refund->update(['status' => 'rejected', 'reviewed_by' => $admin->user_id]);
 
         return redirect()->route('payment.admin.refunds', ['refund' => $refund->id])
             ->with('status', 'Refund request rejected.');
