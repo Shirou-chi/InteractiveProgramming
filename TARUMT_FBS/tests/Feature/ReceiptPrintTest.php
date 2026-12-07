@@ -64,6 +64,23 @@ class ReceiptPrintTest extends TestCase
             ->assertDontSee('Booking #' . $payment->booking_id);
     }
 
+    public function test_receipt_shows_the_booking_qr_only_when_confirmed(): void
+    {
+        $payment = $this->paidPayment();
+        $booking = $payment->booking;
+
+        $booking->update(['status' => 'confirmed']);
+        $this->get('/payments/' . $payment->id . '/receipt')
+            ->assertOk()
+            ->assertSee('data-qr="' . $booking->qr_token . '"', false)
+            ->assertDontSee('bi-qr-code', false);
+
+        $booking->update(['status' => 'pending']);
+        $this->get('/payments/' . $payment->id . '/receipt')
+            ->assertOk()
+            ->assertDontSee('data-qr="' . $booking->qr_token . '"', false);
+    }
+
     public function test_calendar_file_for_own_paid_payment(): void
     {
         $payment = $this->paidPayment();

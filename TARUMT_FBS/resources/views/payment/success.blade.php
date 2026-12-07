@@ -81,7 +81,9 @@
                 <div class="card-body">
                     <h2 id="booking-title" class="h3 mb-3">Your booking</h2>
                     <div class="d-flex align-items-center gap-3">
-                        <i class="bi bi-qr-code bg-white text-black rounded-3 p-2 display-3 lh-1" role="img" aria-label="QR code for {{ $bookingCode }}"></i>
+                        @if ($paidBooking->status === 'confirmed')
+                            <x-qr :value="$paidBooking->qr_token" :size="96" class="bg-white p-2 rounded-3" role="img" aria-label="QR code for {{ $bookingCode }}" />
+                        @endif
                         <div>
                             <p class="font-monospace mb-1">{{ $bookingCode }}</p>
                             <x-status-badge :type="str_replace('_', '-', $paidBooking->status)" />
