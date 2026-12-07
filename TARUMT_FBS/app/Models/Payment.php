@@ -16,6 +16,7 @@ class Payment extends Model
         'promo_code_id',
         'type',
         'method',
+        'card_last4',
         'reference',
         'receipt_no',
         'subtotal',

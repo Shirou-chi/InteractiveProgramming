@@ -1,0 +1,256 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Http\Controllers\CheckoutController;
+use App\Models\Member;
+use App\Models\Payment;
+use App\Models\User;
+use App\Strategies\PaymentContext;
+use App\Strategies\PaymentStrategy;
+use App\Strategies\StripeCardPayment;
+use App\Strategies\StripeFpxPayment;
+use App\Strategies\StripeGrabPayPayment;
+use Database\Seeders\DemoSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Stripe\ApiRequestor;
+use Stripe\HttpClient\ClientInterface;
+use Tests\TestCase;
+
+class StripeStrategyTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->withoutVite();
+        $this->seed(DemoSeeder::class);
+        config(['services.stripe.key' => null, 'services.stripe.secret' => null]);
+    }
+
+    private function pendingPayment(): Payment
+    {
+        $booking = Member::current()->bookings()->first();
+
+        return Payment::create([
+            'booking_id' => $booking->id,
+            'type' => 'booking',
+            'status' => 'pending',
+            'subtotal' => 15.00,
+            'discount' => 0,
+            'sst' => 0.90,
+            'fee' => 2.00,
+            'amount' => 17.90,
+        ]);
+    }
+
+    public function test_context_runs_whichever_strategy_it_holds(): void
+    {
+        $payment = $this->pendingPayment();
+
+        $first = new class implements PaymentStrategy {
+            public function pay(Payment $payment)
+            {
+                return 'https://pay.test/first/' . $payment->id;
+            }
+        };
+
+        $second = new class implements PaymentStrategy {
+            public function pay(Payment $payment)
+            {
+                return 'https://pay.test/second/' . $payment->id;
+            }
+        };
+
+        $context = new PaymentContext($first);
+        $this->assertSame('https://pay.test/first/' . $payment->id, $context->executePayment($payment));
+
+        $context->setStrategy($second);
+        $this->assertSame('https://pay.test/second/' . $payment->id, $context->executePayment($payment));
+    }
+
+    public function test_controller_maps_each_method_to_its_strategy(): void
+    {
+        $controller = new CheckoutController();
+
+        $this->assertInstanceOf(StripeCardPayment::class, $controller->strategyFor('card'));
+        $this->assertInstanceOf(StripeFpxPayment::class, $controller->strategyFor('fpx'));
+        $this->assertInstanceOf(StripeGrabPayPayment::class, $controller->strategyFor('grabpay'));
+    }
+
+    public function test_gateway_shows_the_pending_amount(): void
+    {
+        $payment = $this->pendingPayment();
+
+        $this->get('/checkout/gateway?payment=' . $payment->id)
+            ->assertOk()
+            ->assertSee('RM17.90')
+            ->assertSee('GrabPay');
+    }
+
+    public function test_paying_without_stripe_keys_shows_an_error(): void
+    {
+        $payment = $this->pendingPayment();
+
+        $this->from('/checkout/gateway?payment=' . $payment->id)
+            ->followingRedirects()
+            ->post('/checkout/gateway', ['payment_id' => $payment->id, 'method' => 'card'])
+            ->assertOk()
+            ->assertSee('Stripe keys are not set');
+
+        $this->assertSame('pending', $payment->fresh()->status);
+        $this->assertNull($payment->fresh()->method);
+    }
+
+    public function test_invalid_method_is_rejected(): void
+    {
+        $payment = $this->pendingPayment();
+
+        $this->post('/checkout/gateway', ['payment_id' => $payment->id, 'method' => 'paypal'])
+            ->assertSessionHasErrors('method');
+
+        $this->assertSame('pending', $payment->fresh()->status);
+    }
+
+    public function test_someone_elses_payment_returns_404(): void
+    {
+        $user = User::create(['name' => 'Other Student', 'email' => 'other@student.tarc.edu.my', 'password' => 'password', 'status' => 'active']);
+        $other = Member::create(['user_id' => $user->id, 'member_no' => 'M0002', 'joined_at' => now(), 'email' => $user->email]);
+
+        $payment = $this->pendingPayment();
+        $payment->booking->update(['member_id' => $other->user_id]);
+
+        $this->get('/checkout/gateway?payment=' . $payment->id)->assertNotFound();
+        $this->post('/checkout/gateway', ['payment_id' => $payment->id, 'method' => 'card'])->assertNotFound();
+    }
+
+    public function test_paid_payment_cannot_be_paid_again(): void
+    {
+        $payment = $this->pendingPayment();
+        $payment->update(['status' => 'paid']);
+
+        $this->get('/checkout/gateway?payment=' . $payment->id)->assertNotFound();
+        $this->post('/checkout/gateway', ['payment_id' => $payment->id, 'method' => 'card'])->assertNotFound();
+    }
+
+    public function test_success_without_a_session_returns_404(): void
+    {
+        $this->get('/checkout/success')->assertNotFound();
+    }
+
+    public function test_cancelled_booking_payment_returns_404(): void
+    {
+        $payment = $this->pendingPayment();
+        $payment->booking->update(['status' => 'cancelled']);
+
+        $this->get('/checkout/gateway?payment=' . $payment->id)->assertNotFound();
+        $this->post('/checkout/gateway', ['payment_id' => $payment->id, 'method' => 'card'])->assertNotFound();
+    }
+
+    public function test_expired_payment_sends_member_back_to_checkout(): void
+    {
+        $payment = $this->pendingPayment();
+        $payment->update(['due_at' => now()->subMinute()]);
+
+        $this->get('/checkout/gateway?payment=' . $payment->id)
+            ->assertRedirect(route('payment.checkout', ['booking' => $payment->booking_id]))
+            ->assertSessionHas('status', 'Payment time ran out. Please check out again.');
+
+        $this->post('/checkout/gateway', ['payment_id' => $payment->id, 'method' => 'card'])
+            ->assertRedirect(route('payment.checkout', ['booking' => $payment->booking_id]))
+            ->assertSessionHas('status', 'Payment time ran out. Please check out again.');
+    }
+
+    public function test_success_rejects_an_old_stripe_session(): void
+    {
+        $payment = $this->pendingPayment();
+        $payment->update(['reference' => 'cs_test_new']);
+        config(['services.stripe.secret' => 'sk_test_fake']);
+
+        $session = [
+            'id' => 'cs_test_old',
+            'object' => 'checkout.session',
+            'payment_status' => 'paid',
+            'amount_total' => 1790,
+            'metadata' => ['payment_id' => (string) $payment->id],
+            'payment_intent' => ['id' => 'pi_test_old', 'object' => 'payment_intent'],
+        ];
+
+        ApiRequestor::setHttpClient(new class($session) implements ClientInterface {
+            public function __construct(private array $session)
+            {
+            }
+
+            public function request($method, $absUrl, $headers, $params, $hasFile, $apiMode = 'v1', $maxNetworkRetries = null)
+            {
+                return [json_encode($this->session), 200, []];
+            }
+        });
+
+        try {
+            $this->get('/checkout/success?session_id=cs_test_old')
+                ->assertRedirect(route('payment.checkout', ['booking' => $payment->booking_id]))
+                ->assertSessionHas('status', 'That payment session is out of date. Please check out again.');
+        } finally {
+            ApiRequestor::setHttpClient(null);
+        }
+
+        $this->assertSame('pending', $payment->fresh()->status);
+    }
+
+    public function test_each_strategy_sends_allowed_payment_method_types(): void
+    {
+        $payment = $this->pendingPayment();
+        config(['services.stripe.secret' => 'sk_test_fake']);
+
+        $client = new class implements ClientInterface {
+            public array $params = [];
+
+            public function request($method, $absUrl, $headers, $params, $hasFile, $apiMode = 'v1', $maxNetworkRetries = null)
+            {
+                $this->params = $params;
+
+                return [json_encode(['id' => 'cs_test_1', 'object' => 'checkout.session', 'url' => 'https://pay.test/cs_test_1']), 200, []];
+            }
+        };
+
+        ApiRequestor::setHttpClient($client);
+
+        try {
+            $strategies = [
+                'card' => new StripeCardPayment(),
+                'fpx' => new StripeFpxPayment(),
+                'grabpay' => new StripeGrabPayPayment(),
+            ];
+
+            foreach ($strategies as $method => $strategy) {
+                (new PaymentContext($strategy))->executePayment($payment);
+
+                $this->assertSame([$method], $client->params['allowed_payment_method_types']);
+                $this->assertArrayNotHasKey("payment_method_types", $client->params);
+            }
+        } finally {
+            ApiRequestor::setHttpClient(null);
+        }
+    }
+
+    public function test_success_page_shows_the_real_receipt(): void
+    {
+        $payment = $this->pendingPayment();
+        $payment->update([
+            'status' => 'paid',
+            'method' => 'card',
+            'card_last4' => '4242',
+            'reference' => 'pi_test_123',
+            'receipt_no' => 'RCP-20261207-' . str_pad($payment->id, 5, '0', STR_PAD_LEFT),
+            'paid_at' => now(),
+        ]);
+
+        $this->view('payment.success', ['payment' => $payment->fresh()])
+            ->assertSee('RCP-20261207-')
+            ->assertSee('Card ending 4242 · pi_test_123')
+            ->assertSee('RM17.90');
+    }
+}

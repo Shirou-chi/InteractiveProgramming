@@ -50,8 +50,9 @@ Route::view('/admin/events', 'booking.admin.event-approval')->name('booking.admi
 
 Route::get('/checkout', [CheckoutController::class, 'show'])->name('payment.checkout');
 Route::post('/checkout', [CheckoutController::class, 'store'])->name('payment.checkout.store');
-Route::view('/checkout/gateway', 'payment.gateway')->name('payment.gateway');
-Route::view('/checkout/success', 'payment.success')->name('payment.success');
+Route::get('/checkout/gateway', [CheckoutController::class, 'gateway'])->name('payment.gateway');
+Route::post('/checkout/gateway', [CheckoutController::class, 'pay'])->name('payment.gateway.pay');
+Route::get('/checkout/success', [CheckoutController::class, 'success'])->name('payment.success');
 Route::view('/split/new', 'payment.split-pick')->name('payment.split-pick');
 Route::view('/split/status', 'payment.split-status')->name('payment.split-status');
 Route::view('/events/payment', 'payment.event-deposit')->name('payment.event-deposit');

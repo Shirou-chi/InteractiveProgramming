@@ -7,7 +7,13 @@ use App\Models\Member;
 use App\Models\Payment;
 use App\Models\Price;
 use App\Models\PromoCode;
+use App\Strategies\PaymentContext;
+use App\Strategies\StripeCardPayment;
+use App\Strategies\StripeFpxPayment;
+use App\Strategies\StripeGrabPayPayment;
 use Illuminate\Http\Request;
+use Stripe\Exception\ApiErrorException;
+use Stripe\StripeClient;
 
 class CheckoutController extends Controller
 {
@@ -89,7 +95,156 @@ class CheckoutController extends Controller
             ]
         );
 
+        $this->expireSession($payment);
+
         return redirect()->route('payment.gateway', ['payment' => $payment->id]);
+    }
+
+    public function gateway(Request $request)
+    {
+        $payment = $this->findPayment($request->integer('payment'));
+
+        if ($payment->status !== 'pending') {
+            abort(404);
+        }
+
+        if ($payment->due_at && $payment->due_at->isPast()) {
+            return redirect()->route('payment.checkout', ['booking' => $payment->booking_id])
+                ->with('status', 'Payment time ran out. Please check out again.');
+        }
+
+        return view('payment.gateway', compact('payment'));
+    }
+
+    public function pay(Request $request)
+    {
+        $data = $request->validate([
+            'payment_id' => ['required', 'integer'],
+            'method' => ['required', 'in:card,fpx,grabpay'],
+        ]);
+
+        $payment = $this->findPayment($data['payment_id']);
+
+        if ($payment->status !== 'pending') {
+            abort(404);
+        }
+
+        if ($payment->due_at && $payment->due_at->isPast()) {
+            return redirect()->route('payment.checkout', ['booking' => $payment->booking_id])
+                ->with('status', 'Payment time ran out. Please check out again.');
+        }
+
+        if (! config('services.stripe.secret')) {
+            return redirect()->route('payment.gateway', ['payment' => $payment->id])
+                ->withErrors(['stripe' => 'Stripe keys are not set. Add STRIPE_KEY and STRIPE_SECRET to local-dev/.env and restart the web container.']);
+        }
+
+        $this->expireSession($payment);
+
+        $context = new PaymentContext($this->strategyFor($data['method']));
+
+        try {
+            $session = $context->executePayment($payment);
+        } catch (ApiErrorException $e) {
+            return redirect()->route('payment.gateway', ['payment' => $payment->id])
+                ->withErrors(['stripe' => $e->getMessage()]);
+        }
+
+        $payment->update(['method' => $data['method'], 'reference' => $session->id]);
+
+        return redirect()->away($session->url);
+    }
+
+    public function success(Request $request)
+    {
+        if (! $request->filled('session_id') || ! config('services.stripe.secret')) {
+            abort(404);
+        }
+
+        $stripe = new StripeClient(config('services.stripe.secret'));
+
+        try {
+            $session = $stripe->checkout->sessions->retrieve($request->input('session_id'), [
+                'expand' => ['payment_intent.latest_charge'],
+            ]);
+        } catch (ApiErrorException $e) {
+            abort(404);
+        }
+
+        $payment = $this->findPayment((int) $session->metadata->payment_id);
+
+        if ($session->payment_status !== 'paid' || $session->amount_total !== (int) round($payment->amount * 100)) {
+            abort(404);
+        }
+
+        if ($payment->reference !== $session->id && $payment->reference !== $session->payment_intent->id) {
+            return redirect()->route('payment.checkout', ['booking' => $payment->booking_id])
+                ->with('status', 'That payment session is out of date. Please check out again.');
+        }
+
+        if ($payment->status !== 'paid') {
+            $charge = $session->payment_intent->latest_charge;
+            $method = $charge->payment_method_details->type;
+            $cardLast4 = null;
+
+            if ($method === 'card') {
+                $cardLast4 = $charge->payment_method_details->card->last4;
+            }
+
+            $payment->update([
+                'status' => 'paid',
+                'method' => $method,
+                'card_last4' => $cardLast4,
+                'reference' => $session->payment_intent->id,
+                'receipt_no' => 'RCP-' . date('Ymd') . '-' . str_pad($payment->id, 5, '0', STR_PAD_LEFT),
+                'paid_at' => now(),
+            ]);
+        }
+
+        $payment->load('booking.unit.facility', 'booking.member.user', 'promoCode');
+
+        return view('payment.success', compact('payment'));
+    }
+
+    public function strategyFor($method)
+    {
+        if ($method === 'card') {
+            return new StripeCardPayment();
+        } elseif ($method === 'fpx') {
+            return new StripeFpxPayment();
+        } else {
+            return new StripeGrabPayPayment();
+        }
+    }
+
+    private function findPayment($id)
+    {
+        $payment = Payment::with('booking.unit.facility')
+            ->whereHas('booking', function ($query) {
+                $query->where('member_id', Member::current()?->user_id)
+                    ->where('status', '!=', 'cancelled');
+            })
+            ->find($id);
+
+        if (! $payment) {
+            abort(404);
+        }
+
+        return $payment;
+    }
+
+    private function expireSession(Payment $payment)
+    {
+        if (! $payment->reference || ! config('services.stripe.secret')) {
+            return;
+        }
+
+        $stripe = new StripeClient(config('services.stripe.secret'));
+
+        try {
+            $stripe->checkout->sessions->expire($payment->reference);
+        } catch (ApiErrorException $e) {
+        }
     }
 
     private function findBooking($id)

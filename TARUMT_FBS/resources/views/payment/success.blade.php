@@ -5,35 +5,51 @@
 @section('user-name', 'Daniel Wong')
 
 @php
-    $bookingCode = 'BK-2611-05102';
+    $paidBooking = $payment->booking;
+    $member = $paidBooking->member;
+    $place = $paidBooking->unit->facility->name . ' ' . $paidBooking->unit->name;
+    $when = $paidBooking->starts_at->format('D j M, H:i') . '-' . $paidBooking->ends_at->format('H:i');
+    $bookingCode = 'Booking #' . $paidBooking->id;
     $booking = [
-        ['When', 'Mon 30 Nov, 19:00-20:00'],
-        ['Where', 'Badminton Court 3 · Sports Complex'],
-        ['Check in', '18:45-19:15 at the counter'],
-        ['Free cancel until', '17:00 on Mon 30 Nov'],
+        ['When', $when],
+        ['Where', $place],
     ];
+
+    $lines = [
+        ['label' => $place . ' · ' . $paidBooking->starts_at->format('j M H:i'), 'amount' => 'RM' . number_format($payment->subtotal, 2)],
+    ];
+    if ($payment->discount > 0) {
+        $lines[] = ['label' => 'Promo ' . $payment->promoCode?->code, 'amount' => '-RM' . number_format($payment->discount, 2)];
+    }
+    $lines[] = ['label' => 'SST 6%', 'amount' => 'RM' . number_format($payment->sst, 2)];
+    $lines[] = ['label' => 'Platform fee', 'amount' => 'RM' . number_format($payment->fee, 2)];
+
+    if ($payment->method === 'card') {
+        $paidWith = 'Card ending ' . $payment->card_last4;
+    } elseif ($payment->method === 'fpx') {
+        $paidWith = 'FPX';
+    } else {
+        $paidWith = 'GrabPay';
+    }
+
     $receipt = [
-        'number' => 'RC-2611-00731',
+        'number' => $payment->receipt_no,
         'info' => [
-            ['label' => 'Date', 'value' => '23 Nov 2026, 21:34'],
-            ['label' => 'Billed to', 'value' => 'Daniel Wong · A19-04432'],
+            ['label' => 'Date', 'value' => $payment->paid_at->format('j M Y, H:i')],
+            ['label' => 'Billed to', 'value' => $member->user->name . ' · ' . $member->member_no],
             ['label' => 'Booking', 'value' => $bookingCode],
         ],
-        'lines' => [
-            ['label' => 'Badminton Court 3 · 30 Nov 19:00', 'amount' => 'RM15.00'],
-            ['label' => 'SST 6%', 'amount' => 'RM0.90'],
-            ['label' => 'Platform fee', 'amount' => 'RM2.00'],
-        ],
-        'total' => 'RM17.90',
-        'paidWith' => 'FPX · Maybank2u · PAY-2611-88213',
+        'lines' => $lines,
+        'total' => 'RM' . number_format($payment->amount, 2),
+        'paidWith' => $paidWith . ' · ' . $payment->reference,
     ];
 @endphp
 
 @section('content')
     <header class="d-flex flex-wrap align-items-end justify-content-between gap-3 mb-4 mb-md-5">
         <div>
-            <h1 class="mb-2">Paid. Court 3 is yours.</h1>
-            <p class="text-body-secondary mb-0">Mon 30 Nov, 19:00-20:00. QR ticket and receipt sent to daniel.wong88@gmail.com.</p>
+            <h1 class="mb-2">Paid. {{ $paidBooking->unit->name }} is yours.</h1>
+            <p class="text-body-secondary mb-0">{{ $when }}. QR ticket and receipt sent to {{ $member->user->email }}.</p>
         </div>
         <a href="#" class="btn btn-primary"><i class="bi bi-calendar-plus me-2" aria-hidden="true"></i>Add to calendar</a>
     </header>
