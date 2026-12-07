@@ -3,47 +3,28 @@
 @section('title', 'Reports')
 
 @php
+    $range = ['from' => $from->toDateString(), 'to' => $to->toDateString()];
+
     $stats = [
-        ['label' => 'Revenue', 'number' => 'RM18,420', 'sub' => '+12% vs October', 'subColour' => 'text-success'],
-        ['label' => 'Bookings', 'number' => '3,842', 'sub' => '+8% vs October', 'subColour' => 'text-success'],
-        ['label' => 'No-show rate', 'number' => '6.8%', 'sub' => '261 no-shows', 'subColour' => 'text-danger'],
-        ['label' => 'Busiest hour', 'number' => '20:00', 'sub' => 'Mon-Thu · Badminton 98% full', 'subColour' => 'text-body-secondary'],
+        ['label' => 'Revenue', 'number' => 'RM' . number_format($total, 2), 'sub' => 'RM' . number_format($refundedTotal, 2) . ' refunded', 'subColour' => 'text-body-secondary'],
+        ['label' => 'Bookings', 'number' => number_format($bookings->count()), 'sub' => number_format($hoursTotal, 1) . ' booked hours', 'subColour' => 'text-body-secondary'],
+        ['label' => 'No-show rate', 'number' => number_format($noShowRate, 1) . '%', 'sub' => $noShowCount . ' ' . Str::plural('no-show', $noShowCount), 'subColour' => 'text-danger'],
+        ['label' => 'Busiest hour', 'number' => $busiestHour === null ? '-' : sprintf('%02d:00', $busiestHour), 'sub' => $busiestHour === null ? 'No bookings yet' : $peak[$busiestHour] . ' bookings start then', 'subColour' => 'text-body-secondary'],
     ];
-    $months = ['Nov 2026', 'Oct 2026', 'Sep 2026'];
-    $venues = ['All venues', 'Sports Complex', 'Skyfield Arena', 'Swimming Pool'];
 
-    $revenueDays = range(1, 23);
-    $revenue = [680, 740, 920, 1100, 1200, 560, 590, 630, 700, 840, 980, 1030, 580, 560, 660, 670, 880, 1040, 1120, 720, 680, 740, 800];
+    $categoryLabel = 'Bar chart of revenue per category:';
+    foreach ($categories as $row) {
+        $categoryLabel .= ' ' . $row['name'] . ' RM' . number_format($row['revenue'], 2) . ',';
+    }
+    $categoryLabel = rtrim($categoryLabel, ',');
 
-    $categories = ['Sports' => 15240, 'Recreation' => 3180, 'Discussion Room' => 0];
-    $categoryTotal = array_sum($categories);
-
-    $hours = ['09', '10', '11', '12', '13', '14', '15', '16', '17', '18', '19', '20'];
-    $peak = [
-        'Mon' => [1, 1, 1, 1, 2, 2, 2, 3, 3, 3, 4, 4],
-        'Tue' => [1, 1, 1, 1, 2, 2, 2, 3, 3, 3, 4, 3],
-        'Wed' => [1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 4, 4],
-        'Thu' => [0, 1, 1, 1, 2, 2, 2, 3, 3, 3, 4, 4],
-        'Fri' => [0, 1, 1, 1, 2, 2, 2, 3, 3, 3, 3, 3],
-        'Sat' => [2, 2, 3, null, null, null, 3, 4, 4, 4, null, null],
-        'Sun' => [null, null, null, null, null, null, 3, 3, 4, 4, null, null],
-    ];
+    $weekMax = max(1, max(array_map('max', $week)));
     $shades = ['bg-opacity-10', 'bg-opacity-25', 'bg-opacity-50', 'bg-opacity-75', ''];
 
-    $usage = [
-        'Gymnasium' => 1820, 'Badminton Hall' => 1412, 'Swimming Pool' => 968, 'Pickleball' => 744,
-        'Futsal Court' => 388, 'Squash' => 276, 'Tennis' => 190, 'Karaoke' => 122,
-    ];
-    $maxHours = max($usage);
+    $usage = collect($facilities)->sortByDesc('hours');
+    $maxHours = max(1, $usage->max('hours'));
 
-    $noShow = [
-        ['name' => 'Gym', 'rate' => '9.4%'],
-        ['name' => 'Pool', 'rate' => '7.1%'],
-        ['name' => 'Badminton', 'rate' => '6.2%'],
-        ['name' => 'Pickleball', 'rate' => '4.8%'],
-        ['name' => 'Squash', 'rate' => '3.3%'],
-        ['name' => 'Futsal', 'rate' => '2.1%'],
-    ];
+    $noShow = collect($facilities)->sortByDesc('rate');
 @endphp
 
 @section('content')
@@ -51,15 +32,27 @@
         <div class="d-flex flex-wrap align-items-end justify-content-between gap-3 mb-3">
             <div>
                 <h1 class="mb-2">Reports</h1>
-                <p class="text-body-secondary mb-0">Bookings, revenue and usage for one month at one campus.</p>
+                <p class="text-body-secondary mb-0">Bookings, revenue and usage from {{ $from->format('j M Y') }} to {{ $to->format('j M Y') }}.</p>
             </div>
-            <a href="#" class="btn btn-primary">Export all (CSV)</a>
         </div>
-        <div class="row g-3">
-            <div class="col-sm-6 col-lg-3"><x-dropdown label="Month" name="month" :options="$months" /></div>
-            <div class="col-sm-6 col-lg-3"><x-dropdown label="Venue" name="venue" :options="$venues" /></div>
-        </div>
+        <form method="get" action="{{ route('payment.admin.reports') }}" class="row g-3 align-items-end">
+            <div class="col-sm-6 col-lg-3">
+                <label for="from" class="form-label">From</label>
+                <input type="date" id="from" name="from" class="form-control" value="{{ $range['from'] }}" required>
+            </div>
+            <div class="col-sm-6 col-lg-3">
+                <label for="to" class="form-label">To</label>
+                <input type="date" id="to" name="to" class="form-control" value="{{ $range['to'] }}" required>
+            </div>
+            <div class="col-auto">
+                <button type="submit" class="btn btn-primary">Show</button>
+            </div>
+        </form>
     </header>
+
+    @if ($errors->any())
+        <div class="alert alert-danger" role="alert">{{ $errors->first() }}</div>
+    @endif
 
     <div class="row row-cols-2 row-cols-xl-4 g-3 g-md-4 mb-4 mb-xl-5">
         @foreach ($stats as $stat)
@@ -81,73 +74,58 @@
                 <div class="card-body">
                     <div class="d-flex justify-content-between align-items-center gap-3 mb-3">
                         <h2 id="category-title" class="h3 mb-0">Revenue per category</h2>
-                        <a href="#" class="small text-body flex-shrink-0">Download CSV</a>
+                        <a href="{{ route('payment.admin.reports.export', $range + ['type' => 'revenue']) }}" class="small text-body flex-shrink-0">Download CSV</a>
                     </div>
                     <div class="row g-4 align-items-center">
                         <div class="col-md-6">
                             <div class="ratio ratio-21x9">
-                                <canvas id="category-chart" role="img" aria-label="Bar chart of revenue per category: Sports RM15,240, Recreation RM3,180, Discussion Room RM0"
-                                        data-labels='@json(array_keys($categories))' data-values='@json(array_values($categories))'></canvas>
+                                <canvas id="category-chart" role="img" aria-label="{{ $categoryLabel }}"
+                                        data-labels="{{ json_encode(array_column($categories, 'name')) }}" data-values="{{ json_encode(array_column($categories, 'revenue')) }}"></canvas>
                             </div>
                         </div>
                         <div class="col-md-6">
                             <dl class="mb-0">
-                                @foreach ($categories as $category => $amount)
+                                @foreach ($categories as $row)
                                     <div class="money-row py-2 border-bottom">
-                                        <dt class="fw-normal">{{ $category }}</dt>
-                                        <dd class="money-row-amount mb-0">RM{{ number_format($amount, 2) }}</dd>
+                                        <dt class="fw-normal">{{ $row['name'] }}</dt>
+                                        <dd class="money-row-amount mb-0">RM{{ number_format($row['revenue'], 2) }}</dd>
                                     </div>
                                 @endforeach
                                 <div class="money-row pt-2">
                                     <dt>Total</dt>
-                                    <dd class="money-row-amount mb-0">RM{{ number_format($categoryTotal, 2) }}</dd>
+                                    <dd class="money-row-amount mb-0">RM{{ number_format($total, 2) }}</dd>
                                 </div>
                             </dl>
                         </div>
                     </div>
                 </div>
-                <div class="card-footer small text-body-secondary px-4 py-3">Discussion Room is RM0.00 because no rooms are bookable yet.</div>
+                <div class="card-footer small text-body-secondary px-4 py-3">Paid payments in this range, minus approved refunds.</div>
             </section>
         </div>
 
-        <div class="col-xl-7">
-            <section class="card h-100" aria-labelledby="revenue-title">
-                <div class="card-body">
-                    <div class="d-flex justify-content-between align-items-center gap-3 mb-3">
-                        <h2 id="revenue-title" class="h3 mb-0">Revenue per day</h2>
-                        <a href="#" class="small text-body flex-shrink-0">Download CSV</a>
-                    </div>
-                    <div class="ratio ratio-21x9">
-                        <canvas id="revenue-chart" role="img" aria-label="Line chart of revenue per day, 1 to 23 November"
-                                data-labels='@json($revenueDays)' data-values='@json($revenue)'></canvas>
-                    </div>
-                </div>
-            </section>
-        </div>
-
-        <div class="col-xl-5">
+        <div class="col-12">
             <section class="card h-100" aria-labelledby="peak-title">
                 <div class="card-body">
                     <div class="d-flex justify-content-between align-items-center gap-3 mb-3">
                         <h2 id="peak-title" class="h3 mb-0">Peak hours</h2>
-                        <a href="#" class="small text-body flex-shrink-0">Download CSV</a>
+                        <a href="{{ route('payment.admin.reports.export', $range + ['type' => 'peak']) }}" class="small text-body flex-shrink-0">Download CSV</a>
                     </div>
                     <div class="table-responsive">
-                        <div class="m4-heatmap font-monospace small" role="img" aria-label="Peak hours: weekday evenings 19:00-20:00 are fullest; weekends close at midday and after 19:00">
+                        <div class="m4-heatmap font-monospace small" style="grid-template-columns: 2.5rem repeat(14, minmax(0, 1fr));" role="img" aria-label="Peak hours by day and start hour, 08:00 to 21:00">
                             <span></span>
-                            @foreach ($hours as $hour)
-                                <span class="text-center text-body-secondary">{{ $hour }}</span>
+                            @foreach ($peak as $hour => $count)
+                                <span class="text-center text-body-secondary">{{ sprintf('%02d', $hour) }}</span>
                             @endforeach
-                            @foreach ($peak as $day => $levels)
+                            @foreach ($week as $day => $counts)
                                 <span class="text-body-secondary">{{ $day }}</span>
-                                @foreach ($levels as $level)
-                                    <span class="m4-heatmap-cell {{ $level === null ? 'bg-body-secondary' : 'bg-primary ' . $shades[$level] }}"></span>
+                                @foreach ($counts as $hour => $count)
+                                    <span class="m4-heatmap-cell bg-primary {{ $shades[(int) ceil($count / $weekMax * 4)] }}" title="{{ $day }} {{ sprintf('%02d:00', $hour) }}: {{ $count }} bookings"></span>
                                 @endforeach
                             @endforeach
                         </div>
                     </div>
                 </div>
-                <div class="card-footer small text-body-secondary px-4 py-3">Stronger colour = fuller. Grey = closed.</div>
+                <div class="card-footer small text-body-secondary px-4 py-3">Stronger colour = more bookings starting at that hour.</div>
             </section>
         </div>
 
@@ -156,17 +134,17 @@
                 <div class="card-body">
                     <div class="d-flex justify-content-between align-items-center gap-3 mb-2">
                         <h2 id="usage-title" class="h3 mb-0">Booked hours per facility</h2>
-                        <a href="#" class="small text-body flex-shrink-0">Download CSV</a>
+                        <a href="{{ route('payment.admin.reports.export', $range + ['type' => 'usage']) }}" class="small text-body flex-shrink-0">Download CSV</a>
                     </div>
-                    @foreach ($usage as $facility => $bookedHours)
+                    @foreach ($usage as $row)
                         <div class="d-flex align-items-center gap-3 py-2 {{ $loop->last ? '' : 'border-bottom' }}">
-                            <span class="col-5 col-sm-4">{{ $facility }}</span>
+                            <span class="col-5 col-sm-4">{{ $row['name'] }} <small class="d-block text-body-secondary">{{ $row['bookings'] }} {{ Str::plural('booking', $row['bookings']) }}</small></span>
                             <span class="col">
-                                <span class="progress m4-progress-thin" role="progressbar" aria-label="{{ $facility }} booked hours" aria-valuenow="{{ $bookedHours }}" aria-valuemin="0" aria-valuemax="{{ $maxHours }}">
-                                    <span class="progress-bar {{ $loop->first ? '' : 'm4-bar-muted' }}" style="width: {{ round($bookedHours / $maxHours * 100) }}%"></span>
+                                <span class="progress m4-progress-thin" role="progressbar" aria-label="{{ $row['name'] }} booked hours" aria-valuenow="{{ $row['hours'] }}" aria-valuemin="0" aria-valuemax="{{ $maxHours }}">
+                                    <span class="progress-bar {{ $loop->first ? '' : 'm4-bar-muted' }}" style="width: {{ round($row['hours'] / $maxHours * 100) }}%"></span>
                                 </span>
                             </span>
-                            <span class="col-3 col-sm-2 money-row-amount small">{{ number_format($bookedHours) }} h</span>
+                            <span class="col-3 col-sm-2 money-row-amount small">{{ number_format($row['hours'], 1) }} h</span>
                         </div>
                     @endforeach
                 </div>
@@ -178,18 +156,18 @@
                 <div class="card-body">
                     <div class="d-flex justify-content-between align-items-center gap-3 mb-2">
                         <h2 id="noshow-title" class="h3 mb-0">No-show rate</h2>
-                        <a href="#" class="small text-body flex-shrink-0">Download CSV</a>
+                        <a href="{{ route('payment.admin.reports.export', $range + ['type' => 'noshow']) }}" class="small text-body flex-shrink-0">Download CSV</a>
                     </div>
                     <dl class="mb-0">
                         @foreach ($noShow as $row)
                             <div class="money-row py-2 {{ $loop->last ? '' : 'border-bottom' }}">
-                                <dt class="fw-normal">{{ $row['name'] }}</dt>
-                                <dd class="money-row-amount mb-0 {{ $loop->first ? 'text-danger' : '' }}">{{ $row['rate'] }}</dd>
+                                <dt class="fw-normal">{{ $row['name'] }} <small class="d-block text-body-secondary">{{ $row['noShows'] }} of {{ $row['past'] }} past bookings</small></dt>
+                                <dd class="money-row-amount mb-0 {{ $loop->first && $row['rate'] > 0 ? 'text-danger' : '' }}">{{ number_format($row['rate'], 1) }}%</dd>
                             </div>
                         @endforeach
                     </dl>
                 </div>
-                <div class="card-footer small text-body-secondary px-4 py-3">Gym leads because shared sessions are free to book. Try a 2-strike rule.</div>
+                <div class="card-footer small text-body-secondary px-4 py-3">No-shows out of bookings that already started and weren't cancelled.</div>
             </section>
         </div>
     </div>
