@@ -81,7 +81,8 @@ class BookingTest extends TestCase
             ->assertOk()
             ->assertSee('Badminton')
             ->assertSee('4 courts')
-            ->assertSee('RM0.00/h for you (Student)')
+            ->assertSee('Free for you (Student)')
+            ->assertDontSee('SST 6%')
             ->assertSee('Today')
             ->assertSee('13 Dec');
     }
@@ -598,5 +599,60 @@ class BookingTest extends TestCase
 
         $this->get('/bookings')->assertRedirect(route('login'));
         $this->post('/book')->assertRedirect(route('login'));
+    }
+
+    public function test_banned_page_shows_the_next_open_hour_by_court(): void
+    {
+        Penalty::create([
+            'member_id' => $this->demoMember()->user_id,
+            'amount' => 0,
+            'reason' => 'No-show on Sat 5 Dec',
+            'type' => 'ban',
+            'ends_at' => '2026-12-10 00:00:00',
+            'status' => 'active',
+        ]);
+        $this->travelTo('2026-12-07 22:30:00');
+
+        $this->get('/book/banned?facility=' . $this->court(1)->facility_id)
+            ->assertOk()
+            ->assertSeeText('Next open hour: Tue 8 Dec · 08:00')
+            ->assertSee('Court 1')
+            ->assertSee('Open');
+    }
+
+    public function test_change_link_hides_inside_the_cut_off_and_the_next_ticket_draws_its_qr(): void
+    {
+        $booking = $this->demoMember()->bookings()->where('unit_id', $this->court(1)->id)->first();
+        $manage = route('booking.manage', ['booking' => $booking->id]);
+
+        $this->travelTo('2026-12-08 16:30:00');
+        $this->get('/bookings')
+            ->assertOk()
+            ->assertSee($manage, false)
+            ->assertSee('data-qr="' . $booking->qr_token . '"', false)
+            ->assertSee('Open ticket');
+
+        $this->travelTo('2026-12-08 17:30:00');
+        $this->get('/bookings')->assertOk()->assertDontSee($manage, false);
+    }
+
+    public function test_cancel_asks_first_and_too_late_shows_one_message(): void
+    {
+        $booking = $this->demoMember()->bookings()->where('unit_id', $this->court(1)->id)->first();
+
+        $this->get('/bookings/' . $booking->id . '/manage')
+            ->assertOk()
+            ->assertSee('Cancel Badminton Court 1, Tue 8 Dec 19:00?')
+            ->assertSee('Keep booking')
+            ->assertSee('If you paid, we refund you automatically.');
+
+        $this->travelTo('2026-12-08 17:30:00');
+        $html = $this->from('/bookings/' . $booking->id . '/manage')->followingRedirects()
+            ->post('/bookings/' . $booking->id . '/reschedule', ['starts_at' => '2026-12-09 09:00'])
+            ->assertOk()
+            ->getContent();
+
+        $this->assertSame(1, substr_count($html, 'Changes close 2 hours'));
+        $this->assertStringContainsString('<fieldset class="card-body opacity-50" disabled>', $html);
     }
 }
