@@ -3,7 +3,6 @@
 namespace Tests\Feature;
 
 use App\Mail\BasicMail;
-use App\Mail\RegistrationCodeMail;
 use App\Models\AuditLog;
 use App\Models\Member;
 use App\Models\Notification;
@@ -223,8 +222,9 @@ class M1NotificationTest extends TestCase
         $this->post(route('register.send-code'), ['account_type' => 'public', 'email' => 'aisyah@example.com'])->assertRedirect(route('register-otp'));
 
         $code = null;
-        Mail::assertSent(RegistrationCodeMail::class, function (RegistrationCodeMail $mail) use (&$code) {
-            $code = $mail->code;
+        Mail::assertSent(BasicMail::class, function (BasicMail $mail) use (&$code) {
+            preg_match('/\d{6}/', $mail->messageText, $match);
+            $code = $match[0];
 
             return true;
         });
