@@ -57,13 +57,9 @@
                             <dt class="fw-normal text-body-secondary">Role</dt>
                             <dd class="mb-0"><x-status-badge type="alumni" /></dd>
                         </div>
-                        <div class="money-row py-3 border-bottom">
+                        <div class="money-row py-3">
                             <dt class="fw-normal text-body-secondary">Status</dt>
                             <dd class="mb-0"><x-status-badge type="confirmed" label="Active" /></dd>
-                        </div>
-                        <div class="money-row py-3">
-                            <dt class="fw-normal text-body-secondary">Family members</dt>
-                            <dd class="mb-0">3</dd>
                         </div>
                     </dl>
                 </div>

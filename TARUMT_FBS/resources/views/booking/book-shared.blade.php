@@ -67,13 +67,9 @@
                     <p class="text-body-secondary mb-3">Session 2 · Tue 24 Nov · <span class="font-monospace">15:00-17:00</span></p>
                     <p class="text-warning fw-medium mb-3">Only 3 spots left</p>
 
-                    <div class="money-row py-2 border-top">
+                    <div class="money-row py-2 border-top mb-3">
                         <span class="text-body-secondary">Booking for</span>
                         <span>Daniel Wong</span>
-                    </div>
-                    <div class="form-check py-2 mb-3">
-                        <input class="form-check-input" type="checkbox" id="add-family" name="family">
-                        <label class="form-check-label" for="add-family">Add Grace Wong (spouse) · <span class="font-monospace">RM5.00</span></label>
                     </div>
 
                     <dl class="mb-0 mt-auto">

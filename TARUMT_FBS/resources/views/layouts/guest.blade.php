@@ -14,7 +14,7 @@
 
                 <div class="my-auto py-5">
                     <p class="display-2 mb-4">@yield('aside-title', 'Your campus courts, a week ahead.')</p>
-                    <p class="text-body-secondary mb-0 col-xl-10">@yield('aside-text', 'Sign in once with your TAR UMT email. We remember your role, Alumni ID and family members.')</p>
+                    <p class="text-body-secondary mb-0 col-xl-10">@yield('aside-text', 'Sign in once with your TAR UMT email. We remember your role and Alumni ID.')</p>
                 </div>
 
                 <div class="col-xl-10">
