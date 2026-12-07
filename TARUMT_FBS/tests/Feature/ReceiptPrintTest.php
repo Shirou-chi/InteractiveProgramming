@@ -59,7 +59,9 @@ class ReceiptPrintTest extends TestCase
             ->assertOk()
             ->assertSee('onclick="window.print()"', false)
             ->assertSee(route('payment.calendar', $payment))
-            ->assertDontSee('href="#"', false);
+            ->assertDontSee('href="#"', false)
+            ->assertSee('BK-' . str_pad($payment->booking_id, 5, '0', STR_PAD_LEFT))
+            ->assertDontSee('Booking #' . $payment->booking_id);
     }
 
     public function test_calendar_file_for_own_paid_payment(): void

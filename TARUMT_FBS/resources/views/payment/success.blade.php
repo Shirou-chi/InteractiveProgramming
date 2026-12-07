@@ -7,7 +7,7 @@
     $member = $paidBooking->member;
     $place = $paidBooking->unit->facility->name . ' ' . $paidBooking->unit->name;
     $when = $paidBooking->starts_at->format('D j M, H:i') . '-' . $paidBooking->ends_at->format('H:i');
-    $bookingCode = 'Booking #' . $paidBooking->id;
+    $bookingCode = 'BK-' . str_pad($paidBooking->id, 5, '0', STR_PAD_LEFT);
     $booking = [
         ['When', $when],
         ['Where', $place],
