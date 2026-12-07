@@ -27,7 +27,7 @@ class SplitPaymentTest extends TestCase
         config(['services.stripe.key' => null, 'services.stripe.secret' => null]);
 
         Http::fake([
-            '*/api/stub/booking-details*' => Http::response(['status' => 200, 'status_message' => 'Booking Found', 'data' => ['status' => 'confirmed', 'players' => 2]]),
+            '*/api/booking-details*' => Http::response(['status' => 200, 'status_message' => 'Booking Found', 'data' => ['status' => 'confirmed', 'players' => 2]]),
             '*/api/member/eligibility*' => Http::response(['status' => 200, 'status_message' => 'Member Found', 'data' => ['accountStatus' => 'active', 'banned' => false, 'banUntil' => null]]),
         ]);
     }

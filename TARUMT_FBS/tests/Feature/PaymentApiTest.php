@@ -147,11 +147,11 @@ class PaymentApiTest extends TestCase
             ->assertJsonPath('data.paidAt', '2026-12-20 09:00:00');
     }
 
-    public function test_stub_returns_booking_details(): void
+    public function test_m3_booking_service_returns_the_fields_the_lookup_page_shows(): void
     {
         $booking = Booking::with('unit.facility')->first();
 
-        $this->getJson('/api/stub/booking-details?requestID=M4-1&timeStamp=2026-12-07 10:00:00&bookingID=' . $booking->id)
+        $this->getJson('/api/booking-details?requestID=M4-1&timeStamp=2026-12-07 10:00:00&bookingID=' . $booking->id)
             ->assertOk()
             ->assertJsonPath('status_message', 'Booking Found')
             ->assertJsonPath('requestID', 'M4-1')
@@ -237,7 +237,7 @@ class PaymentApiTest extends TestCase
             ->assertOk();
 
         Http::assertSent(function ($request) {
-            return str_starts_with($request->url(), 'http://localhost:8000/api/stub/booking-details?');
+            return str_starts_with($request->url(), 'http://localhost:8000/api/booking-details?');
         });
         Http::assertNotSent(function ($request) {
             return str_contains($request->url(), 'evil.test');

@@ -10,10 +10,6 @@
         <p class="text-body-secondary mb-0">Gets booking details from the booking details service.</p>
     </header>
 
-    @if (! config('services.booking_service.url'))
-        <div class="alert alert-warning" role="status">Stub until M3 publishes the real booking details service.</div>
-    @endif
-
     <section class="card mb-4" aria-labelledby="lookup-title">
         <div class="card-body">
             <h2 id="lookup-title" class="h3 mb-3">Find a booking</h2>
