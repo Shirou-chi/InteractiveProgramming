@@ -304,6 +304,7 @@ class HistoryRefundTest extends TestCase
 
     public function test_approve_unfinished_split_refunds_the_paid_share(): void
     {
+        $this->signInAsAdmin();
         $payment = $this->paidPayment();
         $payment->update(['status' => 'pending', 'reference' => 'cs_test_old', 'card_last4' => null, 'receipt_no' => null, 'paid_at' => null]);
         $mine = $payment->shares()->create(['member_id' => Member::current()->user_id, 'amount' => 8.95, 'status' => 'pending']);
