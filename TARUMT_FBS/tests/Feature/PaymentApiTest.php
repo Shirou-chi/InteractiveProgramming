@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Booking;
 use App\Models\Payment;
+use App\Models\User;
 use Database\Seeders\DemoSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
@@ -19,6 +20,7 @@ class PaymentApiTest extends TestCase
 
         $this->withoutVite();
         $this->seed(DemoSeeder::class);
+        $this->actingAs(User::where('email', 'demo@student.tarc.edu.my')->firstOrFail());
     }
 
     public function test_missing_request_id_is_an_invalid_request(): void

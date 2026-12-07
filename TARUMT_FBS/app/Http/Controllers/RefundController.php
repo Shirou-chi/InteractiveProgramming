@@ -53,6 +53,8 @@ class RefundController extends Controller
 
     public function index(Request $request)
     {
+        abort_unless(Admin::current(), 403);
+
         $pending = Refund::with('payment.booking.unit.facility', 'payment.booking.member.user')
             ->where('status', 'pending')
             ->orderBy('requested_at')
@@ -72,6 +74,8 @@ class RefundController extends Controller
 
     public function approve(Refund $refund)
     {
+        abort_unless(Admin::current(), 403);
+
         if ($refund->status !== 'pending') {
             abort(404);
         }
@@ -105,6 +109,8 @@ class RefundController extends Controller
 
     public function reject(Refund $refund)
     {
+        abort_unless(Admin::current(), 403);
+
         if ($refund->status !== 'pending') {
             abort(404);
         }

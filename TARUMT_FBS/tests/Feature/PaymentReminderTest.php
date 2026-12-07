@@ -25,6 +25,7 @@ class PaymentReminderTest extends TestCase
         $this->withoutVite();
         $this->travelTo('2026-12-07 10:00:00');
         $this->seed(DemoSeeder::class);
+        $this->actingAs(User::where('email', 'demo@student.tarc.edu.my')->firstOrFail());
         config(['services.stripe.key' => null, 'services.stripe.secret' => null]);
         Mail::fake();
     }
@@ -52,7 +53,7 @@ class PaymentReminderTest extends TestCase
 
     private function eventBooking(): Booking
     {
-        return Member::current()->bookings()->whereNotNull('purpose')->first();
+        return $this->demoMember()->bookings()->whereNotNull('purpose')->first();
     }
 
     private function remind(): string
@@ -71,7 +72,7 @@ class PaymentReminderTest extends TestCase
 
     public function test_split_request_emails_each_player_once_but_not_the_booker(): void
     {
-        $booking = Member::current()->bookings()->whereNull('purpose')->first();
+        $booking = $this->demoMember()->bookings()->whereNull('purpose')->first();
         $payment = $booking->payments()->create([
             'type' => 'booking', 'status' => 'pending', 'subtotal' => 15.00, 'discount' => 0, 'sst' => 0.90, 'fee' => 2.00, 'amount' => 17.90,
         ]);
@@ -150,7 +151,7 @@ class PaymentReminderTest extends TestCase
 
     public function test_split_due_within_12_hours_emails_unpaid_players_once(): void
     {
-        $booking = Member::current()->bookings()->whereNull('purpose')->first();
+        $booking = $this->demoMember()->bookings()->whereNull('purpose')->first();
         $payment = $booking->payments()->create([
             'type' => 'booking', 'status' => 'pending', 'subtotal' => 15.00, 'discount' => 0, 'sst' => 0.90, 'fee' => 2.00, 'amount' => 17.90,
             'due_at' => '2026-12-08 06:00:00',

@@ -22,6 +22,7 @@ class CheckoutTest extends TestCase
 
         $this->withoutVite();
         $this->seed(DemoSeeder::class);
+        $this->actingAs(User::where('email', 'demo@student.tarc.edu.my')->firstOrFail());
 
         Http::fake([
             '*/api/stub/booking-details*' => Http::response(['status' => 200, 'status_message' => 'Booking Found', 'data' => ['status' => 'confirmed', 'players' => 2]]),
@@ -31,7 +32,7 @@ class CheckoutTest extends TestCase
 
     private function weekdayBooking(string $role): Booking
     {
-        $booking = Member::current()->bookings()->first();
+        $booking = $this->demoMember()->bookings()->first();
         $booking->update([
             'booking_as' => $role,
             'starts_at' => '2027-01-06 19:00:00',
@@ -70,12 +71,12 @@ class CheckoutTest extends TestCase
 
     public function test_checkout_without_a_booking_skips_free_bookings(): void
     {
-        $alumni = Booking::findOrFail(3);
+        $alumni = $this->demoMember()->bookings()->orderBy('id')->skip(2)->firstOrFail();
         $alumni->update(['booking_as' => 'alumni']);
 
         $this->get('/checkout')
             ->assertOk()
-            ->assertSee('name="booking_id" value="3"', false)
+            ->assertSee('name="booking_id" value="' . $alumni->id . '"', false)
             ->assertSee('RM17.90');
     }
 
