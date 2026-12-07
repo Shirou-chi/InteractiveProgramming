@@ -5,19 +5,31 @@
 @section('user-name', 'Daniel Wong')
 
 @php
-    $days = ['Mon 23', 'Tue 24', 'Wed 25', 'Thu 26', 'Fri 27', 'Sat 28', 'Sun 29', 'Mon 30'];
-    $pickedDay = 'Mon 30';
+    $pickedDate = request('date');
+    if (! is_string($pickedDate)) {
+        $pickedDate = now('Asia/Kuala_Lumpur')->addDay()->format('D j M');
+    }
 
-    $times = ['17:00', '18:00', '19:00', '20:00'];
-    $peakTimes = ['19:00', '20:00'];
+    $times = ['09:00', '10:00', '11:00', '12:00', '13:00', '14:00', '15:00', '16:00', '17:00', '18:00', '19:00', '20:00'];
 
-    $courts = [
-        'Court 1' => [['booked', 'Booked'], ['booked', 'Booked'], ['free', 'Free'], ['free', 'Free']],
-        'Court 2' => [['free', 'Free'], ['booked', 'Booked'], ['booked', 'Booked'], ['booked', 'Booked']],
-        'Court 3' => [['free', 'Free'], ['free', 'Free'], ['selected', 'Free'], ['free', 'Free']],
-        'Court 4' => [['closed', 'Damage'], ['closed', 'Damage'], ['booked', 'Booked'], ['free', 'Free']],
-        'Court 5' => [['free', 'Free'], ['free', 'Free'], ['free', 'Free'], ['booked', 'Booked']],
-    ];
+    $pickedTime = request('time');
+    if (! in_array($pickedTime, $times, true)) {
+        $pickedTime = '19:00';
+    }
+    $endTime = ((int) substr($pickedTime, 0, 2) + 1) . ':00';
+
+    $pattern = [['booked', 'Booked'], ['free', 'Free'], ['free', 'Free'], ['booked', 'Booked'], ['free', 'Free']];
+    $courtsByTime = [];
+    foreach ($times as $t => $time) {
+        foreach ([1, 2, 3, 4, 5] as $n) {
+            $courtsByTime[$time]['Court ' . $n] = $pattern[($n + $t) % 5];
+        }
+    }
+    foreach (['17:00', '18:00'] as $time) {
+        $courtsByTime[$time]['Court 4'] = ['closed', 'Damage'];
+    }
+    $courts = $courtsByTime[$pickedTime];
+    $pickedCourt = array_search(['free', 'Free'], $courts);
 
     $priceRows = [
         ['Court · 1 h × RM15.00', 'RM15.00'],
@@ -29,60 +41,42 @@
 @section('content')
     <header class="mb-4 mb-md-5">
         <h1 class="mb-2">Pick a court</h1>
-        <p class="text-body-secondary mb-0">Badminton Hall · step 1 of 3. Tap a free cell, check the price, then continue.</p>
+        <p class="text-body-secondary mb-0">Badminton Hall · step 1 of 3. Tap a free court, check the price, then continue.</p>
     </header>
 
     <div class="row g-4 g-xl-5">
         <div class="col-lg-8 col-xl-7">
-            <section class="card h-100" aria-labelledby="courts-title">
+            <section class="card" aria-labelledby="courts-title">
                 <div class="card-body">
-                    <h2 id="courts-title" class="h3 mb-3">Courts on {{ $pickedDay }} Nov</h2>
-                    <nav class="d-flex gap-2 overflow-x-auto pb-2 mb-3" aria-label="Day">
-                        @foreach ($days as $day)
-                            <a href="{{ route('booking.book-unit') }}" class="btn btn-sm chip flex-shrink-0 {{ $day === $pickedDay ? 'active' : '' }}"
-                               @if ($day === $pickedDay) aria-current="date" @endif>{{ $day }}</a>
-                        @endforeach
-                    </nav>
+                    <div class="d-flex flex-wrap align-items-baseline justify-content-between gap-2 mb-3">
+                        <h2 id="courts-title" class="h3 mb-0">Courts on {{ $pickedDate }} · {{ $pickedTime }}</h2>
+                        <a href="{{ route('booking.grid') }}">Change date</a>
+                    </div>
 
-                    <div class="table-responsive" data-slot-grid>
-                        <table class="table table-borderless table-sm align-middle m3-grid mb-0">
-                            <caption class="visually-hidden">Badminton courts, Mon 30 Nov, 17:00 to 21:00</caption>
-                            <thead>
-                                <tr>
-                                    <th scope="col"><span class="visually-hidden">Court</span></th>
-                                    @foreach ($times as $time)
-                                        <th scope="col" class="fw-normal text-body-secondary">
-                                            <span class="font-monospace">{{ $time }}</span>
-                                            @if (in_array($time, $peakTimes)) <span class="d-block small">Peak</span> @endif
-                                        </th>
-                                    @endforeach
-                                </tr>
-                            </thead>
-                            <tbody>
-                                @foreach ($courts as $court => $cells)
-                                    <tr>
-                                        <th scope="row" class="fw-medium text-nowrap pe-3">{{ $court }}</th>
-                                        @foreach ($cells as $i => $cell)
-                                            <td><x-slot-cell :state="$cell[0]" :time="$times[$i]" :label="$cell[1]" /></td>
-                                        @endforeach
-                                    </tr>
-                                @endforeach
-                            </tbody>
-                        </table>
+                    <div data-slot-grid="#court-pick">
+                        <div class="m3-slots" role="group" aria-label="Courts at {{ $pickedTime }}">
+                            @foreach ($courts as $court => $cell)
+                                <x-slot-cell :state="$court === $pickedCourt ? 'selected' : $cell[0]" :time="$court" :label="$cell[1]" data-text="{{ $pickedDate }} · {{ $pickedTime }}-{{ $endTime }}" />
+                            @endforeach
+                        </div>
                     </div>
                 </div>
-                <div class="card-footer small text-body-secondary d-flex gap-2 px-4 py-3">
-                    <i class="bi bi-info-circle" aria-hidden="true"></i>
-                    <span>Court 4 is blocked 17:00-19:00 (torn net, report DR-0412). It reopens when the Sports Office marks it fixed.</span>
-                </div>
+                @if ($courts['Court 4'][1] === 'Damage')
+                    <div class="card-footer small text-body-secondary d-flex gap-2 px-4 py-3">
+                        <i class="bi bi-info-circle" aria-hidden="true"></i>
+                        <span>Court 4 is blocked 17:00-19:00 (torn net, report DR-0412). It reopens when the Sports Office marks it fixed.</span>
+                    </div>
+                @endif
             </section>
         </div>
 
         <div class="col-lg-4 col-xl-5">
-            <form action="{{ route('facility.equipment') }}" method="get" class="card h-100" aria-labelledby="pick-title">
+            <form action="{{ route('facility.equipment') }}" method="get" id="court-pick" class="card h-100" aria-labelledby="pick-title">
                 <div class="card-body d-flex flex-column">
-                    <h2 id="pick-title" class="h3 mb-1">Court 3</h2>
-                    <p class="text-body-secondary mb-4">Mon 30 Nov · <span class="font-monospace">19:00-20:00</span></p>
+                    <div role="status">
+                        <h2 id="pick-title" class="h3 mb-1" data-summary-time>{{ $pickedCourt }}</h2>
+                        <p class="text-body-secondary mb-4" data-summary-text>{{ $pickedDate }} · {{ $pickedTime }}-{{ $endTime }}</p>
+                    </div>
 
                     <fieldset class="mb-3">
                         <legend class="form-label">Length</legend>
