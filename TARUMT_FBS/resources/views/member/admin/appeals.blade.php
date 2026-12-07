@@ -44,7 +44,7 @@
                                         $isOpen = $selected && $selected->id === $item->id;
                                         $itemName = $item->penalty->member->user->name;
                                     @endphp
-                                    <a href="{{ route('member.admin.appeals', ['appeal' => $item->id]) }}"
+                                    <a href="{{ route('member.admin.appeals', array_filter(['appeal' => $item->id, 'page' => request('page')])) }}"
                                        class="d-flex align-items-center gap-3 p-3 text-body text-decoration-none rounded-4 {{ $isOpen ? 'border border-primary bg-body-secondary' : '' }}"
                                        @if ($isOpen) aria-current="true" @endif>
                                         <span class="avatar" aria-hidden="true">{{ strtoupper(mb_substr($itemName, 0, 2)) }}</span>

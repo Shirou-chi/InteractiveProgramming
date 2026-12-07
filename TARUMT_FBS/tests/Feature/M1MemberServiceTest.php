@@ -123,6 +123,7 @@ class M1MemberServiceTest extends TestCase
         }
 
         $this->getJson($url)->assertTooManyRequests();
+        $this->getJson($this->eligibilityUrl($this->demoMember()->user_id + 1000))->assertOk();
     }
 
     public function test_no_show_client_returns_records(): void

@@ -179,4 +179,4 @@ Route::middleware(['auth', 'can:access-admin'])->group(function (): void {
 });
 
 Route::get('/api/payment-status', [PaymentApiController::class, 'status'])->name('payment.api.status');
-Route::get('/api/member/eligibility', [MemberApiController::class, 'eligibility'])->middleware('throttle:60,1')->name('member.api.eligibility');
+Route::get('/api/member/eligibility', [MemberApiController::class, 'eligibility'])->middleware('throttle:eligibility')->name('member.api.eligibility');
