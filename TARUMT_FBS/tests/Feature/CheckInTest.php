@@ -11,6 +11,7 @@ use App\Models\User;
 use Database\Seeders\DemoSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Mail;
 use Tests\TestCase;
@@ -145,6 +146,42 @@ class CheckInTest extends TestCase
         $this->post('/admin/check-in/no-shows');
 
         $this->assertSame('checked_in', $booking->fresh()->status);
+    }
+
+    public function test_check_in_rechecks_the_status_under_the_lock(): void
+    {
+        $booking = $this->courtOneBooking();
+        $this->travelTo('2026-12-08 18:50:00');
+        $this->changeOnFirstLoad($booking, ['status' => 'cancelled']);
+
+        $this->checkIn($booking->qr_token)->assertSessionHasErrors(['qr_token' => 'This booking is cancelled, so it cannot be changed.']);
+
+        $this->assertSame('cancelled', $booking->fresh()->status);
+        $this->assertNull($booking->fresh()->checked_in_at);
+    }
+
+    public function test_no_show_skips_a_booking_checked_in_meanwhile_and_sends_no_notice(): void
+    {
+        $booking = $this->courtOneBooking();
+        $this->travelTo('2026-12-08 19:16:00');
+        $this->changeOnFirstLoad($booking, ['status' => 'checked_in', 'checked_in_at' => '2026-12-08 19:05:00']);
+
+        $this->followingRedirects()->post('/admin/check-in/no-shows')->assertSee('Marked 0 bookings as no-show.');
+
+        $this->assertSame('checked_in', $booking->fresh()->status);
+        $this->assertDatabaseMissing('notifications', ['user_id' => $booking->member_id, 'type' => 'ban']);
+    }
+
+    private function changeOnFirstLoad(Booking $booking, array $changes)
+    {
+        $done = false;
+
+        Booking::retrieved(function ($loaded) use ($booking, $changes, &$done) {
+            if (! $done && $loaded->id === $booking->id) {
+                $done = true;
+                DB::table('bookings')->where('id', $booking->id)->update($changes);
+            }
+        });
     }
 
     public function test_member_cannot_open_the_check_in_page(): void

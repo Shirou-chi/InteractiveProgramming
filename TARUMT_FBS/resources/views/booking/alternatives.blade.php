@@ -35,6 +35,15 @@
         <p class="text-body-secondary mb-0">{{ $facility->name }} {{ $unit->name }}, {{ $wanted->format('D j M') }}. Someone booked it while you were looking. Here's what's closest.</p>
     </header>
 
+    @if ($errors->any())
+        <div class="alert alert-danger" role="alert">
+            {{ $errors->first() }}
+            @foreach (session('unpaid_holds', []) as $hold)
+                <div>{{ $hold['label'] }} (<a href="{{ $hold['pay'] }}">Pay now</a> / <a href="{{ $hold['cancel'] }}">Cancel</a>)</div>
+            @endforeach
+        </div>
+    @endif
+
     <div class="row g-4 g-xl-5">
         <div class="col-lg-8 card-stack">
             @foreach ($groups as $group)
