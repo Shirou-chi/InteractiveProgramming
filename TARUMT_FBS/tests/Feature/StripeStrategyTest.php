@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Http\Controllers\CheckoutController;
+use App\Models\Booking;
 use App\Models\Member;
 use App\Models\Payment;
 use App\Models\User;
@@ -52,6 +53,40 @@ class StripeStrategyTest extends TestCase
             'fee' => 2.00,
             'amount' => 17.90,
         ]);
+    }
+
+    private function fakePaidSession(Payment $payment): void
+    {
+        $payment->update(['reference' => 'cs_test_paid']);
+        config(['services.stripe.secret' => 'sk_test_fake']);
+
+        $session = [
+            'id' => 'cs_test_paid',
+            'object' => 'checkout.session',
+            'payment_status' => 'paid',
+            'amount_total' => 1790,
+            'metadata' => ['payment_id' => (string) $payment->id],
+            'payment_intent' => [
+                'id' => 'pi_test_paid',
+                'object' => 'payment_intent',
+                'latest_charge' => [
+                    'id' => 'ch_test_paid',
+                    'object' => 'charge',
+                    'payment_method_details' => ['type' => 'card', 'card' => ['last4' => '4242']],
+                ],
+            ],
+        ];
+
+        ApiRequestor::setHttpClient(new class($session) implements ClientInterface {
+            public function __construct(private array $session)
+            {
+            }
+
+            public function request($method, $absUrl, $headers, $params, $hasFile, $apiMode = 'v1', $maxNetworkRetries = null)
+            {
+                return [json_encode($this->session), 200, []];
+            }
+        });
     }
 
     public function test_context_runs_whichever_strategy_it_holds(): void
@@ -260,5 +295,51 @@ class StripeStrategyTest extends TestCase
             ->assertSee('RCP-20261207-')
             ->assertSee('Card ending 4242 · pi_test_123')
             ->assertSee('RM17.90');
+    }
+
+    public function test_paid_stripe_session_confirms_the_booking_so_admin_can_check_in(): void
+    {
+        $payment = $this->pendingPayment();
+        $booking = $payment->booking;
+        $booking->update(['status' => 'pending']);
+        $this->fakePaidSession($payment);
+
+        try {
+            $this->get('/checkout/success?session_id=cs_test_paid')->assertOk()->assertSee('Confirmed');
+        } finally {
+            ApiRequestor::setHttpClient(null);
+        }
+
+        $this->assertSame('paid', $payment->fresh()->status);
+        $this->assertSame('confirmed', $booking->fresh()->status);
+
+        $this->actingAs(User::where('email', 'admin@tarc.edu.my')->firstOrFail());
+        $this->travelTo($booking->starts_at->copy()->subMinutes(10));
+
+        $this->post('/admin/check-in', ['qr_token' => $booking->qr_token])
+            ->assertRedirect(route('booking.admin.check-in'));
+
+        $this->assertSame('checked_in', $booking->fresh()->status);
+    }
+
+    public function test_opening_success_twice_keeps_one_confirmed_booking(): void
+    {
+        $payment = $this->pendingPayment();
+        $payment->booking->update(['status' => 'pending']);
+        $bookingCount = Booking::count();
+        $this->fakePaidSession($payment);
+
+        try {
+            $this->get('/checkout/success?session_id=cs_test_paid')->assertOk();
+            $receipt = $payment->fresh()->receipt_no;
+            $this->get('/checkout/success?session_id=cs_test_paid')->assertOk()->assertSee('Confirmed');
+        } finally {
+            ApiRequestor::setHttpClient(null);
+        }
+
+        $this->assertSame('confirmed', $payment->booking->fresh()->status);
+        $this->assertSame($bookingCount, Booking::count());
+        $this->assertSame($receipt, $payment->fresh()->receipt_no);
+        $this->assertSame(1, Payment::where('booking_id', $payment->booking_id)->where('status', 'paid')->count());
     }
 }

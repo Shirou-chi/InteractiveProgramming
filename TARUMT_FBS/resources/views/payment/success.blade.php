@@ -79,7 +79,7 @@
                         <i class="bi bi-qr-code bg-white text-black rounded-3 p-2 display-3 lh-1" role="img" aria-label="QR code for {{ $bookingCode }}"></i>
                         <div>
                             <p class="font-monospace mb-1">{{ $bookingCode }}</p>
-                            <x-status-badge type="confirmed" />
+                            <x-status-badge :type="str_replace('_', '-', $paidBooking->status)" />
                         </div>
                     </div>
                     <dl class="row g-0 mt-3 mb-0">

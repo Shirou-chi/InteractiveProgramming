@@ -8,13 +8,16 @@ use App\Models\Payment;
 use App\Models\PaymentShare;
 use App\Models\Price;
 use App\Models\PromoCode;
+use App\Services\BookingRules;
 use App\Services\BookingServiceClient;
 use App\Services\EligibilityClient;
+use App\States\BookingContext;
 use App\Strategies\PaymentContext;
 use App\Strategies\StripeCardPayment;
 use App\Strategies\StripeFpxPayment;
 use App\Strategies\StripeGrabPayPayment;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Stripe\Exception\ApiErrorException;
 use Stripe\StripeClient;
 
@@ -256,6 +259,8 @@ class CheckoutController extends Controller
             ]);
         }
 
+        $this->confirmBooking($payment->booking);
+
         $payment->load('booking.unit.facility', 'booking.member.user', 'promoCode');
 
         return view('payment.success', compact('payment'));
@@ -300,6 +305,31 @@ class CheckoutController extends Controller
                 'paid_at' => now(),
             ]);
         }
+
+        if ($payment->status === 'paid') {
+            $this->confirmBooking($payment->booking);
+        }
+    }
+
+    protected function confirmBooking(Booking $booking)
+    {
+        DB::transaction(function () use ($booking) {
+            $fresh = Booking::lockForUpdate()->find($booking->id);
+
+            if (! $fresh || $fresh->status !== 'pending') {
+                return;
+            }
+
+            if ($fresh->purpose && ! $fresh->approved_by) {
+                return;
+            }
+
+            if (! $fresh->purpose && ! BookingRules::hasRoom($fresh->unit, $fresh->starts_at, $fresh->ends_at, $fresh->id)) {
+                return;
+            }
+
+            (new BookingContext($fresh))->confirm();
+        });
     }
 
     private function blocked(Payment $payment)

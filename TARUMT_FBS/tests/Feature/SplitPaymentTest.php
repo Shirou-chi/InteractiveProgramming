@@ -390,4 +390,51 @@ class SplitPaymentTest extends TestCase
             ->assertOk()
             ->assertSee('Stripe keys are not set');
     }
+
+    public function test_paying_the_last_share_confirms_the_booking(): void
+    {
+        $payment = $this->pendingPayment();
+        $payment->booking->update(['status' => 'pending']);
+        $friend = $this->member('Aisyah Rahman', 'aisyah@student.tarc.edu.my', 'M0002');
+        $this->share($payment, $friend, 8.95, 'paid');
+        $mine = $this->share($payment, $this->demoMember(), 8.95);
+        $mine->update(['reference' => 'cs_test_share']);
+
+        $this->fakeStripe([
+            'id' => 'cs_test_share',
+            'object' => 'checkout.session',
+            'payment_status' => 'paid',
+            'amount_total' => 895,
+            'metadata' => ['share_id' => (string) $mine->id],
+            'payment_intent' => ['id' => 'pi_test_share', 'object' => 'payment_intent'],
+        ]);
+
+        $this->get('/checkout/success?session_id=cs_test_share')->assertRedirect();
+
+        $this->assertSame('paid', $payment->fresh()->status);
+        $this->assertSame('confirmed', $payment->booking->fresh()->status);
+    }
+
+    public function test_paying_the_last_share_does_not_confirm_a_cancelled_booking(): void
+    {
+        $payment = $this->pendingPayment();
+        $payment->booking->update(['status' => 'cancelled']);
+        $friend = $this->member('Aisyah Rahman', 'aisyah@student.tarc.edu.my', 'M0002');
+        $this->share($payment, $friend, 8.95, 'paid');
+        $mine = $this->share($payment, $this->demoMember(), 8.95);
+        $mine->update(['reference' => 'cs_test_share']);
+
+        $this->fakeStripe([
+            'id' => 'cs_test_share',
+            'object' => 'checkout.session',
+            'payment_status' => 'paid',
+            'amount_total' => 895,
+            'metadata' => ['share_id' => (string) $mine->id],
+            'payment_intent' => ['id' => 'pi_test_share', 'object' => 'payment_intent'],
+        ]);
+
+        $this->get('/checkout/success?session_id=cs_test_share')->assertRedirect();
+
+        $this->assertSame('cancelled', $payment->booking->fresh()->status);
+    }
 }

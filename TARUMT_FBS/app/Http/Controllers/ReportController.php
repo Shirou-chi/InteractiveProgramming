@@ -198,8 +198,15 @@ class ReportController extends Controller
     private function peak($bookings)
     {
         $peak = [];
+        $first = 8;
+        $last = 21;
 
-        for ($hour = 8; $hour <= 21; $hour++) {
+        if (Facility::exists()) {
+            $first = (int) substr(Facility::min('opens_at'), 0, 2);
+            $last = (int) substr(Facility::max('closes_at'), 0, 2) - 1;
+        }
+
+        for ($hour = $first; $hour <= $last; $hour++) {
             $peak[$hour] = 0;
         }
 

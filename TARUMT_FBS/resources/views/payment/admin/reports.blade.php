@@ -111,7 +111,7 @@
                         <a href="{{ route('payment.admin.reports.export', $range + ['type' => 'peak']) }}" class="small text-body flex-shrink-0">Download CSV</a>
                     </div>
                     <div class="table-responsive">
-                        <div class="m4-heatmap font-monospace small" style="grid-template-columns: 2.5rem repeat(14, minmax(0, 1fr));" role="img" aria-label="Peak hours by day and start hour, 08:00 to 21:00">
+                        <div class="m4-heatmap font-monospace small" style="grid-template-columns: 2.5rem repeat({{ count($peak) }}, minmax(0, 1fr));" role="img" aria-label="Peak hours by day and start hour, {{ sprintf('%02d:00', array_key_first($peak)) }} to {{ sprintf('%02d:00', array_key_last($peak)) }}">
                             <span></span>
                             @foreach ($peak as $hour => $count)
                                 <span class="text-center text-body-secondary">{{ sprintf('%02d', $hour) }}</span>
