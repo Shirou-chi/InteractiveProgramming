@@ -2,8 +2,6 @@
 
 namespace App\Strategies;
 
-use App\Models\Payment;
-
 class PaymentContext
 {
     private $strategy;
@@ -18,8 +16,8 @@ class PaymentContext
         $this->strategy = $strategy;
     }
 
-    public function executePayment(Payment $payment)
+    public function executePayment(float $amount, string $name, array $metadata)
     {
-        return $this->strategy->pay($payment);
+        return $this->strategy->pay($amount, $name, $metadata);
     }
 }

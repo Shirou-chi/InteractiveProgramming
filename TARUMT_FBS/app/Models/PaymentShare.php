@@ -13,6 +13,7 @@ class PaymentShare extends Model
         'member_id',
         'amount',
         'status',
+        'reference',
     ];
 
     protected function casts(): array

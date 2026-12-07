@@ -51,24 +51,24 @@ class StripeStrategyTest extends TestCase
         $payment = $this->pendingPayment();
 
         $first = new class implements PaymentStrategy {
-            public function pay(Payment $payment)
+            public function pay(float $amount, string $name, array $metadata)
             {
-                return 'https://pay.test/first/' . $payment->id;
+                return 'https://pay.test/first/' . $metadata['payment_id'] . '/' . $amount;
             }
         };
 
         $second = new class implements PaymentStrategy {
-            public function pay(Payment $payment)
+            public function pay(float $amount, string $name, array $metadata)
             {
-                return 'https://pay.test/second/' . $payment->id;
+                return 'https://pay.test/second/' . $metadata['payment_id'] . '/' . $amount;
             }
         };
 
         $context = new PaymentContext($first);
-        $this->assertSame('https://pay.test/first/' . $payment->id, $context->executePayment($payment));
+        $this->assertSame('https://pay.test/first/' . $payment->id . '/17.9', $context->executePayment((float) $payment->amount, 'Booking #' . $payment->booking_id, ['payment_id' => $payment->id]));
 
         $context->setStrategy($second);
-        $this->assertSame('https://pay.test/second/' . $payment->id, $context->executePayment($payment));
+        $this->assertSame('https://pay.test/second/' . $payment->id . '/17.9', $context->executePayment((float) $payment->amount, 'Booking #' . $payment->booking_id, ['payment_id' => $payment->id]));
     }
 
     public function test_controller_maps_each_method_to_its_strategy(): void
@@ -226,7 +226,7 @@ class StripeStrategyTest extends TestCase
             ];
 
             foreach ($strategies as $method => $strategy) {
-                (new PaymentContext($strategy))->executePayment($payment);
+                (new PaymentContext($strategy))->executePayment(17.90, 'Booking', ['payment_id' => (string) $payment->id]);
 
                 $this->assertSame([$method], $client->params['allowed_payment_method_types']);
                 $this->assertArrayNotHasKey("payment_method_types", $client->params);

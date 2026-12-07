@@ -2,12 +2,11 @@
 
 namespace App\Strategies;
 
-use App\Models\Payment;
 use Stripe\StripeClient;
 
 class StripeFpxPayment implements PaymentStrategy
 {
-    public function pay(Payment $payment)
+    public function pay(float $amount, string $name, array $metadata)
     {
         $stripe = new StripeClient(config('services.stripe.secret'));
 
@@ -20,15 +19,14 @@ class StripeFpxPayment implements PaymentStrategy
                     'quantity' => 1,
                     'price_data' => [
                         'currency' => 'myr',
-                        'unit_amount' => (int) round($payment->amount * 100),
-                        'product_data' => ['name' => 'Booking #' . $payment->booking_id],
+                        'unit_amount' => (int) round($amount * 100),
+                        'product_data' => ['name' => $name],
                     ],
                 ],
             ],
-            'metadata' => ['payment_id' => $payment->id],
-            'client_reference_id' => $payment->id,
+            'metadata' => $metadata,
             'success_url' => route('payment.success') . '?session_id={CHECKOUT_SESSION_ID}',
-            'cancel_url' => route('payment.gateway', ['payment' => $payment->id]),
+            'cancel_url' => route('payment.history'),
         ]);
 
         return $session;

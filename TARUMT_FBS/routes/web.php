@@ -7,6 +7,7 @@ use App\Http\Controllers\PaymentApiController;
 use App\Http\Controllers\PaymentHistoryController;
 use App\Http\Controllers\PromoCodeController;
 use App\Http\Controllers\RefundController;
+use App\Http\Controllers\SplitPaymentController;
 use Illuminate\Support\Facades\Route;
 
 Route::view('/', 'shared.landing')->name('landing');
@@ -58,8 +59,11 @@ Route::post('/checkout', [CheckoutController::class, 'store'])->name('payment.ch
 Route::get('/checkout/gateway', [CheckoutController::class, 'gateway'])->name('payment.gateway');
 Route::post('/checkout/gateway', [CheckoutController::class, 'pay'])->name('payment.gateway.pay');
 Route::get('/checkout/success', [CheckoutController::class, 'success'])->name('payment.success');
-Route::view('/split/new', 'payment.split-pick')->name('payment.split-pick');
-Route::view('/split/status', 'payment.split-status')->name('payment.split-status');
+Route::get('/split/new', [SplitPaymentController::class, 'create'])->name('payment.split-pick');
+Route::post('/split', [SplitPaymentController::class, 'split'])->name('payment.split.store');
+Route::get('/split/status', [SplitPaymentController::class, 'status'])->name('payment.split-status');
+Route::post('/split/shares/{share}/pay', [SplitPaymentController::class, 'payShare'])->name('payment.split.pay-share');
+Route::post('/split/pay-rest', [SplitPaymentController::class, 'payRest'])->name('payment.split.pay-rest');
 Route::view('/events/payment', 'payment.event-deposit')->name('payment.event-deposit');
 Route::get('/payments', [PaymentHistoryController::class, 'index'])->name('payment.history');
 Route::get('/payments/refund', [RefundController::class, 'create'])->name('payment.refund-request');

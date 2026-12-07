@@ -1,0 +1,262 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\Member;
+use App\Models\Payment;
+use App\Models\PaymentShare;
+use App\Strategies\PaymentContext;
+use Illuminate\Http\Request;
+use Stripe\Exception\ApiErrorException;
+use Stripe\StripeClient;
+
+class SplitPaymentController extends CheckoutController
+{
+    public function create(Request $request)
+    {
+        $payment = $this->findPayment($request->integer('payment'));
+
+        if ($payment->status !== 'pending') {
+            abort(404);
+        }
+
+        if ($payment->shares()->exists()) {
+            return redirect()->route('payment.split-status', ['payment' => $payment->id]);
+        }
+
+        $slots = $payment->booking->unit->max_pax - 1;
+        $deadline = $this->deadline($payment);
+
+        return view('payment.split-pick', compact('payment', 'slots', 'deadline'));
+    }
+
+    public function split(Request $request)
+    {
+        $request->validate(['payment_id' => ['required', 'integer']]);
+
+        $payment = $this->findPayment($request->integer('payment_id'));
+
+        if ($payment->status !== 'pending') {
+            abort(404);
+        }
+
+        if ($payment->shares()->exists()) {
+            return redirect()->route('payment.split-status', ['payment' => $payment->id])
+                ->with('status', 'This bill is already split.');
+        }
+
+        $data = $request->validate([
+            'emails' => ['required', 'array', 'max:' . ($payment->booking->unit->max_pax - 1)],
+            'emails.*' => ['nullable', 'email', 'distinct:ignore_case'],
+        ]);
+
+        $emails = array_values(array_filter($data['emails']));
+        $booker = $payment->booking->member_id;
+
+        if (! $emails) {
+            return back()->withInput()->withErrors(['emails' => 'Add at least one player.']);
+        }
+
+        $players = Member::whereHas('user', function ($query) use ($emails) {
+            $query->whereIn('email', $emails);
+        })->where('user_id', '!=', $booker)->get();
+
+        if ($players->count() !== count($emails)) {
+            return back()->withInput()->withErrors(['emails' => 'Every email must belong to another member. You are already in the split.']);
+        }
+
+        $deadline = $this->deadline($payment);
+
+        if ($deadline->isPast()) {
+            return back()->withInput()->withErrors(['emails' => 'The game starts too soon to split the bill. Please pay the full amount.']);
+        }
+
+        $totalSen = (int) round($payment->amount * 100);
+        $eachSen = intdiv($totalSen, count($emails) + 1);
+
+        $payment->shares()->create(['member_id' => $booker, 'amount' => ($totalSen - $eachSen * count($emails)) / 100, 'status' => 'pending']);
+
+        foreach ($players as $player) {
+            $payment->shares()->create(['member_id' => $player->user_id, 'amount' => $eachSen / 100, 'status' => 'pending']);
+        }
+
+        $this->expireSession($payment->reference);
+        $payment->update(['due_at' => $deadline]);
+
+        return redirect()->route('payment.split-status', ['payment' => $payment->id])
+            ->with('status', 'Bill split. Ask your friends to open Split status to pay.');
+    }
+
+    public function status(Request $request)
+    {
+        $memberId = Member::current()?->user_id;
+
+        $payment = Payment::with('booking.unit.facility', 'booking.member.user', 'shares.member.user')
+            ->whereHas('booking', function ($query) {
+                $query->where('status', '!=', 'cancelled');
+            })
+            ->whereHas('shares', function ($query) use ($memberId) {
+                $query->where('member_id', $memberId);
+            })
+            ->find($request->integer('payment'));
+
+        if (! $payment) {
+            abort(404);
+        }
+
+        $isBooker = $payment->booking->member_id === $memberId;
+        $deadlinePassed = $payment->due_at && $payment->due_at->isPast();
+        $myShare = $payment->shares->where('member_id', $memberId)->firstWhere('status', 'pending');
+
+        if ($payment->status !== 'pending' || ($deadlinePassed && ! $isBooker)) {
+            $myShare = null;
+        }
+
+        $othersUnpaid = $payment->shares->where('member_id', '!=', $payment->booking->member_id)->where('status', 'pending')->isNotEmpty();
+        $methods = ['card' => 'Card', 'fpx' => 'FPX online banking', 'grabpay' => 'GrabPay'];
+
+        return view('payment.split-status', compact('payment', 'memberId', 'isBooker', 'deadlinePassed', 'myShare', 'othersUnpaid', 'methods'));
+    }
+
+    public function payShare(Request $request, $share)
+    {
+        $share = PaymentShare::with('payment.booking')
+            ->where('member_id', Member::current()?->user_id)
+            ->where('status', 'pending')
+            ->find($share);
+
+        if (! $share || $share->payment->status !== 'pending' || $share->payment->booking->status === 'cancelled') {
+            abort(404);
+        }
+
+        $data = $request->validate(['method' => ['required', 'in:card,fpx,grabpay']]);
+        $payment = $share->payment;
+
+        if ($payment->due_at && $payment->due_at->isPast() && $share->member_id !== $payment->booking->member_id) {
+            return redirect()->route('payment.split-status', ['payment' => $payment->id])
+                ->with('status', 'The deadline has passed, so the booker pays the rest.');
+        }
+
+        if (! config('services.stripe.secret')) {
+            return redirect()->route('payment.split-status', ['payment' => $payment->id])
+                ->withErrors(['stripe' => 'Stripe keys are not set. Add STRIPE_KEY and STRIPE_SECRET to local-dev/.env and restart the web container.']);
+        }
+
+        $this->expireSession($share->reference);
+
+        $context = new PaymentContext($this->strategyFor($data['method']));
+
+        try {
+            $session = $context->executePayment((float) $share->amount, 'Share of booking #' . $payment->booking_id, ['share_id' => $share->id]);
+        } catch (ApiErrorException $e) {
+            return redirect()->route('payment.split-status', ['payment' => $payment->id])
+                ->withErrors(['stripe' => $e->getMessage()]);
+        }
+
+        $share->update(['reference' => $session->id]);
+
+        return redirect()->away($session->url);
+    }
+
+    public function payRest(Request $request)
+    {
+        $payment = $this->findPayment($request->integer('payment'));
+
+        if ($payment->status !== 'pending') {
+            abort(404);
+        }
+
+        if (! $payment->due_at || $payment->due_at->isFuture()) {
+            return redirect()->route('payment.split-status', ['payment' => $payment->id])
+                ->with('status', 'You can pay the rest after the deadline.');
+        }
+
+        $booker = $payment->booking->member_id;
+        $shares = $payment->shares()->where('status', 'pending')->get();
+        $unpaid = $shares->where('member_id', '!=', $booker);
+
+        if ($unpaid->isEmpty()) {
+            return redirect()->route('payment.split-status', ['payment' => $payment->id])
+                ->with('status', 'Everyone else has paid.');
+        }
+
+        $paidIntents = [];
+
+        foreach ($shares as $share) {
+            if (! $share->reference) {
+                continue;
+            }
+
+            $session = $this->closeSession($share->reference);
+
+            if (! $session) {
+                return redirect()->route('payment.split-status', ['payment' => $payment->id])
+                    ->withErrors(['stripe' => 'Could not check a payment with Stripe. Please try again.']);
+            }
+
+            if ($session->status === 'complete' && $session->payment_status === 'paid') {
+                $paidIntents[$share->id] = $session->payment_intent;
+            }
+        }
+
+        $rest = 0;
+
+        foreach ($unpaid as $share) {
+            if (isset($paidIntents[$share->id])) {
+                $share->update(['status' => 'paid', 'reference' => $paidIntents[$share->id]]);
+            } else {
+                $share->update(['status' => 'expired']);
+                $rest = $rest + $share->amount;
+            }
+        }
+
+        $bookerShare = $shares->firstWhere('member_id', $booker);
+
+        if ($bookerShare && isset($paidIntents[$bookerShare->id])) {
+            $bookerShare->update(['status' => 'paid', 'reference' => $paidIntents[$bookerShare->id]]);
+            $bookerShare = null;
+        }
+
+        if ($rest > 0 && $bookerShare) {
+            $bookerShare->update(['amount' => $bookerShare->amount + $rest]);
+        } elseif ($rest > 0) {
+            $payment->shares()->create(['member_id' => $booker, 'amount' => $rest, 'status' => 'pending']);
+        }
+
+        $this->markSplitPaid($payment);
+
+        if ($rest > 0) {
+            return redirect()->route('payment.split-status', ['payment' => $payment->id])
+                ->with('status', 'You now pay the rest of the bill.');
+        }
+
+        return redirect()->route('payment.split-status', ['payment' => $payment->id])
+            ->with('status', 'Everyone else has paid.');
+    }
+
+    private function closeSession($reference)
+    {
+        if (! config('services.stripe.secret')) {
+            return null;
+        }
+
+        $stripe = new StripeClient(config('services.stripe.secret'));
+
+        try {
+            $session = $stripe->checkout->sessions->retrieve($reference);
+
+            if ($session->status === 'open') {
+                $session = $stripe->checkout->sessions->expire($reference);
+            }
+        } catch (ApiErrorException $e) {
+            return null;
+        }
+
+        return $session;
+    }
+
+    private function deadline(Payment $payment)
+    {
+        return $payment->booking->starts_at->copy()->subHours(2)->min(now()->addDay());
+    }
+}
