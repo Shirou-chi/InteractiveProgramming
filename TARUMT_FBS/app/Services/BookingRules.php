@@ -86,6 +86,27 @@ class BookingRules
         return 'public';
     }
 
+    public static function canBook(Facility $facility, $role)
+    {
+        if ($role === 'alumni') {
+            return $facility->allow_alumni;
+        } elseif ($role === 'public') {
+            return $facility->allow_public;
+        }
+
+        return true;
+    }
+
+    public static function activeBan(Member $member)
+    {
+        return $member->penalties()
+            ->where('type', 'ban')
+            ->where('status', 'active')
+            ->where('ends_at', '>', now())
+            ->orderByDesc('ends_at')
+            ->first();
+    }
+
     public static function priceFor(Facility $facility, $role, Carbon $date)
     {
         return Price::where('facility_id', $facility->id)

@@ -118,11 +118,11 @@ class BookingController extends Controller
         $facility = $unit->facility;
         $role = BookingRules::roleOf($member);
 
-        if (! $this->canBook($facility, $role)) {
+        if (! BookingRules::canBook($facility, $role)) {
             return back()->withErrors(['unit_id' => ucfirst($role) . ' members cannot book ' . $facility->name . '.']);
         }
 
-        if ($this->activeBan($member)) {
+        if (BookingRules::activeBan($member)) {
             return redirect()->route('booking.banned', ['facility' => $facility->id]);
         }
 
@@ -210,7 +210,7 @@ class BookingController extends Controller
 
     public function banned(Request $request)
     {
-        $ban = $this->activeBan($this->member());
+        $ban = BookingRules::activeBan($this->member());
 
         if (! $ban) {
             return redirect()->route('booking.my-bookings');
@@ -505,26 +505,5 @@ class BookingController extends Controller
     private function isShared(Facility $facility)
     {
         return $facility->booking_mode === 'shared';
-    }
-
-    private function canBook(Facility $facility, $role)
-    {
-        if ($role === 'alumni') {
-            return $facility->allow_alumni;
-        } elseif ($role === 'public') {
-            return $facility->allow_public;
-        }
-
-        return true;
-    }
-
-    private function activeBan(Member $member)
-    {
-        return $member->penalties()
-            ->where('type', 'ban')
-            ->where('status', 'active')
-            ->where('ends_at', '>', now())
-            ->orderByDesc('ends_at')
-            ->first();
     }
 }

@@ -45,6 +45,16 @@ class EventRequestController extends Controller
             abort(404);
         }
 
+        $role = BookingRules::roleOf($member);
+
+        if (! BookingRules::canBook($unit->facility, $role)) {
+            return back()->withInput()->withErrors(['unit_id' => ucfirst($role) . ' members cannot book ' . $unit->facility->name . '.']);
+        }
+
+        if (BookingRules::activeBan($member)) {
+            return redirect()->route('booking.banned', ['facility' => $unit->facility->id]);
+        }
+
         $startsAt = Carbon::parse($data['date'] . ' ' . $data['from']);
         $endsAt = Carbon::parse($data['date'] . ' ' . $data['to']);
 
@@ -52,7 +62,7 @@ class EventRequestController extends Controller
             return back()->withInput()->withErrors(['from' => $unit->facility->name . ' is open ' . substr($unit->facility->opens_at, 0, 5) . '-' . substr($unit->facility->closes_at, 0, 5) . '.']);
         }
 
-        $booking = DB::transaction(function () use ($unit, $member, $startsAt, $endsAt, $data) {
+        $booking = DB::transaction(function () use ($unit, $member, $role, $startsAt, $endsAt, $data) {
             if (! BookingRules::hasRoom($unit, $startsAt, $endsAt)) {
                 return null;
             }
@@ -61,7 +71,7 @@ class EventRequestController extends Controller
                 'member_id' => $member->user_id,
                 'approved_by' => null,
                 'unit_id' => $unit->id,
-                'booking_as' => BookingRules::roleOf($member),
+                'booking_as' => $role,
                 'starts_at' => $startsAt,
                 'ends_at' => $endsAt,
                 'status' => 'pending',

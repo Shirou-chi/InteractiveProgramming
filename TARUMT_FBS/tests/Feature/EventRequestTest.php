@@ -6,6 +6,7 @@ use App\Mail\BasicMail;
 use App\Models\Admin;
 use App\Models\Booking;
 use App\Models\Member;
+use App\Models\Penalty;
 use App\Models\Unit;
 use Database\Seeders\DemoSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -95,6 +96,33 @@ class EventRequestTest extends TestCase
 
         $this->send(['date' => '2026-12-08', 'from' => '18:00', 'to' => '20:00'])->assertSessionHasErrors('from');
 
+        $this->assertSame($count, Booking::count());
+    }
+
+    public function test_banned_member_cannot_send_an_event_request(): void
+    {
+        $count = Booking::count();
+
+        Penalty::create([
+            'member_id' => Member::current()->user_id,
+            'amount' => 0,
+            'reason' => 'Two no-shows',
+            'type' => 'ban',
+            'ends_at' => '2026-12-14 00:00:00',
+            'status' => 'active',
+        ]);
+
+        $this->send()->assertRedirectContains('/book/banned');
+        $this->assertSame($count, Booking::count());
+    }
+
+    public function test_role_not_allowed_on_facility_cannot_send_an_event_request(): void
+    {
+        $count = Booking::count();
+
+        Member::current()->studentProfile()->delete();
+
+        $this->send()->assertSessionHasErrors('unit_id');
         $this->assertSame($count, Booking::count());
     }
 
