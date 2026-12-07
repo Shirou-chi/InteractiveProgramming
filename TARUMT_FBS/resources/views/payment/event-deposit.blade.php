@@ -25,8 +25,12 @@
         ];
     @endphp
 
-    @if (session('status'))
-        <div class="alert alert-warning" role="status">{{ session('status') }}</div>
+    @if (session('warning'))
+        <div class="alert alert-warning" role="alert">{{ session('warning') }}</div>
+    @endif
+
+    @if (session('error'))
+        <div class="alert alert-danger" role="alert">{{ session('error') }}</div>
     @endif
 
     @foreach ($parts as $part)

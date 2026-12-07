@@ -1,6 +1,10 @@
 @extends('layouts.member')
 
-@section('title', empty($slotTaken) ? 'Paid' : 'Payment refunded')
+@if (! empty($receiptMode))
+    @section('title', 'Receipt ' . $payment->receipt_no)
+@else
+    @section('title', empty($slotTaken) ? 'Paid' : 'Payment refunded')
+@endif
 
 @php
     $paidBooking = $payment->booking;
@@ -62,7 +66,10 @@
 
     <header class="page-heading d-flex flex-wrap align-items-end justify-content-between gap-3 mb-4 mb-md-5">
         <div>
-            @if (! empty($slotTaken))
+            @if (! empty($receiptMode))
+                <h1 class="mb-2">Receipt {{ $payment->receipt_no }}</h1>
+                <p class="text-body-secondary mb-0">{{ $place }} · {{ $when }}</p>
+            @elseif (! empty($slotTaken))
                 <h1 class="mb-2">{{ $paidBooking->unit->name }} is no longer free.</h1>
                 <p class="text-body-secondary mb-0">{{ $slotTaken }}</p>
             @else
@@ -133,8 +140,8 @@
                     <p class="font-monospace small mt-3 mb-0">{{ $receipt['paidWith'] }}</p>
                 </div>
                 <div class="card-footer bg-transparent border-dark border-opacity-10 px-4 py-3">
-                    <button type="button" class="btn btn-outline-dark w-100" onclick="window.print()"><i class="bi bi-download me-2" aria-hidden="true"></i>Download PDF</button>
-                    <p class="small mt-2 mb-0">TAR UMT, Jalan Genting Kelang, 53300 KL · sample SST No.</p>
+                    <button type="button" class="btn btn-outline-dark w-100" onclick="window.print()"><i class="bi bi-printer me-2" aria-hidden="true"></i>Print or save PDF</button>
+                    <p class="small mt-2 mb-0">TAR UMT, Jalan Genting Kelang, 53300 KL</p>
                 </div>
             </section>
         </div>

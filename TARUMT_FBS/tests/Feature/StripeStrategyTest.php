@@ -18,6 +18,7 @@ use App\Strategies\StripeGrabPayPayment;
 use Database\Seeders\DemoSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Stripe\ApiRequestor;
 use Stripe\HttpClient\ClientInterface;
@@ -171,10 +172,41 @@ class StripeStrategyTest extends TestCase
             ->followingRedirects()
             ->post('/checkout/gateway', ['payment_id' => $payment->id, 'method' => 'card'])
             ->assertOk()
-            ->assertSee('Stripe keys are not set');
+            ->assertSee(CheckoutController::PAYMENT_START_FAILED_MESSAGE)
+            ->assertDontSee('STRIPE_KEY');
 
         $this->assertSame('pending', $payment->fresh()->status);
         $this->assertNull($payment->fresh()->method);
+    }
+
+    public function test_stripe_error_shows_a_plain_message_and_logs_the_detail(): void
+    {
+        $payment = $this->pendingPayment();
+        config(['services.stripe.secret' => 'sk_test_fake']);
+        Log::spy();
+
+        ApiRequestor::setHttpClient(new class implements ClientInterface {
+            public function request($method, $absUrl, $headers, $params, $hasFile, $apiMode = 'v1', $maxNetworkRetries = null)
+            {
+                return [json_encode(['error' => ['type' => 'invalid_request_error', 'message' => 'Invalid API Key provided']]), 401, []];
+            }
+        });
+
+        try {
+            $this->from('/checkout/gateway?payment=' . $payment->id)
+                ->followingRedirects()
+                ->post('/checkout/gateway', ['payment_id' => $payment->id, 'method' => 'card'])
+                ->assertOk()
+                ->assertSee(CheckoutController::PAYMENT_START_FAILED_MESSAGE)
+                ->assertDontSee('Invalid API Key');
+        } finally {
+            ApiRequestor::setHttpClient(null);
+        }
+
+        Log::shouldHaveReceived('warning')->withArgs(function ($message) {
+            return str_contains($message, 'Invalid API Key provided');
+        })->once();
+        $this->assertNull($payment->fresh()->reference);
     }
 
     public function test_invalid_method_is_rejected(): void
@@ -229,11 +261,11 @@ class StripeStrategyTest extends TestCase
 
         $this->get('/checkout/gateway?payment=' . $payment->id)
             ->assertRedirect(route('payment.checkout', ['booking' => $payment->booking_id]))
-            ->assertSessionHas('status', 'Payment time ran out. Please check out again.');
+            ->assertSessionHas('warning', 'Payment time ran out. Please check out again.');
 
         $this->post('/checkout/gateway', ['payment_id' => $payment->id, 'method' => 'card'])
             ->assertRedirect(route('payment.checkout', ['booking' => $payment->booking_id]))
-            ->assertSessionHas('status', 'Payment time ran out. Please check out again.');
+            ->assertSessionHas('warning', 'Payment time ran out. Please check out again.');
     }
 
     private function fakeStripeCalls(array $session)
@@ -281,7 +313,7 @@ class StripeStrategyTest extends TestCase
         try {
             $this->get('/checkout/success?session_id=cs_test_old')
                 ->assertRedirect(route('payment.history'))
-                ->assertSessionHas('status', CheckoutController::OLD_SESSION_REFUNDED_MESSAGE);
+                ->assertSessionHas('warning', CheckoutController::OLD_SESSION_REFUNDED_MESSAGE);
         } finally {
             ApiRequestor::setHttpClient(null);
         }
@@ -415,7 +447,7 @@ class StripeStrategyTest extends TestCase
         try {
             $this->post('/checkout/gateway', ['payment_id' => $payment->id, 'method' => 'card'])
                 ->assertRedirect(route('payment.history'))
-                ->assertSessionHas('status', 'This payment changed while you were starting to pay. Please check it again.');
+                ->assertSessionHas('warning', 'This payment changed while you were starting to pay. Please check it again.');
         } finally {
             ApiRequestor::setHttpClient(null);
         }
@@ -453,7 +485,7 @@ class StripeStrategyTest extends TestCase
 
         $this->post('/checkout/gateway', ['payment_id' => $payment->id, 'method' => 'card'])
             ->assertRedirect(route('payment.checkout', ['booking' => $payment->booking_id]))
-            ->assertSessionHas('status', 'That promo code has no uses left. Please check out again.');
+            ->assertSessionHas('error', 'That promo code has no uses left. Please check out again.');
 
         $this->assertNull($payment->fresh()->method);
     }
@@ -597,7 +629,7 @@ class StripeStrategyTest extends TestCase
 
             $this->get('/checkout/success?session_id=cs_test_paid')
                 ->assertRedirect(route('payment.history'))
-                ->assertSessionHas('status', CheckoutController::CANCELLED_MESSAGE);
+                ->assertSessionHas('warning', CheckoutController::CANCELLED_MESSAGE);
         } finally {
             ApiRequestor::setHttpClient(null);
         }
@@ -624,7 +656,7 @@ class StripeStrategyTest extends TestCase
         try {
             $this->get('/checkout/success?session_id=cs_test_paid')
                 ->assertRedirect(route('payment.history'))
-                ->assertSessionHas('status', 'This payment is refunded, so the booking was not confirmed.');
+                ->assertSessionHas('error', 'This payment is refunded, so the booking was not confirmed.');
         } finally {
             ApiRequestor::setHttpClient(null);
         }
@@ -668,7 +700,7 @@ class StripeStrategyTest extends TestCase
         try {
             $this->get('/checkout/success?session_id=cs_test_paid')
                 ->assertRedirect(route('payment.history'))
-                ->assertSessionHas('status', CheckoutController::CANCELLED_WHILE_PAYING_MESSAGE);
+                ->assertSessionHas('warning', CheckoutController::CANCELLED_WHILE_PAYING_MESSAGE);
 
             $payment->refresh();
             $this->assertSame('refunded', $payment->status);
@@ -682,7 +714,7 @@ class StripeStrategyTest extends TestCase
 
             $this->get('/checkout/success?session_id=cs_test_paid')
                 ->assertRedirect(route('payment.history'))
-                ->assertSessionHas('status', CheckoutController::CANCELLED_MESSAGE);
+                ->assertSessionHas('warning', CheckoutController::CANCELLED_MESSAGE);
         } finally {
             ApiRequestor::setHttpClient(null);
         }

@@ -10,6 +10,7 @@ class PaymentHistoryController extends Controller
     public function index()
     {
         $payments = Payment::with('booking.unit.facility', 'refunds')
+            ->withCount('shares')
             ->whereHas('booking', function ($query) {
                 $query->where('member_id', Member::current()?->user_id);
             })
@@ -39,7 +40,7 @@ class PaymentHistoryController extends Controller
 
         $payment->load('booking.unit.facility', 'booking.member.user', 'promoCode');
 
-        return view('payment.success', compact('payment'));
+        return view('payment.success', ['payment' => $payment, 'receiptMode' => true]);
     }
 
     public function calendar(Payment $payment)

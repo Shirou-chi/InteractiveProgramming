@@ -42,11 +42,15 @@
                             </div>
                             <div class="money-row py-2 border-bottom">
                                 <dt class="fw-normal text-body-secondary">Booking</dt>
-                                <dd class="money-row-amount mb-0">Booking #{{ $booking->id }}</dd>
+                                <dd class="text-end mb-0">#{{ $booking->id }}</dd>
+                            </div>
+                            <div class="money-row py-2 border-bottom">
+                                <dt class="fw-normal text-body-secondary">Where</dt>
+                                <dd class="text-end mb-0">{{ $booking->unit->facility->name }} {{ $booking->unit->name }}</dd>
                             </div>
                             <div class="money-row py-2">
-                                <dt class="fw-normal text-body-secondary">Where</dt>
-                                <dd class="money-row-amount mb-0">{{ $booking->unit->facility->name }} {{ $booking->unit->name }}</dd>
+                                <dt class="fw-normal text-body-secondary">When</dt>
+                                <dd class="text-end mb-0">{{ $booking->starts_at->format('D j M, H:i') }}-{{ $booking->ends_at->format('H:i') }}</dd>
                             </div>
                         </dl>
                     </div>
@@ -71,14 +75,14 @@
                             @endforeach
                         </fieldset>
                     </div>
-                    <div class="card-footer d-flex gap-2 px-4 py-3">
+                    <div class="card-footer d-flex flex-column-reverse flex-sm-row justify-content-sm-end gap-2 px-4 py-3">
                         @if (in_array($payment->type, ['deposit', 'balance']))
                             <a href="{{ route('payment.event-deposit', ['booking' => $booking->id]) }}" class="btn btn-secondary">Back</a>
                         @else
                             <a href="{{ route('payment.checkout', ['booking' => $booking->id]) }}" class="btn btn-secondary">Back</a>
                             <a href="{{ route('payment.split-pick', ['payment' => $payment->id]) }}" class="btn btn-secondary">Split the bill</a>
                         @endif
-                        <button type="submit" class="btn btn-primary flex-grow-1">Pay {{ $amount }}</button>
+                        <button type="submit" class="btn btn-primary text-nowrap" data-busy-label="Starting payment…">Pay {{ $amount }}</button>
                     </div>
                 </form>
             </div>

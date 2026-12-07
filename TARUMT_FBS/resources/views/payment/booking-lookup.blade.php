@@ -5,7 +5,7 @@
 @section('content')
     <header class="mb-4 mb-md-5">
         <h1 class="mb-2">Booking lookup</h1>
-        <p class="text-body-secondary mb-0">Gets booking details from the booking details service.</p>
+        <p class="text-body-secondary mb-0">Look up a booking by its number.</p>
     </header>
 
     <section class="card mb-4" aria-labelledby="lookup-title">
@@ -26,7 +26,7 @@
     @endif
 
     @if ($message)
-        <div class="alert alert-danger" role="alert">{{ $message }}</div>
+        <div class="alert alert-danger" role="alert">{{ ucfirst(strtolower($message)) }}</div>
     @endif
 
     @if ($booking)

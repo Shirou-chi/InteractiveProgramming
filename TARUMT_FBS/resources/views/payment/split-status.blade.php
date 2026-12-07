@@ -9,6 +9,7 @@
     $paidShares = $shares->where('status', 'paid');
     $paidAmount = $paidShares->sum('amount');
     $percent = (int) round($paidAmount / $payment->amount * 100);
+    $iPaid = $shares->where('member_id', $memberId)->where('status', 'paid')->isNotEmpty();
 @endphp
 
 @section('content')
@@ -28,6 +29,14 @@
 
     @if (session('status'))
         <div class="alert alert-success" role="status">{{ session('status') }}</div>
+    @endif
+
+    @if (session('warning'))
+        <div class="alert alert-warning" role="alert">{{ session('warning') }}</div>
+    @endif
+
+    @if (session('error'))
+        <div class="alert alert-danger" role="alert">{{ session('error') }}</div>
     @endif
 
     @if ($errors->any())
@@ -64,7 +73,13 @@
                 </div>
                 <div class="card-footer small text-body-secondary d-flex gap-2 px-4 py-3">
                     <i class="bi bi-info-circle" aria-hidden="true"></i>
-                    <span>Ask your friends to open Split status to pay. If someone doesn't pay by the deadline, {{ $booker }} pays the rest.</span>
+                    @if ($isBooker)
+                        <span>Ask your friends to open Split status to pay. If someone doesn't pay by the deadline, you pay the rest.</span>
+                    @elseif ($iPaid)
+                        <span>If someone doesn't pay by the deadline, {{ $booker }} pays the rest.</span>
+                    @else
+                        <span>Pay your share before the deadline. If someone doesn't pay by then, {{ $booker }} pays the rest.</span>
+                    @endif
                 </div>
             </section>
         </div>
@@ -84,9 +99,11 @@
                         <x-dropdown label="Pay with" name="method" id="pay-with" :options="$methods" class="mt-auto" />
                     </div>
                     <div class="card-footer d-flex flex-wrap gap-2 px-4 py-3">
-                        <button type="submit" class="btn btn-primary flex-grow-1">Pay my share RM{{ number_format($myShare->amount, 2) }}</button>
+                        <button type="submit" class="btn btn-primary flex-grow-1" data-busy-label="Starting payment…">Pay my share RM{{ number_format($myShare->amount, 2) }}</button>
                     </div>
                 </form>
+            @elseif ($iPaid && $payment->status === 'pending')
+                <p class="text-body-secondary">You've paid your share.</p>
             @elseif ($payment->status === 'pending' && ! $isBooker && $deadlinePassed)
                 <p class="text-body-secondary">The deadline has passed, so {{ $booker }} pays the rest.</p>
             @endif

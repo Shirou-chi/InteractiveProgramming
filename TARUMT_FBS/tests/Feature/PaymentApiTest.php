@@ -205,7 +205,8 @@ class PaymentApiTest extends TestCase
 
         $this->get('/payments/booking-lookup?bookingID=999999')
             ->assertOk()
-            ->assertSee('Booking Not Found');
+            ->assertSee('Booking not found')
+            ->assertDontSee('Booking Not Found');
     }
 
     public function test_lookup_page_shows_unavailable_when_the_service_fails(): void

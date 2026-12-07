@@ -148,6 +148,39 @@ class CheckoutTest extends TestCase
             ->assertSee('RM16.31');
     }
 
+    public function test_checkout_has_no_pay_with_or_split_controls(): void
+    {
+        $booking = $this->alumniBooking();
+
+        $this->get('/checkout?booking=' . $booking->id)
+            ->assertOk()
+            ->assertDontSee('name="method"', false)
+            ->assertDontSee('name="split"', false)
+            ->assertDontSee("Touch 'n Go")
+            ->assertDontSee('<dt class="fw-normal text-body-secondary">Promo</dt>', false)
+            ->assertSee('action="' . route('payment.checkout') . '#promo-title"', false);
+    }
+
+    public function test_applied_promo_says_how_much_it_takes_off_and_can_be_removed(): void
+    {
+        $booking = $this->alumniBooking();
+
+        $this->get('/checkout?booking=' . $booking->id . '&promo=WELCOME10')
+            ->assertOk()
+            ->assertSee('WELCOME10 applied, RM1.50 off.')
+            ->assertSee('href="' . route('payment.checkout', ['booking' => $booking->id]) . '#promo-title"', false);
+    }
+
+    public function test_checkout_with_nothing_to_pay_links_to_my_bookings(): void
+    {
+        Booking::query()->update(['status' => 'cancelled']);
+
+        $this->get('/checkout')
+            ->assertOk()
+            ->assertSee('You have no booking waiting for payment.')
+            ->assertSee(route('booking.my-bookings'));
+    }
+
     public function test_expired_and_unknown_promo_codes_are_rejected(): void
     {
         $booking = $this->alumniBooking();
@@ -164,6 +197,7 @@ class CheckoutTest extends TestCase
             $this->get('/checkout?booking=' . $booking->id . '&promo=' . $code)
                 ->assertOk()
                 ->assertSee("isn't a valid promo code")
+                ->assertSee('aria-invalid="true" aria-describedby="promo-error"', false)
                 ->assertSee('RM17.90');
         }
     }

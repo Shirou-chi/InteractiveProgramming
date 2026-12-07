@@ -231,7 +231,7 @@ class ServiceClientTest extends TestCase
         $this->payGateway($this->pendingPayment())
             ->assertOk()
             ->assertSee("Your account can't make payments right now.")
-            ->assertDontSee('Stripe keys are not set');
+            ->assertDontSee("We couldn't start the payment");
     }
 
     public function test_pay_is_blocked_when_the_member_service_is_down(): void
@@ -249,7 +249,8 @@ class ServiceClientTest extends TestCase
 
         $this->payGateway($this->pendingPayment())
             ->assertOk()
-            ->assertSee('Stripe keys are not set');
+            ->assertSee("We couldn't start the payment")
+            ->assertDontSee('STRIPE_KEY');
     }
 
     public function test_paying_a_share_is_blocked_when_banned(): void
@@ -262,6 +263,6 @@ class ServiceClientTest extends TestCase
             ->post('/split/shares/' . $share->id . '/pay', ['method' => 'card'])
             ->assertOk()
             ->assertSee("Your account can't make payments right now.")
-            ->assertDontSee('Stripe keys are not set');
+            ->assertDontSee("We couldn't start the payment");
     }
 }

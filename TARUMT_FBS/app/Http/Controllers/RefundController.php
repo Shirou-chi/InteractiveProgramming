@@ -17,13 +17,13 @@ class RefundController extends Controller
     public function create(Request $request)
     {
         if (! $request->filled('payment')) {
-            return redirect()->route('payment.history')->with('status', 'Pick a payment to refund.');
+            return redirect()->route('payment.history')->with('warning', 'Pick a payment to refund.');
         }
 
         $payment = $this->findPaidPayment($request->integer('payment'));
 
         if (RefundService::hasOpenRefund($payment)) {
-            return redirect()->route('payment.history')->with('status', 'A refund is already requested for that payment.');
+            return redirect()->route('payment.history')->with('warning', 'A refund is already requested for that payment.');
         }
 
         return view('payment.refund-request', compact('payment'));
@@ -35,12 +35,18 @@ class RefundController extends Controller
             'payment_id' => ['required', 'integer'],
             'reason' => ['required', 'string', 'max:255'],
             'confirm' => ['accepted'],
+        ], [
+            'reason.required' => 'Tell us what happened.',
+            'reason.max' => 'Keep it under 255 characters.',
+            'confirm.accepted' => 'Tick the box to confirm.',
+        ], [
+            'reason' => 'what happened',
         ]);
 
         $payment = $this->findPaidPayment($data['payment_id']);
 
         if (RefundService::hasOpenRefund($payment)) {
-            return redirect()->route('payment.history')->with('status', 'A refund is already requested for that payment.');
+            return redirect()->route('payment.history')->with('warning', 'A refund is already requested for that payment.');
         }
 
         Refund::create([
