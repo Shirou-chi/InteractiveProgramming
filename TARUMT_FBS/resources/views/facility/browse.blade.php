@@ -18,14 +18,14 @@
             <button type="submit" class="btn btn-primary">Search</button>
         </div>
         <div class="d-flex flex-wrap align-items-center gap-2" role="group" aria-label="Category">
-            <input type="radio" class="btn-check" name="category" id="category-filter-all" value="" @checked($category === null)>
+            <input type="radio" class="btn-check" name="category" id="category-filter-all" value="" @checked($category === null) onchange="this.form.submit()">
             <label class="btn btn-sm chip" for="category-filter-all">All categories</label>
             @foreach ($categories as $item)
-                <input type="radio" class="btn-check" name="category" id="category-filter-{{ $item->id }}" value="{{ $item->id }}" @checked($category == $item->id)>
+                <input type="radio" class="btn-check" name="category" id="category-filter-{{ $item->id }}" value="{{ $item->id }}" @checked($category == $item->id) onchange="this.form.submit()">
                 <label class="btn btn-sm chip" for="category-filter-{{ $item->id }}">{{ $item->name }}</label>
             @endforeach
             <div class="form-check form-switch mb-0 ms-sm-2">
-                <input class="form-check-input" type="checkbox" role="switch" id="only-mine" name="mine">
+                <input class="form-check-input" type="checkbox" role="switch" id="only-mine" name="mine" value="1" @checked($mine) onchange="this.form.submit()">
                 <label class="form-check-label small" for="only-mine">Only what I can book</label>
             </div>
         </div>
