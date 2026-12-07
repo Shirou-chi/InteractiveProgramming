@@ -5,22 +5,18 @@
 @section('user-name', 'Daniel Wong')
 
 @php
-    $items = [
-        ['name' => 'Yonex racket', 'price' => 3.00, 'qty' => 0, 'left' => 14, 'total' => 20],
-        ['name' => 'Shuttlecock tube (6)', 'price' => 12.00, 'qty' => 0, 'left' => 30, 'total' => null],
-        ['name' => 'Grip tape', 'price' => 2.00, 'qty' => 0, 'left' => 2, 'total' => null],
-    ];
-
-    $total = 0;
-    foreach ($items as $item) {
-        $total += $item['price'] * $item['qty'];
+    $bookingOptions = [];
+    foreach ($bookings as $item) {
+        $bookingOptions[$item->id] = $item->unit->facility->name . ' ' . $item->unit->name . ' · ' . $item->starts_at->format('D j M · H:i');
     }
 @endphp
 
 @section('content')
     <header class="mb-4 mb-md-5">
         <h1 class="mb-2">Extras</h1>
-        <p class="text-body-secondary mb-3">Badminton Court 3 · Mon 30 Nov · 19:00-20:00. Rent gear from the Sports Complex counter and pay for it with the court.</p>
+        @if ($booking)
+            <p class="text-body-secondary mb-3">{{ $booking->unit->facility->name }} {{ $booking->unit->name }} · {{ $booking->starts_at->format('D j M') }} · {{ $booking->starts_at->format('H:i') }}-{{ $booking->ends_at->format('H:i') }}. Rent gear from the {{ $booking->unit->facility->building }} counter and pay for it with the court.</p>
+        @endif
         <ol class="list-unstyled d-flex flex-wrap align-items-center gap-2 gap-md-3 mb-0" aria-label="Booking steps">
             <li class="d-flex align-items-center gap-2 text-body-secondary">
                 <span class="step-num active"><i class="bi bi-check-lg" aria-hidden="true"></i></span>Pick a slot
@@ -32,56 +28,92 @@
         </ol>
     </header>
 
-    <form method="get" action="{{ route('payment.checkout') }}">
-        <div class="row g-4 g-xl-5">
-            <div class="col-lg-7">
-                <section class="card h-100" aria-labelledby="items-title">
-                    <div class="card-body">
-                        <h2 id="items-title" class="h3 mb-2">Rent at the counter</h2>
-                        @foreach ($items as $item)
-                            <div class="money-row money-row-3 py-3 {{ $loop->last ? '' : 'border-bottom' }}" data-item data-price="{{ $item['price'] }}" data-max="{{ $item['left'] }}">
-                                <div>
-                                    <span id="item-{{ $loop->index }}" class="d-block">{{ $item['name'] }}</span>
-                                    <small class="{{ $item['left'] <= 2 ? 'text-warning' : 'text-body-secondary' }}">
-                                        @if ($item['left'] <= 2)
-                                            Only {{ $item['left'] }} left
-                                        @elseif ($item['total'])
-                                            {{ $item['left'] }} of {{ $item['total'] }} left
-                                        @else
-                                            {{ $item['left'] }} left
-                                        @endif
-                                    </small>
-                                </div>
-                                <span class="money-row-amount">RM{{ number_format($item['price'], 2) }}</span>
-                                <div class="input-group input-group-sm m2-qty" role="group" aria-labelledby="item-{{ $loop->index }}">
-                                    <button type="button" class="btn btn-secondary" data-step="-1" aria-label="One less">−</button>
-                                    <input type="text" class="form-control text-center font-monospace" name="qty[]" value="{{ $item['qty'] }}" inputmode="numeric" aria-label="Quantity" readonly>
-                                    <button type="button" class="btn btn-secondary" data-step="1" aria-label="One more">+</button>
-                                </div>
-                            </div>
-                        @endforeach
-                    </div>
-                </section>
-            </div>
+    @if (session('status'))
+        <div class="alert alert-success" role="status">{{ session('status') }}</div>
+    @endif
 
-            <div class="col-lg-5">
-                <section class="card h-100" aria-labelledby="total-title">
-                    <div class="card-body">
-                        <h2 id="total-title" class="h3 mb-3">Equipment total</h2>
-                        <div class="money-row">
-                            <span>Added to your court booking</span>
-                            <span class="money-row-amount fs-3" id="equipment-total">RM{{ number_format($total, 2) }}</span>
+    @if (count($bookingOptions) > 1)
+        <form method="get" action="{{ route('facility.equipment') }}" class="d-flex flex-wrap align-items-end gap-2 mb-4">
+            <x-dropdown label="Booking" name="booking" id="booking-pick" :options="$bookingOptions" :selected="$booking?->id" />
+            <button type="submit" class="btn btn-secondary">Show extras</button>
+        </form>
+    @endif
+
+    @if (! $booking)
+        <p class="text-body-secondary">You have no upcoming bookings. <a href="{{ route('facility.browse') }}" class="text-body">Book a facility</a> first, then add extras here.</p>
+    @else
+        <form method="post" action="{{ route('facility.equipment.store') }}">
+            @csrf
+            <input type="hidden" name="booking_id" value="{{ $booking->id }}">
+            <div class="row g-4 g-xl-5">
+                <div class="col-lg-7">
+                    <section class="card h-100" aria-labelledby="items-title">
+                        <div class="card-body">
+                            <h2 id="items-title" class="h3 mb-2">Rent at the counter</h2>
+                            @error('booking_id')
+                                <div class="alert alert-danger" role="alert">{{ $message }}</div>
+                            @enderror
+                            @error('qty')
+                                <div class="alert alert-danger" role="alert">{{ $message }}</div>
+                            @enderror
+                            @forelse ($items as $item)
+                                @php $equipment = $item['equipment']; @endphp
+                                <div class="money-row money-row-3 py-3 {{ $loop->last ? '' : 'border-bottom' }}" data-item data-price="{{ $equipment->rental_price }}" data-max="{{ $item['left'] }}">
+                                    <div>
+                                        <span id="item-{{ $equipment->id }}" class="d-block">{{ $equipment->name }}</span>
+                                        <small class="{{ $item['left'] <= 2 ? 'text-warning' : 'text-body-secondary' }}">
+                                            @if ($item['left'] <= 2)
+                                                Only {{ $item['left'] }} left
+                                            @else
+                                                {{ $item['left'] }} of {{ $equipment->stock }} left
+                                            @endif
+                                        </small>
+                                        @error('qty.' . $equipment->id)
+                                            <small class="d-block text-danger">{{ $message }}</small>
+                                        @enderror
+                                    </div>
+                                    <span class="money-row-amount">RM{{ number_format($equipment->rental_price, 2) }}</span>
+                                    <div class="input-group input-group-sm m2-qty" role="group" aria-labelledby="item-{{ $equipment->id }}">
+                                        <button type="button" class="btn btn-secondary" data-step="-1" aria-label="One less">−</button>
+                                        <input type="text" class="form-control text-center font-monospace" name="qty[{{ $equipment->id }}]" value="0" inputmode="numeric" aria-label="Quantity" readonly>
+                                        <button type="button" class="btn btn-secondary" data-step="1" aria-label="One more">+</button>
+                                    </div>
+                                </div>
+                            @empty
+                                <p class="text-body-secondary mb-0">This facility has no equipment to rent.</p>
+                            @endforelse
+
+                            @if ($booking->rentals->isNotEmpty())
+                                <h3 class="h4 mt-4 mb-2">Already added</h3>
+                                <ul class="list-unstyled mb-0">
+                                    @foreach ($booking->rentals as $rental)
+                                        <li class="small text-body-secondary">{{ $rental->quantity }} × {{ $rental->equipment->name }}</li>
+                                    @endforeach
+                                </ul>
+                            @endif
                         </div>
-                        <p class="small text-body-secondary mt-3 mb-0">Return by 20:15. Late or damaged returns add a fee to your profile.</p>
-                    </div>
-                    <div class="card-footer d-flex flex-wrap gap-2 px-4 py-3">
-                        <button type="submit" class="btn btn-primary" id="equipment-add">Continue without extras</button>
-                        <a href="{{ route('payment.checkout') }}" class="btn btn-secondary" id="equipment-skip" hidden>Skip</a>
-                    </div>
-                </section>
+                    </section>
+                </div>
+
+                <div class="col-lg-5">
+                    <section class="card h-100" aria-labelledby="total-title">
+                        <div class="card-body">
+                            <h2 id="total-title" class="h3 mb-3">Equipment total</h2>
+                            <div class="money-row">
+                                <span>Added to your court booking</span>
+                                <span class="money-row-amount fs-3" id="equipment-total">RM0.00</span>
+                            </div>
+                            <p class="small text-body-secondary mt-3 mb-0">Return by {{ $booking->ends_at->copy()->addMinutes(\App\Models\Rental::RETURN_GRACE_MINUTES)->format('H:i') }}. Late or damaged returns add a fee to your profile.</p>
+                        </div>
+                        <div class="card-footer d-flex flex-wrap gap-2 px-4 py-3">
+                            <button type="submit" class="btn btn-primary" id="equipment-add" disabled>Add items</button>
+                            <a href="{{ route('payment.checkout', ['booking' => $booking->id]) }}" class="btn btn-secondary">Continue to payment</a>
+                        </div>
+                    </section>
+                </div>
             </div>
-        </div>
-    </form>
+        </form>
+    @endif
 @endsection
 
 @push('scripts')
@@ -102,8 +134,8 @@
                         count += n;
                     });
                     document.getElementById('equipment-total').textContent = 'RM' + total.toFixed(2);
-                    document.getElementById('equipment-add').textContent = count === 0 ? 'Continue without extras' : 'Add ' + count + (count === 1 ? ' item' : ' items');
-                    document.getElementById('equipment-skip').hidden = count === 0;
+                    document.getElementById('equipment-add').textContent = count === 0 ? 'Add items' : 'Add ' + count + (count === 1 ? ' item' : ' items');
+                    document.getElementById('equipment-add').disabled = count === 0;
                 });
             });
         });

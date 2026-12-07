@@ -44,9 +44,21 @@ class DemoSeederTest extends TestCase
         $this->assertSame(5, Unit::count());
         $this->assertSame(12, Price::count());
         $this->assertSame(0, Price::whereIn('role', ['student', 'staff'])->where('amount', '>', 0)->count());
-        $this->assertSame(4, Price::where('role', 'alumni')->where('amount', '>', 0)->count());
+        $this->assertSame(2, Price::where('role', 'alumni')->where('amount', '>', 0)->count());
         $this->assertSame(7, Booking::count());
         $this->assertSame(1, OpenMatch::count());
         $this->assertSame(2, PromoCode::count());
+    }
+
+    public function test_reseeding_keeps_a_confirmed_demo_alumni_booking(): void
+    {
+        $this->seed(DemoSeeder::class);
+        $booking = Booking::where('booking_as', 'alumni')->firstOrFail();
+        $booking->update(['status' => 'confirmed']);
+
+        $this->seed(DemoSeeder::class);
+
+        $this->assertSame(7, Booking::count());
+        $this->assertSame('confirmed', $booking->fresh()->status);
     }
 }

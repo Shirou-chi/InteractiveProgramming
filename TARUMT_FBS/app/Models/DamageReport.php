@@ -7,12 +7,27 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class DamageReport extends Model
 {
+    const OPEN = 'open';
+
+    const ASSIGNED = 'assigned';
+
+    const RESOLVED = 'resolved';
+
+    const STATUSES = [self::OPEN, self::ASSIGNED, self::RESOLVED];
+
+    const BADGES = [
+        self::OPEN => ['danger', 'Open · blocking'],
+        self::ASSIGNED => ['warning', 'Assigned · blocking'],
+        self::RESOLVED => ['success', 'Resolved'],
+    ];
+
     protected $fillable = [
         'unit_id',
         'reported_by',
         'assigned_to',
         'description',
         'status',
+        'photo',
     ];
 
     public function unit(): BelongsTo
@@ -28,5 +43,10 @@ class DamageReport extends Model
     public function assignee(): BelongsTo
     {
         return $this->belongsTo(Admin::class, 'assigned_to', 'user_id');
+    }
+
+    public function code(): string
+    {
+        return 'DR-' . str_pad($this->id, 4, '0', STR_PAD_LEFT);
     }
 }

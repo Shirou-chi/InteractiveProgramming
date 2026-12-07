@@ -2,81 +2,75 @@
 
 @section('title', 'Pricing')
 
-@php
-    $bands = ['weekday' => 'Weekday', 'weekend' => 'Weekend'];
-    $prices = [
-        ['role' => 'student', 'label' => 'Student', 'weekday' => '0.00', 'weekend' => '100.00'],
-        ['role' => 'staff', 'label' => 'Staff', 'weekday' => '0.00', 'weekend' => '100.00'],
-        ['role' => 'alumni', 'label' => 'Alumni', 'weekday' => '100.00', 'weekend' => '125.00'],
-        ['role' => 'public', 'label' => 'Public', 'weekday' => '120.00', 'weekend' => '-15.00'],
-        ['role' => null, 'label' => 'Guest of Staff', 'weekday' => '50.00', 'weekend' => '100.00'],
-        ['role' => null, 'label' => 'Guest of Alumni', 'weekday' => '60.00', 'weekend' => '125.00'],
-    ];
-
-    $facilities = ['Badminton Hall', 'Futsal Court', 'Pickleball', 'Tennis', 'Swimming Pool'];
-
-    $preview = [
-        ['label' => 'Futsal Court 1 · 2 h', 'amount' => 'RM125.00'],
-        ['label' => 'SST 6%', 'amount' => 'RM7.50'],
-        ['label' => 'Platform fee', 'amount' => 'RM2.00'],
-    ];
-@endphp
-
 @section('content')
     <header class="d-flex flex-wrap align-items-end justify-content-between gap-3 mb-4 mb-md-5">
         <div>
-            <h1 class="mb-2">Prices: Futsal Court</h1>
-            <p class="text-body-secondary mb-0">Price per 2-hour block, per role and time band. Use 0.00 for free. Checkout adds SST 6% and the RM2.00 platform fee.</p>
+            <h1 class="mb-2">Prices: {{ $facility->name }}</h1>
+            <p class="text-body-secondary mb-0">Price per hour, per role and day type. Use 0.00 for free. Leave a box empty to stop that role booking on that day. Checkout adds SST 6% and the RM2.00 platform fee.</p>
         </div>
         <div class="d-flex flex-wrap gap-2">
-            <a href="{{ route('facility.admin.pricing') }}" class="btn btn-secondary">Discard</a>
+            <a href="{{ route('facility.admin.pricing', ['facility' => $facility->id]) }}" class="btn btn-secondary">Discard</a>
             <button type="submit" form="pricing-form" class="btn btn-primary">Save prices</button>
         </div>
     </header>
 
+    @if (session('status'))
+        <div class="alert alert-success" role="status">{{ session('status') }}</div>
+    @endif
+
     <div class="d-flex flex-wrap gap-2 mb-4 mb-md-5" role="group" aria-label="Facility">
-        @foreach ($facilities as $facility)
-            <a href="{{ route('facility.admin.pricing') }}" class="btn btn-sm chip {{ $facility === 'Futsal Court' ? 'active' : '' }}"
-               @if ($facility === 'Futsal Court') aria-current="page" @endif>{{ $facility }}</a>
+        @foreach ($facilities as $item)
+            @php $active = $item->id === $facility->id; @endphp
+            <a href="{{ route('facility.admin.pricing', ['facility' => $item->id]) }}" class="btn btn-sm chip {{ $active ? 'active' : '' }}"
+               @if ($active) aria-current="page" @endif>{{ $item->name }} · {{ $item->building }}</a>
         @endforeach
     </div>
 
     <div class="row g-4 g-xl-5">
         <div class="col-xl-8">
-            <form id="pricing-form" class="card h-100" method="get" action="{{ route('facility.admin.pricing') }}" aria-labelledby="matrix-title">
+            <form id="pricing-form" class="card h-100" method="post" action="{{ route('facility.admin.pricing.update', $facility) }}" aria-labelledby="matrix-title">
+                @csrf
+                @method('PUT')
                 <div class="card-body">
                     <h2 id="matrix-title" class="h3 mb-3">Price per role (RM)</h2>
+                    @php $membersCanBook = $facility->prices->whereIn('role', ['student', 'staff'])->isNotEmpty(); @endphp
+                    <div class="form-check mb-3">
+                        <input class="form-check-input" type="checkbox" id="members-can-book" name="members_can_book" value="1" @checked($errors->any() ? old('members_can_book') : $membersCanBook)>
+                        <label class="form-check-label" for="members-can-book">Students &amp; staff can book (free)</label>
+                    </div>
                     <div class="table-responsive position-relative">
                         <table class="table align-middle m2-wide mb-3">
                             <thead>
                                 <tr class="overline">
                                     <th scope="col">Role</th>
-                                    @foreach ($bands as $label)
-                                        <th scope="col" class="text-end">{{ $label }}</th>
+                                    @foreach ($dayTypes as $dayType)
+                                        <th scope="col" class="text-end">{{ ucfirst($dayType) }}</th>
                                     @endforeach
                                 </tr>
                             </thead>
                             <tbody>
-                                @foreach ($prices as $row)
+                                @foreach (['student', 'staff'] as $role)
                                     <tr>
-                                        <th scope="row" class="fw-normal text-nowrap">
-                                            @if ($row['role'])
-                                                <x-status-badge :type="$row['role']" />
-                                            @else
-                                                {{ $row['label'] }}
-                                            @endif
-                                        </th>
-                                        @foreach ($bands as $key => $label)
+                                        <th scope="row" class="fw-normal text-nowrap"><x-status-badge :type="$role" /></th>
+                                        @foreach ($dayTypes as $dayType)
+                                            <td class="text-end text-body-secondary">Free</td>
+                                        @endforeach
+                                    </tr>
+                                @endforeach
+                                @foreach ($paidRoles as $role)
+                                    <tr>
+                                        <th scope="row" class="fw-normal text-nowrap"><x-status-badge :type="$role" /></th>
+                                        @foreach ($dayTypes as $dayType)
                                             @php
-                                                $invalid = (float) $row[$key] < 0;
-                                                $editing = $row['role'] === 'alumni' && $key === 'weekend';
+                                                $field = 'prices.' . $role . '.' . $dayType;
+                                                $price = $facility->prices->where('role', $role)->where('day_type', $dayType)->first();
                                             @endphp
                                             <td>
-                                                <label for="price-{{ $loop->parent->index }}-{{ $key }}" class="visually-hidden">{{ $row['label'] }}, {{ $label }} (RM)</label>
-                                                <input id="price-{{ $loop->parent->index }}-{{ $key }}" name="price[{{ $loop->parent->index }}][{{ $key }}]"
-                                                       class="form-control font-monospace text-end {{ $invalid ? 'is-invalid bg-danger-subtle text-danger' : '' }} {{ $editing ? 'border-primary' : '' }}"
-                                                       value="{{ $row[$key] }}" inputmode="decimal"
-                                                       @if ($invalid) aria-invalid="true" aria-describedby="pricing-error" @endif>
+                                                <label for="price-{{ $role }}-{{ $dayType }}" class="visually-hidden">{{ ucfirst($role) }}, {{ $dayType }} (RM)</label>
+                                                <input id="price-{{ $role }}-{{ $dayType }}" name="prices[{{ $role }}][{{ $dayType }}]"
+                                                       class="form-control font-monospace text-end @error($field) is-invalid bg-danger-subtle text-danger @enderror"
+                                                       value="{{ old($field, $price?->amount) }}" inputmode="decimal"
+                                                       @error($field) aria-invalid="true" aria-describedby="pricing-error" @enderror>
                                             </td>
                                         @endforeach
                                     </tr>
@@ -84,30 +78,15 @@
                             </tbody>
                         </table>
                     </div>
-                    <p id="pricing-error" class="d-flex gap-2 text-danger mb-0" role="alert">
-                        <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>Public, weekend can't be negative. Enter 0.00 or more.
-                    </p>
+                    @if ($errors->any())
+                        <div id="pricing-error" class="text-danger" role="alert">
+                            @foreach ($errors->all() as $message)
+                                <p class="d-flex gap-2 mb-1"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i>{{ $message }}</p>
+                            @endforeach
+                        </div>
+                    @endif
                 </div>
             </form>
-        </div>
-
-        <div class="col-xl-4">
-            <section class="card h-100" aria-labelledby="preview-title">
-                <div class="card-body d-flex flex-column">
-                    <h2 id="preview-title" class="h3 mb-1">Checkout preview</h2>
-                    <p class="small text-body-secondary mb-3">Alumni · Sat 28 Nov · 15:00</p>
-                    @foreach ($preview as $line)
-                        <div class="money-row py-2">
-                            <span class="text-body-secondary">{{ $line['label'] }}</span>
-                            <span class="money-row-amount">{{ $line['amount'] }}</span>
-                        </div>
-                    @endforeach
-                    <div class="money-row pt-3 mt-auto border-top">
-                        <span class="fw-semibold">Total</span>
-                        <span class="money-row-amount fs-3">RM134.50</span>
-                    </div>
-                </div>
-            </section>
         </div>
     </div>
 @endsection

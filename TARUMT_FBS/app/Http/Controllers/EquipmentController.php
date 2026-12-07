@@ -1,0 +1,120 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\Equipment;
+use App\Models\Facility;
+use App\Models\Rental;
+use App\Services\AvailabilityService;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
+
+class EquipmentController extends Controller
+{
+    public function index(Request $request)
+    {
+        $equipment = Equipment::with('facility')->orderBy('facility_id')->orderBy('name')->get();
+
+        $rentals = Rental::with('booking.member.user', 'booking.unit', 'equipment')
+            ->whereHas('booking', function ($query) {
+                $query->whereNotIn('status', AvailabilityService::NOT_TAKEN_STATUSES)
+                    ->where('starts_at', '<', today()->addDay());
+            })
+            ->where(function ($query) {
+                $query->whereNull('return_status')->orWhere('updated_at', '>=', today());
+            })
+            ->get()
+            ->sortBy('booking.starts_at');
+
+        return view('facility.admin.equipment', [
+            'equipment' => $equipment,
+            'editing' => $equipment->firstWhere('id', $request->integer('equipment')),
+            'rentals' => $rentals,
+            'facilityOptions' => Facility::orderBy('building')->orderBy('id')->get()
+                ->mapWithKeys(fn ($facility) => [$facility->id => $facility->name . ' · ' . $facility->building])
+                ->all(),
+            'outNow' => $equipment->sum(fn ($item) => $item->stock - $item->freeNow()),
+            'lateToday' => Rental::where('return_status', 'late')->where('updated_at', '>=', today())->count(),
+            'damagedThisMonth' => Rental::where('return_status', 'damaged')->where('updated_at', '>=', now()->startOfMonth())->count(),
+        ]);
+    }
+
+    public function store(Request $request)
+    {
+        $data = $request->validateWithBag('newItem', $this->rules() + [
+            'facility_id' => ['required', 'integer', 'exists:facilities,id'],
+        ]);
+
+        $item = Equipment::create($data);
+
+        return redirect()->route('facility.admin.equipment')->with('status', $item->name . ' added.');
+    }
+
+    public function update(Request $request, Equipment $equipment)
+    {
+        $data = $request->validate($this->rules());
+
+        $equipment->update($data);
+
+        return redirect()->route('facility.admin.equipment')->with('status', $equipment->name . ' saved.');
+    }
+
+    public function destroy(Equipment $equipment)
+    {
+        if ($equipment->rentals()->exists()) {
+            return redirect()->route('facility.admin.equipment')
+                ->with('error', $equipment->name . ' has rentals, so it cannot be deleted. Set its stock to 0 instead.');
+        }
+
+        $equipment->delete();
+
+        return redirect()->route('facility.admin.equipment')->with('status', $equipment->name . ' deleted.');
+    }
+
+    public function markReturn(Request $request, Rental $rental)
+    {
+        $data = $request->validate([
+            'return_status' => ['required', Rule::in(Rental::RETURN_STATUSES)],
+        ]);
+
+        if ($rental->booking->starts_at->gt(now())) {
+            return redirect()->route('facility.admin.equipment')
+                ->withErrors(['return_status' => 'This booking has not started yet, so nothing can be returned.']);
+        }
+
+        $penalty = DB::transaction(function () use ($rental, $data) {
+            $rental->update(['return_status' => $data['return_status']]);
+
+            if ($rental->return_status === 'returned') {
+                $rental->penalty?->update(['status' => 'cancelled']);
+
+                return null;
+            }
+
+            return $rental->savePenalty();
+        });
+
+        $name = $rental->booking->member->user->name;
+        $redirect = redirect()->route('facility.admin.equipment')
+            ->with('status', $name . ': ' . $rental->equipment->name . ' marked ' . $rental->return_status . '.');
+
+        if ($penalty) {
+            $redirect->with('penalty', [
+                'title' => $name . ' · ' . $rental->equipment->name . ' ' . $rental->return_status,
+                'text' => 'RM' . number_format($penalty->amount, 2) . ' penalty on their profile. They can appeal.',
+            ]);
+        }
+
+        return $redirect;
+    }
+
+    private function rules(): array
+    {
+        return [
+            'name' => ['required', 'string', 'max:150'],
+            'stock' => ['required', 'integer', 'min:0', 'max:999'],
+            'rental_price' => ['required', 'numeric', 'min:0', 'max:9999.99'],
+        ];
+    }
+}
