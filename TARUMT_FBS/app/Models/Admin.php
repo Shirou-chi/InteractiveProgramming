@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -31,9 +32,13 @@ class Admin extends Model
 
     public static function current(): ?Admin
     {
-        return Admin::whereHas('user', function ($query) {
-            $query->where('email', 'admin@tarc.edu.my');
-        })->first();
+        $admin = Auth::user()?->admin;
+
+        if (! $admin || $admin->revoked_at !== null) {
+            return null;
+        }
+
+        return $admin;
     }
 
     public function user(): BelongsTo
