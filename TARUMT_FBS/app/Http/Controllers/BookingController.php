@@ -5,7 +5,6 @@ namespace App\Http\Controllers;
 use App\Models\Booking;
 use App\Models\Facility;
 use App\Models\Member;
-use App\Models\Price;
 use App\Models\Unit;
 use App\Services\BookingRules;
 use App\States\BookingContext;
@@ -36,7 +35,7 @@ class BookingController extends Controller
         $days = $this->weekDays($facility, $units);
         $pickedDay = $this->pickDay($days, $request->input('date'));
         $pickedTime = collect($days[$pickedDay]['cells'])->firstWhere('state', 'free')['time'] ?? null;
-        $rate = $this->rate($facility, $role, today());
+        $rate = BookingRules::priceFor($facility, $role, today());
 
         return view('booking.grid', compact('facility', 'role', 'units', 'days', 'pickedDay', 'pickedTime', 'rate'));
     }
@@ -70,7 +69,7 @@ class BookingController extends Controller
         }
 
         $picked = collect($courts)->firstWhere('state', 'free');
-        $rate = $this->rate($facility, BookingRules::roleOf($this->member()), $startsAt);
+        $rate = BookingRules::priceFor($facility, BookingRules::roleOf($this->member()), $startsAt);
 
         return view('booking.book-unit', compact('facility', 'startsAt', 'endsAt', 'courts', 'picked', 'rate'));
     }
@@ -96,7 +95,7 @@ class BookingController extends Controller
         $days = $this->weekDays($facility, $units);
         $pickedDay = $this->pickDay($days, $request->input('date'));
         $picked = collect($days[$pickedDay]['cells'])->firstWhere('state', 'free');
-        $rate = $this->rate($facility, $role, today());
+        $rate = BookingRules::priceFor($facility, $role, today());
 
         return view('booking.book-shared', compact('facility', 'member', 'role', 'units', 'days', 'pickedDay', 'picked', 'rate'));
     }
@@ -155,6 +154,14 @@ class BookingController extends Controller
             return redirect()->route('booking.alternatives', ['unit' => $unit->id, 'starts_at' => $data['starts_at'], 'hours' => $hours]);
         }
 
+        $price = BookingRules::priceFor($facility, $role, $startsAt);
+
+        if ($price !== null && (float) $price === 0.0) {
+            (new BookingContext($booking))->confirm();
+
+            return redirect()->route('booking.show-ticket', ['booking' => $booking->id])->with('status', 'Booked');
+        }
+
         return redirect()->route('payment.checkout', ['booking' => $booking->id]);
     }
 
@@ -196,7 +203,7 @@ class BookingController extends Controller
             ->filter(fn ($other) => BookingRules::slotState($other, $wanted, $wantedEnd, $bookings, $closures)['state'] === 'free')
             ->take(3);
 
-        $rate = $this->rate($facility, BookingRules::roleOf($this->member()), $wanted);
+        $rate = BookingRules::priceFor($facility, BookingRules::roleOf($this->member()), $wanted);
 
         return view('booking.alternatives', compact('unit', 'facility', 'hours', 'wanted', 'sameUnit', 'otherUnits', 'rate'));
     }
@@ -519,13 +526,5 @@ class BookingController extends Controller
             ->where('ends_at', '>', now())
             ->orderByDesc('ends_at')
             ->first();
-    }
-
-    private function rate(Facility $facility, $role, Carbon $date)
-    {
-        return Price::where('facility_id', $facility->id)
-            ->where('role', $role)
-            ->where('day_type', $date->isWeekend() ? 'weekend' : 'weekday')
-            ->value('amount');
     }
 }

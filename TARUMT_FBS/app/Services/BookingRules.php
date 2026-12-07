@@ -6,6 +6,7 @@ use App\Models\Booking;
 use App\Models\Closure;
 use App\Models\Facility;
 use App\Models\Member;
+use App\Models\Price;
 use App\Models\Unit;
 use Illuminate\Support\Carbon;
 
@@ -83,5 +84,13 @@ class BookingRules
         }
 
         return 'public';
+    }
+
+    public static function priceFor(Facility $facility, $role, Carbon $date)
+    {
+        return Price::where('facility_id', $facility->id)
+            ->where('role', $role)
+            ->where('day_type', $date->isWeekend() ? 'weekend' : 'weekday')
+            ->value('amount');
     }
 }
