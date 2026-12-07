@@ -28,6 +28,7 @@ class StripeStrategyTest extends TestCase
 
         $this->withoutVite();
         $this->seed(DemoSeeder::class);
+        $this->actingAs(User::where('email', 'demo@student.tarc.edu.my')->firstOrFail());
         config(['services.stripe.key' => null, 'services.stripe.secret' => null]);
 
         Http::fake([
@@ -38,7 +39,7 @@ class StripeStrategyTest extends TestCase
 
     private function pendingPayment(): Payment
     {
-        $booking = Member::current()->bookings()->first();
+        $booking = $this->demoMember()->bookings()->first();
         $booking->update(['booking_as' => 'alumni']);
 
         return Payment::create([

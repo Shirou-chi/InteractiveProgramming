@@ -2,7 +2,6 @@
 
 namespace Tests\Feature;
 
-use App\Models\Admin;
 use App\Models\Booking;
 use App\Models\Member;
 use App\Models\Payment;
@@ -23,14 +22,15 @@ class EventPaymentTest extends TestCase
 
         $this->withoutVite();
         $this->seed(DemoSeeder::class);
+        $this->actingAs(User::where('email', 'demo@student.tarc.edu.my')->firstOrFail());
         $this->travelTo('2026-12-07 10:00:00');
     }
 
     private function event(string $startsAt = '2027-01-06 09:00:00', string $endsAt = '2027-01-06 13:00:00'): Booking
     {
         return Booking::create([
-            'member_id' => Member::current()->user_id,
-            'approved_by' => Admin::current()->user_id,
+            'member_id' => $this->demoMember()->user_id,
+            'approved_by' => $this->demoAdmin()->user_id,
             'unit_id' => Booking::first()->unit_id,
             'booking_as' => 'alumni',
             'starts_at' => $startsAt,
@@ -271,7 +271,7 @@ class EventPaymentTest extends TestCase
 
     public function test_non_event_and_other_members_bookings_return_404(): void
     {
-        $normal = Member::current()->bookings()->whereNull('approved_by')->first();
+        $normal = $this->demoMember()->bookings()->whereNull('approved_by')->first();
         $this->get('/events/payment?booking=' . $normal->id)->assertNotFound();
         $this->get('/events/payment')->assertNotFound();
 
