@@ -64,8 +64,13 @@
 
     <header class="page-heading d-flex flex-wrap align-items-end justify-content-between gap-3 mb-4 mb-md-5">
         <div>
-            <h1 class="mb-2">Paid. {{ $paidBooking->unit->name }} is yours.</h1>
-            <p class="text-body-secondary mb-0">{{ $when }}. QR ticket and receipt sent to {{ $member->user->email }}.</p>
+            @if (! empty($slotTaken))
+                <h1 class="mb-2">{{ $paidBooking->unit->name }} is no longer free.</h1>
+                <p class="text-body-secondary mb-0">{{ $slotTaken }}</p>
+            @else
+                <h1 class="mb-2">Paid. {{ $paidBooking->unit->name }} is yours.</h1>
+                <p class="text-body-secondary mb-0">{{ $when }}. QR ticket and receipt sent to {{ $member->user->email }}.</p>
+            @endif
         </div>
         <a href="{{ route('payment.calendar', $payment) }}" class="btn btn-primary"><i class="bi bi-calendar-plus me-2" aria-hidden="true"></i>Add to calendar</a>
     </header>

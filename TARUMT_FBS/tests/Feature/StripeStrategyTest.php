@@ -5,7 +5,9 @@ namespace Tests\Feature;
 use App\Http\Controllers\CheckoutController;
 use App\Models\Booking;
 use App\Models\Member;
+use App\Models\Notification;
 use App\Models\Payment;
+use App\Models\Refund;
 use App\Models\User;
 use App\Strategies\PaymentContext;
 use App\Strategies\PaymentStrategy;
@@ -15,6 +17,7 @@ use App\Strategies\StripeGrabPayPayment;
 use Database\Seeders\DemoSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Str;
 use Stripe\ApiRequestor;
 use Stripe\HttpClient\ClientInterface;
 use Tests\TestCase;
@@ -341,5 +344,60 @@ class StripeStrategyTest extends TestCase
         $this->assertSame($bookingCount, Booking::count());
         $this->assertSame($receipt, $payment->fresh()->receipt_no);
         $this->assertSame(1, Payment::where('booking_id', $payment->booking_id)->where('status', 'paid')->count());
+    }
+
+    public function test_paying_sends_one_confirmed_notification(): void
+    {
+        $payment = $this->pendingPayment();
+        $booking = $payment->booking;
+        $booking->update(['status' => 'pending']);
+        $this->fakePaidSession($payment);
+
+        try {
+            $this->get('/checkout/success?session_id=cs_test_paid')->assertOk();
+            $this->get('/checkout/success?session_id=cs_test_paid')->assertOk();
+        } finally {
+            ApiRequestor::setHttpClient(null);
+        }
+
+        $this->get('/bookings/' . $booking->id . '/ticket')->assertOk();
+
+        $confirmed = Notification::where('user_id', $this->demoMember()->user_id)->where('message', 'like', '%is confirmed.');
+        $this->assertSame(1, $confirmed->count());
+        $this->assertSame('booking_reminder', $confirmed->first()->type);
+    }
+
+    public function test_slot_taken_while_paying_refunds_the_payment(): void
+    {
+        $payment = $this->pendingPayment();
+        $booking = $payment->booking;
+        $booking->update(['status' => 'pending']);
+        $other = User::create(['name' => 'Other Student', 'email' => 'other@student.tarc.edu.my', 'password' => 'password', 'status' => 'active']);
+        $otherMember = Member::create(['user_id' => $other->id, 'member_no' => 'M0002', 'joined_at' => now(), 'email' => $other->email]);
+        Booking::create([
+            'member_id' => $otherMember->user_id,
+            'unit_id' => $booking->unit_id,
+            'booking_as' => 'alumni',
+            'starts_at' => $booking->starts_at,
+            'ends_at' => $booking->ends_at,
+            'status' => 'confirmed',
+            'qr_token' => Str::random(32),
+        ]);
+        $this->fakePaidSession($payment);
+
+        try {
+            $this->get('/checkout/success?session_id=cs_test_paid')
+                ->assertOk()
+                ->assertSee('this time slot was taken while you were paying')
+                ->assertDontSee('is yours');
+        } finally {
+            ApiRequestor::setHttpClient(null);
+        }
+
+        $this->assertSame('pending', $booking->fresh()->status);
+        $this->assertSame('refunded', $payment->fresh()->status);
+        $this->assertSame(1, Refund::where('payment_id', $payment->id)->count());
+        $this->assertSame('Automatic: Slot was taken while you were paying', Refund::where('payment_id', $payment->id)->first()->reason);
+        $this->assertSame(0, Notification::where('message', 'like', '%is confirmed.')->count());
     }
 }

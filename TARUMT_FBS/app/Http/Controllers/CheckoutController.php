@@ -8,9 +8,11 @@ use App\Models\Payment;
 use App\Models\PaymentShare;
 use App\Models\Price;
 use App\Models\PromoCode;
+use App\Observers\NotificationCenter;
 use App\Services\BookingRules;
 use App\Services\BookingServiceClient;
 use App\Services\EligibilityClient;
+use App\Services\RefundService;
 use App\States\BookingContext;
 use App\Strategies\PaymentContext;
 use App\Strategies\StripeCardPayment;
@@ -240,7 +242,7 @@ class CheckoutController extends Controller
                 ->with('status', 'That payment session is out of date. Please check out again.');
         }
 
-        if ($payment->status !== 'paid') {
+        if ($payment->status === 'pending') {
             $charge = $session->payment_intent->latest_charge;
             $method = $charge->payment_method_details->type;
             $cardLast4 = null;
@@ -259,11 +261,11 @@ class CheckoutController extends Controller
             ]);
         }
 
-        $this->confirmBooking($payment->booking);
+        $slotTaken = $this->confirmBooking($payment->booking);
 
         $payment->load('booking.unit.facility', 'booking.member.user', 'promoCode');
 
-        return view('payment.success', compact('payment'));
+        return view('payment.success', compact('payment', 'slotTaken'));
     }
 
     private function shareSuccess($session)
@@ -289,10 +291,10 @@ class CheckoutController extends Controller
         }
 
         $payment = $share->payment;
-        $this->markSplitPaid($payment);
+        $slotTaken = $this->markSplitPaid($payment);
 
         return redirect()->route('payment.split-status', ['payment' => $payment->id])
-            ->with('status', 'Your share is paid.');
+            ->with('status', $slotTaken ?? 'Your share is paid.');
     }
 
     protected function markSplitPaid(Payment $payment)
@@ -307,29 +309,64 @@ class CheckoutController extends Controller
         }
 
         if ($payment->status === 'paid') {
-            $this->confirmBooking($payment->booking);
+            return $this->confirmBooking($payment->booking);
         }
+
+        return null;
     }
 
     protected function confirmBooking(Booking $booking)
     {
-        DB::transaction(function () use ($booking) {
+        $result = DB::transaction(function () use ($booking) {
             $fresh = Booking::lockForUpdate()->find($booking->id);
 
             if (! $fresh || $fresh->status !== 'pending') {
-                return;
+                return null;
             }
 
             if ($fresh->purpose && ! $fresh->approved_by) {
-                return;
+                return null;
             }
 
             if (! $fresh->purpose && ! BookingRules::hasRoom($fresh->unit, $fresh->starts_at, $fresh->ends_at, $fresh->id)) {
-                return;
+                return 'taken';
             }
 
             (new BookingContext($fresh))->confirm();
+
+            return 'confirmed';
         });
+
+        if ($result === 'taken') {
+            RefundService::refundBooking($booking, 'Slot was taken while you were paying');
+
+            return 'Sorry, this time slot was taken while you were paying, so your booking is not confirmed. Your payment is being refunded.';
+        }
+
+        if ($result === 'confirmed') {
+            $this->tellConfirmed($booking);
+        }
+
+        return null;
+    }
+
+    private function tellConfirmed(Booking $booking)
+    {
+        if ($booking->purpose) {
+            NotificationCenter::send(
+                $booking->member->user,
+                'event_decision',
+                $booking->purpose . ' on ' . $booking->starts_at->format('D j M Y, H:i') . '-' . $booking->ends_at->format('H:i') . ' is confirmed. We received your deposit.',
+                route('booking.event-status')
+            );
+        } else {
+            NotificationCenter::send(
+                $booking->member->user,
+                'booking_reminder',
+                'Your booking at ' . $booking->unit->facility->name . ' ' . $booking->unit->name . ' on ' . $booking->starts_at->format('D j M, H:i') . ' is confirmed.',
+                route('booking.show-ticket', ['booking' => $booking->id])
+            );
+        }
     }
 
     private function blocked(Payment $payment)
