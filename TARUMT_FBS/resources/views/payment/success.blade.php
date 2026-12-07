@@ -1,8 +1,6 @@
 @extends('layouts.member')
 
 @section('title', empty($slotTaken) ? 'Paid' : 'Payment refunded')
-@section('user-initials', 'DW')
-@section('user-name', 'Daniel Wong')
 
 @php
     $paidBooking = $payment->booking;

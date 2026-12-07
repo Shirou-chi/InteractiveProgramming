@@ -18,7 +18,7 @@ npm run build        # or keep `npm run dev` running in a second terminal while 
 php artisan serve
 ```
 
-Then open http://localhost:8000/screens. That page lists every screen with its ID and owner.
+Then open http://localhost:8000.
 
 `.env.example` has the team MySQL settings (`DB_CONNECTION=mysql`, database `tarumt_fbs`, user `root`, empty password). The frontend pages don't need a running database yet: sessions and cache use files.
 
@@ -44,7 +44,7 @@ Views are split into one folder per module, so each person mostly works in their
 
 | Folder (`resources/views/`) | Module | Owner |
 | --- | --- | --- |
-| `shared/` | Landing, login, register, home, screens index (S.01-S.08) | whole team |
+| `shared/` | Landing, login, register, home (S.01-S.08) | whole team |
 | `member/` | M1 Member & Access (admin screens in `member/admin/`) | Pee Yong Qin |
 | `facility/` | M2 Facility & Schedule (`facility/admin/`) | Ching Yong Le |
 | `booking/` | M3 Booking & Queue (`booking/admin/`) | Low Jwen Siong |
@@ -72,7 +72,7 @@ CSS helpers in `theme.scss` that the pages share:
 - `.money-row` with `.money-row-amount` (and `.money-row-3` for a badge column): label on the left, amount right-aligned, so amounts line up down a list.
 - Side-by-side cards use `h-100`. Main two-column splits are `col-lg-*` on member pages and `col-xl-*` on admin pages (the sidebar takes 256px).
 
-The member layout shows Aisyah Rahman's avatar by default. A page can switch it with `@section('user-initials', 'DW')` and `@section('user-name', 'Daniel Wong')`.
+The member layout shows the signed-in user's name and initials. Guests see no avatar.
 
 ## Add a screen
 
@@ -95,7 +95,7 @@ The member layout shows Aisyah Rahman's avatar by default. A page can switch it 
 @endsection
 ```
 
-3. Add a line for it in the `$modules` list at the top of `shared/screens.blade.php`. `ScreensTest` picks up new `Route::view()` routes by itself.
+3. `ScreensTest` picks up new `Route::view()` routes by itself.
 4. Use Bootstrap classes first. Only add CSS to `theme.scss` when Bootstrap can't do it, and no inline `style=""` except background image URLs.
 
 ## Next: backend

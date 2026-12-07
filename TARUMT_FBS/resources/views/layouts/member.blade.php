@@ -56,14 +56,14 @@
                 <span class="dot text-primary position-absolute top-0 end-0 me-3 mt-3"></span>
             @endif
         </a>
-        <a href="{{ route('member.profile') }}" class="avatar mt-2" aria-label="Profile: @yield('user-name', $displayName)" data-user-avatar="@yield('user-initials', $displayInitials)">
-            @hasSection('user-photo')
-                <img src="@yield('user-photo')" alt="">
-            @else
-                @yield('user-initials', $displayInitials)
-            @endif
-        </a>
         @auth
+            <a href="{{ route('member.profile') }}" class="avatar mt-2" aria-label="Profile: @yield('user-name', $displayName)" data-user-avatar="@yield('user-initials', $displayInitials)">
+                @hasSection('user-photo')
+                    <img src="@yield('user-photo')" alt="">
+                @else
+                    @yield('user-initials', $displayInitials)
+                @endif
+            </a>
             <form action="{{ route('logout') }}" method="post" class="mt-2">
                 @csrf
                 <button type="submit" class="rail-link bg-transparent border-0" aria-label="Sign out"><i class="bi bi-box-arrow-right" aria-hidden="true"></i>Sign out</button>

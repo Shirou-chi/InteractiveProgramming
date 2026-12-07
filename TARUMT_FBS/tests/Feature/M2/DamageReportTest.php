@@ -70,6 +70,12 @@ class DamageReportTest extends TestCase
 
     public function test_report_with_a_real_photo_is_stored_privately(): void
     {
+        $this->actingAs($this->student)->get('/facilities/report-damage')
+            ->assertOk()
+            ->assertSee('enctype="multipart/form-data"', false)
+            ->assertSee('type="file" name="photo"', false)
+            ->assertDontSee('data-photo-input', false);
+
         $this->report(['photo' => UploadedFile::fake()->createWithContent('net.png', base64_decode(self::PNG))])
             ->assertRedirect('/facilities/report-damage')
             ->assertSessionHasNoErrors();

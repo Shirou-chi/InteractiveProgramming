@@ -5,12 +5,13 @@
 @php
     $pickedDate = $startsAt->format('D j M');
     $timeText = $startsAt->format('H:i') . '-' . $endsAt->format('H:i');
+    $free = $rate !== null && (float) $rate === 0.0;
 @endphp
 
 @section('content')
     <header class="mb-4 mb-md-5">
         <h1 class="mb-2">Pick a court</h1>
-        <p class="text-body-secondary mb-0">{{ $facility->name }} · Tap a free court, pick the length, then continue to payment.</p>
+        <p class="text-body-secondary mb-0">{{ $facility->name }} · Tap a free court, pick the length, then {{ $free ? 'confirm' : 'continue to payment' }}.</p>
     </header>
 
     @if ($errors->any())
@@ -78,8 +79,8 @@
                     </dl>
                 </div>
                 <div class="card-footer px-4 py-3">
-                    <button type="submit" class="btn btn-primary w-100 mb-2" @disabled(! $picked)>Continue to payment</button>
-                    <p class="small text-body-secondary text-center mb-0">Your booking stays pending until it is paid.</p>
+                    <button type="submit" class="btn btn-primary w-100 mb-2" @disabled(! $picked)>{{ $free ? 'Confirm booking' : 'Continue to payment' }}</button>
+                    <p class="small text-body-secondary text-center mb-0">{{ $free ? 'Your booking is confirmed straight away.' : 'Your booking stays pending until it is paid.' }}</p>
                 </div>
             </form>
         </div>

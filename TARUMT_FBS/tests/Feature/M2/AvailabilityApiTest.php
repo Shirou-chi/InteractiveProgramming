@@ -263,7 +263,7 @@ class AvailabilityApiTest extends TestCase
         $this->actingAs($this->member)->get('/facilities/' . $this->tennis->id)
             ->assertOk()
             ->assertSee('Your price: RM20.00 per hour')
-            ->assertSee(route('booking.grid'))
+            ->assertSee(route('booking.grid', $this->tennis))
             ->assertDontSee('Member service unavailable');
     }
 
@@ -301,7 +301,7 @@ class AvailabilityApiTest extends TestCase
             ->assertSee('You are banned from booking')
             ->assertSee('until 3 Jan 2099, 10:00.')
             ->assertSee('btn btn-primary disabled', false)
-            ->assertDontSee('href="' . route('booking.grid') . '"', false)
+            ->assertDontSee('href="' . route('booking.grid', $this->tennis) . '"', false)
             ->assertDontSee('href="' . route('booking.event-request') . '"', false);
     }
 
@@ -317,7 +317,7 @@ class AvailabilityApiTest extends TestCase
             ->assertSee('id="all-prices" class="collapse show"', false)
             ->assertSee('RM20.00')
             ->assertSee('RM30.00')
-            ->assertSee(route('booking.grid'))
+            ->assertSee(route('booking.grid', $this->tennis))
             ->assertDontSee('Your price:');
     }
 
