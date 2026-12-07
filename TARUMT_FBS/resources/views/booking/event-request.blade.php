@@ -7,13 +7,13 @@
         ['You send it', 'Status: Pending'],
         ['Sports Office reviews', 'About 3 working days'],
         ['Approved or rejected', 'You get an email'],
-        ['Pay the 50% deposit', 'Within 14 days'],
+        ['Pay the 50% deposit', 'Within 14 days, sooner for events under 3 weeks away'],
         ['Pay the balance', '7 days before the event'],
     ];
 
     $prices = [
         ['Price', 'Your hourly rate × hours'],
-        ['50% deposit', 'Within 14 days of approval'],
+        ['50% deposit', 'Within 14 days of approval, or by 7 days before the event if sooner'],
         ['Balance', '7 days before the event'],
     ];
 @endphp
