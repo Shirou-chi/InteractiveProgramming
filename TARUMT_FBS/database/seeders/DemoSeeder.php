@@ -69,7 +69,7 @@ class DemoSeeder extends Seeder
 
         Price::updateOrCreate(
             ['facility_id' => $facility->id, 'role' => 'student', 'day_type' => 'weekday'],
-            ['amount' => 10]
+            ['amount' => 0]
         );
 
         Price::updateOrCreate(
@@ -79,12 +79,22 @@ class DemoSeeder extends Seeder
 
         Price::updateOrCreate(
             ['facility_id' => $facility->id, 'role' => 'student', 'day_type' => 'weekend'],
-            ['amount' => 12]
+            ['amount' => 0]
         );
 
         Price::updateOrCreate(
             ['facility_id' => $facility->id, 'role' => 'alumni', 'day_type' => 'weekend'],
             ['amount' => 18]
+        );
+
+        Price::updateOrCreate(
+            ['facility_id' => $facility->id, 'role' => 'staff', 'day_type' => 'weekday'],
+            ['amount' => 0]
+        );
+
+        Price::updateOrCreate(
+            ['facility_id' => $facility->id, 'role' => 'staff', 'day_type' => 'weekend'],
+            ['amount' => 0]
         );
 
         for ($i = 0; $i < 3; $i++) {

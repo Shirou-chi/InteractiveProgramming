@@ -9,6 +9,7 @@ use App\Http\Controllers\BookingLookupController;
 use App\Http\Controllers\BookingServiceStubController;
 use App\Http\Controllers\CheckoutController;
 use App\Http\Controllers\EventPaymentController;
+use App\Http\Controllers\MemberServiceStubController;
 use App\Http\Controllers\PaymentApiController;
 use App\Http\Controllers\PaymentHistoryController;
 use App\Http\Controllers\PromoCodeController;
@@ -108,3 +109,4 @@ Route::middleware(['auth', 'can:access-admin'])->group(function (): void {
 
 Route::get('/api/payment-status', [PaymentApiController::class, 'status'])->name('payment.api.status');
 Route::get('/api/stub/booking-details', [BookingServiceStubController::class, 'details'])->name('payment.api.stub-booking-details');
+Route::get('/api/stub/member-eligibility', [MemberServiceStubController::class, 'eligibility'])->name('payment.api.stub-member-eligibility');
