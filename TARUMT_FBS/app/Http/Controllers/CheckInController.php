@@ -7,6 +7,7 @@ use App\Observers\NotificationCenter;
 use App\States\BookingContext;
 use App\States\BookingStateException;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 class CheckInController extends Controller
@@ -56,7 +57,10 @@ class CheckInController extends Controller
         }
 
         try {
-            (new BookingContext($booking))->checkIn();
+            DB::transaction(function () use ($booking) {
+                $fresh = Booking::lockForUpdate()->find($booking->id);
+                (new BookingContext($fresh))->checkIn();
+            });
         } catch (BookingStateException $e) {
             return back()->withErrors(['qr_token' => $e->getMessage()]);
         }
@@ -74,9 +78,22 @@ class CheckInController extends Controller
             ->where('starts_at', '<', now()->subMinutes(self::WINDOW_MINUTES))
             ->get();
 
-        foreach ($late as $booking) {
-            (new BookingContext($booking))->markNoShow();
+        $marked = [];
 
+        foreach ($late as $booking) {
+            try {
+                DB::transaction(function () use ($booking) {
+                    $fresh = Booking::lockForUpdate()->find($booking->id);
+                    (new BookingContext($fresh))->markNoShow();
+                });
+            } catch (BookingStateException $e) {
+                continue;
+            }
+
+            $marked[] = $booking;
+        }
+
+        foreach ($marked as $booking) {
             NotificationCenter::send(
                 $booking->member->user,
                 'ban',
@@ -85,7 +102,7 @@ class CheckInController extends Controller
             );
         }
 
-        return redirect()->route('booking.admin.check-in')->with('status', 'Marked ' . $late->count() . ' ' . Str::plural('booking', $late->count()) . ' as no-show.');
+        return redirect()->route('booking.admin.check-in')->with('status', 'Marked ' . count($marked) . ' ' . Str::plural('booking', count($marked)) . ' as no-show.');
     }
 
     private function code(Booking $booking)

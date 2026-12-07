@@ -121,20 +121,28 @@ class EventRequestController extends Controller
         $admin = $this->admin();
         $booking = $this->pendingEvents()->findOrFail($booking);
 
-        $approved = DB::transaction(function () use ($booking, $admin) {
-            if (! BookingRules::hasRoom($booking->unit, $booking->starts_at, $booking->ends_at, $booking->id)) {
-                return false;
+        $error = DB::transaction(function () use ($booking, $admin) {
+            $fresh = Booking::lockForUpdate()->find($booking->id);
+
+            if (! $fresh || $fresh->status !== 'pending' || $fresh->approved_by) {
+                return 'This request was already decided.';
             }
 
-            $booking->approved_by = $admin->user_id;
-            $booking->save();
+            if (! BookingRules::hasRoom($booking->unit, $fresh->starts_at, $fresh->ends_at, $fresh->id)) {
+                return 'This request clashes with another booking or a closure, so it cannot be approved.';
+            }
 
-            return true;
+            $fresh->approved_by = $admin->user_id;
+            $fresh->save();
+
+            return null;
         });
 
-        if (! $approved) {
-            return back()->withErrors(['booking' => 'This request clashes with another booking or a closure, so it cannot be approved.']);
+        if ($error) {
+            return back()->withErrors(['booking' => $error]);
         }
+
+        $booking->refresh();
 
         $this->tell(
             $booking,
@@ -157,11 +165,27 @@ class EventRequestController extends Controller
         ]);
 
         try {
-            $booking->reject_reason = $data['reason'];
-            (new BookingContext($booking))->cancel();
+            $error = DB::transaction(function () use ($booking, $data) {
+                $fresh = Booking::lockForUpdate()->find($booking->id);
+
+                if (! $fresh || $fresh->status !== 'pending' || $fresh->approved_by) {
+                    return 'This request was already decided.';
+                }
+
+                $fresh->reject_reason = $data['reason'];
+                (new BookingContext($fresh))->cancel();
+
+                return null;
+            });
         } catch (BookingStateException $e) {
-            return back()->withErrors(['booking' => $e->getMessage()]);
+            $error = $e->getMessage();
         }
+
+        if ($error) {
+            return back()->withErrors(['booking' => $error]);
+        }
+
+        $booking->refresh();
 
         $this->tell(
             $booking,

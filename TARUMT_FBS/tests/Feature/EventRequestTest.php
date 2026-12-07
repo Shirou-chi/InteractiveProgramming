@@ -13,6 +13,7 @@ use App\Models\User;
 use Database\Seeders\DemoSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
@@ -320,6 +321,44 @@ class EventRequestTest extends TestCase
         $this->asAdmin()->post('/admin/events/999999/approve')->assertNotFound();
 
         $this->assertSame('confirmed', $normal->fresh()->status);
+    }
+
+    public function test_approve_that_lost_a_race_says_already_decided(): void
+    {
+        $event = $this->myRequest();
+        $this->changeOnFirstLoad($event, ['approved_by' => $this->demoAdmin()->user_id]);
+
+        $this->asAdmin()->post('/admin/events/' . $event->id . '/approve')
+            ->assertSessionHasErrors(['booking' => 'This request was already decided.']);
+
+        Mail::assertNothingSent();
+        $this->assertSame(0, Notification::where('type', 'event_decision')->count());
+    }
+
+    public function test_reject_that_lost_a_race_says_already_decided(): void
+    {
+        $event = $this->myRequest();
+        $this->changeOnFirstLoad($event, ['approved_by' => $this->demoAdmin()->user_id]);
+
+        $this->asAdmin()->post('/admin/events/' . $event->id . '/reject', ['reason' => 'Hall is closed'])
+            ->assertSessionHasErrors(['booking' => 'This request was already decided.']);
+
+        $this->assertSame('pending', $event->fresh()->status);
+        $this->assertNull($event->fresh()->reject_reason);
+        Mail::assertNothingSent();
+        $this->assertSame(0, Notification::where('type', 'event_decision')->count());
+    }
+
+    private function changeOnFirstLoad(Booking $booking, array $changes)
+    {
+        $done = false;
+
+        Booking::retrieved(function ($loaded) use ($booking, $changes, &$done) {
+            if (! $done && $loaded->id === $booking->id) {
+                $done = true;
+                DB::table('bookings')->where('id', $booking->id)->update($changes);
+            }
+        });
     }
 
     public function test_seeded_request_shows_on_the_admin_page(): void
