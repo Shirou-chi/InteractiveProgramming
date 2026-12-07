@@ -14,7 +14,7 @@ class StripeGrabPayPayment implements PaymentStrategy
         $session = $stripe->checkout->sessions->create([
             'mode' => 'payment',
             'currency' => 'myr',
-            'payment_method_types' => ['grabpay'],
+            'allowed_payment_method_types' => ['grabpay'],
             'line_items' => [
                 [
                     'quantity' => 1,

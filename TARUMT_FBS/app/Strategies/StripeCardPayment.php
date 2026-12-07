@@ -14,7 +14,7 @@ class StripeCardPayment implements PaymentStrategy
         $session = $stripe->checkout->sessions->create([
             'mode' => 'payment',
             'currency' => 'myr',
-            'payment_method_types' => ['card'],
+            'allowed_payment_method_types' => ['card'],
             'line_items' => [
                 [
                     'quantity' => 1,
