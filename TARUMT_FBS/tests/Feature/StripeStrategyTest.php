@@ -200,6 +200,42 @@ class StripeStrategyTest extends TestCase
         $this->assertSame('pending', $payment->fresh()->status);
     }
 
+    public function test_each_strategy_sends_allowed_payment_method_types(): void
+    {
+        $payment = $this->pendingPayment();
+        config(['services.stripe.secret' => 'sk_test_fake']);
+
+        $client = new class implements ClientInterface {
+            public array $params = [];
+
+            public function request($method, $absUrl, $headers, $params, $hasFile, $apiMode = 'v1', $maxNetworkRetries = null)
+            {
+                $this->params = $params;
+
+                return [json_encode(['id' => 'cs_test_1', 'object' => 'checkout.session', 'url' => 'https://pay.test/cs_test_1']), 200, []];
+            }
+        };
+
+        ApiRequestor::setHttpClient($client);
+
+        try {
+            $strategies = [
+                'card' => new StripeCardPayment(),
+                'fpx' => new StripeFpxPayment(),
+                'grabpay' => new StripeGrabPayPayment(),
+            ];
+
+            foreach ($strategies as $method => $strategy) {
+                (new PaymentContext($strategy))->executePayment($payment);
+
+                $this->assertSame([$method], $client->params['allowed_payment_method_types']);
+                $this->assertArrayNotHasKey("payment_method_types", $client->params);
+            }
+        } finally {
+            ApiRequestor::setHttpClient(null);
+        }
+    }
+
     public function test_success_page_shows_the_real_receipt(): void
     {
         $payment = $this->pendingPayment();
