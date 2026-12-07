@@ -19,11 +19,12 @@ class ReceiptPrintTest extends TestCase
 
         $this->withoutVite();
         $this->seed(DemoSeeder::class);
+        $this->actingAs(User::where('email', 'demo@student.tarc.edu.my')->firstOrFail());
     }
 
     private function paidPayment(): Payment
     {
-        $booking = Member::current()->bookings()->first();
+        $booking = $this->demoMember()->bookings()->first();
         $booking->update(['starts_at' => '2026-12-10 14:00:00', 'ends_at' => '2026-12-10 15:00:00']);
 
         return Payment::create([

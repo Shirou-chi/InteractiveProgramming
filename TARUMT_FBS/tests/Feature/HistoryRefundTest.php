@@ -2,7 +2,6 @@
 
 namespace Tests\Feature;
 
-use App\Models\Admin;
 use App\Models\Member;
 use App\Models\Payment;
 use App\Models\Refund;
@@ -34,7 +33,7 @@ class HistoryRefundTest extends TestCase
 
     private function paidPayment(): Payment
     {
-        $booking = Member::current()->bookings()->first();
+        $booking = $this->demoMember()->bookings()->first();
         $booking->update(['booking_as' => 'alumni']);
 
         return Payment::create([
@@ -186,7 +185,7 @@ class HistoryRefundTest extends TestCase
             ->assertSee('1 requests waiting.')
             ->assertSee('Court was flooded')
             ->assertSee('RM17.90')
-            ->assertSee(Member::current()->user->name);
+            ->assertSee($this->demoMember()->user->name);
     }
 
     public function test_reject_marks_refund_rejected(): void
@@ -199,7 +198,7 @@ class HistoryRefundTest extends TestCase
             ->assertRedirect(route('payment.admin.refunds', ['refund' => $refund->id]));
 
         $this->assertSame('rejected', $refund->fresh()->status);
-        $this->assertSame(Admin::current()->user_id, $refund->fresh()->reviewed_by);
+        $this->assertSame($this->demoAdmin()->user_id, $refund->fresh()->reviewed_by);
         $this->assertSame('paid', $payment->fresh()->status);
 
         $this->post('/admin/refunds/' . $refund->id . '/reject')->assertNotFound();
@@ -256,7 +255,7 @@ class HistoryRefundTest extends TestCase
         $this->assertSame('pi_test_123', $client->calls[0][2]['payment_intent']);
 
         $this->assertSame('approved', $refund->fresh()->status);
-        $this->assertSame(Admin::current()->user_id, $refund->fresh()->reviewed_by);
+        $this->assertSame($this->demoAdmin()->user_id, $refund->fresh()->reviewed_by);
         $this->assertSame('refunded', $payment->fresh()->status);
     }
 
@@ -265,7 +264,7 @@ class HistoryRefundTest extends TestCase
         $this->signInAsAdmin();
         $payment = $this->paidPayment();
         $payment->update(['method' => 'split', 'card_last4' => null, 'reference' => null]);
-        $mine = $payment->shares()->create(['member_id' => Member::current()->user_id, 'amount' => 8.95, 'status' => 'paid', 'reference' => 'pi_share_1']);
+        $mine = $payment->shares()->create(['member_id' => $this->demoMember()->user_id, 'amount' => 8.95, 'status' => 'paid', 'reference' => 'pi_share_1']);
         $friend = $payment->shares()->create(['member_id' => $this->otherMember()->user_id, 'amount' => 8.95, 'status' => 'paid', 'reference' => 'pi_share_2']);
         $refund = $this->pendingRefund($payment);
         config(['services.stripe.secret' => 'sk_test_fake']);
@@ -308,7 +307,7 @@ class HistoryRefundTest extends TestCase
         $this->signInAsAdmin();
         $payment = $this->paidPayment();
         $payment->update(['status' => 'pending', 'reference' => 'cs_test_old', 'card_last4' => null, 'receipt_no' => null, 'paid_at' => null]);
-        $mine = $payment->shares()->create(['member_id' => Member::current()->user_id, 'amount' => 8.95, 'status' => 'pending']);
+        $mine = $payment->shares()->create(['member_id' => $this->demoMember()->user_id, 'amount' => 8.95, 'status' => 'pending']);
         $friend = $payment->shares()->create(['member_id' => $this->otherMember()->user_id, 'amount' => 8.95, 'status' => 'paid', 'reference' => 'pi_share_2']);
         $refund = Refund::create(['payment_id' => $payment->id, 'amount' => 8.95, 'reason' => 'Automatic: Booking cancelled before cut-off', 'status' => 'pending', 'requested_at' => now()]);
         config(['services.stripe.secret' => 'sk_test_fake']);
@@ -375,6 +374,7 @@ class HistoryRefundTest extends TestCase
         $this->assertCount(0, $client->calls);
         $this->assertSame('pending', $refund->fresh()->status);
 
+        $this->actingAs(User::where('email', 'demo@student.tarc.edu.my')->firstOrFail());
         $this->post('/payments/refund', ['payment_id' => $payment->id, 'reason' => 'Again', 'confirm' => '1'])->assertNotFound();
         $this->assertSame(1, Refund::count());
     }

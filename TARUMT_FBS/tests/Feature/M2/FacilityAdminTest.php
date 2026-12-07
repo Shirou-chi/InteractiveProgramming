@@ -45,11 +45,15 @@ class FacilityAdminTest extends TestCase
     {
         auth()->logout();
 
-        foreach (['/admin/facilities', '/admin/schedule', '/admin/pricing', '/admin/closures', '/facilities/report-damage', '/facilities/equipment'] as $url) {
+        foreach (['/admin/facilities', '/admin/schedule', '/admin/pricing', '/admin/closures', '/admin/damage-reports', '/admin/equipment'] as $url) {
+            $this->get($url)->assertRedirect(route('admin-login'));
+        }
+
+        foreach (['/facilities/report-damage', '/facilities/equipment'] as $url) {
             $this->get($url)->assertRedirect(route('login'));
         }
 
-        $this->post('/admin/facilities', ['name' => 'Table Tennis'])->assertRedirect(route('login'));
+        $this->post('/admin/facilities', ['name' => 'Table Tennis'])->assertRedirect(route('admin-login'));
         $this->assertSame(0, Facility::count());
     }
 

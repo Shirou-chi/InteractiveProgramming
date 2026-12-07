@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Admin;
 use App\Models\Booking;
 use App\Models\Category;
 use App\Models\Facility;
@@ -14,6 +15,8 @@ class ReportController extends Controller
 {
     public function index(Request $request)
     {
+        abort_unless(Admin::current(), 403);
+
         $validator = $this->checkDates($request, []);
 
         if ($validator->fails()) {
@@ -49,6 +52,8 @@ class ReportController extends Controller
 
     public function export(Request $request)
     {
+        abort_unless(Admin::current(), 403);
+
         $validator = $this->checkDates($request, ['type' => ['required', 'in:revenue,usage,peak,noshow']]);
 
         if ($validator->fails()) {
