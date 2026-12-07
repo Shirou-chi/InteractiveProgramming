@@ -1,6 +1,6 @@
 @extends('layouts.member')
 
-@section('title', 'Paid')
+@section('title', empty($slotTaken) ? 'Paid' : 'Payment refunded')
 
 @php
     $paidBooking = $payment->booking;
@@ -62,10 +62,17 @@
 
     <header class="page-heading d-flex flex-wrap align-items-end justify-content-between gap-3 mb-4 mb-md-5">
         <div>
-            <h1 class="mb-2">Paid. {{ $paidBooking->unit->name }} is yours.</h1>
-            <p class="text-body-secondary mb-0">{{ $when }}. QR ticket and receipt sent to {{ $member->user->email }}.</p>
+            @if (! empty($slotTaken))
+                <h1 class="mb-2">{{ $paidBooking->unit->name }} is no longer free.</h1>
+                <p class="text-body-secondary mb-0">{{ $slotTaken }}</p>
+            @else
+                <h1 class="mb-2">Paid. {{ $paidBooking->unit->name }} is yours.</h1>
+                <p class="text-body-secondary mb-0">{{ $when }}. QR ticket and receipt sent to {{ $member->user->email }}.</p>
+            @endif
         </div>
-        <a href="{{ route('payment.calendar', $payment) }}" class="btn btn-primary"><i class="bi bi-calendar-plus me-2" aria-hidden="true"></i>Add to calendar</a>
+        @if (empty($slotTaken))
+            <a href="{{ route('payment.calendar', $payment) }}" class="btn btn-primary"><i class="bi bi-calendar-plus me-2" aria-hidden="true"></i>Add to calendar</a>
+        @endif
     </header>
 
     <div class="row g-4 g-xl-5">
@@ -77,7 +84,7 @@
                         <i class="bi bi-qr-code bg-white text-black rounded-3 p-2 display-3 lh-1" role="img" aria-label="QR code for {{ $bookingCode }}"></i>
                         <div>
                             <p class="font-monospace mb-1">{{ $bookingCode }}</p>
-                            <x-status-badge type="confirmed" />
+                            <x-status-badge :type="str_replace('_', '-', $paidBooking->status)" />
                         </div>
                     </div>
                     <dl class="row g-0 mt-3 mb-0">

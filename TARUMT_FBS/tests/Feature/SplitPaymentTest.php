@@ -2,6 +2,8 @@
 
 namespace Tests\Feature;
 
+use App\Http\Controllers\CheckoutController;
+use App\Models\Booking;
 use App\Models\Member;
 use App\Models\Payment;
 use App\Models\PaymentShare;
@@ -9,6 +11,7 @@ use App\Models\User;
 use Database\Seeders\DemoSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Str;
 use Stripe\ApiRequestor;
 use Stripe\HttpClient\ClientInterface;
 use Tests\TestCase;
@@ -389,5 +392,162 @@ class SplitPaymentTest extends TestCase
             ->post('/split/shares/' . $mine->id . '/pay', ['method' => 'card'])
             ->assertOk()
             ->assertSee('Stripe keys are not set');
+    }
+
+    public function test_paying_the_last_share_confirms_the_booking(): void
+    {
+        $payment = $this->pendingPayment();
+        $payment->booking->update(['status' => 'pending']);
+        $friend = $this->member('Aisyah Rahman', 'aisyah@student.tarc.edu.my', 'M0002');
+        $this->share($payment, $friend, 8.95, 'paid');
+        $mine = $this->share($payment, $this->demoMember(), 8.95);
+        $mine->update(['reference' => 'cs_test_share']);
+
+        $this->fakeStripe([
+            'id' => 'cs_test_share',
+            'object' => 'checkout.session',
+            'payment_status' => 'paid',
+            'amount_total' => 895,
+            'metadata' => ['share_id' => (string) $mine->id],
+            'payment_intent' => ['id' => 'pi_test_share', 'object' => 'payment_intent'],
+        ]);
+
+        $this->get('/checkout/success?session_id=cs_test_share')->assertRedirect();
+
+        $this->assertSame('paid', $payment->fresh()->status);
+        $this->assertSame('confirmed', $payment->booking->fresh()->status);
+    }
+
+    public function test_paying_the_last_share_does_not_confirm_a_cancelled_booking(): void
+    {
+        $payment = $this->pendingPayment();
+        $payment->booking->update(['status' => 'cancelled']);
+        $friend = $this->member('Aisyah Rahman', 'aisyah@student.tarc.edu.my', 'M0002');
+        $this->share($payment, $friend, 8.95, 'paid');
+        $mine = $this->share($payment, $this->demoMember(), 8.95);
+        $mine->update(['reference' => 'cs_test_share']);
+
+        $this->fakeStripe([
+            'id' => 'cs_test_share',
+            'object' => 'checkout.session',
+            'payment_status' => 'paid',
+            'amount_total' => 895,
+            'metadata' => ['share_id' => (string) $mine->id],
+            'payment_intent' => ['id' => 'pi_test_share', 'object' => 'payment_intent'],
+        ]);
+
+        $this->get('/checkout/success?session_id=cs_test_share')->assertRedirect();
+
+        $this->assertSame('cancelled', $payment->booking->fresh()->status);
+    }
+
+    private function takeTheSlot(Booking $booking): void
+    {
+        $other = $this->member('Tan Jia Wei', 'tanjw@student.tarc.edu.my', 'M0009');
+
+        Booking::create([
+            'member_id' => $other->user_id,
+            'unit_id' => $booking->unit_id,
+            'booking_as' => 'alumni',
+            'starts_at' => $booking->starts_at,
+            'ends_at' => $booking->ends_at,
+            'status' => 'confirmed',
+            'qr_token' => Str::random(32),
+        ]);
+    }
+
+    public function test_last_share_on_a_taken_slot_goes_to_payment_history(): void
+    {
+        $payment = $this->pendingPayment();
+        $payment->booking->update(['status' => 'pending']);
+        $this->takeTheSlot($payment->booking);
+        $friend = $this->member('Aisyah Rahman', 'aisyah@student.tarc.edu.my', 'M0002');
+        $this->share($payment, $friend, 8.95, 'paid');
+        $mine = $this->share($payment, $this->demoMember(), 8.95);
+        $mine->update(['reference' => 'cs_test_share']);
+
+        $this->fakeStripe([
+            'id' => 'cs_test_share',
+            'object' => 'checkout.session',
+            'payment_status' => 'paid',
+            'amount_total' => 895,
+            'metadata' => ['share_id' => (string) $mine->id],
+            'payment_intent' => ['id' => 'pi_test_share', 'object' => 'payment_intent'],
+        ]);
+
+        $this->get('/checkout/success?session_id=cs_test_share')
+            ->assertRedirect(route('payment.history'))
+            ->assertSessionHas('status', 'Sorry, this time slot was taken while you were paying, so your booking is not confirmed. Your payment is being refunded.');
+
+        $this->get('/checkout/success?session_id=cs_test_share')
+            ->assertRedirect(route('payment.history'))
+            ->assertSessionHas('status', CheckoutController::CANCELLED_MESSAGE);
+
+        $this->assertSame('cancelled', $payment->booking->fresh()->status);
+        $this->assertSame(1, $payment->refunds()->count());
+    }
+
+    public function test_pay_rest_on_a_taken_slot_goes_to_payment_history(): void
+    {
+        $payment = $this->pendingPayment();
+        $payment->booking->update(['status' => 'pending']);
+        $this->takeTheSlot($payment->booking);
+        $aisyah = $this->member('Aisyah Rahman', 'aisyah@student.tarc.edu.my', 'M0002');
+        $payment->update(['due_at' => now()->subMinute()]);
+        $this->share($payment, $this->demoMember(), 8.95, 'paid');
+        $aisyahShare = $this->share($payment, $aisyah, 8.95);
+        $aisyahShare->update(['reference' => 'cs_test_aisyah']);
+
+        $this->fakeStripe([
+            'id' => 'cs_test_aisyah',
+            'object' => 'checkout.session',
+            'status' => 'complete',
+            'payment_status' => 'paid',
+            'amount_total' => 895,
+            'payment_intent' => 'pi_test_aisyah',
+        ]);
+
+        $this->post('/split/pay-rest?payment=' . $payment->id)
+            ->assertRedirect(route('payment.history'))
+            ->assertSessionHas('status', 'Sorry, this time slot was taken while you were paying, so your booking is not confirmed. Your payment is being refunded.');
+
+        $this->assertSame('cancelled', $payment->booking->fresh()->status);
+        $this->assertSame(1, $payment->refunds()->count());
+    }
+
+    public function test_share_paid_after_the_booking_was_cancelled_is_refunded_once(): void
+    {
+        $payment = $this->pendingPayment();
+        $payment->booking->update(['status' => 'cancelled']);
+        $friend = $this->member('Aisyah Rahman', 'aisyah@student.tarc.edu.my', 'M0002');
+        $friendShare = $this->share($payment, $friend, 8.95);
+        $mine = $this->share($payment, $this->demoMember(), 8.95);
+        $mine->update(['reference' => 'cs_test_share']);
+
+        $this->fakeStripe([
+            'id' => 'cs_test_share',
+            'object' => 'checkout.session',
+            'payment_status' => 'paid',
+            'amount_total' => 895,
+            'metadata' => ['share_id' => (string) $mine->id],
+            'payment_intent' => ['id' => 'pi_test_share', 'object' => 'payment_intent'],
+        ]);
+
+        $this->get('/checkout/success?session_id=cs_test_share')
+            ->assertRedirect(route('payment.history'))
+            ->assertSessionHas('status', CheckoutController::CANCELLED_WHILE_PAYING_MESSAGE);
+
+        $this->assertSame('refunded', $mine->fresh()->status);
+        $this->assertSame('pi_test_share', $mine->fresh()->reference);
+        $this->assertSame('expired', $friendShare->fresh()->status);
+        $this->assertSame('refunded', $payment->fresh()->status);
+        $this->assertSame(1, $payment->refunds()->count());
+        $this->assertSame('8.95', $payment->refunds()->first()->amount);
+
+        $this->get('/checkout/success?session_id=cs_test_share')
+            ->assertRedirect(route('payment.history'))
+            ->assertSessionHas('status', CheckoutController::CANCELLED_MESSAGE);
+
+        $this->assertSame(1, $payment->refunds()->count());
     }
 }

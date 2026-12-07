@@ -3,8 +3,11 @@
 namespace Tests\Feature;
 
 use App\Http\Controllers\CheckoutController;
+use App\Models\Booking;
 use App\Models\Member;
+use App\Models\Notification;
 use App\Models\Payment;
+use App\Models\Refund;
 use App\Models\User;
 use App\Strategies\PaymentContext;
 use App\Strategies\PaymentStrategy;
@@ -14,6 +17,7 @@ use App\Strategies\StripeGrabPayPayment;
 use Database\Seeders\DemoSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Str;
 use Stripe\ApiRequestor;
 use Stripe\HttpClient\ClientInterface;
 use Tests\TestCase;
@@ -51,6 +55,66 @@ class StripeStrategyTest extends TestCase
             'sst' => 0.90,
             'fee' => 2.00,
             'amount' => 17.90,
+        ]);
+    }
+
+    private function fakePaidSession(Payment $payment)
+    {
+        $payment->update(['reference' => 'cs_test_paid']);
+        config(['services.stripe.secret' => 'sk_test_fake']);
+
+        $session = [
+            'id' => 'cs_test_paid',
+            'object' => 'checkout.session',
+            'payment_status' => 'paid',
+            'amount_total' => 1790,
+            'metadata' => ['payment_id' => (string) $payment->id],
+            'payment_intent' => [
+                'id' => 'pi_test_paid',
+                'object' => 'payment_intent',
+                'latest_charge' => [
+                    'id' => 'ch_test_paid',
+                    'object' => 'charge',
+                    'payment_method_details' => ['type' => 'card', 'card' => ['last4' => '4242']],
+                ],
+            ],
+        ];
+
+        $client = new class($session) implements ClientInterface {
+            public int $refundCalls = 0;
+
+            public function __construct(private array $session)
+            {
+            }
+
+            public function request($method, $absUrl, $headers, $params, $hasFile, $apiMode = 'v1', $maxNetworkRetries = null)
+            {
+                if (str_contains($absUrl, '/v1/refunds')) {
+                    $this->refundCalls++;
+                }
+
+                return [json_encode($this->session), 200, []];
+            }
+        };
+
+        ApiRequestor::setHttpClient($client);
+
+        return $client;
+    }
+
+    private function takeTheSlot(Booking $booking): void
+    {
+        $other = User::create(['name' => 'Other Student', 'email' => 'other@student.tarc.edu.my', 'password' => 'password', 'status' => 'active']);
+        $otherMember = Member::create(['user_id' => $other->id, 'member_no' => 'M0002', 'joined_at' => now(), 'email' => $other->email]);
+
+        Booking::create([
+            'member_id' => $otherMember->user_id,
+            'unit_id' => $booking->unit_id,
+            'booking_as' => 'alumni',
+            'starts_at' => $booking->starts_at,
+            'ends_at' => $booking->ends_at,
+            'status' => 'confirmed',
+            'qr_token' => Str::random(32),
         ]);
     }
 
@@ -260,5 +324,186 @@ class StripeStrategyTest extends TestCase
             ->assertSee('RCP-20261207-')
             ->assertSee('Card ending 4242 · pi_test_123')
             ->assertSee('RM17.90');
+    }
+
+    public function test_paid_stripe_session_confirms_the_booking_so_admin_can_check_in(): void
+    {
+        $payment = $this->pendingPayment();
+        $booking = $payment->booking;
+        $booking->update(['status' => 'pending']);
+        $this->fakePaidSession($payment);
+
+        try {
+            $this->get('/checkout/success?session_id=cs_test_paid')->assertOk()->assertSee('Confirmed');
+        } finally {
+            ApiRequestor::setHttpClient(null);
+        }
+
+        $this->assertSame('paid', $payment->fresh()->status);
+        $this->assertSame('confirmed', $booking->fresh()->status);
+
+        $this->actingAs(User::where('email', 'admin@tarc.edu.my')->firstOrFail());
+        $this->travelTo($booking->starts_at->copy()->subMinutes(10));
+
+        $this->post('/admin/check-in', ['qr_token' => $booking->qr_token])
+            ->assertRedirect(route('booking.admin.check-in'));
+
+        $this->assertSame('checked_in', $booking->fresh()->status);
+    }
+
+    public function test_opening_success_twice_keeps_one_confirmed_booking(): void
+    {
+        $payment = $this->pendingPayment();
+        $payment->booking->update(['status' => 'pending']);
+        $bookingCount = Booking::count();
+        $this->fakePaidSession($payment);
+
+        try {
+            $this->get('/checkout/success?session_id=cs_test_paid')->assertOk();
+            $receipt = $payment->fresh()->receipt_no;
+            $this->get('/checkout/success?session_id=cs_test_paid')->assertOk()->assertSee('Confirmed');
+        } finally {
+            ApiRequestor::setHttpClient(null);
+        }
+
+        $this->assertSame('confirmed', $payment->booking->fresh()->status);
+        $this->assertSame($bookingCount, Booking::count());
+        $this->assertSame($receipt, $payment->fresh()->receipt_no);
+        $this->assertSame(1, Payment::where('booking_id', $payment->booking_id)->where('status', 'paid')->count());
+    }
+
+    public function test_paying_sends_one_confirmed_notification(): void
+    {
+        $payment = $this->pendingPayment();
+        $booking = $payment->booking;
+        $booking->update(['status' => 'pending']);
+        $this->fakePaidSession($payment);
+
+        try {
+            $this->get('/checkout/success?session_id=cs_test_paid')->assertOk();
+            $this->get('/checkout/success?session_id=cs_test_paid')->assertOk();
+        } finally {
+            ApiRequestor::setHttpClient(null);
+        }
+
+        $this->get('/bookings/' . $booking->id . '/ticket')->assertOk();
+
+        $confirmed = Notification::where('user_id', $this->demoMember()->user_id)->where('message', 'like', '%is confirmed.');
+        $this->assertSame(1, $confirmed->count());
+        $this->assertSame('booking_reminder', $confirmed->first()->type);
+    }
+
+    public function test_slot_taken_while_paying_refunds_the_payment(): void
+    {
+        $payment = $this->pendingPayment();
+        $booking = $payment->booking;
+        $booking->update(['status' => 'pending']);
+        $this->takeTheSlot($booking);
+        $client = $this->fakePaidSession($payment);
+
+        try {
+            $this->get('/checkout/success?session_id=cs_test_paid')
+                ->assertOk()
+                ->assertSee('this time slot was taken while you were paying')
+                ->assertSee('Payment refunded')
+                ->assertDontSee('is yours')
+                ->assertDontSee('Add to calendar');
+
+            $this->get('/checkout/success?session_id=cs_test_paid')
+                ->assertRedirect(route('payment.history'))
+                ->assertSessionHas('status', CheckoutController::CANCELLED_MESSAGE);
+        } finally {
+            ApiRequestor::setHttpClient(null);
+        }
+
+        $this->assertSame(1, $client->refundCalls);
+        $this->get(route('payment.history'))->assertOk();
+
+        $this->assertSame('cancelled', $booking->fresh()->status);
+        $this->get('/checkout?booking=' . $booking->id)->assertNotFound();
+        $this->assertSame('refunded', $payment->fresh()->status);
+        $this->assertSame(1, Refund::where('payment_id', $payment->id)->count());
+        $this->assertSame('Automatic: Slot was taken while you were paying', Refund::where('payment_id', $payment->id)->first()->reason);
+        $this->assertSame(0, Notification::where('message', 'like', '%is confirmed.')->count());
+    }
+
+    public function test_reloading_success_after_a_refund_does_not_confirm(): void
+    {
+        $payment = $this->pendingPayment();
+        $booking = $payment->booking;
+        $booking->update(['status' => 'pending']);
+        $this->fakePaidSession($payment);
+        $payment->update(['status' => 'refunded']);
+
+        try {
+            $this->get('/checkout/success?session_id=cs_test_paid')
+                ->assertRedirect(route('payment.history'))
+                ->assertSessionHas('status', 'This payment is refunded, so the booking was not confirmed.');
+        } finally {
+            ApiRequestor::setHttpClient(null);
+        }
+
+        $this->assertSame('pending', $booking->fresh()->status);
+        $this->assertSame('refunded', $payment->fresh()->status);
+        $this->assertSame(0, Notification::where('message', 'like', '%is confirmed.')->count());
+    }
+
+    public function test_payment_finishing_after_the_start_time_is_refunded(): void
+    {
+        $payment = $this->pendingPayment();
+        $booking = $payment->booking;
+        $booking->update(['status' => 'pending']);
+        $client = $this->fakePaidSession($payment);
+        $this->travelTo($booking->starts_at->copy()->addMinutes(5));
+
+        try {
+            $this->get('/checkout/success?session_id=cs_test_paid')
+                ->assertOk()
+                ->assertSee('The booking time passed before the payment finished')
+                ->assertDontSee('slot was taken')
+                ->assertSee('Payment refunded');
+        } finally {
+            ApiRequestor::setHttpClient(null);
+        }
+
+        $this->assertSame('cancelled', $booking->fresh()->status);
+        $this->assertSame('refunded', $payment->fresh()->status);
+        $this->assertSame(1, $client->refundCalls);
+        $this->assertSame('Automatic: The booking time passed before the payment finished', Refund::where('payment_id', $payment->id)->value('reason'));
+    }
+
+    public function test_payment_finishing_after_the_booking_was_cancelled_is_recorded_and_refunded(): void
+    {
+        $payment = $this->pendingPayment();
+        $booking = $payment->booking;
+        $booking->update(['status' => 'cancelled']);
+        $client = $this->fakePaidSession($payment);
+
+        try {
+            $this->get('/checkout/success?session_id=cs_test_paid')
+                ->assertRedirect(route('payment.history'))
+                ->assertSessionHas('status', CheckoutController::CANCELLED_WHILE_PAYING_MESSAGE);
+
+            $payment->refresh();
+            $this->assertSame('refunded', $payment->status);
+            $this->assertSame('pi_test_paid', $payment->reference);
+            $this->assertSame('card', $payment->method);
+            $this->assertNotNull($payment->paid_at);
+            $this->assertNotNull($payment->receipt_no);
+            $this->assertSame(1, $client->refundCalls);
+            $this->assertSame(1, Refund::where('payment_id', $payment->id)->count());
+            $this->assertSame('Automatic: Booking was cancelled while you were paying', Refund::where('payment_id', $payment->id)->value('reason'));
+
+            $this->get('/checkout/success?session_id=cs_test_paid')
+                ->assertRedirect(route('payment.history'))
+                ->assertSessionHas('status', CheckoutController::CANCELLED_MESSAGE);
+        } finally {
+            ApiRequestor::setHttpClient(null);
+        }
+
+        $this->assertSame(1, $client->refundCalls);
+        $this->assertSame(1, Refund::where('payment_id', $payment->id)->count());
+        $this->assertSame('refunded', $payment->fresh()->status);
+        $this->assertSame('cancelled', $booking->fresh()->status);
     }
 }

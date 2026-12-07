@@ -132,12 +132,26 @@ class ReportTest extends TestCase
         $rows = $this->csv('peak');
 
         $this->assertSame('"Start hour",Bookings', $rows[0]);
-        $this->assertCount(15, $rows);
+        $this->assertCount(17, $rows);
+        $this->assertSame('07:00,0', $rows[1]);
         $this->assertContains('08:00,0', $rows);
         $this->assertContains('10:00,1', $rows);
         $this->assertContains('15:00,1', $rows);
         $this->assertContains('20:00,2', $rows);
         $this->assertContains('21:00,0', $rows);
+        $this->assertSame('22:00,0', $rows[16]);
+    }
+
+    public function test_peak_hours_count_a_gym_booking_at_seven(): void
+    {
+        $this->booking(Unit::where('name', 'Gym floor 1')->first(), '2026-11-10 07:00:00', '2026-11-10 08:00:00', 'confirmed');
+
+        $this->assertContains('07:00,1', $this->csv('peak'));
+
+        $this->get('/admin/reports?' . $this->range)
+            ->assertOk()
+            ->assertSee('repeat(16, minmax(0, 1fr))', false)
+            ->assertSee('07:00 to 22:00');
     }
 
     public function test_no_show_rate_uses_past_bookings_only(): void

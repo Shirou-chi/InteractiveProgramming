@@ -242,7 +242,11 @@ class SplitPaymentController extends CheckoutController
             $payment->shares()->create(['member_id' => $booker, 'amount' => $rest, 'status' => 'pending']);
         }
 
-        $this->markSplitPaid($payment);
+        $slotTaken = $this->markSplitPaid($payment);
+
+        if ($slotTaken) {
+            return redirect()->route('payment.history')->with('status', $slotTaken);
+        }
 
         if ($rest > 0) {
             return redirect()->route('payment.split-status', ['payment' => $payment->id])
