@@ -118,6 +118,21 @@ class ServiceClientTest extends TestCase
         $this->assertNull(EligibilityClient::check(5));
     }
 
+    public function test_m1_eligibility_service_returns_the_fields_m4_reads(): void
+    {
+        $member = User::where('email', 'demo@student.tarc.edu.my')->firstOrFail()->member;
+
+        $result = $this->getJson('/api/member/eligibility?requestID=M4-1&timeStamp=2026-12-08 10:00:00&userID=' . $member->user_id)
+            ->assertOk()
+            ->json();
+
+        $this->assertSame('M4-1', $result['requestID']);
+        $this->assertSame($member->user_id, $result['data']['userID']);
+        $this->assertSame('active', $result['data']['accountStatus']);
+        $this->assertFalse($result['data']['banned']);
+        $this->assertArrayHasKey('banUntil', $result['data']);
+    }
+
     public function test_booking_stub_returns_players_and_price(): void
     {
         $booking = $this->alumniBooking();

@@ -12,6 +12,7 @@ use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Route;
 use Tests\TestCase;
 
 class M1MemberServiceTest extends TestCase
@@ -144,6 +145,17 @@ class M1MemberServiceTest extends TestCase
 
         Http::fake(['*' => Http::response(['status' => 400, 'status_message' => 'Invalid Request', 'data' => null], 400)]);
         $this->assertNull(NoShowClient::fetch());
+    }
+
+    public function test_no_show_client_uses_m3_service_once_it_exists(): void
+    {
+        Route::get('/api/no-shows', fn () => [])->name('booking.api.no-shows');
+        Route::getRoutes()->refreshNameLookups();
+        config(['services.booking_noshow.url' => null, 'app.url' => 'http://fbs.test']);
+        Http::fake(['*' => Http::response(['data' => []])]);
+
+        $this->assertSame([], NoShowClient::fetch());
+        Http::assertSent(fn (Request $request) => str_starts_with($request->url(), 'http://fbs.test/api/no-shows'));
     }
 
     public function test_no_show_client_uses_the_stub_by_default(): void
