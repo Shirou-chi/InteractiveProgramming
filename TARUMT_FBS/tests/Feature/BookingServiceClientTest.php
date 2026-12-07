@@ -28,7 +28,10 @@ class BookingServiceClientTest extends TestCase
 
     private function pendingBooking(): Booking
     {
-        return $this->demoMember()->bookings()->where('status', 'pending')->whereNull('purpose')->first();
+        $alumni = User::where('email', 'demo.alumni@example.com')->first();
+        $this->actingAs($alumni);
+
+        return $alumni->member->bookings()->where('status', 'pending')->whereNull('purpose')->first();
     }
 
     private function paymentStatus(string $status)
