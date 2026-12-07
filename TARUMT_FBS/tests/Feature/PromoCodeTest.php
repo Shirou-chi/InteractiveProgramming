@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\PromoCode;
+use App\Models\User;
 use Database\Seeders\DemoSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -17,6 +18,7 @@ class PromoCodeTest extends TestCase
 
         $this->withoutVite();
         $this->seed(DemoSeeder::class);
+        $this->actingAs(User::where('email', 'admin@tarc.edu.my')->firstOrFail());
     }
 
     private function validData(array $changes = []): array
