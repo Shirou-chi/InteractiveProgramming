@@ -10,6 +10,7 @@ use App\Http\Controllers\BookingServiceStubController;
 use App\Http\Controllers\CheckoutController;
 use App\Http\Controllers\EventPaymentController;
 use App\Http\Controllers\MemberServiceStubController;
+use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\PaymentApiController;
 use App\Http\Controllers\PaymentHistoryController;
 use App\Http\Controllers\PromoCodeController;
@@ -40,7 +41,12 @@ Route::get('/profile', [MemberProfileController::class, 'show'])->middleware(['a
 Route::patch('/profile', [MemberProfileController::class, 'update'])->middleware(['auth', 'can:access-member'])->name('member.profile.update');
 Route::post('/profile/alumni/resubmit', [MemberProfileController::class, 'resubmitAlumni'])->middleware(['auth', 'can:access-member'])->name('member.profile.alumni.resubmit');
 Route::view('/penalties', 'member.penalty')->middleware(['auth', 'can:access-member'])->name('member.penalty');
-Route::view('/notifications', 'member.notifications')->middleware(['auth', 'can:access-member'])->name('member.notifications');
+Route::middleware(['auth', 'can:access-member'])->group(function (): void {
+    Route::get('/notifications', [NotificationController::class, 'index'])->name('member.notifications');
+    Route::post('/notifications/read-all', [NotificationController::class, 'markAllRead'])->name('member.notifications.read-all');
+    Route::post('/notifications/preferences', [NotificationController::class, 'savePreferences'])->name('member.notifications.preferences');
+    Route::post('/notifications/{id}/read', [NotificationController::class, 'markRead'])->whereNumber('id')->name('member.notifications.read');
+});
 Route::middleware(['auth', 'can:access-admin'])->group(function (): void {
     Route::get('/admin/users', [AdminUserController::class, 'index'])->name('member.admin.users');
     Route::get('/admin/users/{user}', [AdminUserController::class, 'show'])->name('member.admin.user-detail');
