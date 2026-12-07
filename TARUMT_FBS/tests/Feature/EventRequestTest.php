@@ -225,12 +225,16 @@ class EventRequestTest extends TestCase
         $deposit = $event->payments()->create($parts + ['type' => 'deposit', 'status' => 'pending', 'due_at' => now()->addDays(5)]);
         $event->payments()->create($parts + ['type' => 'balance', 'status' => 'pending', 'due_at' => now()->addDays(10)]);
 
-        $this->get('/events')->assertOk()->assertSee('Pay deposit');
+        $this->get('/events')->assertOk()->assertSee('Pay deposit')->assertSee('Deposit due Sat 12 Dec 2026, 10:00');
         $this->assertSame('pending', $event->fresh()->status);
 
         $deposit->update(['status' => 'paid', 'receipt_no' => 'RCP-20261207-00009', 'paid_at' => now()]);
 
-        $this->get('/events')->assertOk()->assertSee(route('booking.show-ticket', ['booking' => $event->id]), false);
+        $this->get('/events')->assertOk()->assertSee('Deposit paid. Open your ticket')->assertDontSee('Pay deposit');
+        Http::assertNothingSent();
+        $this->assertSame('pending', $event->fresh()->status);
+
+        $this->get('/bookings/' . $event->id . '/ticket')->assertOk()->assertSee('Deposit received. Your event is confirmed.');
         $this->assertSame('confirmed', $event->fresh()->status);
         $this->assertDatabaseHas('notifications', [
             'user_id' => $event->member_id,
@@ -238,7 +242,7 @@ class EventRequestTest extends TestCase
             'message' => 'Club welcome day on Sat 19 Dec 2026, 09:00-12:00 is confirmed. We received your deposit.',
         ]);
 
-        $this->get('/events')->assertOk();
+        $this->get('/bookings/' . $event->id . '/ticket')->assertOk();
         $this->assertSame(1, Notification::where('type', 'event_decision')->count());
     }
 

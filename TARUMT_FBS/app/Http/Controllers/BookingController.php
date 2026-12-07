@@ -325,6 +325,8 @@ class BookingController extends Controller
 
         if ($booking->status === 'pending' && ! $booking->purpose) {
             $paymentNote = $this->confirmIfPaid($booking);
+        } elseif ($booking->status === 'pending' && $booking->approved_by) {
+            $paymentNote = $this->confirmIfDepositPaid($booking);
         }
 
         $isOwner = $booking->member_id == $this->member()->user_id;
@@ -493,6 +495,46 @@ class BookingController extends Controller
         if ($confirmed) {
             session()->now('status', 'Payment received. Your booking is confirmed.');
             $this->tellConfirmed($booking);
+        }
+
+        return null;
+    }
+
+    private function confirmIfDepositPaid(Booking $event)
+    {
+        $payment = PaymentStatusClient::status($event->id);
+
+        if (PaymentStatusClient::$message) {
+            return PaymentStatusClient::$message;
+        }
+
+        if (! $payment || ! in_array($payment['paymentStatus'] ?? null, ['partially_paid', 'paid'])) {
+            return null;
+        }
+
+        $confirmed = DB::transaction(function () use ($event) {
+            $fresh = Booking::lockForUpdate()->find($event->id);
+
+            if (! $fresh || $fresh->status !== 'pending' || ! $fresh->approved_by) {
+                return false;
+            }
+
+            (new BookingContext($fresh))->confirm();
+
+            return true;
+        });
+
+        $event->refresh();
+
+        if ($confirmed) {
+            session()->now('status', 'Deposit received. Your event is confirmed.');
+
+            NotificationCenter::send(
+                $event->member->user,
+                'event_decision',
+                $event->purpose . ' on ' . $event->starts_at->format('D j M Y, H:i') . '-' . $event->ends_at->format('H:i') . ' is confirmed. We received your deposit.',
+                route('booking.event-status')
+            );
         }
 
         return null;

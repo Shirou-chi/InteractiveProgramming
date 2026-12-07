@@ -8,7 +8,6 @@ use App\Models\Unit;
 use App\Observers\NotificationCenter;
 use App\Services\BookingRules;
 use App\Services\EmailService;
-use App\Services\PaymentStatusClient;
 use App\States\BookingContext;
 use App\States\BookingStateException;
 use Illuminate\Http\Request;
@@ -93,16 +92,10 @@ class EventRequestController extends Controller
     public function index()
     {
         $events = $this->member()->bookings()
-            ->with('unit.facility')
+            ->with('unit.facility', 'payments')
             ->whereNotNull('purpose')
             ->orderByDesc('starts_at')
             ->get();
-
-        foreach ($events as $event) {
-            if ($event->status === 'pending' && $event->approved_by) {
-                $this->confirmIfDepositPaid($event);
-            }
-        }
 
         return view('booking.event-status', compact('events'));
     }
@@ -200,38 +193,6 @@ class EventRequestController extends Controller
         );
 
         return redirect()->route('booking.admin.event-approval')->with('status', 'Rejected: ' . $booking->purpose);
-    }
-
-    private function confirmIfDepositPaid(Booking $event)
-    {
-        $payment = PaymentStatusClient::status($event->id);
-
-        if (! $payment || ! in_array($payment['paymentStatus'] ?? null, ['partially_paid', 'paid'])) {
-            return;
-        }
-
-        $confirmed = DB::transaction(function () use ($event) {
-            $fresh = Booking::lockForUpdate()->find($event->id);
-
-            if (! $fresh || $fresh->status !== 'pending' || ! $fresh->approved_by) {
-                return false;
-            }
-
-            (new BookingContext($fresh))->confirm();
-
-            return true;
-        });
-
-        $event->refresh();
-
-        if ($confirmed) {
-            NotificationCenter::send(
-                $event->member->user,
-                'event_decision',
-                $event->purpose . ' on ' . $this->when($event) . ' is confirmed. We received your deposit.',
-                route('booking.event-status')
-            );
-        }
     }
 
     private function tell(Booking $booking, $subject, $message, $button, $link)
