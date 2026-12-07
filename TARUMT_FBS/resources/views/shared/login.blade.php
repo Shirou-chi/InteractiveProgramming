@@ -27,4 +27,5 @@
     </form>
 
     <p class="small text-body-secondary mt-4 mb-0">New here? <a href="{{ route('register') }}">Create an account</a></p>
+    <p class="small text-body-secondary mt-2 mb-0">Staff? <a href="{{ route('admin-login') }}">Admin sign in</a></p>
 @endsection

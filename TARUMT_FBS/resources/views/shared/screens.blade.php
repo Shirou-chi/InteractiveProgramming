@@ -9,6 +9,7 @@
             ['S.06', 'Forgot password', 'forgot-password'],
             ['S.07', 'Member nav shell (layouts/member)', 'home'],
             ['S.08', 'Admin nav shell (layouts/admin)', 'admin-home'],
+            ['S.09', 'Admin login', 'admin-login'],
         ]],
         'M1 Member & Access' => ['Pee Yong Qin', [
             ['1.01', 'Profile: Alumni ID and family', 'member.profile'],

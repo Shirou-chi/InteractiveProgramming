@@ -8,6 +8,7 @@ Route::view('/login', 'shared.login')->name('login');
 Route::view('/register', 'shared.register')->name('register');
 Route::view('/register/verify', 'shared.register-otp')->name('register-otp');
 Route::view('/forgot-password', 'shared.forgot-password')->name('forgot-password');
+Route::view('/admin/login', 'shared.admin-login')->name('admin-login');
 Route::view('/admin', 'shared.admin-home')->name('admin-home');
 Route::view('/screens', 'shared.screens')->name('screens');
 
