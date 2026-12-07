@@ -226,7 +226,7 @@ class StripeStrategyTest extends TestCase
             ];
 
             foreach ($strategies as $method => $strategy) {
-                (new PaymentContext($strategy))->executePayment($payment);
+                (new PaymentContext($strategy))->executePayment(17.90, 'Booking', ['payment_id' => (string) $payment->id]);
 
                 $this->assertSame([$method], $client->params['allowed_payment_method_types']);
                 $this->assertArrayNotHasKey("payment_method_types", $client->params);
