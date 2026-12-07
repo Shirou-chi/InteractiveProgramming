@@ -5,10 +5,12 @@ namespace Tests\Feature;
 use App\Mail\BasicMail;
 use App\Models\Admin;
 use App\Models\Member;
+use App\Models\Penalty;
 use App\Models\PenaltyAppeal;
 use App\Models\User;
 use App\Services\PenaltyService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use Tests\TestCase;
 
@@ -107,7 +109,7 @@ class M1PenaltyTest extends TestCase
         $appeal = PenaltyAppeal::first();
         $this->assertSame('appealed', $penalty->fresh()->status);
         $this->assertSame('pending', $appeal->status);
-        $this->assertSame(PenaltyService::APPEAL_REASONS[0] . "\n" . $this->explanation, $appeal->explanation);
+        $this->assertSame(PenaltyService::APPEAL_REASONS['ban'][0] . "\n" . $this->explanation, $appeal->explanation);
         $this->assertTrue(PenaltyService::activeBan($member)->is($penalty));
 
         $this->actingAs($admin)->get('/admin/appeals')
@@ -162,7 +164,7 @@ class M1PenaltyTest extends TestCase
         $this->actingAs($admin)->post('/admin/appeals/' . PenaltyAppeal::first()->id . '/reject');
 
         $this->actingAs($member->user)->get('/penalties')->assertDontSee('Send appeal');
-        $this->sendAppeal($member, $penalty)->assertSessionHasErrors('explanation');
+        $this->sendAppeal($member, $penalty)->assertSessionHasErrors('appeal')->assertSessionHasInput('explanation', $this->explanation);
         $this->assertSame(1, PenaltyAppeal::count());
     }
 
@@ -219,10 +221,156 @@ class M1PenaltyTest extends TestCase
         $this->actingAs($this->admin())->get('/admin/appeals')->assertOk()->assertSee('No appeals waiting.');
     }
 
+    public function test_rejecting_an_appeal_keeps_a_cancelled_fine_cancelled(): void
+    {
+        $member = $this->member();
+        $admin = $this->admin();
+        $fine = PenaltyService::create($member, 'fine', 'Damaged racket', 35.5);
+        $this->sendAppeal($member, $fine);
+        $fine->update(['status' => 'cancelled']);
+        $appeal = PenaltyAppeal::first();
+
+        $this->actingAs($admin)->post('/admin/appeals/' . $appeal->id . '/reject')
+            ->assertRedirect('/admin/appeals')
+            ->assertSessionHas('status', 'Appeal closed. The penalty was already cancelled, so it was left as it is.');
+
+        $this->assertSame('cancelled', $fine->fresh()->status);
+        $this->assertSame('rejected', $appeal->fresh()->status);
+        $this->assertDatabaseHas('audit_logs', ['user_id' => $admin->id, 'action' => 'Rejected appeal']);
+        $this->assertDatabaseMissing('notifications', ['user_id' => $member->user_id, 'message' => 'Your appeal was rejected. Your fine stays in place.']);
+    }
+
+    public function test_approving_an_appeal_keeps_a_cancelled_fine_cancelled(): void
+    {
+        $member = $this->member();
+        $fine = PenaltyService::create($member, 'fine', 'Damaged racket', 35.5);
+        $this->sendAppeal($member, $fine);
+        $fine->update(['status' => 'cancelled']);
+
+        $this->actingAs($this->admin())->post('/admin/appeals/' . PenaltyAppeal::first()->id . '/approve')->assertRedirect('/admin/appeals');
+
+        $this->assertSame('cancelled', $fine->fresh()->status);
+        $this->assertSame('approved', PenaltyAppeal::first()->status);
+    }
+
+    public function test_decision_notice_is_logged_with_the_admin_as_actor(): void
+    {
+        $member = $this->member();
+        $admin = $this->admin();
+        $penalty = PenaltyService::create($member, 'ban', 'Missed Badminton Court 3');
+        $this->sendAppeal($member, $penalty);
+
+        $this->actingAs($admin)->post('/admin/appeals/' . PenaltyAppeal::first()->id . '/reject');
+
+        $this->assertDatabaseHas('audit_logs', ['user_id' => $admin->id, 'action' => 'Sent notification', 'target' => 'Member #' . $member->user_id]);
+        $this->actingAs($admin)->get('/admin/audit-log?action=Sent+notification')->assertOk()->assertSee($admin->name);
+        $this->actingAs($admin)->get('/admin/audit-log?action=Rejected+appeal')->assertOk()->assertSessionHasNoErrors();
+    }
+
+    public function test_short_explanation_shows_a_plain_error_under_the_box(): void
+    {
+        $member = $this->member();
+        $penalty = PenaltyService::create($member, 'ban', 'Missed Badminton Court 3');
+
+        $this->actingAs($member->user)->from('/penalties')
+            ->post('/penalties/' . $penalty->id . '/appeal', ['reason' => PenaltyService::APPEAL_REASONS['ban'][0], 'explanation' => 'Scanner was down'])
+            ->assertSessionHasErrors(['explanation' => 'Tell us what happened in at least 20 characters.']);
+
+        $this->actingAs($member->user)->followingRedirects()->from('/penalties')
+            ->post('/penalties/' . $penalty->id . '/appeal', ['reason' => PenaltyService::APPEAL_REASONS['ban'][0], 'explanation' => 'Scanner was down'])
+            ->assertOk()
+            ->assertSee('<title>Penalties · TAR UMT</title>', false)
+            ->assertSee('is-invalid', false)
+            ->assertSee('aria-invalid="true"', false)
+            ->assertSee('<div id="appeal-error" class="invalid-feedback">Tell us what happened in at least 20 characters.</div>', false)
+            ->assertSee('At least 20 characters')
+            ->assertSee('Scanner was down</textarea>', false);
+    }
+
+    public function test_appeal_reasons_depend_on_the_penalty_type(): void
+    {
+        $member = $this->member();
+        $ban = PenaltyService::create($member, 'ban', 'Missed Badminton Court 3');
+        $fine = PenaltyService::create($member, 'fine', 'Racket returned late', 10);
+
+        $this->actingAs($member->user)->get('/penalties?appeal=' . $fine->id)
+            ->assertSee('I returned the equipment on time')
+            ->assertDontSee("I was there but couldn&#039;t check in", false);
+        $this->actingAs($member->user)->get('/penalties?appeal=' . $ban->id)
+            ->assertSee("I was there but couldn&#039;t check in", false)
+            ->assertDontSee('I returned the equipment on time');
+
+        $this->actingAs($member->user)->from('/penalties')
+            ->post('/penalties/' . $fine->id . '/appeal', ['reason' => "I was there but couldn't check in", 'explanation' => $this->explanation])
+            ->assertSessionHasErrors(['reason' => 'Pick a reason from the list.']);
+        $this->actingAs($member->user)->from('/penalties')
+            ->post('/penalties/' . $ban->id . '/appeal', ['reason' => 'I returned the equipment on time', 'explanation' => $this->explanation])
+            ->assertSessionHasErrors('reason');
+        $this->assertSame(0, PenaltyAppeal::count());
+
+        $this->sendAppeal($member, $fine)->assertRedirect('/penalties');
+        $this->assertSame('appealed', $fine->fresh()->status);
+    }
+
+    public function test_active_ban_is_picked_first_for_the_appeal_form(): void
+    {
+        $member = $this->member();
+        $ban = PenaltyService::create($member, 'ban', 'Missed Badminton Court 3');
+        $this->travel(1)->minutes();
+        $fine = PenaltyService::create($member, 'fine', 'Racket returned late', 10);
+
+        $this->actingAs($member->user)->get('/penalties')
+            ->assertViewHas('selected', fn ($selected) => $selected->is($ban));
+
+        $this->actingAs($member->user)->get('/penalties?appeal=' . $fine->id)
+            ->assertViewHas('selected', fn ($selected) => $selected->is($fine));
+
+        $ban->update(['status' => 'lifted']);
+        $this->actingAs($member->user)->get('/penalties')
+            ->assertViewHas('selected', fn ($selected) => $selected->is($fine));
+    }
+
+    public function test_penalty_list_checks_appeals_in_one_query(): void
+    {
+        $member = $this->member();
+        foreach (range(1, 4) as $i) {
+            PenaltyService::create($member, 'fine', 'Late return ' . $i, 5);
+        }
+
+        DB::enableQueryLog();
+        $this->actingAs($member->user)->get('/penalties')->assertOk();
+        $appealQueries = collect(DB::getQueryLog())->filter(fn ($query) => str_contains($query['query'], 'penalty_appeals'));
+
+        $this->assertCount(1, $appealQueries);
+    }
+
+    public function test_waiting_appeals_are_paged_and_an_open_one_shows_first_on_phones(): void
+    {
+        $member = $this->member();
+        foreach (range(1, 21) as $i) {
+            $penalty = Penalty::create(['member_id' => $member->user_id, 'amount' => 0, 'reason' => 'No-show ' . $i, 'type' => 'ban', 'ends_at' => now()->addDays(3), 'status' => 'appealed']);
+            PenaltyAppeal::create(['penalty_id' => $penalty->id, 'explanation' => "Something else\nI was sick that day.", 'status' => 'pending']);
+        }
+        $admin = $this->admin();
+
+        $this->actingAs($admin)->get('/admin/appeals')
+            ->assertOk()
+            ->assertSee('21 waiting')
+            ->assertSee('Show older')
+            ->assertViewHas('pending', fn ($pending) => $pending->count() === 20)
+            ->assertDontSee('order-first order-xl-0');
+
+        $this->actingAs($admin)->get('/admin/appeals?page=2')
+            ->assertViewHas('pending', fn ($pending) => $pending->count() === 1);
+
+        $this->actingAs($admin)->get('/admin/appeals?appeal=' . PenaltyAppeal::first()->id)
+            ->assertSee('col-xl-8 card-stack order-first order-xl-0', false);
+    }
+
     private function sendAppeal($member, $penalty)
     {
         return $this->actingAs($member->user)->from('/penalties')->post('/penalties/' . $penalty->id . '/appeal', [
-            'reason' => PenaltyService::APPEAL_REASONS[0],
+            'reason' => PenaltyService::APPEAL_REASONS[$penalty->type][0],
             'explanation' => $this->explanation,
         ]);
     }

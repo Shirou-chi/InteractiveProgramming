@@ -1,6 +1,6 @@
 @extends('layouts.member')
 
-@section('title', 'Penalty')
+@section('title', 'Penalties')
 
 @section('content')
     @if ($ban && $ban->ends_at)
@@ -29,8 +29,8 @@
         <div class="alert alert-success" role="status">{{ session('status') }}</div>
     @endif
 
-    @if ($errors->any())
-        <div class="alert alert-danger" role="alert">{{ $errors->first() }}</div>
+    @if ($errors->hasAny(['appeal', 'reason']))
+        <div class="alert alert-danger" role="alert">{{ $errors->first('appeal') ?: $errors->first('reason') }}</div>
     @endif
 
     <div class="row g-4 g-xl-5">
@@ -77,11 +77,18 @@
                     <div class="card-body">
                         <h2 id="appeal-title" class="h3 mb-1">Appeal once</h2>
                         <p class="small text-body-secondary mb-3">For: {{ $selected->reason }}. An admin replies within 2 working days.</p>
-                        <x-dropdown label="Reason" name="reason" id="appeal-reason" :options="\App\Services\PenaltyService::APPEAL_REASONS" :selected="old('reason')" class="mb-3" />
+                        <x-dropdown label="Reason" name="reason" id="appeal-reason" :options="\App\Services\PenaltyService::APPEAL_REASONS[$selected->type]" :selected="old('reason')" class="mb-3" />
                         <div class="mb-0">
                             <label for="appeal-text" class="form-label">What happened</label>
-                            <textarea id="appeal-text" name="explanation" class="form-control" rows="5" minlength="20" maxlength="1000" aria-describedby="appeal-count" required>{{ old('explanation') }}</textarea>
-                            <p id="appeal-count" class="font-monospace small text-body-secondary mt-2 mb-0">{{ mb_strlen(old('explanation', '')) }} / 1000</p>
+                            <textarea id="appeal-text" name="explanation" class="form-control @error('explanation') is-invalid @enderror" rows="5" minlength="20" maxlength="1000"
+                                      aria-describedby="@error('explanation') appeal-error @enderror appeal-hint appeal-count" @error('explanation') aria-invalid="true" @enderror required>{{ old('explanation') }}</textarea>
+                            @error('explanation')
+                                <div id="appeal-error" class="invalid-feedback">{{ $message }}</div>
+                            @enderror
+                            <div class="d-flex justify-content-between gap-3 mt-2">
+                                <p id="appeal-hint" class="small text-body-secondary mb-0">At least 20 characters</p>
+                                <p id="appeal-count" class="font-monospace small text-body-secondary mb-0">{{ mb_strlen(old('explanation', '')) }} / 1000</p>
+                            </div>
                         </div>
                     </div>
                     <div class="card-footer px-4 py-3">

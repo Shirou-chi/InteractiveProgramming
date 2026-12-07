@@ -9,7 +9,7 @@
 @section('content')
     <header class="mb-4 mb-md-5">
         <h1 class="mb-2">Appeals</h1>
-        <p class="text-body-secondary mb-0">{{ $pending->count() }} waiting, newest first. Open one, read the member's side, then approve or reject.</p>
+        <p class="text-body-secondary mb-0">{{ $pending->total() }} waiting, newest first. Open one, read the member's side, then approve or reject.</p>
     </header>
 
     @if (session('status'))
@@ -61,12 +61,22 @@
                                 @endforeach
                             </nav>
                         @endif
+                        @if ($group === 'Waiting' && $pending->hasPages())
+                            <div class="d-flex gap-2 mt-3">
+                                @if ($pending->previousPageUrl())
+                                    <a href="{{ $pending->previousPageUrl() }}" class="btn btn-secondary btn-sm">Newer</a>
+                                @endif
+                                @if ($pending->nextPageUrl())
+                                    <a href="{{ $pending->nextPageUrl() }}" class="btn btn-secondary btn-sm">Show older</a>
+                                @endif
+                            </div>
+                        @endif
                     </div>
                 </section>
             @endforeach
         </div>
 
-        <div class="col-xl-8 card-stack">
+        <div class="col-xl-8 card-stack {{ request()->filled('appeal') ? 'order-first order-xl-0' : '' }}">
             @if ($selected)
                 @php
                     $penalty = $selected->penalty;

@@ -114,6 +114,17 @@ class M1MemberServiceTest extends TestCase
             ->assertJsonPath('data.accountStatus', 'suspended');
     }
 
+    public function test_eligibility_is_rate_limited(): void
+    {
+        $url = $this->eligibilityUrl($this->demoMember()->user_id);
+
+        for ($i = 1; $i <= 60; $i++) {
+            $this->getJson($url)->assertOk();
+        }
+
+        $this->getJson($url)->assertTooManyRequests();
+    }
+
     public function test_no_show_client_returns_records(): void
     {
         config(['services.booking_noshow.url' => 'http://booking.test/api/no-shows']);
@@ -159,7 +170,7 @@ class M1MemberServiceTest extends TestCase
 
         $this->actingAs($admin)->post('/admin/appeals/import-no-shows')
             ->assertRedirect('/admin/appeals')
-            ->assertSessionHas('status', 'Imported 1, skipped 2.');
+            ->assertSessionHas('status', "Created 1 booking ban. 2 didn't match a no-show booking here, so they were skipped.");
 
         $penalty = Penalty::firstOrFail();
         $this->assertSame($booking->id, $penalty->booking_id);
@@ -169,7 +180,7 @@ class M1MemberServiceTest extends TestCase
         $this->assertSame(3, $penalty->days());
         $this->assertDatabaseHas('notifications', ['user_id' => $member->user_id, 'type' => 'ban']);
 
-        $this->actingAs($admin)->post('/admin/appeals/import-no-shows')->assertSessionHas('status', 'Imported 0, skipped 3.');
+        $this->actingAs($admin)->post('/admin/appeals/import-no-shows')->assertSessionHas('status', "No new no-shows. 1 was already imported. 2 didn't match a no-show booking here, so they were skipped.");
         $this->assertSame(1, Penalty::count());
     }
 
@@ -183,7 +194,7 @@ class M1MemberServiceTest extends TestCase
         ]])]);
 
         $this->actingAs($this->demoAdmin()->user)->post('/admin/appeals/import-no-shows')
-            ->assertSessionHas('status', 'Imported 0, skipped 1.');
+            ->assertSessionHas('status', "No new no-shows. 1 didn't match a no-show booking here, so it was skipped.");
 
         $this->assertSame(0, Penalty::count());
         $this->assertNull(PenaltyService::activeBan($member));
