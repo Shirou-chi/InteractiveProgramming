@@ -13,6 +13,7 @@ use App\Models\Unit;
 use App\Models\User;
 use Database\Seeders\DemoSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use Tests\TestCase;
 
@@ -27,6 +28,7 @@ class BookingTest extends TestCase
         $this->withoutVite();
         $this->travelTo('2026-12-07 10:00:00');
         $this->seed(DemoSeeder::class);
+        Http::fake();
     }
 
     private function court(int $number): Unit

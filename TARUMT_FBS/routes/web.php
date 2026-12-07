@@ -8,6 +8,7 @@ use App\Http\Controllers\CheckInController;
 use App\Http\Controllers\CheckoutController;
 use App\Http\Controllers\EventPaymentController;
 use App\Http\Controllers\EventRequestController;
+use App\Http\Controllers\FacilityServiceStubController;
 use App\Http\Controllers\OpenMatchController;
 use App\Http\Controllers\PaymentApiController;
 use App\Http\Controllers\PaymentHistoryController;
@@ -74,6 +75,7 @@ Route::post('/admin/events/{booking}/approve', [EventRequestController::class, '
 Route::post('/admin/events/{booking}/reject', [EventRequestController::class, 'reject'])->whereNumber('booking')->name('booking.admin.event-reject');
 Route::get('/api/booking-details', [BookingApiController::class, 'details'])->name('booking.api.details');
 Route::get('/api/no-shows', [BookingApiController::class, 'noShows'])->name('booking.api.no-shows');
+Route::get('/api/stub/availability', [FacilityServiceStubController::class, 'availability'])->name('booking.api.stub-availability');
 
 Route::get('/checkout', [CheckoutController::class, 'show'])->name('payment.checkout');
 Route::post('/checkout', [CheckoutController::class, 'store'])->name('payment.checkout.store');

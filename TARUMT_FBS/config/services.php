@@ -33,6 +33,10 @@ return [
         'secret' => env('STRIPE_SECRET'),
     ],
 
+    'facility_service' => [
+        'url' => env('FACILITY_SERVICE_URL'),
+    ],
+
     'booking_service' => [
         'url' => env('BOOKING_SERVICE_URL'),
     ],
