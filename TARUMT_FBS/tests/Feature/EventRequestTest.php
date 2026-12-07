@@ -174,6 +174,31 @@ class EventRequestTest extends TestCase
             ->assertSee(route('payment.event-deposit', ['booking' => $event->id]), false);
     }
 
+    public function test_approval_message_states_the_deposit_deadline(): void
+    {
+        Http::fake();
+        $cases = [
+            '2026-12-10 09:00:00' => 'within 24 hours',
+            '2026-12-19 09:00:00' => 'by Sat 12 Dec 2026',
+            '2027-02-20 09:00:00' => 'within 14 days',
+        ];
+
+        foreach ($cases as $startsAt => $wording) {
+            $event = $this->myRequest();
+            $event->update(['starts_at' => $startsAt, 'ends_at' => date('Y-m-d H:i:s', strtotime($startsAt) + 10800)]);
+
+            $this->asAdmin()->post('/admin/events/' . $event->id . '/approve');
+
+            $event->refresh();
+
+            $this->assertDatabaseHas('notifications', [
+                'user_id' => $event->member_id,
+                'type' => 'event_decision',
+                'message' => 'Club welcome day on ' . $event->starts_at->format('D j M Y, H:i') . '-' . $event->ends_at->format('H:i') . ' was approved. Please pay the 50% deposit ' . $wording . '.',
+            ]);
+        }
+    }
+
     public function test_member_with_event_emails_on_gets_one_email_from_the_notification_center(): void
     {
         $event = $this->myRequest();

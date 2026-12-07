@@ -93,6 +93,39 @@ class BookingServiceClientTest extends TestCase
         Http::assertSent(fn ($request) => str_contains($request->url(), '/api/facility/availability'));
     }
 
+    public function test_free_member_sees_confirm_wording_on_the_booking_pages(): void
+    {
+        Http::fake(['*' => Http::response(['data' => ['price' => '0.00']])]);
+        $facility = Facility::where('name', 'Badminton')->first();
+
+        $this->get('/book/unit/' . $facility->id . '?date=2026-12-08&time=19:00')
+            ->assertOk()
+            ->assertSee('Confirm booking')
+            ->assertDontSee('Continue to payment')
+            ->assertDontSee('pending');
+
+        $this->get('/book/session')
+            ->assertOk()
+            ->assertSee('Confirm booking')
+            ->assertDontSee('stays pending');
+    }
+
+    public function test_paid_member_sees_payment_wording_on_the_booking_pages(): void
+    {
+        Http::fake(['*' => Http::response(['data' => ['price' => '15.00']])]);
+        $facility = Facility::where('name', 'Badminton')->first();
+
+        $this->get('/book/unit/' . $facility->id . '?date=2026-12-08&time=19:00')
+            ->assertOk()
+            ->assertSee('Continue to payment')
+            ->assertDontSee('Confirm booking');
+
+        $this->get('/book/session')
+            ->assertOk()
+            ->assertSee('Book my spot')
+            ->assertSee('stays pending');
+    }
+
     public function test_booking_pages_show_price_unavailable_when_the_facility_service_is_down(): void
     {
         Http::fake(['*' => Http::failedConnection()]);
@@ -101,11 +134,13 @@ class BookingServiceClientTest extends TestCase
 
         $this->get('/book/unit/' . $facility->id . '?date=2026-12-08&time=19:00')
             ->assertOk()
-            ->assertSee('Price unavailable');
+            ->assertSee('Price unavailable')
+            ->assertSee('Continue to payment');
 
         $this->get('/book/session')
             ->assertOk()
-            ->assertSee('Price unavailable');
+            ->assertSee('Price unavailable')
+            ->assertSee('Book my spot');
     }
 
     public function test_paid_booking_is_confirmed_on_the_ticket_page(): void

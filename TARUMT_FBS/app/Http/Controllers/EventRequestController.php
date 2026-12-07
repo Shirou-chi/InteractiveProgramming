@@ -139,7 +139,7 @@ class EventRequestController extends Controller
         $this->tell(
             $booking,
             'Your event request was approved',
-            $booking->purpose . ' on ' . $this->when($booking) . ' was approved. Please pay the 50% deposit within 14 days.',
+            $booking->purpose . ' on ' . $this->when($booking) . ' was approved. Please pay the 50% deposit ' . $this->depositDeadline($booking) . '.',
             'Pay deposit',
             route('payment.event-deposit', ['booking' => $booking->id])
         );
@@ -238,6 +238,18 @@ class EventRequestController extends Controller
             ->orderBy('facility_id')
             ->orderBy('id')
             ->get();
+    }
+
+    private function depositDeadline(Booking $booking)
+    {
+        $now = now();
+        $due = $now->copy()->addDays(14)->min($booking->starts_at->copy()->subDays(7))->max($now->copy()->addDay());
+
+        if ($due->eq($now->copy()->addDay())) {
+            return 'within 24 hours';
+        }
+
+        return $due->eq($now->copy()->addDays(14)) ? 'within 14 days' : 'by ' . $due->format('D j M Y');
     }
 
     private function when(Booking $booking)
