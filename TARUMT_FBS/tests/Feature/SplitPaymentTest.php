@@ -514,4 +514,40 @@ class SplitPaymentTest extends TestCase
         $this->assertSame('cancelled', $payment->booking->fresh()->status);
         $this->assertSame(1, $payment->refunds()->count());
     }
+
+    public function test_share_paid_after_the_booking_was_cancelled_is_refunded_once(): void
+    {
+        $payment = $this->pendingPayment();
+        $payment->booking->update(['status' => 'cancelled']);
+        $friend = $this->member('Aisyah Rahman', 'aisyah@student.tarc.edu.my', 'M0002');
+        $friendShare = $this->share($payment, $friend, 8.95);
+        $mine = $this->share($payment, $this->demoMember(), 8.95);
+        $mine->update(['reference' => 'cs_test_share']);
+
+        $this->fakeStripe([
+            'id' => 'cs_test_share',
+            'object' => 'checkout.session',
+            'payment_status' => 'paid',
+            'amount_total' => 895,
+            'metadata' => ['share_id' => (string) $mine->id],
+            'payment_intent' => ['id' => 'pi_test_share', 'object' => 'payment_intent'],
+        ]);
+
+        $this->get('/checkout/success?session_id=cs_test_share')
+            ->assertRedirect(route('payment.history'))
+            ->assertSessionHas('status', CheckoutController::CANCELLED_WHILE_PAYING_MESSAGE);
+
+        $this->assertSame('refunded', $mine->fresh()->status);
+        $this->assertSame('pi_test_share', $mine->fresh()->reference);
+        $this->assertSame('expired', $friendShare->fresh()->status);
+        $this->assertSame('refunded', $payment->fresh()->status);
+        $this->assertSame(1, $payment->refunds()->count());
+        $this->assertSame('8.95', $payment->refunds()->first()->amount);
+
+        $this->get('/checkout/success?session_id=cs_test_share')
+            ->assertRedirect(route('payment.history'))
+            ->assertSessionHas('status', CheckoutController::CANCELLED_MESSAGE);
+
+        $this->assertSame(1, $payment->refunds()->count());
+    }
 }

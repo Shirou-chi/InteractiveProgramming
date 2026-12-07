@@ -471,4 +471,39 @@ class StripeStrategyTest extends TestCase
         $this->assertSame(1, $client->refundCalls);
         $this->assertSame('Automatic: The booking time passed before the payment finished', Refund::where('payment_id', $payment->id)->value('reason'));
     }
+
+    public function test_payment_finishing_after_the_booking_was_cancelled_is_recorded_and_refunded(): void
+    {
+        $payment = $this->pendingPayment();
+        $booking = $payment->booking;
+        $booking->update(['status' => 'cancelled']);
+        $client = $this->fakePaidSession($payment);
+
+        try {
+            $this->get('/checkout/success?session_id=cs_test_paid')
+                ->assertRedirect(route('payment.history'))
+                ->assertSessionHas('status', CheckoutController::CANCELLED_WHILE_PAYING_MESSAGE);
+
+            $payment->refresh();
+            $this->assertSame('refunded', $payment->status);
+            $this->assertSame('pi_test_paid', $payment->reference);
+            $this->assertSame('card', $payment->method);
+            $this->assertNotNull($payment->paid_at);
+            $this->assertNotNull($payment->receipt_no);
+            $this->assertSame(1, $client->refundCalls);
+            $this->assertSame(1, Refund::where('payment_id', $payment->id)->count());
+            $this->assertSame('Automatic: Booking was cancelled while you were paying', Refund::where('payment_id', $payment->id)->value('reason'));
+
+            $this->get('/checkout/success?session_id=cs_test_paid')
+                ->assertRedirect(route('payment.history'))
+                ->assertSessionHas('status', CheckoutController::CANCELLED_MESSAGE);
+        } finally {
+            ApiRequestor::setHttpClient(null);
+        }
+
+        $this->assertSame(1, $client->refundCalls);
+        $this->assertSame(1, Refund::where('payment_id', $payment->id)->count());
+        $this->assertSame('refunded', $payment->fresh()->status);
+        $this->assertSame('cancelled', $booking->fresh()->status);
+    }
 }

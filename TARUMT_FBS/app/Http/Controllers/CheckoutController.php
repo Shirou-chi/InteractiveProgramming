@@ -27,6 +27,8 @@ class CheckoutController extends Controller
 {
     const CANCELLED_MESSAGE = 'This booking was cancelled. Any refund for it is shown below.';
 
+    const CANCELLED_WHILE_PAYING_MESSAGE = 'This booking was cancelled while you were paying, so your payment is being refunded.';
+
     public function show(Request $request)
     {
         $request->validate(['promo' => ['nullable', 'string', 'max:32']]);
@@ -248,11 +250,13 @@ class CheckoutController extends Controller
                 ->with('status', 'That payment session is out of date. Please check out again.');
         }
 
-        if ($payment->booking->status === 'cancelled') {
-            return redirect()->route('payment.history')->with('status', self::CANCELLED_MESSAGE);
-        }
+        $justPaid = DB::transaction(function () use ($payment, $session) {
+            $fresh = Payment::lockForUpdate()->find($payment->id);
 
-        if ($payment->status === 'pending') {
+            if ($fresh->status !== 'pending') {
+                return false;
+            }
+
             $charge = $session->payment_intent->latest_charge;
             $method = $charge->payment_method_details->type;
             $cardLast4 = null;
@@ -261,14 +265,28 @@ class CheckoutController extends Controller
                 $cardLast4 = $charge->payment_method_details->card->last4;
             }
 
-            $payment->update([
+            $fresh->update([
                 'status' => 'paid',
                 'method' => $method,
                 'card_last4' => $cardLast4,
                 'reference' => $session->payment_intent->id,
-                'receipt_no' => 'RCP-' . date('Ymd') . '-' . str_pad($payment->id, 5, '0', STR_PAD_LEFT),
+                'receipt_no' => 'RCP-' . date('Ymd') . '-' . str_pad($fresh->id, 5, '0', STR_PAD_LEFT),
                 'paid_at' => now(),
             ]);
+
+            return true;
+        });
+
+        $payment->refresh();
+
+        if ($payment->booking->status === 'cancelled') {
+            if ($justPaid) {
+                RefundService::refundBooking($payment->booking, 'Booking was cancelled while you were paying');
+
+                return redirect()->route('payment.history')->with('status', self::CANCELLED_WHILE_PAYING_MESSAGE);
+            }
+
+            return redirect()->route('payment.history')->with('status', self::CANCELLED_MESSAGE);
         }
 
         if ($payment->status !== 'paid') {
@@ -297,13 +315,31 @@ class CheckoutController extends Controller
                 ->with('status', 'That payment session is out of date. Please pay your share again.');
         }
 
+        $justPaid = DB::transaction(function () use ($share, $session) {
+            $fresh = PaymentShare::lockForUpdate()->find($share->id);
+
+            if ($fresh->status !== 'pending') {
+                return false;
+            }
+
+            $fresh->update(['status' => 'paid', 'reference' => $session->payment_intent->id]);
+
+            return true;
+        });
+
+        $share->refresh();
+
         if ($share->payment->booking->status === 'cancelled') {
+            if ($justPaid) {
+                RefundService::refundBooking($share->payment->booking, 'Booking was cancelled while you were paying');
+
+                return redirect()->route('payment.history')->with('status', self::CANCELLED_WHILE_PAYING_MESSAGE);
+            }
+
             return redirect()->route('payment.history')->with('status', self::CANCELLED_MESSAGE);
         }
 
-        if ($share->status === 'pending') {
-            $share->update(['status' => 'paid', 'reference' => $session->payment_intent->id]);
-        } elseif ($share->status !== 'paid') {
+        if ($share->status !== 'paid') {
             return redirect()->route('payment.split-status', ['payment' => $share->payment_id])
                 ->withErrors(['stripe' => 'This share was closed. Please contact the booker.']);
         }
