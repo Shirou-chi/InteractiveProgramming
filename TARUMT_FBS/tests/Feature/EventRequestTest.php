@@ -165,6 +165,15 @@ class EventRequestTest extends TestCase
         $this->post('/book', ['unit_id' => $this->court(2)->id, 'starts_at' => '2026-12-08 10:00', 'hours' => 1])->assertRedirectContains('/book/full');
     }
 
+    public function test_waiting_event_request_keeps_holding_its_slot(): void
+    {
+        $event = $this->myRequest();
+        $event->update(['starts_at' => '2026-12-08 09:00:00', 'ends_at' => '2026-12-08 12:00:00']);
+        $this->travel(20)->minutes();
+
+        $this->post('/book', ['unit_id' => $this->court(2)->id, 'starts_at' => '2026-12-08 10:00', 'hours' => 1])->assertRedirectContains('/book/full');
+    }
+
     public function test_approve_is_refused_when_the_slot_is_taken(): void
     {
         $event = $this->myRequest();

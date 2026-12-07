@@ -6,6 +6,7 @@ use App\Models\Booking;
 use App\Models\BookingParticipant;
 use App\Models\Member;
 use App\Models\OpenMatch;
+use App\Models\Penalty;
 use App\Models\Unit;
 use App\Models\User;
 use Database\Seeders\DemoSeeder;
@@ -79,6 +80,31 @@ class OpenMatchTest extends TestCase
 
         $this->post('/matches/' . $match->id . '/join')->assertSessionHasErrors(['match' => 'You are already playing in this match.']);
         $this->assertSame(1, $match->booking->bookingParticipants()->count());
+    }
+
+    public function test_banned_member_cannot_join(): void
+    {
+        $match = $this->seededMatch();
+        Penalty::create([
+            'member_id' => Member::current()->user_id,
+            'amount' => 0,
+            'reason' => 'Two no-shows',
+            'type' => 'ban',
+            'ends_at' => '2026-12-14 00:00:00',
+            'status' => 'active',
+        ]);
+
+        $this->post('/matches/' . $match->id . '/join')->assertRedirectContains('/book/banned');
+        $this->assertSame(0, $match->booking->bookingParticipants()->count());
+    }
+
+    public function test_role_not_allowed_on_facility_cannot_join(): void
+    {
+        $match = $this->seededMatch();
+        Member::current()->studentProfile()->delete();
+
+        $this->post('/matches/' . $match->id . '/join')->assertSessionHasErrors('match');
+        $this->assertSame(0, $match->booking->bookingParticipants()->count());
     }
 
     public function test_owner_cannot_join_their_own_match(): void

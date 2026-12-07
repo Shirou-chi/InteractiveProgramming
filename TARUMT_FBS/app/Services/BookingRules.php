@@ -58,6 +58,7 @@ class BookingRules
             ->where(function ($query) {
                 $query->where('status', '!=', 'pending')
                     ->orWhereNotNull('approved_by')
+                    ->orWhereNotNull('purpose')
                     ->orWhere('created_at', '>', now()->subMinutes(self::PENDING_HOLD_MINUTES));
             })
             ->where('starts_at', '<', $to)

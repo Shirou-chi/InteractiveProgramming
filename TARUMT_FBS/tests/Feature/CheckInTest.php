@@ -48,6 +48,16 @@ class CheckInTest extends TestCase
         $this->get('/admin/check-in')->assertOk()->assertSee('Today · Tue 8 Dec')->assertSee('Demo Student')->assertSee('Checked-in');
     }
 
+    public function test_check_in_by_ticket_number_works(): void
+    {
+        $booking = $this->courtOneBooking();
+        $this->travelTo('2026-12-08 18:50:00');
+
+        $this->checkIn('BK-' . str_pad($booking->id, 5, '0', STR_PAD_LEFT))->assertRedirect(route('booking.admin.check-in'));
+
+        $this->assertSame('checked_in', $booking->fresh()->status);
+    }
+
     public function test_check_in_at_the_wrong_time_is_refused(): void
     {
         $booking = $this->courtOneBooking();

@@ -36,7 +36,13 @@ class CheckInController extends Controller
             'qr_token' => ['required', 'string', 'max:64'],
         ]);
 
-        $booking = Booking::where('qr_token', $data['qr_token'])->first();
+        $code = trim($data['qr_token']);
+
+        if (preg_match('/^BK-?(\d+)$/i', $code, $found)) {
+            $booking = Booking::find((int) $found[1]);
+        } else {
+            $booking = Booking::where('qr_token', $code)->first();
+        }
 
         if (! $booking) {
             return back()->withErrors(['qr_token' => 'No booking matches this code.']);

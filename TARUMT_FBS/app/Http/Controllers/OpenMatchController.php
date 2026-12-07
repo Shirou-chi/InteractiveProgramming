@@ -27,6 +27,16 @@ class OpenMatchController extends Controller
     public function join($match)
     {
         $member = $this->member();
+        $facility = $this->openMatches()->with('booking.unit.facility')->findOrFail($match)->booking->unit->facility;
+        $role = BookingRules::roleOf($member);
+
+        if (! BookingRules::canBook($facility, $role)) {
+            return back()->withErrors(['match' => ucfirst($role) . ' members cannot book ' . $facility->name . '.']);
+        }
+
+        if (BookingRules::activeBan($member)) {
+            return redirect()->route('booking.banned', ['facility' => $facility->id]);
+        }
 
         $message = DB::transaction(function () use ($match, $member) {
             $match = $this->openMatches()->lockForUpdate()->find($match);
