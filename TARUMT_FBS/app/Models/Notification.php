@@ -21,6 +21,20 @@ class Notification extends Model
         ];
     }
 
+    public function link()
+    {
+        $pages = [
+            'booking_reminder' => 'booking.my-bookings',
+            'event_decision' => 'booking.event-status',
+            'open_match' => 'booking.open-match',
+            'split_request' => 'payment.history',
+            'ban' => 'member.penalty',
+            'account' => 'member.profile',
+        ];
+
+        return isset($pages[$this->type]) ? route($pages[$this->type]) : null;
+    }
+
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);

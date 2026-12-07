@@ -53,7 +53,7 @@ class PasswordResetController extends Controller
             }
         });
 
-        return back()->with('status', 'If that email has an account, we sent a reset link.');
+        return back()->withInput($request->only('email'))->with('status', 'If that email has an account, we sent a reset link.');
     }
 
     public function edit(Request $request, $token)

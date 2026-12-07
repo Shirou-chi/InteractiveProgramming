@@ -21,6 +21,7 @@ class AdminHomeController extends Controller
             'checkedInToday' => (clone $todayBookings)->whereNotNull('checked_in_at')->count(),
             'items' => $items,
             'total' => $items->sum('count'),
+            'toReview' => $items->sum('count'),
         ]);
     }
 

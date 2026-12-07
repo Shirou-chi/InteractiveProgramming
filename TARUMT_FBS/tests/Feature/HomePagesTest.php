@@ -14,6 +14,7 @@ use App\Models\Unit;
 use App\Models\User;
 use Database\Seeders\DemoSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Tests\TestCase;
 
@@ -180,6 +181,16 @@ class HomePagesTest extends TestCase
             ->assertSee('Event requests waiting for approval')
             ->assertDontSee('Alumni accounts to verify')
             ->assertDontSee('Aisyah Rahman');
+    }
+
+    public function test_admin_home_counts_open_items_once(): void
+    {
+        DB::enableQueryLog();
+
+        $this->actingAs($this->demoAdmin()->user)->get(route('admin-home'))->assertOk();
+
+        $appealCounts = collect(DB::getQueryLog())->filter(fn ($query) => str_contains($query['query'], 'count(*)') && str_contains($query['query'], 'penalty_appeals'));
+        $this->assertCount(1, $appealCounts);
     }
 
     public function test_admin_layout_shows_the_logged_in_admin(): void

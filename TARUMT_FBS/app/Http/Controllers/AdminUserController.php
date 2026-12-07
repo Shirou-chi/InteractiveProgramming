@@ -127,7 +127,7 @@ class AdminUserController extends Controller
     {
         $filters = $request->validate([
             'q' => ['nullable', 'string', 'max:100'],
-            'action' => ['nullable', Rule::in(['Suspended account', 'Restored account', 'Approved Alumni ID', 'Rejected Alumni ID', 'Resubmitted Alumni ID', 'Updated profile'])],
+            'action' => ['nullable', Rule::in(['Suspended account', 'Restored account', 'Approved Alumni ID', 'Rejected Alumni ID', 'Resubmitted Alumni ID', 'Updated profile', 'Approved appeal', 'Rejected appeal', 'Sent notification'])],
         ]);
 
         $query = AuditLog::query()->with('user');
