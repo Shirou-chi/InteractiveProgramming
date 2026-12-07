@@ -129,6 +129,7 @@ class BookingTest extends TestCase
             'graduation_year' => 2020,
             'former_programme' => 'Diploma in Computer Science',
             'alumni_id' => 'A0001',
+            'verified_at' => now(),
         ]);
 
         $response = $this->book($this->court(1), '2026-12-08 09:00');
@@ -223,6 +224,22 @@ class BookingTest extends TestCase
 
         $this->book($this->court(1), '2026-12-08 09:00')->assertSessionHasErrors('unit_id');
         $this->assertNull(Booking::where('booking_as', 'public')->first());
+    }
+
+    public function test_unverified_or_rejected_alumni_book_as_public(): void
+    {
+        $alumni = fn () => $this->actingAs(User::where('email', 'demo.alumni@example.com')->first());
+        $profile = User::where('email', 'demo.alumni@example.com')->first()->member->alumniProfile;
+
+        $profile->update(['verified_at' => null, 'verified_by' => null]);
+        $alumni()->book($this->court(1), '2026-12-08 09:00')->assertSessionHasErrors(['unit_id' => 'Public members cannot book Badminton.']);
+
+        $profile->update(['verified_at' => now(), 'rejected_at' => now()]);
+        $alumni()->book($this->court(1), '2026-12-08 09:00')->assertSessionHasErrors(['unit_id' => 'Public members cannot book Badminton.']);
+
+        $profile->update(['rejected_at' => null]);
+        $alumni()->book($this->court(1), '2026-12-08 09:00')->assertRedirectContains('/checkout');
+        $this->assertSame('alumni', Booking::latest('id')->first()->booking_as);
     }
 
     public function test_bad_input_is_rejected(): void

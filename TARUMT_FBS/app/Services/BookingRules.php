@@ -80,7 +80,7 @@ class BookingRules
             return 'student';
         } elseif ($member->staffProfile) {
             return 'staff';
-        } elseif ($member->alumniProfile) {
+        } elseif ($member->alumniProfile?->verified_at && ! $member->alumniProfile->rejected_at) {
             return 'alumni';
         }
 

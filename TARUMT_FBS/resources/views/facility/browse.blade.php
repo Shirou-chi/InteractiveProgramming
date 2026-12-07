@@ -4,73 +4,10 @@
 @section('user-initials', 'DW')
 @section('user-name', 'Daniel Wong')
 
-@php
-    $venues = [
-        [
-            'name' => 'Sports Complex', 'meta' => '5 facilities · 3 floors',
-            'floors' => [
-                'Ground Floor' => [
-                    ['name' => 'Badminton Hall', 'photo' => 'badminton1.jpg', 'note' => '5 courts · 1-2 h', 'price' => 'RM15.00 / h', 'action' => 'book'],
-                    ['name' => 'Squash', 'photo' => 'squash.jpg', 'note' => '3 courts', 'price' => 'RM10.00 / h', 'action' => 'book'],
-                ],
-                '1st Floor' => [
-                    ['name' => 'Gymnasium', 'photo' => 'gym2.jpg', 'note' => '20 spots per session', 'price' => 'Free', 'action' => 'book', 'tag' => 'shared'],
-                ],
-                'Roof Top' => [
-                    ['name' => 'Tennis', 'photo' => 'tennis1.jpg', 'note' => '3 courts', 'price' => 'RM20.00 / h', 'action' => 'book'],
-                    ['name' => 'Pickleball', 'photo' => 'pickleball-sportcomplex1.jpg', 'note' => '4 courts', 'price' => 'RM20.00 / h', 'action' => 'book'],
-                ],
-            ],
-        ],
-        [
-            'name' => 'Skyfield Arena', 'meta' => '5 facilities · 2 floors',
-            'floors' => [
-                '6th Floor' => [
-                    ['name' => 'Futsal', 'photo' => 'futsal1.jpg', 'note' => '2-hour blocks', 'price' => 'RM125.00 / 2 h', 'action' => 'book'],
-                    ['name' => 'Pickleball', 'photo' => 'pickleball1.jpg', 'note' => '4 courts', 'price' => 'RM20.00 / h', 'action' => 'book'],
-                    ['name' => 'Track', 'photo' => 'track1.jpg', 'note' => 'Open track session', 'price' => 'Free', 'action' => 'book', 'tag' => 'shared'],
-                    ['name' => 'Football Field', 'photo' => 'football1.jpg', 'note' => 'Whole field, quote on request', 'price' => null, 'action' => 'event'],
-                ],
-                '1st Floor' => [
-                    ['name' => 'Gymnasium', 'photo' => 'gym-arenaskyfield1.jpg', 'note' => 'Shared sessions', 'price' => null, 'action' => 'locked', 'tag' => 'restricted'],
-                ],
-            ],
-        ],
-        [
-            'name' => 'Club House', 'meta' => '6 facilities · 3 floors',
-            'floors' => [
-                'Ground Floor' => [
-                    ['name' => 'Swimming Pool', 'photo' => 'swimming2.jpg', 'note' => null, 'price' => 'RM5.00 / session', 'action' => 'book', 'tag' => 'shared'],
-                    ['name' => 'Squash', 'photo' => 'squash1.jpg', 'note' => '2 courts', 'price' => 'RM10.00 / h', 'action' => 'book'],
-                    ['name' => 'Snooker', 'photo' => 'snooker1.jpg', 'note' => null, 'price' => null, 'action' => 'locked', 'tag' => 'restricted'],
-                    ['name' => 'Martial Art Foyer', 'photo' => 'martialartfoyer1.jpg', 'note' => 'Club training first', 'price' => null, 'action' => 'locked', 'tag' => 'restricted'],
-                ],
-                'Ground & 1st Floor' => [
-                    ['name' => 'Gymnasium', 'photo' => 'gym1.jpg', 'note' => null, 'price' => 'Free', 'action' => 'book', 'tag' => 'shared'],
-                ],
-                '1st Floor' => [
-                    ['name' => 'Karaoke Room', 'photo' => null, 'note' => null, 'price' => null, 'action' => 'locked', 'tag' => 'restricted'],
-                ],
-            ],
-        ],
-        [
-            'name' => 'Outdoor Facilities', 'meta' => '2 facilities',
-            'floors' => [
-                'Ground Floor' => [
-                    ['name' => 'Basketball 3x3', 'photo' => 'basketball3x31.jpg', 'note' => '2-hour blocks', 'price' => 'RM100.00 / 2 h', 'action' => 'book'],
-                    ['name' => 'Basketball full court', 'photo' => 'basketballfull1.jpg', 'note' => 'Whole court, quote on request', 'price' => null, 'action' => 'event'],
-                ],
-            ],
-        ],
-    ];
-
-    $filters = ['All venues', 'Sports Complex', 'Skyfield Arena', 'Club House', 'Outdoor'];
-@endphp
-
 @section('content')
     <header class="mb-4 mb-md-5">
         <h1 class="mb-2">Facilities</h1>
-        <p class="text-body-secondary mb-0">18 facilities in 4 venues. Prices are for you (Alumni), before SST and the platform fee.</p>
+        <p class="text-body-secondary mb-0">{{ $total }} {{ Str::plural('facility', $total) }} in {{ $venues->count() }} {{ Str::plural('venue', $venues->count()) }}. Students and staff book for free. Prices shown are the lowest for alumni and public, before SST and the platform fee.</p>
     </header>
 
     <form class="mb-5" role="search" action="{{ route('facility.browse') }}">
@@ -78,14 +15,16 @@
             <div class="position-relative flex-grow-1">
                 <label for="facility-search" class="visually-hidden">Search facilities</label>
                 <i class="bi bi-search position-absolute top-50 translate-middle-y ms-3 text-body-secondary" aria-hidden="true"></i>
-                <input id="facility-search" type="search" name="q" class="form-control ps-5" placeholder="Badminton, gym, pool...">
+                <input id="facility-search" type="search" name="q" value="{{ $q }}" maxlength="100" class="form-control ps-5" placeholder="Badminton, gym, pool...">
             </div>
             <button type="submit" class="btn btn-primary">Search</button>
         </div>
-        <div class="d-flex flex-wrap align-items-center gap-2" role="group" aria-label="Venue">
-            @foreach ($filters as $filter)
-                <input type="radio" class="btn-check" name="venue" id="venue-filter-{{ $loop->index }}" value="{{ $filter }}" @checked($loop->first)>
-                <label class="btn btn-sm chip" for="venue-filter-{{ $loop->index }}">{{ $filter }}</label>
+        <div class="d-flex flex-wrap align-items-center gap-2" role="group" aria-label="Category">
+            <input type="radio" class="btn-check" name="category" id="category-filter-all" value="" @checked($category === null)>
+            <label class="btn btn-sm chip" for="category-filter-all">All categories</label>
+            @foreach ($categories as $item)
+                <input type="radio" class="btn-check" name="category" id="category-filter-{{ $item->id }}" value="{{ $item->id }}" @checked($category == $item->id)>
+                <label class="btn btn-sm chip" for="category-filter-{{ $item->id }}">{{ $item->name }}</label>
             @endforeach
             <div class="form-check form-switch mb-0 ms-sm-2">
                 <input class="form-check-input" type="checkbox" role="switch" id="only-mine" name="mine">
@@ -94,26 +33,32 @@
         </div>
     </form>
 
-    @foreach ($venues as $venue)
+    @forelse ($venues as $venue => $floors)
+        @php $count = $floors->sum(fn ($items) => $items->count()); @endphp
         <section class="mb-5" aria-labelledby="venue-{{ $loop->index }}">
             <div class="d-flex flex-wrap align-items-baseline justify-content-between gap-2 mb-3">
-                <h2 id="venue-{{ $loop->index }}" class="h3 mb-0">{{ $venue['name'] }}</h2>
-                <span class="small text-body-secondary">{{ $venue['meta'] }}</span>
+                <h2 id="venue-{{ $loop->index }}" class="h3 mb-0">{{ $venue }}</h2>
+                <span class="small text-body-secondary">{{ $count }} {{ Str::plural('facility', $count) }} · {{ $floors->count() }} {{ Str::plural('floor', $floors->count()) }}</span>
             </div>
 
             <div class="card px-3 px-md-4 pb-2">
-                @foreach ($venue['floors'] as $floor => $facilities)
+                @foreach ($floors as $floor => $facilities)
                     <h3 class="d-flex align-items-center gap-3 fs-6 fw-medium text-primary mb-0 pt-4 pb-1">
-                        {{ $venue['name'] }} · {{ $floor }}
+                        {{ $venue }} · {{ $floor }}
                         <span class="flex-grow-1 border-top border-primary border-opacity-25" aria-hidden="true"></span>
                     </h3>
                     <ul class="list-unstyled mb-0">
                         @foreach ($facilities as $facility)
+                            @php
+                                $lowest = $facility->lowestPaidPrice();
+                                $eventsOnly = $facility->prices->isEmpty();
+                                $restricted = ! $eventsOnly && empty($facility->outsiderRoles());
+                            @endphp
                             <li class="py-3 {{ $loop->last ? '' : 'border-bottom' }}">
                                 <div class="row g-3 align-items-center">
                                     <div class="col-auto">
-                                        @if ($facility['photo'])
-                                            <img src="{{ asset('images/facilities/' . $facility['photo']) }}" alt="{{ $facility['name'] }}, {{ $venue['name'] }}"
+                                        @if ($facility->photoUrl())
+                                            <img src="{{ $facility->photoUrl() }}" alt="{{ $facility->name }}, {{ $venue }}"
                                                  class="m2-thumb rounded-2" width="88" height="60" loading="lazy">
                                         @else
                                             <div class="m2-thumb rounded-2 photo-tile-placeholder m2-dashed" role="img" aria-label="No photo yet"></div>
@@ -121,40 +66,33 @@
                                     </div>
                                     <div class="col">
                                         <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
-                                            <h4 class="mb-0">{{ $facility['name'] }}</h4>
-                                            @if (($facility['tag'] ?? null) === 'shared')
+                                            <h4 class="mb-0">{{ $facility->name }}</h4>
+                                            @if ($facility->booking_mode === 'shared')
                                                 <x-status-badge type="shared" label="Shared session" />
-                                            @elseif (($facility['tag'] ?? null) === 'restricted')
+                                            @endif
+                                            @if ($restricted)
                                                 <x-status-badge type="staff" label="Students & Staff only" />
                                             @endif
                                         </div>
-                                        @if ($facility['note'])
-                                            <p class="small text-body-secondary mb-0">{{ $facility['note'] }}</p>
-                                        @endif
+                                        <p class="small text-body-secondary mb-0">{{ $facility->sizeLabel() }}</p>
                                     </div>
                                     <div class="col-6 col-md-3 col-xl-2 text-md-end">
-                                        @if ($facility['price'])
-                                            <span class="money-row-amount">{{ $facility['price'] }}</span>
-                                        @elseif ($facility['action'] === 'event')
+                                        @if ($eventsOnly)
                                             <x-status-badge type="info" label="Events only" />
+                                        @elseif ($lowest)
+                                            <span class="money-row-amount">RM{{ $lowest }} {{ $facility->booking_mode === 'shared' ? '/ session' : '/ h' }}</span>
+                                        @elseif (! $restricted)
+                                            <span class="money-row-amount">Free</span>
                                         @endif
                                     </div>
                                     <div class="col-6 col-md-4 col-xl-3 text-end">
-                                        @if ($facility['action'] === 'book')
-                                            @php
-                                                if (($facility['tag'] ?? null) === 'shared') {
-                                                    $timesLink = route('booking.book-shared');
-                                                } elseif ($facility['name'] === 'Badminton Hall') {
-                                                    $timesLink = route('facility.detail');
-                                                } else {
-                                                    $timesLink = route('booking.grid');
-                                                }
-                                            @endphp
-                                            <a href="{{ $timesLink }}" class="btn btn-sm btn-secondary">See times</a>
-                                        @elseif ($facility['action'] === 'event')
+                                        @if ($eventsOnly)
                                             <a href="{{ route('booking.event-request') }}" class="btn btn-sm btn-secondary">Request for an event</a>
                                         @else
-                                            <span class="small text-body-secondary"><i class="bi bi-lock me-1" aria-hidden="true"></i>Alumni can't book</span>
+                                            <a href="{{ route('facility.detail', $facility) }}" class="btn btn-sm btn-secondary">See times</a>
+                                            @if ($restricted)
+                                                <span class="d-block small text-body-secondary mt-1"><i class="bi bi-lock me-1" aria-hidden="true"></i>Alumni can't book</span>
+                                            @endif
                                         @endif
                                     </div>
                                 </div>
@@ -164,5 +102,7 @@
                 @endforeach
             </div>
         </section>
-    @endforeach
+    @empty
+        <p class="text-body-secondary">No facilities match your search.</p>
+    @endforelse
 @endsection

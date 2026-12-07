@@ -110,6 +110,7 @@ class ReportTest extends TestCase
     {
         $this->assertSame([
             'Category,"Paid (RM)","Refunded (RM)","Revenue (RM)"',
+            'Fitness,0.00,0.00,0.00',
             'Recreation,20.00,0.00,20.00',
             'Sports,80.00,30.00,50.00',
             'Total,100.00,30.00,70.00',
@@ -121,7 +122,7 @@ class ReportTest extends TestCase
         $this->assertSame([
             'Facility,Bookings,"Booked hours"',
             'Badminton,3,4.0',
-            'Gym,0,0.0',
+            'Gymnasium,0,0.0',
             'Karaoke,1,1.5',
         ], $this->csv('usage'));
     }
@@ -144,7 +145,7 @@ class ReportTest extends TestCase
         $this->assertSame([
             'Facility,"Past bookings",No-shows,"No-show rate (%)"',
             'Badminton,2,1,50.0',
-            'Gym,0,0,0.0',
+            'Gymnasium,0,0,0.0',
             'Karaoke,1,0,0.0',
             '"All facilities",3,1,33.3',
         ], $this->csv('noshow'));

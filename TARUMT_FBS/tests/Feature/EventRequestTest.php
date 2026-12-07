@@ -95,7 +95,7 @@ class EventRequestTest extends TestCase
         $this->send(['from' => '09:30'])->assertSessionHasErrors('from');
         $this->send(['date' => '2026-12-07'])->assertSessionHasErrors('date');
         $this->send(['from' => '07:00'])->assertSessionHasErrors('from');
-        $this->send(['unit_id' => Unit::where('name', 'Gym floor')->first()->id])->assertNotFound();
+        $this->send(['unit_id' => Unit::where('name', 'Gym floor 1')->first()->id])->assertNotFound();
 
         $this->assertSame($count, Booking::count());
     }
