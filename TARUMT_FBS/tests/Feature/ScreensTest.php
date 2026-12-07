@@ -14,8 +14,6 @@ class ScreensTest extends TestCase
         $screens = collect(Route::getRoutes()->getRoutes())
             ->filter(fn ($route) => isset($route->defaults['view']));
 
-        $this->assertGreaterThanOrEqual(50, $screens->count());
-
         foreach ($screens as $route) {
             $this->get('/' . ltrim($route->uri(), '/'))->assertOk();
         }

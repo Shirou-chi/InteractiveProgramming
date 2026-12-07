@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\CheckoutController;
 use App\Http\Controllers\PromoCodeController;
 use Illuminate\Support\Facades\Route;
 
@@ -47,7 +48,8 @@ Route::view('/matches/post', 'booking.post-spare')->name('booking.post-spare');
 Route::view('/admin/check-in', 'booking.admin.check-in')->name('booking.admin.check-in');
 Route::view('/admin/events', 'booking.admin.event-approval')->name('booking.admin.event-approval');
 
-Route::view('/checkout', 'payment.checkout')->name('payment.checkout');
+Route::get('/checkout', [CheckoutController::class, 'show'])->name('payment.checkout');
+Route::post('/checkout', [CheckoutController::class, 'store'])->name('payment.checkout.store');
 Route::view('/checkout/gateway', 'payment.gateway')->name('payment.gateway');
 Route::view('/checkout/success', 'payment.success')->name('payment.success');
 Route::view('/split/new', 'payment.split-pick')->name('payment.split-pick');
