@@ -8,7 +8,10 @@ use App\Models\Facility;
 use App\Models\Member;
 use App\Models\Price;
 use App\Models\Unit;
+use App\Observers\NotificationCenter;
+use App\States\BookingContext;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 
 class BookingRules
 {
@@ -85,6 +88,50 @@ class BookingRules
             })
             ->orderBy('starts_at')
             ->get();
+    }
+
+    public static function expireOverdueEvents()
+    {
+        $events = Booking::whereNotNull('purpose')
+            ->whereNotNull('approved_by')
+            ->where('status', 'pending')
+            ->get();
+
+        foreach ($events as $event) {
+            $cancelled = DB::transaction(function () use ($event) {
+                $fresh = Booking::lockForUpdate()->find($event->id);
+
+                if (! $fresh || $fresh->status !== 'pending' || ! $fresh->approved_by) {
+                    return false;
+                }
+
+                $deposit = $fresh->payments()->where('type', 'deposit')->first();
+
+                if ($deposit) {
+                    $overdue = $deposit->status === 'pending' && $deposit->due_at->isPast();
+                } else {
+                    $overdue = $fresh->starts_at->lte(now()->addDay());
+                }
+
+                if (! $overdue) {
+                    return false;
+                }
+
+                $fresh->reject_reason = 'Deposit not paid in time';
+                (new BookingContext($fresh))->cancel();
+
+                return true;
+            });
+
+            if ($cancelled) {
+                NotificationCenter::send(
+                    $event->member->user,
+                    'event_decision',
+                    $event->purpose . ' on ' . $event->starts_at->format('D j M Y, H:i') . '-' . $event->ends_at->format('H:i') . ' was cancelled because the deposit was not paid in time.',
+                    route('booking.event-status')
+                );
+            }
+        }
     }
 
     public static function closuresBetween(Facility $facility, Carbon $from, Carbon $to)

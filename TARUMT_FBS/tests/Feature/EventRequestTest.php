@@ -100,6 +100,7 @@ class EventRequestTest extends TestCase
         $this->send(['to' => '08:00'])->assertSessionHasErrors('to');
         $this->send(['from' => '09:30'])->assertSessionHasErrors('from');
         $this->send(['date' => '2026-12-07'])->assertSessionHasErrors('date');
+        $this->send(['date' => '2027-12-08'])->assertSessionHasErrors('date');
         $this->send(['from' => '07:00'])->assertSessionHasErrors('from');
         $this->send(['unit_id' => Unit::where('name', 'Gym floor 1')->first()->id])->assertNotFound();
 
@@ -244,10 +245,10 @@ class EventRequestTest extends TestCase
     public function test_approved_event_blocks_the_court(): void
     {
         $event = $this->myRequest();
-        $event->update(['starts_at' => '2026-12-08 09:00:00', 'ends_at' => '2026-12-08 12:00:00', 'approved_by' => $this->demoAdmin()->user_id]);
+        $event->update(['starts_at' => '2026-12-09 09:00:00', 'ends_at' => '2026-12-09 12:00:00', 'approved_by' => $this->demoAdmin()->user_id]);
         $this->travel(20)->minutes();
 
-        $this->post('/book', ['unit_id' => $this->court(2)->id, 'starts_at' => '2026-12-08 10:00', 'hours' => 1])->assertRedirectContains('/book/full');
+        $this->post('/book', ['unit_id' => $this->court(2)->id, 'starts_at' => '2026-12-09 10:00', 'hours' => 1])->assertRedirectContains('/book/full');
     }
 
     public function test_waiting_event_request_keeps_holding_its_slot(): void
@@ -347,6 +348,54 @@ class EventRequestTest extends TestCase
         $this->assertNull($event->fresh()->reject_reason);
         Mail::assertNothingSent();
         $this->assertSame(0, Notification::where('type', 'event_decision')->count());
+    }
+
+    public function test_approved_event_with_an_overdue_deposit_is_cancelled(): void
+    {
+        $parts = ['subtotal' => 100, 'sst' => 6, 'fee' => 0, 'amount' => 106];
+        $overdue = $this->myRequest('Overdue day');
+        $paid = $this->myRequest('Paid day');
+        $waiting = $this->myRequest('Waiting day');
+
+        foreach ([$overdue, $paid, $waiting] as $event) {
+            $event->update(['approved_by' => $this->demoAdmin()->user_id]);
+        }
+
+        $overdue->payments()->create($parts + ['type' => 'deposit', 'status' => 'pending', 'due_at' => now()->subHour()]);
+        $paid->payments()->create($parts + ['type' => 'deposit', 'status' => 'paid', 'due_at' => now()->subHour(), 'paid_at' => now()->subDay()]);
+        $waiting->payments()->create($parts + ['type' => 'deposit', 'status' => 'pending', 'due_at' => now()->addDay()]);
+
+        $this->asAdmin()->get('/admin/events')->assertOk();
+
+        $this->assertSame('cancelled', $overdue->fresh()->status);
+        $this->assertSame('Deposit not paid in time', $overdue->fresh()->reject_reason);
+        $this->assertSame('pending', $paid->fresh()->status);
+        $this->assertSame('pending', $waiting->fresh()->status);
+        $this->assertDatabaseHas('notifications', [
+            'user_id' => $overdue->member_id,
+            'type' => 'event_decision',
+            'message' => 'Overdue day on Sat 19 Dec 2026, 09:00-12:00 was cancelled because the deposit was not paid in time.',
+        ]);
+
+        $this->asAdmin()->get('/admin/events')->assertOk();
+        $this->assertSame(1, Notification::where('type', 'event_decision')->count());
+    }
+
+    public function test_approved_event_without_a_deposit_expires_a_day_before_it_starts(): void
+    {
+        $soon = $this->myRequest('Soon day');
+        $soon->update(['starts_at' => '2026-12-08 09:00:00', 'ends_at' => '2026-12-08 12:00:00', 'approved_by' => $this->demoAdmin()->user_id]);
+        $later = $this->myRequest('Later day');
+        $later->update(['approved_by' => $this->demoAdmin()->user_id]);
+        $this->travel(20)->minutes();
+
+        $this->post('/book', ['unit_id' => $this->court(2)->id, 'starts_at' => '2026-12-08 10:00', 'hours' => 1])->assertRedirectContains('/ticket');
+
+        $this->assertSame('cancelled', $soon->fresh()->status);
+        $this->assertSame('Deposit not paid in time', $soon->fresh()->reject_reason);
+
+        $this->get('/book')->assertOk();
+        $this->assertSame('pending', $later->fresh()->status);
     }
 
     private function changeOnFirstLoad(Booking $booking, array $changes)

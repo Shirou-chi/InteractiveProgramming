@@ -33,11 +33,13 @@ class EventRequestController extends Controller
     {
         $data = $request->validate([
             'unit_id' => ['required', 'integer'],
-            'date' => ['required', 'date_format:Y-m-d', 'after:today'],
+            'date' => ['required', 'date_format:Y-m-d', 'after:today', 'before_or_equal:' . today()->addYear()->toDateString()],
             'from' => ['required', 'date_format:H:i', 'regex:/:00$/'],
             'to' => ['required', 'date_format:H:i', 'regex:/:00$/', 'after:from'],
             'purpose' => ['required', 'string', 'max:255'],
         ]);
+
+        BookingRules::expireOverdueEvents();
 
         $member = $this->member();
         $unit = $this->venueUnits()->firstWhere('id', $data['unit_id']);
@@ -109,6 +111,8 @@ class EventRequestController extends Controller
     {
         $this->admin();
         $request->validate(['booking' => ['nullable', 'integer']]);
+
+        BookingRules::expireOverdueEvents();
 
         $requests = $this->pendingEvents()->get();
         $picked = $requests->firstWhere('id', $request->integer('booking')) ?? $requests->first();

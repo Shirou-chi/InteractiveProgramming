@@ -28,6 +28,8 @@ class BookingController extends Controller
     {
         $request->validate(['date' => ['nullable', 'date_format:Y-m-d']]);
 
+        BookingRules::expireOverdueEvents();
+
         $facility = $facility ?? Facility::where('booking_mode', '!=', 'shared')->firstOrFail();
 
         if ($this->isShared($facility)) {
@@ -113,6 +115,8 @@ class BookingController extends Controller
             'starts_at' => ['required', 'date_format:Y-m-d H:i', 'regex:/:00$/', 'after:now', 'before:' . today()->addDays(self::DAYS_AHEAD)->toDateString()],
             'hours' => ['nullable', 'integer', 'in:1,2'],
         ]);
+
+        BookingRules::expireOverdueEvents();
 
         $member = $this->member();
         $unit = Unit::with('facility')->where('is_active', true)->find($data['unit_id']);
