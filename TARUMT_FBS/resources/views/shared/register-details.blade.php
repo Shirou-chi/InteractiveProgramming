@@ -19,61 +19,82 @@
         <p class="text-body-secondary mb-4">Email verified: {{ $email }}</p>
 
         @if ($errors->any())
-            <div class="alert alert-danger" role="alert">
-                <p class="mb-1">Please check these details:</p>
-                <ul class="mb-0">
-                    @foreach ($errors->all() as $error)
-                        <li>{{ $error }}</li>
-                    @endforeach
-                </ul>
-            </div>
+            <div class="alert alert-danger" role="alert">Check the fields marked below.</div>
         @endif
 
         <form action="{{ route('register.complete') }}" method="post">
             @csrf
             <div class="mb-3">
                 <label for="name" class="form-label">Full name</label>
-                <input type="text" id="name" name="name" class="form-control" value="{{ old('name') }}" maxlength="150" autocomplete="name" required>
+                <input type="text" id="name" name="name" class="form-control @error('name') is-invalid @enderror" value="{{ old('name') }}" maxlength="150" autocomplete="name" @error('name') aria-invalid="true" aria-describedby="name-error" @enderror required>
+                @error('name')
+                    <div id="name-error" class="invalid-feedback">{{ $message }}</div>
+                @enderror
             </div>
 
             @if ($role === 'student')
                 <div class="mb-3">
                     <label for="student-id" class="form-label">Student ID</label>
-                    <input type="text" id="student-id" name="student_id" class="form-control" value="{{ old('student_id') }}" maxlength="32" required>
+                    <input type="text" id="student-id" name="student_id" class="form-control @error('student_id') is-invalid @enderror" value="{{ old('student_id') }}" maxlength="32" @error('student_id') aria-invalid="true" aria-describedby="student-id-error" @enderror required>
+                    @error('student_id')
+                        <div id="student-id-error" class="invalid-feedback">{{ $message }}</div>
+                    @enderror
                 </div>
                 <div class="mb-3">
                     <label for="programme" class="form-label">Programme</label>
-                    <input type="text" id="programme" name="programme" class="form-control" value="{{ old('programme') }}" maxlength="150" required>
+                    <input type="text" id="programme" name="programme" class="form-control @error('programme') is-invalid @enderror" value="{{ old('programme') }}" maxlength="150" @error('programme') aria-invalid="true" aria-describedby="programme-error" @enderror required>
+                    @error('programme')
+                        <div id="programme-error" class="invalid-feedback">{{ $message }}</div>
+                    @enderror
                 </div>
             @elseif ($role === 'staff')
                 <div class="mb-3">
                     <label for="staff-id" class="form-label">Staff ID</label>
-                    <input type="text" id="staff-id" name="staff_id" class="form-control" value="{{ old('staff_id') }}" maxlength="32" required>
+                    <input type="text" id="staff-id" name="staff_id" class="form-control @error('staff_id') is-invalid @enderror" value="{{ old('staff_id') }}" maxlength="32" @error('staff_id') aria-invalid="true" aria-describedby="staff-id-error" @enderror required>
+                    @error('staff_id')
+                        <div id="staff-id-error" class="invalid-feedback">{{ $message }}</div>
+                    @enderror
                 </div>
                 <div class="mb-3">
                     <label for="department" class="form-label">Department</label>
-                    <input type="text" id="department" name="department" class="form-control" value="{{ old('department') }}" maxlength="150" required>
+                    <input type="text" id="department" name="department" class="form-control @error('department') is-invalid @enderror" value="{{ old('department') }}" maxlength="150" @error('department') aria-invalid="true" aria-describedby="department-error" @enderror required>
+                    @error('department')
+                        <div id="department-error" class="invalid-feedback">{{ $message }}</div>
+                    @enderror
                 </div>
             @elseif ($role === 'alumni')
                 <div class="mb-3">
                     <label for="alumni-id" class="form-label">Alumni ID</label>
-                    <input type="text" id="alumni-id" name="alumni_id" class="form-control" value="{{ old('alumni_id') }}" placeholder="A19-04432" maxlength="32" required>
+                    <input type="text" id="alumni-id" name="alumni_id" class="form-control @error('alumni_id') is-invalid @enderror" value="{{ old('alumni_id') }}" placeholder="A19-04432" maxlength="32" @error('alumni_id') aria-invalid="true" aria-describedby="alumni-id-error" @enderror required>
+                    @error('alumni_id')
+                        <div id="alumni-id-error" class="invalid-feedback">{{ $message }}</div>
+                    @enderror
                 </div>
                 <div class="mb-3">
                     <label for="graduation-year" class="form-label">Graduation year</label>
-                    <input type="number" id="graduation-year" name="graduation_year" class="form-control" value="{{ old('graduation_year') }}" min="1950" max="{{ now()->year }}" required>
+                    <input type="number" id="graduation-year" name="graduation_year" class="form-control @error('graduation_year') is-invalid @enderror" value="{{ old('graduation_year') }}" min="1950" max="{{ now()->year }}" @error('graduation_year') aria-invalid="true" aria-describedby="graduation-year-error" @enderror required>
+                    @error('graduation_year')
+                        <div id="graduation-year-error" class="invalid-feedback">{{ $message }}</div>
+                    @enderror
                 </div>
                 <div class="mb-3">
                     <label for="former-programme" class="form-label">Former programme</label>
-                    <input type="text" id="former-programme" name="former_programme" class="form-control" value="{{ old('former_programme') }}" maxlength="150" required>
+                    <input type="text" id="former-programme" name="former_programme" class="form-control @error('former_programme') is-invalid @enderror" value="{{ old('former_programme') }}" maxlength="150" @error('former_programme') aria-invalid="true" aria-describedby="former-programme-error" @enderror required>
+                    @error('former_programme')
+                        <div id="former-programme-error" class="invalid-feedback">{{ $message }}</div>
+                    @enderror
                 </div>
                 <p class="small text-body-secondary">The Sports Office will review your Alumni ID after registration. You can check the result on your profile page.</p>
             @endif
 
             <div class="mb-3">
                 <label for="password" class="form-label">Password</label>
-                <input type="password" id="password" name="password" class="form-control" minlength="10" autocomplete="new-password" required>
-                <div class="form-text">At least 10 characters, including a letter and a number.</div>
+                <input type="password" id="password" name="password" class="form-control @error('password') is-invalid @enderror" minlength="10" autocomplete="new-password"
+                       aria-describedby="@error('password') password-error @enderror password-help" @error('password') aria-invalid="true" @enderror required>
+                @error('password')
+                    <div id="password-error" class="invalid-feedback">{{ $message }}</div>
+                @enderror
+                <div id="password-help" class="form-text">At least 10 characters, including a letter and a number.</div>
             </div>
             <div class="mb-4">
                 <label for="password-confirmation" class="form-label">Confirm password</label>

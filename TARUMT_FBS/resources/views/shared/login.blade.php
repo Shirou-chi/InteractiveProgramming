@@ -10,19 +10,25 @@
         <div class="alert alert-success" role="status">{{ session('status') }}</div>
     @endif
 
-    @if ($errors->any())
-        <div class="alert alert-danger" role="alert">{{ $errors->first() }}</div>
-    @endif
+    @error('account')
+        <div class="alert alert-warning" role="alert">{{ $message }} <a href="{{ route('admin-login') }}">Admin sign in</a></div>
+    @enderror
 
     <form action="{{ route('login.submit') }}" method="post">
         @csrf
         <div class="mb-3">
             <label for="email" class="form-label">Email</label>
-            <input type="email" id="email" name="email" class="form-control" value="{{ old('email') }}" autocomplete="email" required>
+            <input type="email" id="email" name="email" class="form-control @error('email') is-invalid @enderror" value="{{ old('email') }}" autocomplete="email" @error('email') aria-invalid="true" aria-describedby="email-error" @enderror required>
+            @error('email')
+                <div id="email-error" class="invalid-feedback">{{ $message }}</div>
+            @enderror
         </div>
         <div class="mb-3">
             <label for="password" class="form-label">Password</label>
-            <input type="password" id="password" name="password" class="form-control" autocomplete="current-password" required>
+            <input type="password" id="password" name="password" class="form-control @error('password') is-invalid @enderror" autocomplete="current-password" @error('password') aria-invalid="true" aria-describedby="password-error" @enderror required>
+            @error('password')
+                <div id="password-error" class="invalid-feedback">{{ $message }}</div>
+            @enderror
         </div>
         <div class="d-flex align-items-center mb-4">
             <div class="form-check mb-0">

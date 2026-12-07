@@ -1,6 +1,6 @@
 @extends('layouts.admin')
 
-@section('title', 'Users')
+@section('title', 'Members')
 
 @section('content')
     <header class="mb-4 mb-md-5">
@@ -54,7 +54,7 @@
     </form>
 
     <div class="card mb-4">
-        <div class="table-responsive">
+        <div class="table-responsive position-relative">
             <table class="table align-middle small mb-0">
                 <thead><tr>
                     <th scope="col" class="overline ps-4 py-3">Member</th>

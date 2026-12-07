@@ -158,7 +158,7 @@ class AuthFlowTest extends TestCase
         $this->post(route('login.submit'), ['email' => $memberUser->email, 'password' => 'wrong'])
             ->assertSessionHasErrors('email');
         $this->post(route('login.submit'), ['email' => $adminUser->email, 'password' => 'Password1234'])
-            ->assertSessionHasErrors('email');
+            ->assertSessionHasErrors(['account' => 'This is an admin account. Use admin sign in.']);
         $this->assertGuest();
 
         $this->actingAs($memberUser)->get(route('member.admin.users'))->assertForbidden();
