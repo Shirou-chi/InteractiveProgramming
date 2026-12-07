@@ -1,6 +1,6 @@
 @extends('layouts.member')
 
-@section('title', 'Paid')
+@section('title', empty($slotTaken) ? 'Paid' : 'Payment refunded')
 @section('user-initials', 'DW')
 @section('user-name', 'Daniel Wong')
 
@@ -72,7 +72,9 @@
                 <p class="text-body-secondary mb-0">{{ $when }}. QR ticket and receipt sent to {{ $member->user->email }}.</p>
             @endif
         </div>
-        <a href="{{ route('payment.calendar', $payment) }}" class="btn btn-primary"><i class="bi bi-calendar-plus me-2" aria-hidden="true"></i>Add to calendar</a>
+        @if (empty($slotTaken))
+            <a href="{{ route('payment.calendar', $payment) }}" class="btn btn-primary"><i class="bi bi-calendar-plus me-2" aria-hidden="true"></i>Add to calendar</a>
+        @endif
     </header>
 
     <div class="row g-4 g-xl-5">

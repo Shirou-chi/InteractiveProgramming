@@ -389,12 +389,15 @@ class StripeStrategyTest extends TestCase
             $this->get('/checkout/success?session_id=cs_test_paid')
                 ->assertOk()
                 ->assertSee('this time slot was taken while you were paying')
-                ->assertDontSee('is yours');
+                ->assertSee('Payment refunded')
+                ->assertDontSee('is yours')
+                ->assertDontSee('Add to calendar');
         } finally {
             ApiRequestor::setHttpClient(null);
         }
 
-        $this->assertSame('pending', $booking->fresh()->status);
+        $this->assertSame('cancelled', $booking->fresh()->status);
+        $this->get('/checkout?booking=' . $booking->id)->assertNotFound();
         $this->assertSame('refunded', $payment->fresh()->status);
         $this->assertSame(1, Refund::where('payment_id', $payment->id)->count());
         $this->assertSame('Automatic: Slot was taken while you were paying', Refund::where('payment_id', $payment->id)->first()->reason);

@@ -340,6 +340,14 @@ class CheckoutController extends Controller
         if ($result === 'taken') {
             RefundService::refundBooking($booking, 'Slot was taken while you were paying');
 
+            DB::transaction(function () use ($booking) {
+                $fresh = Booking::lockForUpdate()->find($booking->id);
+
+                if ($fresh && $fresh->status === 'pending') {
+                    (new BookingContext($fresh))->cancel();
+                }
+            });
+
             return 'Sorry, this time slot was taken while you were paying, so your booking is not confirmed. Your payment is being refunded.';
         }
 
