@@ -28,6 +28,9 @@ class CheckoutController extends Controller
             $booking = $this->findBooking($request->integer('booking'));
         } else {
             $booking = Member::current()?->bookings()->where('status', '!=', 'cancelled')
+                ->where(function ($query) {
+                    $query->whereNotIn('booking_as', ['student', 'staff'])->orWhereNotNull('purpose');
+                })
                 ->whereDoesntHave('payments', function ($query) {
                     $query->where('status', 'paid');
                 })
@@ -109,6 +112,10 @@ class CheckoutController extends Controller
         }
 
         $breakdown = $this->breakdown($booking, $promo);
+
+        if ($breakdown['amount'] <= 0) {
+            return $this->freeBooking($booking->id);
+        }
 
         $payment = Payment::updateOrCreate(
             ['booking_id' => $booking->id, 'type' => 'booking', 'status' => 'pending'],
@@ -297,6 +304,10 @@ class CheckoutController extends Controller
 
     private function blocked(Payment $payment)
     {
+        if ((float) $payment->amount <= 0) {
+            return $this->freeBooking($payment->booking_id);
+        }
+
         if (! in_array($payment->type, ['deposit', 'balance'])) {
             if ($payment->due_at && $payment->due_at->isPast()) {
                 return redirect()->route('payment.checkout', ['booking' => $payment->booking_id])
@@ -317,6 +328,12 @@ class CheckoutController extends Controller
         }
 
         return null;
+    }
+
+    protected function freeBooking($bookingId)
+    {
+        return redirect()->route('payment.checkout', ['booking' => $bookingId])
+            ->with('status', 'Free booking for students and staff, no payment needed');
     }
 
     protected function eligibilityError()
@@ -425,10 +442,14 @@ class CheckoutController extends Controller
         $dayType = $booking->starts_at->isWeekend() ? 'weekend' : 'weekday';
         $hours = $booking->starts_at->diffInHours($booking->ends_at);
 
-        $price = Price::where('facility_id', $booking->unit->facility_id)
-            ->where('role', $booking->booking_as)
-            ->where('day_type', $dayType)
-            ->firstOrFail();
+        $prices = Price::where('facility_id', $booking->unit->facility_id)
+            ->where('day_type', $dayType);
+
+        if ($booking->purpose) {
+            $price = $prices->orderByDesc('amount')->firstOrFail();
+        } else {
+            $price = $prices->where('role', $booking->booking_as)->firstOrFail();
+        }
 
         $subtotal = round((float) $price->amount * $hours, 2);
 
@@ -445,7 +466,12 @@ class CheckoutController extends Controller
         }
 
         $sst = round(($subtotal - $discount) * 0.06, 2);
-        $fee = 2.00;
+        $fee = 0;
+
+        if ($subtotal - $discount > 0) {
+            $fee = 2.00;
+        }
+
         $amount = round($subtotal - $discount + $sst + $fee, 2);
 
         return [

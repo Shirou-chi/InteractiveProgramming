@@ -35,6 +35,7 @@ class HistoryRefundTest extends TestCase
     private function paidPayment(): Payment
     {
         $booking = Member::current()->bookings()->first();
+        $booking->update(['booking_as' => 'alumni']);
 
         return Payment::create([
             'booking_id' => $booking->id,
