@@ -37,10 +37,13 @@ class AppServiceProvider extends ServiceProvider
             $email = Str::lower(trim((string) $request->input('email', $request->session()->get('registration.email'))));
             $route = $request->route()?->getName();
 
-            return [
-                Limit::perMinute(3)->by('registration:'.$route.':'.$request->ip()),
-                Limit::perMinutes(10, 3)->by('register-email:'.$route.':'.$email),
-            ];
+            $limits = [Limit::perMinute(3)->by('registration:'.$route.':'.$request->ip())];
+
+            if (in_array($route, ['register.send-code', 'register.resend'], true)) {
+                $limits[] = Limit::perMinutes(10, 3)->by('register-email:'.$route.':'.$email);
+            }
+
+            return $limits;
         });
 
         RateLimiter::for('verification', fn (Request $request): Limit => Limit::perMinutes(10, 5)->by('verification:'.Str::lower((string) $request->session()->get('registration.email'))));
@@ -50,7 +53,7 @@ class AppServiceProvider extends ServiceProvider
 
             return [
                 Limit::perMinute(5)->by('login:'.$email.':'.$request->ip()),
-                Limit::perMinute(20)->by('login-ip:'.$request->ip()),
+                Limit::perMinute(60)->by('login-ip:'.$request->ip()),
                 Limit::perMinutes(15, 10)->by('login-email:'.$email),
             ];
         });

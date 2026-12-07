@@ -186,7 +186,6 @@ class RegistrationController extends Controller
             $code = (string) random_int(100000, 999999);
         } while ($previous !== null && Hash::check($code, $previous->code_hash));
 
-        EmailOtp::query()->where('email', $email)->delete();
         $otp = EmailOtp::query()->create([
             'email' => $email,
             'code_hash' => Hash::make($code),
@@ -201,8 +200,12 @@ class RegistrationController extends Controller
 
         if (! $sent) {
             $otp->delete();
+
+            return false;
         }
 
-        return $sent;
+        EmailOtp::query()->where('email', $email)->whereKeyNot($otp->id)->delete();
+
+        return true;
     }
 }

@@ -79,9 +79,9 @@ class M1AuthSecurityTest extends TestCase
         $this->assertNull(session('registration'));
     }
 
-    public function test_failed_resend_shows_an_error_and_removes_the_code(): void
+    public function test_failed_resend_shows_an_error_and_keeps_the_old_code_working(): void
     {
-        $this->startRegistration('guest@example.com');
+        $oldCode = $this->startRegistration('guest@example.com');
         Mail::shouldReceive('to')->andThrow(new \Exception('SMTP down'));
 
         $this->from(route('register-otp'))
@@ -89,7 +89,20 @@ class M1AuthSecurityTest extends TestCase
             ->assertRedirect(route('register-otp'))
             ->assertSessionHasErrors(['code' => "We couldn't send the code. Try again."]);
 
-        $this->assertDatabaseCount('email_otps', 0);
+        $this->assertDatabaseCount('email_otps', 1);
+        $this->post(route('register.verify'), ['code' => $oldCode])->assertRedirect(route('register-details'));
+    }
+
+    public function test_mistakes_on_the_details_form_do_not_lock_the_email(): void
+    {
+        $code = $this->startRegistration('guest@example.com');
+        $this->post(route('register.verify'), ['code' => $code])->assertRedirect(route('register-details'));
+
+        for ($i = 1; $i <= 4; $i++) {
+            $this->withServerVariables(['REMOTE_ADDR' => '10.0.0.'.$i])
+                ->post(route('register.complete'), ['name' => 'Guest', 'password' => 'short', 'password_confirmation' => 'short'])
+                ->assertSessionHasErrors('password');
+        }
     }
 
     public function test_session_id_changes_after_a_correct_code(): void
