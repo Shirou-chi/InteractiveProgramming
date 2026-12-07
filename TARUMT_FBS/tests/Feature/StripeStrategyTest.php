@@ -340,6 +340,91 @@ class StripeStrategyTest extends TestCase
         $this->assertSame(1, Payment::where('booking_id', $payment->booking_id)->count());
     }
 
+    public function test_checkout_and_pay_stop_when_the_old_session_cannot_be_checked(): void
+    {
+        $payment = $this->pendingPayment();
+        $payment->update(['reference' => 'cs_test_old', 'due_at' => now()->addMinutes(10)]);
+        config(['services.stripe.secret' => 'sk_test_fake']);
+
+        $client = new class implements ClientInterface {
+            public array $calls = [];
+
+            public function request($method, $absUrl, $headers, $params, $hasFile, $apiMode = 'v1', $maxNetworkRetries = null)
+            {
+                $this->calls[] = [$method, $absUrl, $params];
+
+                return [json_encode(['error' => ['type' => 'invalid_request_error', 'message' => 'Stripe is down']]), 400, []];
+            }
+        };
+
+        ApiRequestor::setHttpClient($client);
+        $checkoutPage = route('payment.checkout', ['booking' => $payment->booking_id]);
+        $gatewayPage = route('payment.gateway', ['payment' => $payment->id]);
+
+        try {
+            $this->from($checkoutPage)
+                ->followingRedirects()
+                ->post('/checkout', ['booking_id' => $payment->booking_id, 'promo_code' => 'WELCOME10'])
+                ->assertOk()
+                ->assertSee(CheckoutController::SESSION_CHECK_FAILED_MESSAGE);
+
+            $this->from($gatewayPage)
+                ->post('/checkout/gateway', ['payment_id' => $payment->id, 'method' => 'card'])
+                ->assertRedirect($gatewayPage)
+                ->assertSessionHasErrors(['stripe' => CheckoutController::SESSION_CHECK_FAILED_MESSAGE]);
+        } finally {
+            ApiRequestor::setHttpClient(null);
+        }
+
+        $this->assertCount(2, $client->calls);
+        $this->assertSame('get', $client->calls[1][0]);
+        $payment->refresh();
+        $this->assertSame('17.90', $payment->amount);
+        $this->assertNull($payment->promo_code_id);
+        $this->assertSame('cs_test_old', $payment->reference);
+    }
+
+    public function test_pay_does_not_save_a_session_when_the_bill_was_split_meanwhile(): void
+    {
+        $payment = $this->pendingPayment();
+        $payment->update(['due_at' => now()->addMinutes(10)]);
+        config(['services.stripe.secret' => 'sk_test_fake']);
+        $member = $this->demoMember();
+
+        $client = new class($payment, $member) implements ClientInterface {
+            public array $calls = [];
+
+            public function __construct(private Payment $payment, private Member $member)
+            {
+            }
+
+            public function request($method, $absUrl, $headers, $params, $hasFile, $apiMode = 'v1', $maxNetworkRetries = null)
+            {
+                $this->calls[] = [$method, $absUrl, $params];
+
+                if (str_ends_with($absUrl, '/v1/checkout/sessions')) {
+                    $this->payment->shares()->create(['member_id' => $this->member->user_id, 'amount' => 17.90, 'status' => 'pending']);
+                }
+
+                return [json_encode(['id' => 'cs_test_new', 'object' => 'checkout.session', 'status' => 'open', 'url' => 'https://pay.test/cs_test_new']), 200, []];
+            }
+        };
+
+        ApiRequestor::setHttpClient($client);
+
+        try {
+            $this->post('/checkout/gateway', ['payment_id' => $payment->id, 'method' => 'card'])
+                ->assertRedirect(route('payment.history'))
+                ->assertSessionHas('status', 'This payment changed while you were starting to pay. Please check it again.');
+        } finally {
+            ApiRequestor::setHttpClient(null);
+        }
+
+        $this->assertTrue(collect($client->calls)->contains(fn ($call) => str_ends_with($call[1], '/cs_test_new/expire')));
+        $this->assertNull($payment->fresh()->reference);
+        $this->assertNull($payment->fresh()->method);
+    }
+
     public function test_pay_rechecks_promo_uses_before_stripe(): void
     {
         $promo = PromoCode::create([

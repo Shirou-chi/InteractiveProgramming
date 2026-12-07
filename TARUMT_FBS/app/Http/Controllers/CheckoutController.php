@@ -31,6 +31,8 @@ class CheckoutController extends Controller
 
     const OLD_SESSION_REFUNDED_MESSAGE = 'You paid on a payment page that was already closed, so that payment is being refunded.';
 
+    const SESSION_CHECK_FAILED_MESSAGE = "We couldn't check your earlier payment session, please try again.";
+
     public function show(Request $request)
     {
         $request->validate(['promo' => ['nullable', 'string', 'max:32']]);
@@ -129,10 +131,10 @@ class CheckoutController extends Controller
         }
 
         $old = $booking->payments()->where('type', 'booking')->where('status', 'pending')->first();
-        $alreadyPaid = $this->expireSession($old?->reference);
+        $stop = $this->expireSession($old?->reference);
 
-        if ($alreadyPaid) {
-            return $alreadyPaid;
+        if ($stop) {
+            return $stop;
         }
 
         $payment = DB::transaction(function () use ($booking, $breakdown, $promo) {
@@ -227,10 +229,10 @@ class CheckoutController extends Controller
                 ->withErrors(['stripe' => 'Stripe keys are not set. Add STRIPE_KEY and STRIPE_SECRET to local-dev/.env and restart the web container.']);
         }
 
-        $alreadyPaid = $this->expireSession($payment->reference);
+        $stop = $this->expireSession($payment->reference);
 
-        if ($alreadyPaid) {
-            return $alreadyPaid;
+        if ($stop) {
+            return $stop;
         }
 
         $context = new PaymentContext($this->strategyFor($data['method']));
@@ -242,7 +244,24 @@ class CheckoutController extends Controller
                 ->withErrors(['stripe' => $e->getMessage()]);
         }
 
-        $payment->update(['method' => $data['method'], 'reference' => $session->id]);
+        $saved = DB::transaction(function () use ($payment, $session, $data) {
+            $fresh = Payment::lockForUpdate()->find($payment->id);
+
+            if ($fresh->status !== 'pending' || $fresh->shares()->exists()) {
+                return false;
+            }
+
+            $fresh->update(['method' => $data['method'], 'reference' => $session->id]);
+
+            return true;
+        });
+
+        if (! $saved) {
+            $this->expireSession($session->id);
+
+            return redirect()->route('payment.history')
+                ->with('status', 'This payment changed while you were starting to pay. Please check it again.');
+        }
 
         return redirect()->away($session->url);
     }
@@ -584,6 +603,7 @@ class CheckoutController extends Controller
                 $stripe->checkout->sessions->expire($reference);
             }
         } catch (ApiErrorException $e) {
+            return back()->withErrors(['stripe' => self::SESSION_CHECK_FAILED_MESSAGE]);
         }
 
         return null;

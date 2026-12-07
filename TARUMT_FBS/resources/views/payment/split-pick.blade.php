@@ -31,6 +31,10 @@
                         <div class="alert alert-danger" role="alert">{{ $message }}</div>
                     @enderror
 
+                    @error('stripe')
+                        <div class="alert alert-danger" role="alert">{{ $message }}</div>
+                    @enderror
+
                     @for ($i = 0; $i < $slots; $i++)
                         <div class="py-3 border-top">
                             <label for="email-{{ $i }}" class="form-label">Player {{ $i + 2 }} email</label>

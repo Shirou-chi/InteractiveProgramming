@@ -81,20 +81,24 @@ class SplitPaymentController extends CheckoutController
             return back()->withInput()->withErrors(['emails' => 'The game starts too soon to split the bill. Please pay the full amount.']);
         }
 
-        $alreadyPaid = $this->expireSession($payment->reference);
+        $stop = $this->expireSession($payment->reference);
 
-        if ($alreadyPaid) {
-            return $alreadyPaid;
+        if ($stop) {
+            return $stop;
         }
 
         $totalSen = (int) round($payment->amount * 100);
         $eachSen = intdiv($totalSen, count($emails) + 1);
 
-        $split = DB::transaction(function () use ($payment, $booker, $players, $emails, $totalSen, $eachSen, $deadline) {
+        $refused = DB::transaction(function () use ($payment, $booker, $players, $emails, $totalSen, $eachSen, $deadline) {
             $fresh = Payment::lockForUpdate()->find($payment->id);
 
             if ($fresh->status !== 'pending' || $fresh->shares()->exists()) {
-                return false;
+                return 'This bill is already split.';
+            }
+
+            if ($fresh->reference !== $payment->reference) {
+                return 'This payment changed while you were splitting it. Please check it again.';
             }
 
             $fresh->shares()->create(['member_id' => $booker, 'amount' => ($totalSen - $eachSen * count($emails)) / 100, 'status' => 'pending']);
@@ -105,12 +109,11 @@ class SplitPaymentController extends CheckoutController
 
             $fresh->update(['due_at' => $deadline]);
 
-            return true;
+            return null;
         });
 
-        if (! $split) {
-            return redirect()->route('payment.split-status', ['payment' => $payment->id])
-                ->with('status', 'This bill is already split.');
+        if ($refused) {
+            return redirect()->route('payment.history')->with('status', $refused);
         }
 
         $payment->refresh();
@@ -184,10 +187,10 @@ class SplitPaymentController extends CheckoutController
                 ->withErrors(['stripe' => 'Stripe keys are not set. Add STRIPE_KEY and STRIPE_SECRET to local-dev/.env and restart the web container.']);
         }
 
-        $alreadyPaid = $this->expireSession($share->reference);
+        $stop = $this->expireSession($share->reference);
 
-        if ($alreadyPaid) {
-            return $alreadyPaid;
+        if ($stop) {
+            return $stop;
         }
 
         $context = new PaymentContext($this->strategyFor($data['method']));
