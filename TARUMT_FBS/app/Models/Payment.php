@@ -25,6 +25,7 @@ class Payment extends Model
         'discount',
         'due_at',
         'paid_at',
+        'last_reminded_at',
     ];
 
     protected function casts(): array
@@ -37,6 +38,7 @@ class Payment extends Model
             'discount' => 'decimal:2',
             'due_at' => 'datetime',
             'paid_at' => 'datetime',
+            'last_reminded_at' => 'datetime',
         ];
     }
 

@@ -45,6 +45,10 @@ return [
         'url' => env('BOOKING_SERVICE_URL'),
     ],
 
+    'member_service' => [
+        'url' => env('MEMBER_SERVICE_URL'),
+    ],
+
     'slack' => [
         'notifications' => [
             'bot_user_oauth_token' => env('SLACK_BOT_USER_OAUTH_TOKEN'),

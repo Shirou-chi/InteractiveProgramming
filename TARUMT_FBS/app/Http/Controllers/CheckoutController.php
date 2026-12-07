@@ -8,6 +8,8 @@ use App\Models\Payment;
 use App\Models\PaymentShare;
 use App\Models\Price;
 use App\Models\PromoCode;
+use App\Services\BookingServiceClient;
+use App\Services\EligibilityClient;
 use App\Strategies\PaymentContext;
 use App\Strategies\StripeCardPayment;
 use App\Strategies\StripeFpxPayment;
@@ -26,6 +28,9 @@ class CheckoutController extends Controller
             $booking = $this->findBooking($request->integer('booking'));
         } else {
             $booking = Member::current()?->bookings()->where('status', '!=', 'cancelled')
+                ->where(function ($query) {
+                    $query->whereNotIn('booking_as', ['student', 'staff'])->orWhereNotNull('purpose');
+                })
                 ->whereDoesntHave('payments', function ($query) {
                     $query->where('status', 'paid');
                 })
@@ -45,6 +50,13 @@ class CheckoutController extends Controller
             return redirect()->route('payment.checkout')->with('status', 'That booking is already paid.');
         }
 
+        $service = BookingServiceClient::details($booking->id);
+        $refused = $this->refusal($service);
+
+        if ($refused) {
+            return view('payment.checkout', compact('booking', 'refused'));
+        }
+
         $code = $request->input('promo');
         $promo = null;
         $promoError = null;
@@ -59,7 +71,7 @@ class CheckoutController extends Controller
 
         $breakdown = $this->breakdown($booking, $promo);
 
-        return view('payment.checkout', compact('booking', 'breakdown', 'promo', 'code', 'promoError'));
+        return view('payment.checkout', compact('booking', 'breakdown', 'promo', 'code', 'promoError', 'service'));
     }
 
     public function store(Request $request)
@@ -79,6 +91,10 @@ class CheckoutController extends Controller
             return redirect()->route('payment.checkout')->with('status', 'That booking is already paid.');
         }
 
+        if ($this->refusal(BookingServiceClient::details($booking->id))) {
+            return redirect()->route('payment.checkout', ['booking' => $booking->id]);
+        }
+
         $promo = null;
 
         if (! empty($data['promo_code'])) {
@@ -96,6 +112,10 @@ class CheckoutController extends Controller
         }
 
         $breakdown = $this->breakdown($booking, $promo);
+
+        if ($breakdown['amount'] <= 0) {
+            return $this->freeBooking($booking->id);
+        }
 
         $payment = Payment::updateOrCreate(
             ['booking_id' => $booking->id, 'type' => 'booking', 'status' => 'pending'],
@@ -157,6 +177,12 @@ class CheckoutController extends Controller
 
         if ($blocked) {
             return $blocked;
+        }
+
+        $notAllowed = $this->eligibilityError();
+
+        if ($notAllowed) {
+            return redirect()->route('payment.gateway', ['payment' => $payment->id])->withErrors(['member' => $notAllowed]);
         }
 
         if (! config('services.stripe.secret')) {
@@ -278,6 +304,10 @@ class CheckoutController extends Controller
 
     private function blocked(Payment $payment)
     {
+        if ((float) $payment->amount <= 0) {
+            return $this->freeBooking($payment->booking_id);
+        }
+
         if (! in_array($payment->type, ['deposit', 'balance'])) {
             if ($payment->due_at && $payment->due_at->isPast()) {
                 return redirect()->route('payment.checkout', ['booking' => $payment->booking_id])
@@ -295,6 +325,33 @@ class CheckoutController extends Controller
 
         if ($payment->due_at->isPast()) {
             return $back->with('status', 'This part is overdue. Please contact the sports office.');
+        }
+
+        return null;
+    }
+
+    protected function freeBooking($bookingId)
+    {
+        return redirect()->route('payment.checkout', ['booking' => $bookingId])
+            ->with('status', 'Free booking for students and staff, no payment needed');
+    }
+
+    protected function eligibilityError()
+    {
+        $member = EligibilityClient::check(Member::current()->user_id);
+
+        if (! $member) {
+            return 'Member service unavailable, please try again.';
+        }
+
+        if (! empty($member['banned']) || ($member['accountStatus'] ?? '') !== 'active') {
+            $message = "Your account can't make payments right now.";
+
+            if (! empty($member['banUntil'])) {
+                $message = $message . ' Banned until ' . $member['banUntil'] . '.';
+            }
+
+            return $message;
         }
 
         return null;
@@ -352,6 +409,15 @@ class CheckoutController extends Controller
         return $booking;
     }
 
+    private function refusal($service)
+    {
+        if ($service && in_array($service['status'] ?? '', ['cancelled', 'no_show'])) {
+            return 'The booking service says this booking is ' . $service['status'] . ", so it can't be paid.";
+        }
+
+        return null;
+    }
+
     private function isPaid(Booking $booking)
     {
         return $booking->payments()->where('status', 'paid')->exists();
@@ -376,10 +442,14 @@ class CheckoutController extends Controller
         $dayType = $booking->starts_at->isWeekend() ? 'weekend' : 'weekday';
         $hours = $booking->starts_at->diffInHours($booking->ends_at);
 
-        $price = Price::where('facility_id', $booking->unit->facility_id)
-            ->where('role', $booking->booking_as)
-            ->where('day_type', $dayType)
-            ->firstOrFail();
+        $prices = Price::where('facility_id', $booking->unit->facility_id)
+            ->where('day_type', $dayType);
+
+        if ($booking->purpose) {
+            $price = $prices->orderByDesc('amount')->firstOrFail();
+        } else {
+            $price = $prices->where('role', $booking->booking_as)->firstOrFail();
+        }
 
         $subtotal = round((float) $price->amount * $hours, 2);
 
@@ -396,7 +466,12 @@ class CheckoutController extends Controller
         }
 
         $sst = round(($subtotal - $discount) * 0.06, 2);
-        $fee = 2.00;
+        $fee = 0;
+
+        if ($subtotal - $discount > 0) {
+            $fee = 2.00;
+        }
+
         $amount = round($subtotal - $discount + $sst + $fee, 2);
 
         return [
