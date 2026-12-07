@@ -380,21 +380,35 @@ class BookingController extends Controller
             return null;
         }
 
-        $confirmed = DB::transaction(function () use ($booking) {
-            if (! BookingRules::hasRoom($booking->unit, $booking->starts_at, $booking->ends_at, $booking->id)) {
-                return false;
-            }
+        try {
+            $confirmed = DB::transaction(function () use ($booking) {
+                $fresh = Booking::lockForUpdate()->find($booking->id);
 
-            (new BookingContext($booking))->confirm();
+                if (! $fresh || $fresh->status !== 'pending' || $fresh->purpose) {
+                    return null;
+                }
 
-            return true;
-        });
+                if (! BookingRules::hasRoom($fresh->unit, $fresh->starts_at, $fresh->ends_at, $fresh->id)) {
+                    return false;
+                }
 
-        if (! $confirmed) {
+                (new BookingContext($fresh))->confirm();
+
+                return true;
+            });
+        } catch (BookingStateException $e) {
+            $confirmed = null;
+        }
+
+        $booking->refresh();
+
+        if ($confirmed === false) {
             return 'Your payment went through, but this time is no longer free. Please request a refund.';
         }
 
-        session()->now('status', 'Payment received. Your booking is confirmed.');
+        if ($confirmed) {
+            session()->now('status', 'Payment received. Your booking is confirmed.');
+        }
 
         return null;
     }

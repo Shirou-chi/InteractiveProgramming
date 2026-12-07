@@ -133,6 +133,24 @@ class BookingServiceClientTest extends TestCase
         $this->assertSame('pending', $booking->fresh()->status);
     }
 
+    public function test_booking_cancelled_during_the_payment_call_is_not_confirmed(): void
+    {
+        $booking = $this->pendingBooking();
+        $response = $this->paymentStatus('paid');
+
+        Http::fake(['*' => function () use ($booking, $response) {
+            Booking::whereKey($booking->id)->update(['status' => 'cancelled']);
+
+            return $response;
+        }]);
+
+        $this->get('/bookings/' . $booking->id . '/ticket')
+            ->assertOk()
+            ->assertDontSee('Payment received. Your booking is confirmed.');
+
+        $this->assertSame('cancelled', $booking->fresh()->status);
+    }
+
     public function test_ticket_shows_payment_service_unavailable_when_it_is_down(): void
     {
         Http::fake([
