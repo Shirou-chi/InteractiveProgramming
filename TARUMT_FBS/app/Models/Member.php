@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
@@ -32,9 +33,7 @@ class Member extends Model
 
     public static function current(): ?Member
     {
-        return Member::whereHas('user', function ($query) {
-            $query->where('email', 'demo@student.tarc.edu.my');
-        })->first();
+        return Auth::user()?->member;
     }
 
     public function accountType(): string
