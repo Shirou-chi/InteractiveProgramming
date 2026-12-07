@@ -47,16 +47,31 @@
 @endphp
 
 @section('content')
-    <header class="d-flex flex-wrap align-items-end justify-content-between gap-3 mb-4 mb-md-5">
+    <style>
+        @media print {
+            .app-rail-col, .status-strip, .bottom-nav, .btn, .page-heading, .booking-column,
+            .app-main > header, body > a {
+                display: none !important;
+            }
+            body {
+                background: #fff !important;
+            }
+            .receipt-column {
+                width: 100% !important;
+            }
+        }
+    </style>
+
+    <header class="page-heading d-flex flex-wrap align-items-end justify-content-between gap-3 mb-4 mb-md-5">
         <div>
             <h1 class="mb-2">Paid. {{ $paidBooking->unit->name }} is yours.</h1>
             <p class="text-body-secondary mb-0">{{ $when }}. QR ticket and receipt sent to {{ $member->user->email }}.</p>
         </div>
-        <a href="#" class="btn btn-primary"><i class="bi bi-calendar-plus me-2" aria-hidden="true"></i>Add to calendar</a>
+        <a href="{{ route('payment.calendar', $payment) }}" class="btn btn-primary"><i class="bi bi-calendar-plus me-2" aria-hidden="true"></i>Add to calendar</a>
     </header>
 
     <div class="row g-4 g-xl-5">
-        <div class="col-lg-7">
+        <div class="col-lg-7 booking-column">
             <section class="card h-100" aria-labelledby="booking-title">
                 <div class="card-body">
                     <h2 id="booking-title" class="h3 mb-3">Your booking</h2>
@@ -80,7 +95,7 @@
             </section>
         </div>
 
-        <div class="col-lg-5">
+        <div class="col-lg-5 receipt-column">
             <section class="card h-100 bg-light text-dark border-0 receipt" aria-label="Receipt preview">
                 <div class="card-body d-flex flex-column">
                     <div class="d-flex justify-content-between align-items-start gap-3 mb-3">
@@ -111,7 +126,7 @@
                     <p class="font-monospace small mt-3 mb-0">{{ $receipt['paidWith'] }}</p>
                 </div>
                 <div class="card-footer bg-transparent border-dark border-opacity-10 px-4 py-3">
-                    <a href="#" class="btn btn-outline-dark w-100"><i class="bi bi-download me-2" aria-hidden="true"></i>Download PDF</a>
+                    <button type="button" class="btn btn-outline-dark w-100" onclick="window.print()"><i class="bi bi-download me-2" aria-hidden="true"></i>Download PDF</button>
                     <p class="small mt-2 mb-0">TAR UMT, Jalan Genting Kelang, 53300 KL · sample SST No.</p>
                 </div>
             </section>
