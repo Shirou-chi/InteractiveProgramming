@@ -171,6 +171,38 @@ class RefundServiceTest extends TestCase
         $this->assertSame('approved', Refund::sole()->status);
     }
 
+    public function test_unfinished_split_refunds_only_the_paid_share(): void
+    {
+        $payment = $this->paidPayment();
+        $payment->update(['status' => 'pending', 'reference' => 'cs_test_old', 'card_last4' => null, 'receipt_no' => null, 'paid_at' => null]);
+        $friend = User::create(['name' => 'Other Student', 'email' => 'other@student.tarc.edu.my', 'password' => 'password', 'status' => 'active']);
+        Member::create(['user_id' => $friend->id, 'member_no' => 'M0002', 'joined_at' => now(), 'email' => $friend->email]);
+        $mine = $payment->shares()->create(['member_id' => Member::current()->user_id, 'amount' => 8.95, 'status' => 'pending']);
+        $theirs = $payment->shares()->create(['member_id' => $friend->id, 'amount' => 8.95, 'status' => 'paid', 'reference' => 'pi_share_2']);
+
+        $this->assertSame(1, RefundService::refundBooking($payment->booking, 'Booking cancelled before cut-off'));
+
+        $this->assertCount(1, $this->client->calls);
+        $this->assertSame('pi_share_2', $this->client->calls[0][2]['payment_intent']);
+        $this->assertSame('refunded', $theirs->fresh()->status);
+        $this->assertSame('expired', $mine->fresh()->status);
+        $this->assertSame('refunded', $payment->fresh()->status);
+        $this->assertSame('approved', Refund::sole()->status);
+        $this->assertSame('8.95', Refund::sole()->amount);
+
+        Mail::assertSentCount(1);
+        Mail::assertSent(BasicMail::class, function ($mail) {
+            $mail->assertSeeInHtml('RM8.95');
+
+            return $mail->hasTo('other@student.tarc.edu.my');
+        });
+
+        $this->assertSame(0, RefundService::refundBooking($payment->booking, 'Booking cancelled before cut-off'));
+        $this->assertCount(1, $this->client->calls);
+        $this->assertSame(1, Refund::count());
+        Mail::assertSentCount(1);
+    }
+
     public function test_calling_refund_booking_twice_refunds_once(): void
     {
         $payment = $this->paidPayment();

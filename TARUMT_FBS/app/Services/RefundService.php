@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Booking;
+use App\Models\Member;
 use App\Models\Payment;
 use App\Models\Refund;
 use Stripe\Exception\ApiErrorException;
@@ -10,7 +11,6 @@ use Stripe\StripeClient;
 
 class RefundService
 {
-    // Send the money back through Stripe. Returns ['ok' => true] or ['ok' => false, 'message' => '...'].
     public static function refundPayment(Payment $payment)
     {
         if (! config('services.stripe.secret')) {
@@ -18,14 +18,17 @@ class RefundService
         }
 
         $stripe = new StripeClient(config('services.stripe.secret'));
+        $refundedShares = [];
 
         try {
-            if ($payment->method === 'split') {
-                // Mark each share right after its own refund, so a retry never refunds it twice.
+            if ($payment->method === 'split' || $payment->status === 'pending') {
                 foreach ($payment->shares()->where('status', 'paid')->get() as $share) {
                     $stripe->refunds->create(['payment_intent' => $share->reference]);
                     $share->update(['status' => 'refunded']);
+                    $refundedShares[] = $share;
                 }
+
+                $payment->shares()->where('status', 'pending')->update(['status' => 'expired']);
             } else {
                 $stripe->refunds->create(['payment_intent' => $payment->reference]);
             }
@@ -35,16 +38,25 @@ class RefundService
 
         $payment->update(['status' => 'refunded']);
 
-        return ['ok' => true];
+        return ['ok' => true, 'shares' => $refundedShares];
     }
 
-    // Refund every paid payment of a booking. M3 calls this on cancel before cut-off, M2 on facility closure.
-    // Returns how many payments were refunded. Failed ones become pending refunds for an admin to retry.
     public static function refundBooking(Booking $booking, string $reason)
     {
         $refunded = 0;
 
-        foreach ($booking->payments()->where('status', 'paid')->get() as $payment) {
+        $payments = $booking->payments()
+            ->where(function ($query) {
+                $query->where('status', 'paid')
+                    ->orWhere(function ($query) {
+                        $query->where('status', 'pending')->whereHas('shares', function ($query) {
+                            $query->where('status', 'paid');
+                        });
+                    });
+            })
+            ->get();
+
+        foreach ($payments as $payment) {
             if (self::hasOpenRefund($payment)) {
                 continue;
             }
@@ -52,13 +64,26 @@ class RefundService
             $result = self::refundPayment($payment);
 
             if (! $result['ok']) {
-                self::createRefund($payment, $reason, 'pending');
+                $left = $payment->shares()->where('status', 'paid')->sum('amount');
+                self::createRefund($payment, $left > 0 ? $left : $payment->amount, $reason, 'pending');
 
                 continue;
             }
 
-            self::createRefund($payment, $reason, 'approved');
-            self::emailMember($booking, $payment);
+            if (count($result['shares']) === 0) {
+                self::createRefund($payment, $payment->amount, $reason, 'approved');
+                self::emailMember($booking, $booking->member, $payment->amount);
+            } else {
+                $amount = 0;
+
+                foreach ($result['shares'] as $share) {
+                    $amount = $amount + $share->amount;
+                    self::emailMember($booking, $share->member, $share->amount);
+                }
+
+                self::createRefund($payment, $amount, $reason, 'approved');
+            }
+
             $refunded++;
         }
 
@@ -70,11 +95,11 @@ class RefundService
         return $payment->refunds()->whereIn('status', ['pending', 'approved'])->exists();
     }
 
-    private static function createRefund(Payment $payment, $reason, $status)
+    private static function createRefund(Payment $payment, $amount, $reason, $status)
     {
         Refund::create([
             'payment_id' => $payment->id,
-            'amount' => $payment->amount,
+            'amount' => $amount,
             'reason' => substr('Automatic: ' . $reason, 0, 255),
             'status' => $status,
             'reviewed_by' => null,
@@ -82,15 +107,15 @@ class RefundService
         ]);
     }
 
-    private static function emailMember(Booking $booking, Payment $payment)
+    private static function emailMember(Booking $booking, Member $member, $amount)
     {
         $place = $booking->unit->facility->name . ' ' . $booking->unit->name;
         $when = $booking->starts_at->format('D j M, H:i');
 
         EmailService::send(
-            $booking->member->user->email,
-            'Your refund of RM' . number_format($payment->amount, 2),
-            'RM' . number_format($payment->amount, 2) . ' for your booking at ' . $place . ' on ' . $when . ' has been refunded to your original payment method.'
+            $member->user->email,
+            'Your refund of RM' . number_format($amount, 2),
+            'RM' . number_format($amount, 2) . ' for your booking at ' . $place . ' on ' . $when . ' has been refunded to your original payment method.'
         );
     }
 }
