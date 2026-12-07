@@ -27,6 +27,10 @@
         </div>
     </section>
 
+    @if ($errors->any())
+        <div class="alert alert-danger" role="alert">{{ $errors->first() }}</div>
+    @endif
+
     @if ($message)
         <div class="alert alert-danger" role="alert">{{ $message }}</div>
     @endif
@@ -34,27 +38,27 @@
     @if ($booking)
         <section class="card" aria-labelledby="result-title">
             <div class="card-body">
-                <h2 id="result-title" class="h3 mb-3">Booking #{{ $booking['bookingID'] }}</h2>
+                <h2 id="result-title" class="h3 mb-3">Booking #{{ $booking['bookingID'] ?? '-' }}</h2>
                 <dl class="mb-0">
                     <div class="money-row py-2">
                         <dt class="fw-normal text-body-secondary">Facility</dt>
-                        <dd class="mb-0">{{ $booking['facility'] }}</dd>
+                        <dd class="mb-0">{{ $booking['facility'] ?? '-' }}</dd>
                     </div>
                     <div class="money-row py-2">
                         <dt class="fw-normal text-body-secondary">Unit</dt>
-                        <dd class="mb-0">{{ $booking['unit'] }}</dd>
+                        <dd class="mb-0">{{ $booking['unit'] ?? '-' }}</dd>
                     </div>
                     <div class="money-row py-2">
                         <dt class="fw-normal text-body-secondary">Starts</dt>
-                        <dd class="mb-0">{{ $booking['startsAt'] }}</dd>
+                        <dd class="mb-0">{{ $booking['startsAt'] ?? '-' }}</dd>
                     </div>
                     <div class="money-row py-2">
                         <dt class="fw-normal text-body-secondary">Ends</dt>
-                        <dd class="mb-0">{{ $booking['endsAt'] }}</dd>
+                        <dd class="mb-0">{{ $booking['endsAt'] ?? '-' }}</dd>
                     </div>
                     <div class="money-row py-2">
                         <dt class="fw-normal text-body-secondary">Status</dt>
-                        <dd class="mb-0">{{ $booking['status'] }}</dd>
+                        <dd class="mb-0">{{ $booking['status'] ?? '-' }}</dd>
                     </div>
                 </dl>
             </div>

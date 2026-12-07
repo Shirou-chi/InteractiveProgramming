@@ -11,12 +11,14 @@ class BookingLookupController extends Controller
 {
     public function show(Request $request)
     {
+        $request->validate(['bookingID' => ['nullable', 'integer', 'min:1']]);
+
         $bookingID = $request->query('bookingID');
         $booking = null;
         $message = null;
 
         if ($bookingID) {
-            $url = config('services.booking_service.url') ?: url('/api/stub/booking-details');
+            $url = config('services.booking_service.url') ?: rtrim(config('app.url'), '/') . '/api/stub/booking-details';
 
             try {
                 $result = Http::timeout(5)->get($url, [
@@ -32,6 +34,8 @@ class BookingLookupController extends Controller
                 $message = 'Booking service unavailable';
             } elseif (empty($result['data'])) {
                 $message = $result['status_message'];
+            } elseif (! is_array($result['data'])) {
+                $message = 'Booking service unavailable';
             } else {
                 $booking = $result['data'];
             }

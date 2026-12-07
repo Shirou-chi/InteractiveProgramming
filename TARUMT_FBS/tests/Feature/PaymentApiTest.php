@@ -151,4 +151,52 @@ class PaymentApiTest extends TestCase
             ->assertOk()
             ->assertSee('Booking service unavailable');
     }
+
+    public function test_lookup_fallback_uses_app_url_not_the_host_header(): void
+    {
+        config(['services.booking_service.url' => '', 'app.url' => 'http://localhost:8000']);
+
+        Http::fake([
+            '*' => Http::response(['status' => 200, 'status_message' => 'Booking Not Found', 'data' => null]),
+        ]);
+
+        $this->get('http://evil.test/payments/booking-lookup?bookingID=1')
+            ->assertOk();
+
+        Http::assertSent(function ($request) {
+            return str_starts_with($request->url(), 'http://localhost:8000/api/stub/booking-details?');
+        });
+        Http::assertNotSent(function ($request) {
+            return str_contains($request->url(), 'evil.test');
+        });
+    }
+
+    public function test_lookup_rejects_an_array_booking_id(): void
+    {
+        Http::fake();
+
+        $this->get('/payments/booking-lookup?bookingID[]=1')
+            ->assertRedirect()
+            ->assertSessionHasErrors('bookingID');
+
+        Http::assertNothingSent();
+    }
+
+    public function test_lookup_page_handles_odd_data_from_the_service(): void
+    {
+        Http::fake([
+            '*' => Http::sequence()
+                ->push(['status' => 200, 'status_message' => 'Booking Found', 'data' => 'oops'])
+                ->push(['status' => 200, 'status_message' => 'Booking Found', 'data' => ['bookingID' => 7]]),
+        ]);
+
+        $this->get('/payments/booking-lookup?bookingID=7')
+            ->assertOk()
+            ->assertSee('Booking service unavailable');
+
+        $this->get('/payments/booking-lookup?bookingID=7')
+            ->assertOk()
+            ->assertSee('Booking #7')
+            ->assertDontSee('Fake Squash Hall');
+    }
 }
