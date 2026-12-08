@@ -776,6 +776,7 @@ a:focus-visible,
 
 .password-requirements-title { color: var(--fbs-danger); }
 .password-requirements-title[data-met="true"] { color: var(--fbs-success); }
+.password-requirements-title[data-met="none"] { color: var(--bs-secondary-color); }
 .password-requirements-item { display: flex; align-items: center; gap: .65rem; margin-top: .35rem; color: var(--bs-secondary-color); }
 .password-requirements-item[data-met="true"] { color: var(--bs-body-color); font-weight: 600; }
 .password-requirements-icon { display: inline-flex; flex: 0 0 1.25rem; align-items: center; justify-content: center; width: 1.25rem; height: 1.25rem; border-radius: 50%; background: var(--bs-secondary-bg); color: var(--bs-secondary-color); }

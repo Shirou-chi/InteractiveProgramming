@@ -54,7 +54,7 @@ class M1AuthPolishTest extends TestCase
             'programme' => 'Software Engineering',
             'password' => 'Password1234',
             'password_confirmation' => 'Password9999',
-        ])->assertSessionHasErrors(['password' => "Passwords don't match."]);
+        ])->assertSessionHasErrors(['password_confirmation' => "Passwords don't match."]);
 
         $this->assertDatabaseCount('users', 0);
     }

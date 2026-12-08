@@ -89,7 +89,7 @@
 
             <div class="mb-3">
                 <label for="password" class="form-label">Password</label>
-                <input type="password" id="password" name="password" class="form-control @error('password') is-invalid @enderror" minlength="8" maxlength="25" pattern=".*[A-Z].*" autocomplete="new-password"
+                <input type="password" id="password" name="password" class="form-control @error('password') is-invalid @enderror" minlength="8" maxlength="64" pattern=".*[A-Z].*" autocomplete="new-password"
                        aria-describedby="password-requirements @error('password') password-error @enderror" @error('password') aria-invalid="true" @enderror required>
                 @error('password')
                     <div id="password-error" class="invalid-feedback">{{ $message }}</div>
@@ -98,7 +98,10 @@
             </div>
             <div class="mb-4">
                 <label for="password-confirmation" class="form-label">Confirm password</label>
-                <input type="password" id="password-confirmation" name="password_confirmation" class="form-control" minlength="8" maxlength="25" autocomplete="new-password" required>
+                <input type="password" id="password-confirmation" name="password_confirmation" class="form-control @error('password_confirmation') is-invalid @enderror" minlength="8" maxlength="64" autocomplete="new-password" @error('password_confirmation') aria-invalid="true" aria-describedby="password-confirmation-error" @enderror required>
+                @error('password_confirmation')
+                    <div id="password-confirmation-error" class="invalid-feedback">{{ $message }}</div>
+                @enderror
             </div>
             <button type="submit" class="btn btn-primary w-100">Create account</button>
         </form>

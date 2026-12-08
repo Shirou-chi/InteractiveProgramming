@@ -76,7 +76,8 @@ class MemberProfileController extends Controller
     {
         $data = $request->validate([
             'current_password' => ['required', 'current_password'],
-            'password' => ['required', 'confirmed', 'different:current_password', ...PasswordPolicy::rules()],
+            'password' => ['required', 'different:current_password', ...PasswordPolicy::rules()],
+            'password_confirmation' => ['required', 'same:password'],
         ], PasswordPolicy::messages());
 
         $user = $request->user();

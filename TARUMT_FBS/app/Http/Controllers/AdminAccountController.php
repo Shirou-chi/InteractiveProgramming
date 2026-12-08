@@ -6,6 +6,7 @@ use App\Models\Admin;
 use App\Models\AuditLog;
 use App\Models\EmailOtp;
 use App\Models\User;
+use App\Services\EmailService;
 use App\Support\PasswordPolicy;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\RedirectResponse;
@@ -33,7 +34,8 @@ class AdminAccountController extends Controller
         $data = $request->validateWithBag('createAdmin', [
             'name' => ['required', 'string', 'max:150'],
             'email' => ['required', 'email', 'max:254', Rule::unique('users', 'email')],
-            'password' => ['required', 'confirmed', ...PasswordPolicy::rules()],
+            'password' => ['required', ...PasswordPolicy::rules()],
+            'password_confirmation' => ['required', 'same:password'],
         ], PasswordPolicy::messages());
 
         try {
@@ -59,7 +61,7 @@ class AdminAccountController extends Controller
                 ->withErrors(['email' => 'This email already has an account.'], 'createAdmin');
         }
 
-        return redirect()->route('member.admin.admins')->with('status', 'Facility admin created. Share the temporary password securely. They must change it after signing in.');
+        return redirect()->route('member.admin.admins')->with('status', 'Created facility admin '.trim($data['name']).'. Share the temporary password securely. They must change it after signing in.');
     }
 
     public function update(Request $request, Admin $admin): RedirectResponse
@@ -67,15 +69,21 @@ class AdminAccountController extends Controller
         $request->merge([
             'name' => trim((string) $request->input('name')),
             'email' => Str::lower(trim((string) $request->input('email'))),
+            'email_confirmation' => Str::lower(trim((string) $request->input('email_confirmation'))),
         ]);
+        $emailChanged = $request->input('email') !== $admin->user->email;
 
         $data = $request->validateWithBag('editAdmin', [
             'name' => ['required', 'string', 'max:150'],
-            'email' => ['required', 'email', 'max:254', Rule::unique('users', 'email')->ignore($admin->user_id)],
+            'email' => ['required', 'email', 'max:254', Rule::unique('users', 'email')->ignore($admin->user_id), ...($emailChanged ? ['confirmed'] : [])],
+        ], [
+            'email.confirmed' => "Emails don't match. Type the new email again to confirm it.",
         ]);
 
+        $oldEmail = null;
+
         try {
-            $changed = DB::transaction(function () use ($request, $admin, $data): bool {
+            $changed = DB::transaction(function () use ($request, $admin, $data, &$oldEmail): bool {
                 $target = $this->facilityAdminForUpdate($admin);
                 $user = $target->user()->lockForUpdate()->firstOrFail();
                 $fields = [];
@@ -86,9 +94,10 @@ class AdminAccountController extends Controller
                 }
 
                 if ($user->email !== $data['email']) {
+                    $oldEmail = $user->email;
                     $user->email = $data['email'];
                     $user->email_verified_at = now();
-                    $fields[] = 'email';
+                    $fields[] = 'email from '.$oldEmail.' to '.$data['email'];
                 }
 
                 if ($fields === []) {
@@ -104,7 +113,15 @@ class AdminAccountController extends Controller
             return back()->withInput()->withErrors(['email' => 'This email already has an account.'], 'editAdmin');
         }
 
-        return redirect()->route('member.admin.admins')->with('status', $changed ? 'Facility admin details updated.' : 'No changes to save.');
+        if ($oldEmail !== null) {
+            EmailService::send(
+                $oldEmail,
+                'Your admin sign-in email was changed',
+                "Your admin sign-in email was changed to {$data['email']}. If this wasn't expected, contact a super admin.",
+            );
+        }
+
+        return redirect()->route('member.admin.admins')->with('status', $changed ? 'Updated details for '.$data['name'].'.' : 'No changes to save.');
     }
 
     public function revoke(Request $request, Admin $admin): RedirectResponse
@@ -117,13 +134,14 @@ class AdminAccountController extends Controller
             $this->audit($request, 'Revoked facility admin', $target);
         });
 
-        return redirect()->route('member.admin.admins')->with('status', 'Facility admin access revoked.');
+        return redirect()->route('member.admin.admins')->with('status', 'Revoked access for '.$admin->user->name.'.');
     }
 
     public function resetPassword(Request $request, Admin $admin): RedirectResponse
     {
         $data = $request->validateWithBag('resetPassword', [
-            'password' => ['required', 'confirmed', ...PasswordPolicy::rules()],
+            'password' => ['required', ...PasswordPolicy::rules()],
+            'password_confirmation' => ['required', 'same:password'],
         ], PasswordPolicy::messages());
 
         DB::transaction(function () use ($request, $admin, $data): void {
@@ -138,7 +156,7 @@ class AdminAccountController extends Controller
             $this->audit($request, 'Reset facility admin password', $target);
         });
 
-        return redirect()->route('member.admin.admins')->with('status', 'Facility admin password reset. Share the temporary password securely. They must change it after signing in.');
+        return redirect()->route('member.admin.admins')->with('status', 'Reset the password for '.$admin->user->name.'. Share the temporary password securely. They must change it after signing in.');
     }
 
     public function restore(Request $request, Admin $admin): RedirectResponse
@@ -152,7 +170,7 @@ class AdminAccountController extends Controller
             $this->audit($request, 'Restored facility admin', $target);
         });
 
-        return redirect()->route('member.admin.admins')->with('status', 'Facility admin access restored.');
+        return redirect()->route('member.admin.admins')->with('status', 'Restored access for '.$admin->user->name.'.');
     }
 
     private function facilityAdminForUpdate(Admin $admin): Admin
