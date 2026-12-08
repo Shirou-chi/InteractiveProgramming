@@ -326,6 +326,7 @@ class EquipmentRentalTest extends TestCase
             return count(DB::getQueryLog());
         };
 
+        $queries();
         $before = $queries();
 
         foreach (range(1, 5) as $i) {
