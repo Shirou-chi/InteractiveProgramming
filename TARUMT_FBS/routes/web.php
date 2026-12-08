@@ -132,6 +132,7 @@ Route::middleware(['auth', 'can:access-member'])->group(function (): void {
     Route::get('/book/banned', [BookingController::class, 'banned'])->name('booking.banned');
     Route::get('/book/session/{facility?}', [BookingController::class, 'shared'])->whereNumber('facility')->name('booking.book-shared');
     Route::get('/book/unit/{facility?}', [BookingController::class, 'unit'])->whereNumber('facility')->name('booking.book-unit');
+    Route::get('/book/player', [BookingController::class, 'player'])->middleware('throttle:30,1')->name('booking.player');
     Route::post('/book', [BookingController::class, 'store'])->middleware('throttle:20,1')->name('booking.store');
     Route::get('/book/{facility?}', [BookingController::class, 'grid'])->whereNumber('facility')->name('booking.grid');
     Route::get('/bookings', [BookingController::class, 'index'])->name('booking.my-bookings');
@@ -141,13 +142,18 @@ Route::middleware(['auth', 'can:access-member'])->group(function (): void {
     Route::get('/bookings/{booking}/manage', [BookingController::class, 'manage'])->whereNumber('booking')->name('booking.manage');
     Route::post('/bookings/{booking}/cancel', [BookingController::class, 'cancel'])->whereNumber('booking')->name('booking.cancel');
     Route::post('/bookings/{booking}/reschedule', [BookingController::class, 'reschedule'])->whereNumber('booking')->name('booking.reschedule');
+    Route::post('/bookings/{booking}/leave', [BookingController::class, 'leave'])->whereNumber('booking')->name('booking.leave');
     Route::get('/events/new', [EventRequestController::class, 'create'])->name('booking.event-request');
     Route::post('/events', [EventRequestController::class, 'store'])->name('booking.event-request.store');
     Route::get('/events', [EventRequestController::class, 'index'])->name('booking.event-status');
+    Route::get('/events/{booking}/reschedule', [EventRequestController::class, 'rescheduleForm'])->whereNumber('booking')->name('booking.event-reschedule');
+    Route::post('/events/{booking}/reschedule', [EventRequestController::class, 'reschedule'])->whereNumber('booking')->name('booking.event-reschedule.store');
+    Route::post('/events/{booking}/cancel', [EventRequestController::class, 'cancel'])->whereNumber('booking')->name('booking.event-cancel');
     Route::get('/matches', [OpenMatchController::class, 'index'])->name('booking.open-match');
     Route::get('/matches/post', [OpenMatchController::class, 'create'])->name('booking.post-spare');
     Route::post('/matches', [OpenMatchController::class, 'store'])->name('booking.post-spare.store');
     Route::post('/matches/{match}/join', [OpenMatchController::class, 'join'])->whereNumber('match')->name('booking.open-match.join');
+    Route::post('/matches/{match}/leave', [OpenMatchController::class, 'leave'])->whereNumber('match')->name('booking.open-match.leave');
 });
 Route::middleware(['auth', 'can:access-admin'])->group(function (): void {
     Route::get('/admin/check-in', [CheckInController::class, 'index'])->name('booking.admin.check-in');

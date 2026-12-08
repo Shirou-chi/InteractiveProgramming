@@ -3,10 +3,13 @@
 namespace App\Http\Controllers;
 
 use App\Models\Booking;
+use App\Models\BookingParticipant;
 use App\Models\Facility;
 use App\Models\Member;
+use App\Models\OpenMatch;
 use App\Models\Unit;
 use App\Observers\NotificationCenter;
+use App\Services\BookingPlayers;
 use App\Services\BookingRules;
 use App\Services\EmailService;
 use App\Services\FacilityServiceClient;
@@ -121,6 +124,10 @@ class BookingController extends Controller
             'unit_id' => ['required', 'integer'],
             'starts_at' => ['required', 'date_format:Y-m-d H:i', 'regex:/:00$/', 'after:now'],
             'hours' => ['nullable', 'integer', 'in:1,2'],
+            'players' => ['nullable', 'integer', 'min:1'],
+            'fill' => ['nullable', 'in:ids,match'],
+            'player_ids' => ['nullable', 'array', 'max:20'],
+            'player_ids.*' => ['nullable', 'string', 'max:32'],
         ], $this->timeMessages());
 
         BookingRules::expireOverdueEvents();
@@ -155,12 +162,18 @@ class BookingController extends Controller
             return back()->withErrors(['starts_at' => $this->notOpenMessage($startsAt)]);
         }
 
+        [$playerErrors, $players, $openPlaces] = $this->isShared($facility) ? [[], [], 0] : BookingPlayers::check($data, $unit, $member);
+
+        if ($playerErrors) {
+            return back()->withInput()->withErrors($playerErrors);
+        }
+
         $price = BookingRules::priceFor($facility, $role, $startsAt);
         $free = $price !== null && (float) $price === 0.0;
         $holds = collect();
         $dayBooking = null;
 
-        $booking = DB::transaction(function () use ($unit, $member, $role, $startsAt, $endsAt, $free, &$holds, &$dayBooking) {
+        $booking = DB::transaction(function () use ($unit, $member, $role, $startsAt, $endsAt, $free, $players, $openPlaces, &$holds, &$dayBooking) {
             Member::lockForUpdate()->find($member->user_id);
             Unit::lockForUpdate()->find($unit->id);
 
@@ -192,7 +205,7 @@ class BookingController extends Controller
                 }
             }
 
-            return Booking::create([
+            $booking = Booking::create([
                 'member_id' => $member->user_id,
                 'unit_id' => $unit->id,
                 'booking_as' => $role,
@@ -201,6 +214,10 @@ class BookingController extends Controller
                 'status' => 'pending',
                 'qr_token' => Str::random(32),
             ]);
+
+            BookingPlayers::save($booking, $players, $openPlaces);
+
+            return $booking;
         });
 
         if (! $booking) {
@@ -221,6 +238,15 @@ class BookingController extends Controller
             return back()->withErrors(['starts_at' => $booking])->with('unpaid_holds', $links);
         }
 
+        foreach ($players as $player) {
+            NotificationCenter::send(
+                $player->user,
+                'booking_reminder',
+                $member->user->name . ' added you as a player at ' . $facility->name . ' ' . $unit->name . ' on ' . $startsAt->format('D j M, H:i') . '. It shows in My bookings once it is confirmed. Not playing? Leave the booking from its ticket.',
+                route('booking.show-ticket', ['booking' => $booking->id])
+            );
+        }
+
         if ($free) {
             (new BookingContext($booking))->confirm();
             $this->tellConfirmed($booking);
@@ -229,6 +255,24 @@ class BookingController extends Controller
         }
 
         return redirect()->route('payment.checkout', ['booking' => $booking->id]);
+    }
+
+    public function player(Request $request)
+    {
+        $data = $request->validate([
+            'id' => ['required', 'string', 'max:32'],
+            'facility' => ['required', 'integer'],
+        ]);
+
+        $facility = Facility::findOrFail($data['facility']);
+        $player = BookingPlayers::find($data['id']);
+        $problem = BookingPlayers::problem($player, $this->member(), $facility);
+
+        if ($problem) {
+            return response()->json(['ok' => false, 'message' => $problem]);
+        }
+
+        return response()->json(['ok' => true, 'name' => $player->user->name]);
     }
 
     public function alternatives(Request $request)
@@ -335,8 +379,10 @@ class BookingController extends Controller
         $all = Booking::with('unit.facility')
             ->where(function ($query) use ($member) {
                 $query->where('member_id', $member->user_id)
-                    ->orWhereHas('bookingParticipants', function ($query) use ($member) {
-                        $query->where('member_id', $member->user_id);
+                    ->orWhere(function ($query) use ($member) {
+                        $query->where('status', '!=', 'pending')->whereHas('bookingParticipants', function ($query) use ($member) {
+                            $query->where('member_id', $member->user_id);
+                        });
                     });
             })
             ->orderBy('starts_at')
@@ -427,6 +473,33 @@ class BookingController extends Controller
             ->with('status', 'Booking cancelled. ' . $booking->unit->name . ' is free for others now.' . $this->refund($booking));
     }
 
+    public function leave($booking)
+    {
+        $memberId = $this->member()->user_id;
+
+        $left = DB::transaction(function () use ($booking, $memberId) {
+            $fresh = Booking::lockForUpdate()->find($booking);
+
+            if (! $fresh || ! in_array($fresh->status, ['pending', 'confirmed']) || $fresh->starts_at->isPast()) {
+                return false;
+            }
+
+            $removed = BookingParticipant::where('booking_id', $fresh->id)->where('member_id', $memberId)->delete();
+
+            if ($removed) {
+                OpenMatch::where('booking_id', $fresh->id)->where('status', 'closed')->update(['status' => 'open']);
+            }
+
+            return (bool) $removed;
+        });
+
+        if (! $left) {
+            return back()->withErrors(['booking' => 'You are not a player on this booking, or it has already started.']);
+        }
+
+        return redirect()->route('booking.my-bookings')->with('status', 'You left the booking. It is no longer in My bookings.');
+    }
+
     public function reschedule(Request $request, $booking)
     {
         $booking = $this->findBooking($booking);
@@ -442,6 +515,10 @@ class BookingController extends Controller
         $length = (int) $booking->starts_at->diffInHours($booking->ends_at);
         $startsAt = Carbon::parse($data['starts_at']);
         $endsAt = $startsAt->copy()->addHours($length);
+
+        if ($startsAt->eq($booking->starts_at)) {
+            return back()->withErrors(['starts_at' => 'That is your current time. Pick a different one.']);
+        }
 
         if (! in_array($startsAt->hour, $this->startHours($booking->unit->facility, $length))) {
             return back()->withErrors(['starts_at' => 'That time is outside opening hours.']);

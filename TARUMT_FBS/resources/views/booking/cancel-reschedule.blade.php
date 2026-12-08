@@ -4,7 +4,6 @@
 
 @php
     $code = 'BK-' . str_pad($booking->id, 5, '0', STR_PAD_LEFT);
-    $court = $booking->unit->facility->name . ' ' . $booking->unit->name;
     $pickedDay = 0;
     foreach ($days as $i => $day) {
         if ($day['date'] === $booking->starts_at->toDateString()) {
@@ -31,7 +30,7 @@
     @endif
 
     <div class="row g-4 g-xl-5">
-        <div class="col-lg-7">
+        <div class="col-12">
             <form action="{{ route('booking.reschedule', ['booking' => $booking->id]) }}" method="post" class="card h-100" aria-labelledby="reschedule-title">
                 @csrf
                 <input type="hidden" name="starts_at" id="new-starts-at" value="">
@@ -54,10 +53,11 @@
                             <div class="m3-slots mb-4" data-day-panel="{{ $i }}" @if ($i !== $pickedDay) hidden @endif>
                                 @foreach ($day['cells'] as $cell)
                                     @php
-                                        $isTaken = in_array($cell['state'], ['booked', 'closed']) && $cell['label'] !== 'Past';
+                                        $isCurrent = $cell['startsAt'] === $booking->starts_at->format('Y-m-d H:i');
+                                        $isTaken = ! $isCurrent && in_array($cell['state'], ['booked', 'closed']) && $cell['label'] !== 'Past';
                                         $otherTimes = $isTaken ? route('booking.alternatives', ['unit' => $booking->unit_id, 'starts_at' => $cell['startsAt'], 'hours' => $length, 'booking' => $booking->id]) : null;
                                     @endphp
-                                    <x-slot-cell :state="$cell['state']" :time="$cell['time']" :label="$cell['state'] === 'free' ? 'Open' : $cell['label']" :href="$otherTimes"
+                                    <x-slot-cell :state="$isCurrent ? 'booked' : $cell['state']" :time="$cell['time']" :label="$isCurrent ? 'Current' : ($cell['state'] === 'free' ? 'Open' : $cell['label'])" :href="$otherTimes"
                                                  data-starts="{{ $cell['startsAt'] }}" data-text="{{ $day['label'] }} · {{ $cell['time'] }}" />
                                 @endforeach
                             </div>
@@ -75,35 +75,6 @@
                 <div class="card-footer d-flex flex-wrap gap-2 px-4 py-3">
                     <button type="submit" class="btn btn-primary" id="move-button" data-busy-label="Moving…" disabled>Move booking</button>
                     <a href="{{ route('booking.my-bookings') }}" class="btn btn-secondary">Keep current</a>
-                </div>
-            </form>
-        </div>
-
-        <div class="col-lg-5">
-            <section class="card h-100" aria-labelledby="cancel-title">
-                <div class="card-body">
-                    <h2 id="cancel-title" class="h3 mb-1">Cancel instead</h2>
-                    <p class="text-body-secondary mb-4">Cancelling frees the court for others. If you paid, we refund you automatically.</p>
-                </div>
-                <div class="card-footer px-4 py-3">
-                    <button type="button" class="btn btn-outline-danger" data-bs-toggle="modal" data-bs-target="#cancel-modal" @disabled($tooLate)>Cancel booking…</button>
-                </div>
-            </section>
-        </div>
-    </div>
-
-    <div class="modal fade" id="cancel-modal" tabindex="-1" aria-labelledby="cancel-modal-title" aria-describedby="cancel-modal-text" aria-hidden="true">
-        <div class="modal-dialog modal-dialog-centered">
-            <form class="modal-content" action="{{ route('booking.cancel', ['booking' => $booking->id]) }}" method="post">
-                @csrf
-                <div class="modal-header px-4">
-                    <h2 class="modal-title fs-3" id="cancel-modal-title">Cancel {{ $court }}, {{ $booking->starts_at->format('D j M H:i') }}?</h2>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-                </div>
-                <p class="modal-body p-4 mb-0" id="cancel-modal-text">The court goes back to other members. If you paid, we refund you automatically.</p>
-                <div class="modal-footer px-4">
-                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Keep booking</button>
-                    <button type="submit" class="btn btn-danger" data-busy-label="Cancelling…">Cancel booking</button>
                 </div>
             </form>
         </div>
