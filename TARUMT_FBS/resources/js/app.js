@@ -443,3 +443,60 @@ window.addEventListener('pageshow', (event) => {
         form.removeAttribute('aria-busy');
     });
 });
+
+const tour = document.querySelector('[data-member-tour]');
+if (tour) {
+    const tourModal = bootstrap.Modal.getOrCreateInstance(tour);
+    const steps = tour.querySelectorAll('[data-tour-step]');
+    const dots = tour.querySelectorAll('[data-tour-dot]');
+    const backButton = tour.querySelector('[data-tour-back]');
+    const nextButton = tour.querySelector('[data-tour-next]');
+    const lastStep = steps.length - 1;
+    let currentStep = 0;
+
+    function showStep(index) {
+        currentStep = index;
+        steps.forEach((step, i) => {
+            step.hidden = i !== index;
+        });
+        dots.forEach((dot, i) => {
+            dot.classList.toggle('text-primary', i === index);
+            dot.classList.toggle('text-body-tertiary', i !== index);
+        });
+        tour.querySelector('[data-tour-count]').textContent = 'Step ' + (index + 1) + ' of ' + steps.length;
+        tour.setAttribute('aria-labelledby', 'member-tour-title-' + (index + 1));
+        if (index === 0 && document.activeElement === backButton) {
+            nextButton.focus();
+        }
+        backButton.hidden = index === 0;
+        nextButton.textContent = index === lastStep ? 'Done' : 'Next';
+    }
+
+    function rememberTourDone() {
+        try {
+            localStorage.setItem('fbs-tour-done', '1');
+        } catch (error) {
+        }
+    }
+
+    backButton.addEventListener('click', () => showStep(currentStep - 1));
+    nextButton.addEventListener('click', () => {
+        if (currentStep === lastStep) {
+            tourModal.hide();
+        } else {
+            showStep(currentStep + 1);
+        }
+    });
+    tour.querySelectorAll('[data-tour-link]').forEach((link) => link.addEventListener('click', rememberTourDone));
+    tour.addEventListener('show.bs.modal', () => showStep(0));
+    tour.addEventListener('hide.bs.modal', rememberTourDone);
+
+    let tourDone = true;
+    try {
+        tourDone = localStorage.getItem('fbs-tour-done') !== null;
+    } catch (error) {
+    }
+    if (tour.hasAttribute('data-tour-auto') && !tourDone) {
+        tourModal.show();
+    }
+}

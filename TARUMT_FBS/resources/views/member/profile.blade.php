@@ -34,6 +34,7 @@
             <span><i class="bi bi-calendar3 me-2" aria-hidden="true"></i>Member since {{ $member->joined_at?->format('M Y') ?? 'unknown' }}</span>
             <span><i class="bi bi-shield-check me-2" aria-hidden="true"></i>Email verified {{ $user->email_verified_at?->format('d M Y') }}</span>
             <a href="{{ route('payment.history') }}" class="btn btn-secondary btn-sm ms-sm-auto"><i class="bi bi-credit-card me-2" aria-hidden="true"></i>Payments</a>
+            <button type="button" class="btn btn-secondary btn-sm" data-bs-toggle="modal" data-bs-target="#member-tour"><i class="bi bi-signpost-2 me-2" aria-hidden="true"></i>Show the tour again</button>
         </div>
     </header>
 
