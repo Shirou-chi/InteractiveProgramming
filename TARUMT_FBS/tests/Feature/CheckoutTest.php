@@ -72,7 +72,8 @@ class CheckoutTest extends TestCase
     public function test_checkout_without_a_booking_skips_free_bookings(): void
     {
         $alumni = $this->demoMember()->bookings()->orderBy('id')->skip(2)->firstOrFail();
-        $alumni->update(['booking_as' => 'alumni']);
+        $weekday = now()->next('Monday')->setTime(19, 0);
+        $alumni->update(['booking_as' => 'alumni', 'starts_at' => $weekday, 'ends_at' => $weekday->copy()->addHour()]);
 
         $this->get('/checkout')
             ->assertOk()
