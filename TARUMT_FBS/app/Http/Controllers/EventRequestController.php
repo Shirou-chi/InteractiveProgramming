@@ -285,6 +285,22 @@ class EventRequestController extends Controller
         return view('booking.admin.event-approval', compact('requests', 'picked'));
     }
 
+    public function pendingList(Request $request)
+    {
+        $this->admin();
+        $request->validate(['booking' => ['nullable', 'integer']]);
+
+        BookingRules::expireOverdueEvents();
+
+        $requests = $this->pendingEvents()->get();
+        $picked = $requests->firstWhere('id', $request->integer('booking'));
+
+        return response()->json([
+            'html' => view('booking.admin.partials.event-pending', compact('requests', 'picked'))->render(),
+            'count' => $requests->count(),
+        ]);
+    }
+
     public function history(Request $request)
     {
         $this->admin();
