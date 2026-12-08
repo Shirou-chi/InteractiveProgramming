@@ -73,15 +73,15 @@ class BookingRules
     {
         $name = $unit->facility->name;
 
-        if ($name === self::HALL_FACILITY) {
-            $query = Unit::whereIn('facility_id', Facility::whereIn('name', [self::HALL_FACILITY, self::HALL_COVERS])->select('id'));
-        } elseif ($name === self::HALL_COVERS) {
-            $query = Unit::where('units.id', $unit->id)->orWhereIn('facility_id', Facility::where('name', self::HALL_FACILITY)->select('id'));
-        } else {
-            $query = Unit::where('units.id', $unit->id);
+        if (! in_array($name, [self::HALL_FACILITY, self::HALL_COVERS])) {
+            return Unit::whereKey($unit->id)->lockForUpdate()->get();
         }
 
-        return $query->orderBy('id')->lockForUpdate()->get();
+        $facilities = Facility::whereIn('name', [self::HALL_COVERS, self::HALL_FACILITY])->sharedLock()->get(['id', 'name']);
+        $lockUnitsOf = fn ($facility) => Unit::whereIn('facility_id', $facilities->where('name', $facility)->pluck('id'))->orderBy('id')->lockForUpdate()->get();
+        $courts = $name === self::HALL_FACILITY ? $lockUnitsOf(self::HALL_COVERS) : Unit::whereKey($unit->id)->lockForUpdate()->get();
+
+        return $courts->merge($lockUnitsOf(self::HALL_FACILITY))->sortBy('id')->values();
     }
 
     public static function hasRoom(Unit $unit, Carbon $startsAt, Carbon $endsAt, $ignoreId = null)

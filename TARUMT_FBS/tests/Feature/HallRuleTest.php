@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Services\BookingRules;
 use Database\Seeders\DemoSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
@@ -157,5 +158,31 @@ class HallRuleTest extends TestCase
 
         $gym = Unit::where('name', 'Gym floor 1')->first();
         $this->assertSame([$gym->id], BookingRules::lockUnits($gym)->pluck('id')->all());
+    }
+
+    public function test_unit_locks_read_through_an_index_on_mysql(): void
+    {
+        if (DB::getDriverName() !== 'mysql') {
+            $this->markTestSkipped('Row locks only matter on MySQL.');
+        }
+
+        $locks = [];
+        DB::listen(function ($query) use (&$locks) {
+            if (str_starts_with($query->sql, 'select * from `units`') && str_ends_with($query->sql, 'for update')) {
+                $locks[] = $query;
+            }
+        });
+
+        BookingRules::lockUnits($this->hall);
+        BookingRules::lockUnits($this->court(2));
+        BookingRules::lockUnits(Unit::where('name', 'Gym floor 1')->first());
+
+        $this->assertCount(5, $locks);
+
+        foreach ($locks as $lock) {
+            $plan = DB::select('explain ' . $lock->sql, $lock->bindings)[0];
+            $this->assertNotSame('ALL', $plan->type, $lock->sql);
+            $this->assertNotNull($plan->key, $lock->sql);
+        }
     }
 }
