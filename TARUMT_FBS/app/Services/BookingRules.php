@@ -109,6 +109,27 @@ class BookingRules
             });
     }
 
+    public static function dayBookings(Member $member, $ignoreId = null)
+    {
+        return self::activeBookings()
+            ->with('unit.facility')
+            ->where('member_id', $member->user_id)
+            ->whereNull('purpose')
+            ->where('starts_at', '>=', today())
+            ->when($ignoreId, fn ($query) => $query->where('id', '!=', $ignoreId))
+            ->get();
+    }
+
+    public static function bookingOnDay(Member $member, Carbon $day, $ignoreId = null)
+    {
+        return self::dayBookings($member, $ignoreId)->first(fn ($booking) => $booking->starts_at->isSameDay($day));
+    }
+
+    public static function oneADayMessage(Booking $booking)
+    {
+        return 'You already have a booking on ' . $booking->starts_at->format('D j M') . ' (' . $booking->unit->facility->name . ' ' . $booking->unit->name . ' at ' . $booking->starts_at->format('H:i') . '). You can book one facility a day.';
+    }
+
     public static function unpaidHolds(Member $member)
     {
         return Booking::with('unit.facility')

@@ -394,6 +394,7 @@ class EventRequestTest extends TestCase
         $later = $this->myRequest('Later day');
         $later->update(['approved_by' => $this->demoAdmin()->user_id]);
         $this->travel(20)->minutes();
+        $this->actingAs(User::where('email', 'demo2@student.tarc.edu.my')->first());
 
         $this->post('/book', ['unit_id' => $this->court(2)->id, 'starts_at' => '2026-12-08 10:00', 'hours' => 1])->assertRedirectContains('/ticket');
 

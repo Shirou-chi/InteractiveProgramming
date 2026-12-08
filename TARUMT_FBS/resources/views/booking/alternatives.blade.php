@@ -44,6 +44,9 @@
     @if ($errors->any())
         <div class="alert alert-danger" role="alert">
             {{ $errors->first() }}
+            @if (session('day_booking'))
+                <a href="{{ session('day_booking') }}">Open that booking</a>
+            @endif
             @foreach (session('unpaid_holds', []) as $hold)
                 <div>{{ $hold['label'] }} (<a href="{{ $hold['pay'] }}">Pay now</a> / <a href="{{ $hold['cancel'] }}">Cancel</a>)</div>
             @endforeach

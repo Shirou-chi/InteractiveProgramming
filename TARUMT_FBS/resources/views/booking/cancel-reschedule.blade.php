@@ -22,7 +22,12 @@
     @if ($tooLate)
         <div class="alert alert-warning" role="status">Changes close 2 hours before the start time, so this booking can't be moved or cancelled any more.</div>
     @elseif ($errors->any())
-        <div class="alert alert-danger" role="alert">{{ $errors->first() }}</div>
+        <div class="alert alert-danger" role="alert">
+            {{ $errors->first() }}
+            @if (session('day_booking'))
+                <a href="{{ session('day_booking') }}">Open that booking</a>
+            @endif
+        </div>
     @endif
 
     <div class="row g-4 g-xl-5">

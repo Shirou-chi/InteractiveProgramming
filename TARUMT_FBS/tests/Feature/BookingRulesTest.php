@@ -113,6 +113,7 @@ class BookingRulesTest extends TestCase
             ->assertSessionHasErrors(['starts_at' => 'Wed 9 Dec is not open for booking yet. It opens Mon 21:30.']);
         $this->assertSame($count, Booking::count());
 
+        Booking::where('member_id', User::where('email', 'demo2@student.tarc.edu.my')->first()->id)->update(['status' => 'cancelled']);
         $this->travelTo('2026-12-07 21:30:00');
         $this->book($this->court(1), '2026-12-09 09:00')->assertRedirectContains('/ticket');
     }
@@ -146,5 +147,77 @@ class BookingRulesTest extends TestCase
             'to' => '12:00',
             'purpose' => 'FOCS Badminton Club day',
         ])->assertRedirect(route('booking.event-status'));
+    }
+
+    private function me(): User
+    {
+        return User::where('email', 'demo2@student.tarc.edu.my')->first();
+    }
+
+    private function gymFloor(): Unit
+    {
+        return Unit::whereHas('facility', fn ($query) => $query->where('booking_mode', 'shared'))->first();
+    }
+
+    public function test_second_facility_booking_on_the_same_day_is_refused_with_a_link(): void
+    {
+        $first = $this->bookingFor($this->me(), $this->court(1), '2026-12-08 09:00:00');
+        $count = Booking::count();
+        $page = '/book/session/' . $this->gymFloor()->facility_id;
+
+        $this->from($page)->book($this->gymFloor(), '2026-12-08 18:00')
+            ->assertRedirect($page)
+            ->assertSessionHasErrors(['starts_at' => 'You already have a booking on Tue 8 Dec (Badminton Court 1 at 09:00). You can book one facility a day.'])
+            ->assertSessionHas('day_booking', route('booking.show-ticket', ['booking' => $first->id]));
+        $this->assertSame($count, Booking::count());
+
+        $this->from($page)->followingRedirects()->book($this->gymFloor(), '2026-12-08 18:00')
+            ->assertSee('You can book one facility a day.')
+            ->assertSee(route('booking.show-ticket', ['booking' => $first->id]), false);
+
+        $this->book($this->gymFloor(), '2026-12-07 18:00')->assertRedirectContains('/ticket');
+    }
+
+    public function test_unpaid_hold_counts_but_cancelled_expired_and_no_show_bookings_do_not(): void
+    {
+        $hold = $this->bookingFor($this->me(), $this->court(1), '2026-12-08 09:00:00', 'pending');
+
+        $this->book($this->court(2), '2026-12-08 12:00')->assertSessionHasErrors('starts_at');
+
+        $hold->update(['status' => 'cancelled']);
+        $this->bookingFor($this->me(), $this->court(3), '2026-12-08 10:00:00', 'no_show');
+        $this->travel(16)->minutes();
+        $this->bookingFor($this->me(), $this->court(3), '2026-12-08 11:00:00', 'pending')->forceFill(['created_at' => now()->subMinutes(20)])->save();
+
+        $this->book($this->court(2), '2026-12-08 12:00')->assertRedirectContains('/ticket');
+    }
+
+    public function test_event_on_the_same_day_does_not_count(): void
+    {
+        Booking::create([
+            'member_id' => $this->me()->id,
+            'unit_id' => $this->court(4)->id,
+            'booking_as' => 'student',
+            'starts_at' => '2026-12-08 09:00:00',
+            'ends_at' => '2026-12-08 11:00:00',
+            'status' => 'pending',
+            'purpose' => 'Club day',
+            'qr_token' => Str::random(32),
+        ]);
+
+        $this->book($this->court(1), '2026-12-08 14:00')->assertRedirectContains('/ticket');
+    }
+
+    public function test_reschedule_onto_a_day_with_another_booking_is_refused(): void
+    {
+        $other = $this->bookingFor($this->me(), $this->court(1), '2026-12-08 09:00:00');
+        $moving = $this->bookingFor($this->me(), $this->court(2), '2026-12-07 14:00:00');
+
+        $this->post('/bookings/' . $moving->id . '/reschedule', ['starts_at' => '2026-12-08 12:00'])
+            ->assertSessionHasErrors(['starts_at' => 'You already have a booking on Tue 8 Dec (Badminton Court 1 at 09:00). You can book one facility a day.'])
+            ->assertSessionHas('day_booking', route('booking.show-ticket', ['booking' => $other->id]));
+        $this->assertSame('2026-12-07 14:00', $moving->fresh()->starts_at->format('Y-m-d H:i'));
+
+        $this->post('/bookings/' . $moving->id . '/reschedule', ['starts_at' => '2026-12-07 16:00'])->assertRedirectContains('/ticket');
     }
 }

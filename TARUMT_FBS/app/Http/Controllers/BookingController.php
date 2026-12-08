@@ -151,9 +151,16 @@ class BookingController extends Controller
         $price = BookingRules::priceFor($facility, $role, $startsAt);
         $free = $price !== null && (float) $price === 0.0;
         $holds = collect();
+        $dayBooking = null;
 
-        $booking = DB::transaction(function () use ($unit, $member, $role, $startsAt, $endsAt, $free, &$holds) {
+        $booking = DB::transaction(function () use ($unit, $member, $role, $startsAt, $endsAt, $free, &$holds, &$dayBooking) {
             Member::lockForUpdate()->find($member->user_id);
+
+            $dayBooking = BookingRules::bookingOnDay($member, $startsAt);
+
+            if ($dayBooking) {
+                return BookingRules::oneADayMessage($dayBooking);
+            }
 
             if (! BookingRules::hasRoom($unit, $startsAt, $endsAt)) {
                 return null;
@@ -190,6 +197,10 @@ class BookingController extends Controller
 
         if (! $booking) {
             return redirect()->route('booking.alternatives', ['unit' => $unit->id, 'starts_at' => $data['starts_at'], 'hours' => $hours]);
+        }
+
+        if (is_string($booking) && $dayBooking) {
+            return back()->withErrors(['starts_at' => $booking])->with('day_booking', route('booking.show-ticket', ['booking' => $dayBooking->id]));
         }
 
         if (is_string($booking)) {
@@ -419,8 +430,10 @@ class BookingController extends Controller
             return back()->withErrors(['starts_at' => 'This move changes the price. Cancel and book again instead.']);
         }
 
+        $dayBooking = null;
+
         try {
-            $error = DB::transaction(function () use ($booking, $startsAt, $endsAt) {
+            $error = DB::transaction(function () use ($booking, $startsAt, $endsAt, &$dayBooking) {
                 $fresh = Booking::lockForUpdate()->find($booking->id);
 
                 if (! $fresh || $fresh->member_id != $this->member()->user_id || $fresh->purpose) {
@@ -429,6 +442,13 @@ class BookingController extends Controller
 
                 if ($this->tooLate($fresh)) {
                     return ['booking' => $this->tooLateMessage()];
+                }
+
+                $member = Member::lockForUpdate()->find($fresh->member_id);
+                $dayBooking = BookingRules::bookingOnDay($member, $startsAt, $fresh->id);
+
+                if ($dayBooking) {
+                    return ['starts_at' => BookingRules::oneADayMessage($dayBooking)];
                 }
 
                 if (! BookingRules::hasRoom($booking->unit, $startsAt, $endsAt, $fresh->id)) {
@@ -441,6 +461,10 @@ class BookingController extends Controller
             });
         } catch (BookingStateException $e) {
             $error = ['booking' => $e->getMessage()];
+        }
+
+        if ($error && $dayBooking) {
+            return back()->withErrors($error)->with('day_booking', route('booking.show-ticket', ['booking' => $dayBooking->id]));
         }
 
         if ($error) {
