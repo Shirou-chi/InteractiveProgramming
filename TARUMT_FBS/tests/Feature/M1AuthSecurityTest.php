@@ -82,6 +82,7 @@ class M1AuthSecurityTest extends TestCase
     public function test_failed_resend_shows_an_error_and_keeps_the_old_code_working(): void
     {
         $oldCode = $this->startRegistration('guest@example.com');
+        $this->travel(61)->seconds();
         Mail::shouldReceive('to')->andThrow(new \Exception('SMTP down'));
 
         $this->from(route('register-otp'))
