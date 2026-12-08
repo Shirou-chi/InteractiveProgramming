@@ -86,6 +86,7 @@
                                 </form>
                             </div>
                             <small class="text-body-secondary text-nowrap">{{ auth()->user()?->admin?->isSuperAdmin() ? 'Super admin' : 'Facility admin' }}</small>
+                            <a href="{{ route('admin.password.edit') }}" class="small d-block mt-1">Change password</a>
                         </div>
                     </div>
                 </div>

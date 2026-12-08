@@ -76,6 +76,10 @@ class LoginController extends Controller
 
         $request->session()->regenerate();
 
+        if ($admin && $user->admin?->must_change_password) {
+            return redirect()->route('admin.password.edit');
+        }
+
         return redirect()->intended(route($admin ? 'admin-home' : 'home'));
     }
 }

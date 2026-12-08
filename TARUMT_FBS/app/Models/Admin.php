@@ -24,6 +24,7 @@ class Admin extends Model
         'granted_at',
         'revoked_at',
         'role',
+        'must_change_password',
     ];
 
     protected function casts(): array
@@ -31,6 +32,7 @@ class Admin extends Model
         return [
             'granted_at' => 'datetime',
             'revoked_at' => 'datetime',
+            'must_change_password' => 'boolean',
         ];
     }
 

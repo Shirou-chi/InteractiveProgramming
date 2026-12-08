@@ -50,6 +50,7 @@ class AdminAccountController extends Controller
                     'user_id' => $user->id,
                     'role' => Admin::ROLE_FACILITY_ADMIN,
                     'granted_at' => now(),
+                    'must_change_password' => true,
                 ]);
                 $this->audit($request, 'Created facility admin', $admin);
             });
@@ -58,7 +59,52 @@ class AdminAccountController extends Controller
                 ->withErrors(['email' => 'This email already has an account.'], 'createAdmin');
         }
 
-        return redirect()->route('member.admin.admins')->with('status', 'Facility admin created. Share the initial password securely.');
+        return redirect()->route('member.admin.admins')->with('status', 'Facility admin created. Share the temporary password securely. They must change it after signing in.');
+    }
+
+    public function update(Request $request, Admin $admin): RedirectResponse
+    {
+        $request->merge([
+            'name' => trim((string) $request->input('name')),
+            'email' => Str::lower(trim((string) $request->input('email'))),
+        ]);
+
+        $data = $request->validateWithBag('editAdmin', [
+            'name' => ['required', 'string', 'max:150'],
+            'email' => ['required', 'email', 'max:254', Rule::unique('users', 'email')->ignore($admin->user_id)],
+        ]);
+
+        try {
+            $changed = DB::transaction(function () use ($request, $admin, $data): bool {
+                $target = $this->facilityAdminForUpdate($admin);
+                $user = $target->user()->lockForUpdate()->firstOrFail();
+                $fields = [];
+
+                if ($user->name !== $data['name']) {
+                    $user->name = $data['name'];
+                    $fields[] = 'name';
+                }
+
+                if ($user->email !== $data['email']) {
+                    $user->email = $data['email'];
+                    $user->email_verified_at = now();
+                    $fields[] = 'email';
+                }
+
+                if ($fields === []) {
+                    return false;
+                }
+
+                $user->save();
+                $this->audit($request, 'Updated facility admin', $target, 'Changed '.implode(' and ', $fields));
+
+                return true;
+            });
+        } catch (UniqueConstraintViolationException) {
+            return back()->withInput()->withErrors(['email' => 'This email already has an account.'], 'editAdmin');
+        }
+
+        return redirect()->route('member.admin.admins')->with('status', $changed ? 'Facility admin details updated.' : 'No changes to save.');
     }
 
     public function revoke(Request $request, Admin $admin): RedirectResponse
@@ -88,10 +134,11 @@ class AdminAccountController extends Controller
             $user->save();
 
             EmailOtp::query()->where('email', $user->email)->delete();
+            $target->update(['must_change_password' => true]);
             $this->audit($request, 'Reset facility admin password', $target);
         });
 
-        return redirect()->route('member.admin.admins')->with('status', 'Facility admin password reset. Share the new password securely.');
+        return redirect()->route('member.admin.admins')->with('status', 'Facility admin password reset. Share the temporary password securely. They must change it after signing in.');
     }
 
     public function restore(Request $request, Admin $admin): RedirectResponse
@@ -116,13 +163,13 @@ class AdminAccountController extends Controller
         return $target;
     }
 
-    private function audit(Request $request, string $action, Admin $admin): void
+    private function audit(Request $request, string $action, Admin $admin, ?string $reason = null): void
     {
         AuditLog::query()->create([
             'user_id' => $request->user()->id,
             'action' => $action,
             'target' => Str::limit('Admin #'.$admin->user_id.' '.$admin->user->email, 150),
-            'reason' => null,
+            'reason' => $reason,
         ]);
     }
 }

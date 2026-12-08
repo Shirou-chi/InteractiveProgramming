@@ -14,6 +14,9 @@
     @if ($errors->createAdmin->any())
         <div class="alert alert-danger mb-4" role="alert">Check the new admin details below.</div>
     @endif
+    @if ($errors->editAdmin->any())
+        <div class="alert alert-danger mb-4" role="alert">Check the admin name and email below.</div>
+    @endif
     @if ($errors->resetPassword->any())
         <div class="alert alert-danger mb-4" role="alert">Check the new password below.</div>
     @endif
@@ -23,7 +26,7 @@
             <section class="card" aria-labelledby="create-admin-title">
                 <div class="card-body">
                     <h2 id="create-admin-title" class="h3 mb-2">Add facility admin</h2>
-                    <p class="small text-body-secondary mb-4">Set an initial password and give it to the new admin securely. Use an inbox they can access if email verification or 2FA is added later.</p>
+                    <p class="small text-body-secondary mb-4">Set a temporary password and give it to the new admin securely. They must change it when they first sign in. Use an inbox they can access if email verification or 2FA is added later.</p>
                     <form action="{{ route('member.admin.admins.store') }}" method="post" class="row g-3">
                         @csrf
                         <div class="col-12">
@@ -37,13 +40,13 @@
                             @error('email', 'createAdmin') <div class="invalid-feedback">{{ $message }}</div> @enderror
                         </div>
                         <div class="col-12">
-                            <label for="admin-password" class="form-label">Initial password</label>
+                            <label for="admin-password" class="form-label">Temporary password</label>
                             <input id="admin-password" name="password" type="password" class="form-control @error('password', 'createAdmin') is-invalid @enderror" minlength="8" maxlength="25" pattern=".*[A-Z].*" autocomplete="new-password" aria-describedby="admin-password-requirements" required>
                             @error('password', 'createAdmin') <div class="invalid-feedback">{{ $message }}</div> @enderror
                             <x-password-requirements id="admin-password-requirements" input="admin-password" />
                         </div>
                         <div class="col-12">
-                            <label for="admin-password-confirmation" class="form-label">Confirm initial password</label>
+                            <label for="admin-password-confirmation" class="form-label">Confirm temporary password</label>
                             <input id="admin-password-confirmation" name="password_confirmation" type="password" class="form-control" minlength="8" maxlength="25" autocomplete="new-password" required>
                         </div>
                         <div class="col-12"><button type="submit" class="btn btn-primary">Create admin</button></div>
@@ -55,6 +58,7 @@
         <div class="col-xl-8 card-stack">
             <h2 class="h3 mb-0">Facility admins <span class="small text-body-secondary">({{ $admins->total() }})</span></h2>
             @forelse ($admins as $admin)
+                @php $editing = (string) old('editing_admin') === (string) $admin->user_id; @endphp
                 <section class="card" aria-labelledby="admin-{{ $admin->user_id }}-title">
                     <div class="card-body">
                         <div class="d-flex flex-wrap align-items-start justify-content-between gap-3 mb-3">
@@ -65,6 +69,30 @@
                             <x-status-badge :type="$admin->revoked_at ? 'danger' : 'confirmed'" :label="$admin->revoked_at ? 'Revoked' : 'Active'" />
                         </div>
                         <p class="small text-body-secondary mb-3">Access to all facilities.</p>
+                        <details class="mb-3" @if ($editing && $errors->editAdmin->any()) open @endif>
+                            <summary class="small">Edit name and email</summary>
+                            <form action="{{ route('member.admin.admins.update', $admin) }}" method="post" class="row g-3 mt-1">
+                                @csrf
+                                @method('PUT')
+                                <input type="hidden" name="editing_admin" value="{{ $admin->user_id }}">
+                                <div class="col-md-6">
+                                    <label for="admin-{{ $admin->user_id }}-name" class="form-label">Full name</label>
+                                    <input id="admin-{{ $admin->user_id }}-name" name="name" type="text" class="form-control @if ($editing && $errors->editAdmin->has('name')) is-invalid @endif" value="{{ $editing ? old('name', $admin->user->name) : $admin->user->name }}" maxlength="150" autocomplete="off" required>
+                                    @if ($editing && $errors->editAdmin->has('name'))
+                                        <div class="invalid-feedback">{{ $errors->editAdmin->first('name') }}</div>
+                                    @endif
+                                </div>
+                                <div class="col-md-6">
+                                    <label for="admin-{{ $admin->user_id }}-email" class="form-label">Email</label>
+                                    <input id="admin-{{ $admin->user_id }}-email" name="email" type="email" class="form-control @if ($editing && $errors->editAdmin->has('email')) is-invalid @endif" value="{{ $editing ? old('email', $admin->user->email) : $admin->user->email }}" maxlength="254" autocomplete="off" required>
+                                    @if ($editing && $errors->editAdmin->has('email'))
+                                        <div class="invalid-feedback">{{ $errors->editAdmin->first('email') }}</div>
+                                    @endif
+                                </div>
+                                <div class="col-12"><p class="small text-body-secondary mb-0">No email is sent. The updated address is used for the next sign in.</p></div>
+                                <div class="col-12"><button type="submit" class="btn btn-secondary btn-sm">Save details</button></div>
+                            </form>
+                        </details>
                         @if ($admin->revoked_at)
                             <form action="{{ route('member.admin.admins.restore', $admin) }}" method="post">
                                 @csrf
@@ -79,6 +107,7 @@
                         @endunless
                         <details class="mt-3" @if ($errors->resetPassword->any() && (string) old('editing_admin') === (string) $admin->user_id) open @endif>
                             <summary class="small">Reset this admin's password</summary>
+                            <p class="small text-body-secondary mt-2 mb-0">They must change the temporary password after signing in.</p>
                             <form action="{{ route('member.admin.admins.password.update', $admin) }}" method="post" class="row g-3 mt-1">
                                 @csrf
                                 @method('PUT')
