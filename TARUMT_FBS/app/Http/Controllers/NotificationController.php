@@ -13,6 +13,11 @@ use Illuminate\Support\Facades\DB;
 
 class NotificationController extends Controller
 {
+    public function unreadCount()
+    {
+        return response()->json(['unread' => Auth::user()->notifications()->whereNull('read_at')->count()]);
+    }
+
     public function index(Request $request)
     {
         $unreadOnly = $request->query('filter') === 'unread';

@@ -649,3 +649,17 @@ if (tour) {
         tourModal.show();
     }
 }
+
+const bells = document.querySelectorAll('[data-live-bell]');
+if (bells.length > 0) {
+    live(bells[0].dataset.liveBell, 30000, (data) => {
+        const unread = Number(data.unread) || 0;
+        bells.forEach((bell) => {
+            bell.setAttribute('aria-label', unread > 0 ? 'Notifications, ' + unread + ' unread' : 'Notifications');
+            const dot = bell.querySelector('[data-bell-dot]');
+            if (dot) {
+                dot.hidden = unread === 0;
+            }
+        });
+    });
+}

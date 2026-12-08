@@ -50,11 +50,9 @@
             <i class="bi bi-sun" aria-hidden="true"></i>
             <i class="bi bi-moon" aria-hidden="true"></i>
         </button>
-        <a href="{{ route('member.notifications') }}" class="rail-link position-relative" aria-label="Notifications{{ $bellUnread > 0 ? ', ' . $bellUnread . ' unread' : '' }}">
+        <a href="{{ route('member.notifications') }}" class="rail-link position-relative" aria-label="Notifications{{ $bellUnread > 0 ? ', ' . $bellUnread . ' unread' : '' }}" @can('access-member') data-live-bell="{{ route('member.notifications.unread') }}" @endcan>
             <i class="bi bi-bell" aria-hidden="true"></i>
-            @if ($bellUnread > 0)
-                <span class="dot text-primary position-absolute top-0 end-0 me-3 mt-3"></span>
-            @endif
+            <span class="dot text-primary position-absolute top-0 end-0 me-3 mt-3" data-bell-dot @if ($bellUnread === 0) hidden @endif></span>
         </a>
         @auth
             <a href="{{ route('member.profile') }}" class="avatar mt-2" aria-label="Profile: @yield('user-name', $displayName)" data-user-avatar="@yield('user-initials', $displayInitials)">
@@ -97,11 +95,9 @@
                 <i class="bi bi-sun" aria-hidden="true"></i>
                 <i class="bi bi-moon" aria-hidden="true"></i>
             </button>
-            <a href="{{ route('member.notifications') }}" class="btn btn-secondary rounded-circle icon-btn position-relative px-2 py-1" aria-label="Notifications{{ $bellUnread > 0 ? ', ' . $bellUnread . ' unread' : '' }}">
+            <a href="{{ route('member.notifications') }}" class="btn btn-secondary rounded-circle icon-btn position-relative px-2 py-1" aria-label="Notifications{{ $bellUnread > 0 ? ', ' . $bellUnread . ' unread' : '' }}" @can('access-member') data-live-bell="{{ route('member.notifications.unread') }}" @endcan>
                 <i class="bi bi-bell" aria-hidden="true"></i>
-                @if ($bellUnread > 0)
-                    <span class="dot text-primary position-absolute top-0 end-0"></span>
-                @endif
+                <span class="dot text-primary position-absolute top-0 end-0" data-bell-dot @if ($bellUnread === 0) hidden @endif></span>
             </a>
         </header>
 

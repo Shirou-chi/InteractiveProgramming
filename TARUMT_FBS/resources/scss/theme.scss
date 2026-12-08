@@ -300,6 +300,10 @@ h2, .h2, h3, .h3 { letter-spacing: -0.02em; }
     background: currentColor;
 }
 
+.dot[hidden] {
+    display: none;
+}
+
 .avatar {
     display: inline-flex;
     align-items: center;
