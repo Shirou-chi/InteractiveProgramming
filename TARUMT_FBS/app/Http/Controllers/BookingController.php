@@ -28,6 +28,8 @@ class BookingController extends Controller
 
     const DAYS_AHEAD = 7;
 
+    const SHOW_STEP = 3;
+
     public function grid(Request $request, ?Facility $facility = null)
     {
         $request->validate(['date' => ['nullable', 'date_format:Y-m-d']]);
@@ -371,9 +373,15 @@ class BookingController extends Controller
 
     public function index(Request $request)
     {
-        $request->validate(['filter' => ['nullable', 'in:upcoming,past,cancelled']]);
+        $request->validate([
+            'filter' => ['nullable', 'in:upcoming,past,cancelled'],
+            'show' => ['nullable', 'integer', 'min:1', 'max:1000'],
+            'events' => ['nullable', 'integer', 'min:1', 'max:1000'],
+        ]);
 
         $filter = $request->input('filter', 'upcoming');
+        $show = (int) $request->input('show', self::SHOW_STEP);
+        $showEvents = (int) $request->input('events', self::SHOW_STEP);
         $member = $this->member();
 
         $all = Booking::with('unit.facility')
@@ -397,9 +405,12 @@ class BookingController extends Controller
             'cancelled' => $bookings->where('status', 'cancelled')->reverse(),
         ];
 
-        $shown = $groups[$filter];
+        $shown = $groups[$filter]->take($show);
+        $moreBookings = $groups[$filter]->count() > $show ? route('booking.my-bookings', ['filter' => $filter, 'show' => $show + self::SHOW_STEP, 'events' => $showEvents]) . '#bookings-list' : null;
+        $moreEvents = $events->count() > $showEvents ? route('booking.my-bookings', ['filter' => $filter, 'show' => $show, 'events' => $showEvents + self::SHOW_STEP]) . '#events-title' : null;
+        $events = $events->take($showEvents);
 
-        return view('booking.my-bookings', compact('member', 'filter', 'groups', 'shown', 'events'));
+        return view('booking.my-bookings', compact('member', 'filter', 'groups', 'shown', 'events', 'moreBookings', 'moreEvents'));
     }
 
     public function nextTicket()

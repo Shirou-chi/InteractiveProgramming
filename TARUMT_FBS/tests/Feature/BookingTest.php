@@ -339,6 +339,22 @@ class BookingTest extends TestCase
         $this->get('/bookings')->assertOk()->assertSee('Pay now');
     }
 
+    public function test_my_bookings_shows_three_then_a_show_more_link(): void
+    {
+        $this->myBooking('2026-12-12 09:00:00');
+
+        $this->get('/bookings')
+            ->assertOk()
+            ->assertSee('Upcoming · 4')
+            ->assertSee('Badminton Court 3')
+            ->assertDontSee('12 Dec')
+            ->assertSee('Show more')
+            ->assertSee(e(route('booking.my-bookings', ['filter' => 'upcoming', 'show' => 6, 'events' => 3])) . '#bookings-list', false);
+
+        $this->get('/bookings?show=6')->assertOk()->assertSee('Sat 12 Dec')->assertDontSee(e(route('booking.my-bookings', ['filter' => 'upcoming', 'show' => 9, 'events' => 3])), false);
+        $this->get('/bookings?show=0')->assertSessionHasErrors('show');
+    }
+
     public function test_old_ticket_link_opens_the_next_booking(): void
     {
         $next = $this->demoMember()->bookings()->whereNull('purpose')->orderBy('starts_at')->first();

@@ -52,7 +52,7 @@
         <div class="alert alert-danger" role="alert">{{ $errors->first() }}</div>
     @endif
 
-    <nav class="d-flex flex-wrap gap-2 mb-4" aria-label="Filter bookings">
+    <nav id="bookings-list" class="d-flex flex-wrap gap-2 mb-4" aria-label="Filter bookings">
         @foreach ($filters as $key => $text)
             <a href="{{ route('booking.my-bookings', ['filter' => $key]) }}" class="btn btn-sm chip {{ $filter === $key ? 'active' : '' }}"
                @if ($filter === $key) aria-current="page" @endif>{{ $text }}</a>
@@ -142,6 +142,10 @@
         @endforeach
     </div>
 
+    @if ($moreBookings)
+        <a href="{{ $moreBookings }}" class="btn btn-secondary mt-4">Show more</a>
+    @endif
+
     <section class="mt-5" aria-labelledby="events-title">
         <h2 id="events-title" class="h3 mb-3">Event requests</h2>
         <div class="card">
@@ -150,12 +154,10 @@
                     <div class="money-row money-row-3 py-3 {{ $loop->last ? '' : 'border-bottom' }}">
                         <div>
                             <p class="fw-semibold mb-0">{{ $event->purpose }}</p>
-                            <p class="small text-body-secondary mb-0">
-                                {{ $event->unit->facility->name }} · {{ $event->starts_at->format('D j M') }}
-                                @if ($event->approved_by && $event->status === 'pending')
-                                    · <a href="{{ route('payment.event-deposit', ['booking' => $event->id]) }}" class="link-light">Pay deposit</a>
-                                @endif
-                            </p>
+                            <p class="small text-body-secondary mb-0">{{ $event->unit->facility->name }} · {{ $event->starts_at->format('D j M') }}</p>
+                            @if ($event->approved_by && $event->status === 'pending')
+                                <a href="{{ route('payment.event-deposit', ['booking' => $event->id]) }}" class="btn btn-primary btn-sm mt-2">Pay deposit</a>
+                            @endif
                         </div>
                         <span class="money-row-amount"></span>
                         <x-event-badge :event="$event" />
@@ -164,7 +166,10 @@
                     <p class="text-body-secondary py-3 mb-0">No event requests yet.</p>
                 @endforelse
             </div>
-            <div class="card-footer px-4 py-3">
+            <div class="card-footer d-flex flex-wrap align-items-center gap-3 px-4 py-3">
+                @if ($moreEvents)
+                    <a href="{{ $moreEvents }}" class="btn btn-secondary btn-sm">Show more</a>
+                @endif
                 <a href="{{ route('booking.event-status') }}" class="link-light">See all event requests</a>
             </div>
         </div>
