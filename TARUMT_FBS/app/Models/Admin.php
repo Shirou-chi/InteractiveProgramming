@@ -5,7 +5,6 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Admin extends Model
@@ -54,11 +53,6 @@ class Admin extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
-    }
-
-    public function facilities(): BelongsToMany
-    {
-        return $this->belongsToMany(Facility::class, 'facility_admin', 'admin_id', 'facility_id', 'user_id', 'id')->withTimestamps();
     }
 
     public function approvedBookings(): HasMany

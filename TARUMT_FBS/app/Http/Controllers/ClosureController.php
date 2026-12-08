@@ -9,7 +9,6 @@ use App\Observers\NotificationCenter;
 use App\Services\AvailabilityService;
 use App\Services\RefundService;
 use App\States\BookingContext;
-use App\Support\AdminFacilityAccess;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -22,12 +21,12 @@ class ClosureController extends Controller
 {
     public function index()
     {
-        $closures = AdminFacilityAccess::scope(Closure::with('facility', 'unit'))
+        $closures = Closure::with('facility', 'unit')
             ->where('ends_at', '>=', now())
             ->orderBy('starts_at')
             ->get();
 
-        $facilities = AdminFacilityAccess::scope(Facility::with('units'), 'id')->orderBy('building')->orderBy('id')->get();
+        $facilities = Facility::with('units')->orderBy('building')->orderBy('id')->get();
 
         return view('facility.admin.closures', compact('closures', 'facilities'));
     }
@@ -50,8 +49,6 @@ class ClosureController extends Controller
             'starts_at' => 'From',
             'ends_at' => 'To',
         ]);
-
-        AdminFacilityAccess::authorize((int) $data['facility_id']);
 
         $data['unit_id'] ??= null;
         $data['starts_at'] = Carbon::parse($data['starts_at']);
@@ -134,7 +131,6 @@ class ClosureController extends Controller
 
     public function destroy(Closure $closure)
     {
-        AdminFacilityAccess::authorize($closure->facility_id);
         $closure->delete();
 
         return redirect()->route('facility.admin.closures')->with('status', 'Closure removed.');

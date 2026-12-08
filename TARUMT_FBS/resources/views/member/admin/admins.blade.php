@@ -5,7 +5,7 @@
 @section('content')
     <header class="mb-4 mb-md-5">
         <h1 class="mb-2">Admins</h1>
-        <p class="text-body-secondary mb-0">Create facility admin accounts and choose which facilities each account manages. Changes are recorded in the <a href="{{ route('member.admin.audit-log') }}">audit log</a>.</p>
+        <p class="text-body-secondary mb-0">Create facility admin accounts. Every active facility admin can manage all facilities. Account changes are recorded in the <a href="{{ route('member.admin.audit-log') }}">audit log</a>.</p>
     </header>
 
     @if (session('status'))
@@ -13,9 +13,6 @@
     @endif
     @if ($errors->createAdmin->any())
         <div class="alert alert-danger mb-4" role="alert">Check the new admin details below.</div>
-    @endif
-    @if ($errors->assignment->any())
-        <div class="alert alert-danger mb-4" role="alert">{{ $errors->assignment->first() }}</div>
     @endif
     @if ($errors->resetPassword->any())
         <div class="alert alert-danger mb-4" role="alert">Check the new password below.</div>
@@ -49,19 +46,7 @@
                             <label for="admin-password-confirmation" class="form-label">Confirm initial password</label>
                             <input id="admin-password-confirmation" name="password_confirmation" type="password" class="form-control" minlength="8" maxlength="25" autocomplete="new-password" required>
                         </div>
-                        <fieldset class="col-12">
-                            <legend class="form-label fs-6">Facilities</legend>
-                            @forelse ($facilities as $facility)
-                                <div class="form-check mb-2">
-                                    <input class="form-check-input" type="checkbox" name="facility_ids[]" value="{{ $facility->id }}" id="create-facility-{{ $facility->id }}" @checked($errors->createAdmin->any() && in_array($facility->id, array_map('intval', (array) old('facility_ids', [])), true))>
-                                    <label class="form-check-label" for="create-facility-{{ $facility->id }}">{{ $facility->name }} <span class="small text-body-secondary">· {{ $facility->building }}</span></label>
-                                </div>
-                            @empty
-                                <p class="small text-body-secondary mb-0">Add a facility before creating a facility admin.</p>
-                            @endforelse
-                            @error('facility_ids', 'createAdmin') <p class="text-danger small mt-2 mb-0">{{ $message }}</p> @enderror
-                        </fieldset>
-                        <div class="col-12"><button type="submit" class="btn btn-primary" @disabled($facilities->isEmpty())>Create admin</button></div>
+                        <div class="col-12"><button type="submit" class="btn btn-primary">Create admin</button></div>
                     </form>
                 </div>
             </section>
@@ -70,11 +55,6 @@
         <div class="col-xl-8 card-stack">
             <h2 class="h3 mb-0">Facility admins <span class="small text-body-secondary">({{ $admins->total() }})</span></h2>
             @forelse ($admins as $admin)
-                @php
-                    $selectedIds = (string) old('editing_admin') === (string) $admin->user_id
-                        ? array_map('intval', (array) old('facility_ids', []))
-                        : $admin->facilities->pluck('id')->all();
-                @endphp
                 <section class="card" aria-labelledby="admin-{{ $admin->user_id }}-title">
                     <div class="card-body">
                         <div class="d-flex flex-wrap align-items-start justify-content-between gap-3 mb-3">
@@ -84,26 +64,13 @@
                             </div>
                             <x-status-badge :type="$admin->revoked_at ? 'danger' : 'confirmed'" :label="$admin->revoked_at ? 'Revoked' : 'Active'" />
                         </div>
-                        <p class="small text-body-secondary mb-3">Assigned {{ $admin->facilities->count() }} {{ \Illuminate\Support\Str::plural('facility', $admin->facilities->count()) }}.</p>
-                        <form action="{{ $admin->revoked_at ? route('member.admin.admins.restore', $admin) : route('member.admin.admins.facilities.update', $admin) }}" method="post">
-                            @csrf
-                            @if (! $admin->revoked_at) @method('PUT') @endif
-                            <input type="hidden" name="editing_admin" value="{{ $admin->user_id }}">
-                            <fieldset class="mb-3">
-                                <legend class="form-label fs-6">Managed facilities</legend>
-                                <div class="row row-cols-1 row-cols-md-2 g-2">
-                                    @foreach ($facilities as $facility)
-                                        <div class="col"><div class="form-check">
-                                            <input class="form-check-input" type="checkbox" name="facility_ids[]" value="{{ $facility->id }}" id="admin-{{ $admin->user_id }}-facility-{{ $facility->id }}" @checked(in_array($facility->id, $selectedIds, true))>
-                                            <label class="form-check-label" for="admin-{{ $admin->user_id }}-facility-{{ $facility->id }}">{{ $facility->name }} <span class="small text-body-secondary">· {{ $facility->building }}</span></label>
-                                        </div></div>
-                                    @endforeach
-                                </div>
-                            </fieldset>
-                            <div class="d-flex flex-wrap gap-2">
-                                <button type="submit" class="btn btn-primary btn-sm" @disabled($facilities->isEmpty())>{{ $admin->revoked_at ? 'Restore access' : 'Save facilities' }}</button>
-                            </div>
-                        </form>
+                        <p class="small text-body-secondary mb-3">Access to all facilities.</p>
+                        @if ($admin->revoked_at)
+                            <form action="{{ route('member.admin.admins.restore', $admin) }}" method="post">
+                                @csrf
+                                <button type="submit" class="btn btn-primary btn-sm">Restore access</button>
+                            </form>
+                        @endif
                         @unless ($admin->revoked_at)
                             <form action="{{ route('member.admin.admins.revoke', $admin) }}" method="post" class="mt-3" onsubmit="return confirm('Revoke this facility admin account?')">
                                 @csrf

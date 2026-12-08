@@ -6,7 +6,6 @@ use App\Models\Category;
 use App\Models\DamageReport;
 use App\Models\Facility;
 use App\Services\PhotoUpload;
-use App\Support\AdminFacilityAccess;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
@@ -15,7 +14,7 @@ class FacilityAdminController extends Controller
 {
     public function index(Request $request)
     {
-        $facilities = AdminFacilityAccess::scope(Facility::with('units'), 'id')->orderBy('building')->orderBy('id')->get();
+        $facilities = Facility::with('units')->orderBy('building')->orderBy('id')->get();
         $selected = $facilities->firstWhere('id', $request->integer('facility')) ?? $facilities->first();
 
         $tree = $facilities->groupBy('building')->map(function ($items) {
@@ -26,13 +25,12 @@ class FacilityAdminController extends Controller
             'tree' => $tree,
             'selected' => $selected,
             'editingUnit' => $selected?->units->firstWhere('id', $request->integer('unit')),
-            'categories' => Category::withCount(['facilities' => fn ($query) => AdminFacilityAccess::scope($query, 'facilities.id')])->orderBy('name')->get(),
+            'categories' => Category::withCount('facilities')->orderBy('name')->get(),
         ]);
     }
 
     public function store(Request $request)
     {
-        abort_unless(auth()->user()?->admin?->isSuperAdmin(), 403);
         $rules = $this->rules() + [
             'opens_at' => ['required', 'date_format:H:i'],
             'closes_at' => ['required', 'date_format:H:i', 'after:opens_at'],
@@ -47,7 +45,6 @@ class FacilityAdminController extends Controller
 
     public function update(Request $request, Facility $facility)
     {
-        AdminFacilityAccess::authorize($facility->id);
         $data = $request->validate($this->rules(), $this->messages(), $this->attributes());
         $facility->update($this->facilityData($request, $data, $facility->photo));
 
@@ -57,7 +54,6 @@ class FacilityAdminController extends Controller
 
     public function destroy(Facility $facility)
     {
-        AdminFacilityAccess::authorize($facility->id);
         if ($this->isInUse($facility)) {
             return redirect()->route('facility.admin.facilities', ['facility' => $facility->id])
                 ->with('error', $facility->name . ' has bookings or damage reports, so it cannot be deleted.');

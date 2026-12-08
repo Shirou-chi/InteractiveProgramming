@@ -4,7 +4,6 @@ namespace App\Http\Controllers;
 
 use App\Models\Facility;
 use App\Models\Price;
-use App\Support\AdminFacilityAccess;
 use Illuminate\Http\Request;
 
 class PricingController extends Controller
@@ -17,7 +16,7 @@ class PricingController extends Controller
 
     public function index(Request $request)
     {
-        $facilities = AdminFacilityAccess::scope(Facility::with('prices'), 'id')->orderBy('building')->orderBy('id')->get();
+        $facilities = Facility::with('prices')->orderBy('building')->orderBy('id')->get();
         $facility = $facilities->firstWhere('id', $request->integer('facility')) ?? $facilities->first();
 
         if (! $facility) {
@@ -34,7 +33,6 @@ class PricingController extends Controller
 
     public function update(Request $request, Facility $facility)
     {
-        AdminFacilityAccess::authorize($facility->id);
         $rules = ['members_can_book' => ['nullable', 'boolean']];
         $names = [];
 

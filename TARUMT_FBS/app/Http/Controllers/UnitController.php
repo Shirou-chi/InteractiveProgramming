@@ -5,7 +5,6 @@ namespace App\Http\Controllers;
 use App\Models\Facility;
 use App\Models\Unit;
 use App\Services\AvailabilityService;
-use App\Support\AdminFacilityAccess;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 
@@ -15,7 +14,6 @@ class UnitController extends Controller
 
     public function store(Request $request, Facility $facility)
     {
-        AdminFacilityAccess::authorize($facility->id);
         $data = $request->validateWithBag('unit', $this->rules($facility->id), [], self::ATTRIBUTES);
         $data['is_active'] = $request->boolean('is_active');
 
@@ -27,7 +25,6 @@ class UnitController extends Controller
 
     public function update(Request $request, Unit $unit)
     {
-        AdminFacilityAccess::authorize($unit->facility_id);
         $data = $request->validateWithBag('unit', $this->rules($unit->facility_id, $unit->id), [], self::ATTRIBUTES);
         $data['is_active'] = $request->boolean('is_active');
 
@@ -58,7 +55,6 @@ class UnitController extends Controller
 
     public function destroy(Unit $unit)
     {
-        AdminFacilityAccess::authorize($unit->facility_id);
         if ($unit->bookings()->exists() || $unit->damageReports()->exists()) {
             return redirect()->route('facility.admin.facilities', ['facility' => $unit->facility_id])
                 ->with('error', $unit->name . ' has bookings or damage reports, so it cannot be deleted. Mark it inactive instead.');

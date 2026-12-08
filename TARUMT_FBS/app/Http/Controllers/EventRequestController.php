@@ -10,7 +10,6 @@ use App\Services\BookingRules;
 use App\Services\EmailService;
 use App\States\BookingContext;
 use App\States\BookingStateException;
-use App\Support\AdminFacilityAccess;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -225,7 +224,7 @@ class EventRequestController extends Controller
 
     private function pendingEvents()
     {
-        return AdminFacilityAccess::scopeThroughUnit(Booking::with('unit.facility', 'member.user'))
+        return Booking::with('unit.facility', 'member.user')
             ->whereNotNull('purpose')
             ->where('status', 'pending')
             ->whereNull('approved_by')

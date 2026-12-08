@@ -18,9 +18,7 @@
             <h1 class="mb-2">Facilities and units</h1>
             <p class="text-body-secondary mb-0">Pick a facility to change its settings and units. Unit names must be unique inside a facility.</p>
         </div>
-        @can('access-super-admin')
-            <button type="button" class="btn btn-secondary" data-bs-toggle="modal" data-bs-target="#facility-modal">Add facility</button>
-        @endcan
+        <button type="button" class="btn btn-secondary" data-bs-toggle="modal" data-bs-target="#facility-modal">Add facility</button>
     </header>
 
     @if (session('status'))
@@ -249,7 +247,7 @@
                     </div>
                 </section>
             @else
-                <p class="text-body-secondary">@can('access-super-admin')No facilities yet. Use Add facility to create the first one.@else No facilities are assigned to your account yet. Contact the Super Admin.@endcan</p>
+                <p class="text-body-secondary">No facilities yet. Use Add facility to create the first one.</p>
             @endif
         </div>
     </div>
@@ -279,7 +277,6 @@
         </div>
     </section>
 
-    @can('access-super-admin')
     <div class="modal fade" id="facility-modal" tabindex="-1" aria-labelledby="facility-modal-title" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered modal-lg">
             <form class="modal-content" method="post" action="{{ route('facility.admin.facilities.store') }}" enctype="multipart/form-data" data-focus-error>
@@ -352,7 +349,6 @@
             </form>
         </div>
     </div>
-    @endcan
 @endsection
 
 @if ($fromNew)

@@ -1,14 +1,16 @@
 @php
     $adminNav = [
-        ...(auth()->user()?->admin?->isSuperAdmin() ? ['Overview' => [
+        'Overview' => [
             ['route' => 'payment.admin.reports', 'icon' => 'bi-bar-chart', 'label' => 'Reports', 'patterns' => ['admin/reports*']],
-        ]] : []),
-        ...(auth()->user()?->admin?->isSuperAdmin() ? ['Members' => [
+        ],
+        'Members' => [
             ['route' => 'member.admin.users', 'icon' => 'bi-people', 'label' => 'Users', 'patterns' => ['admin/users*']],
-            ['route' => 'member.admin.admins', 'icon' => 'bi-person-gear', 'label' => 'Admins', 'patterns' => ['admin/admins*']],
+            ...(auth()->user()?->admin?->isSuperAdmin() ? [
+                ['route' => 'member.admin.admins', 'icon' => 'bi-person-gear', 'label' => 'Admins', 'patterns' => ['admin/admins*']],
+            ] : []),
             ['route' => 'member.admin.appeals', 'icon' => 'bi-flag', 'label' => 'Appeals', 'patterns' => ['admin/appeals*']],
             ['route' => 'member.admin.audit-log', 'icon' => 'bi-file-earmark-text', 'label' => 'Audit log', 'patterns' => ['admin/audit-log*']],
-        ]] : []),
+        ],
         'Facilities' => [
             ['route' => 'facility.admin.facilities', 'icon' => 'bi-layers', 'label' => 'Facilities & units', 'patterns' => ['admin/facilities*']],
             ['route' => 'facility.admin.schedule', 'icon' => 'bi-clock', 'label' => 'Opening hours', 'patterns' => ['admin/schedule*']],
@@ -21,10 +23,10 @@
             ['route' => 'booking.admin.check-in', 'icon' => 'bi-qr-code-scan', 'label' => 'QR check-in', 'patterns' => ['admin/check-in*']],
             ['route' => 'booking.admin.event-approval', 'icon' => 'bi-calendar-event', 'label' => 'Event requests', 'patterns' => ['admin/events*']],
         ],
-        ...(auth()->user()?->admin?->isSuperAdmin() ? ['Payments' => [
+        'Payments' => [
             ['route' => 'payment.admin.promo-codes', 'icon' => 'bi-ticket-perforated', 'label' => 'Promo codes', 'patterns' => ['admin/promo-codes*']],
             ['route' => 'payment.admin.refunds', 'icon' => 'bi-arrow-counterclockwise', 'label' => 'Refunds', 'patterns' => ['admin/refunds*']],
-        ]] : []),
+        ],
     ];
 
     $now = now('Asia/Kuala_Lumpur');
@@ -109,13 +111,11 @@
                 <span class="ms-auto"></span>
             @endif
 
-            @can('access-super-admin')
             <form class="strip-search position-relative d-none d-xl-block" role="search" action="{{ route('member.admin.users') }}">
                 <label for="admin-search" class="visually-hidden">Search members or codes</label>
                 <i class="bi bi-search position-absolute top-50 translate-middle-y ms-3 text-body-secondary" aria-hidden="true"></i>
                 <input id="admin-search" type="search" name="q" class="form-control form-control-sm ps-5 bg-transparent border-secondary-subtle" placeholder="Search members or codes">
             </form>
-            @endcan
             <button type="button" class="btn btn-secondary btn-sm icon-btn" data-theme-toggle aria-label="Toggle colour theme">
                 <i class="bi bi-sun" aria-hidden="true"></i>
                 <i class="bi bi-moon" aria-hidden="true"></i>
