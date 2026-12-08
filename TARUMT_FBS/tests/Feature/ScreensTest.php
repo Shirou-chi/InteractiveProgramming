@@ -33,8 +33,8 @@ class ScreensTest extends TestCase
 
         $html = $this->get(route('member.admin.user-detail', User::firstOrFail()))->getContent();
 
-        $this->assertMatchesRegularExpression('/admin-nav-link active"\s+aria-current="page"\s*>\s*<i class="bi bi-people"/', $html);
-        $this->assertSame(1, substr_count($html, 'admin-nav-link active'));
+        $this->assertMatchesRegularExpression('/class="admin-nav-link active[^"]*"\s+aria-current="page"\s*>\s*<i class="bi bi-people"/', $html);
+        $this->assertSame(1, preg_match_all('/class="admin-nav-link active[\s"]/', $html));
     }
 
     private function signInAsStaffMember(): void
