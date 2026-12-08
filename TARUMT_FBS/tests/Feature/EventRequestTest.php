@@ -426,8 +426,8 @@ class EventRequestTest extends TestCase
     public function test_form_errors_show_under_their_fields(): void
     {
         $this->from('/events/new')->followingRedirects()->send(['from' => '07:00'])
-            ->assertSee('Pick a time between 08:00 and 22:00.')
-            ->assertSee('aria-describedby="time-help"', false);
+            ->assertSee('Pick a start time between 8:00 AM and 9:00 PM.')
+            ->assertSee('aria-describedby="from-error time-help"', false);
 
         $this->from('/events/new')->followingRedirects()->send(['purpose' => ''])
             ->assertSee('Add the event name and what it is for.')

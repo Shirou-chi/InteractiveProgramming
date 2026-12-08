@@ -8,6 +8,7 @@ use App\Models\Unit;
 use App\Observers\NotificationCenter;
 use App\Services\BookingRules;
 use App\Services\EmailService;
+use App\Services\RefundService;
 use App\States\BookingContext;
 use App\States\BookingStateException;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
@@ -22,33 +23,27 @@ class EventRequestController extends Controller
     public function create()
     {
         $venues = [];
+        $hours = [];
 
         foreach ($this->venueUnits() as $unit) {
             $venues[$unit->id] = $unit->facility->name . ' · ' . $unit->name;
+            $hours[$unit->id] = $this->hoursFor($unit);
         }
 
-        return view('booking.event-request', compact('venues'));
+        return view('booking.event-request', compact('venues', 'hours'));
     }
 
     public function store(Request $request)
     {
         $data = $request->validate([
             'unit_id' => ['required', 'integer'],
-            'date' => ['required', 'date_format:Y-m-d', 'after:today', 'before_or_equal:' . today()->addYear()->toDateString()],
+            'date' => $this->dateRules(),
             'from' => ['required', 'date_format:H:i', 'regex:/:00$/'],
             'to' => ['required', 'date_format:H:i', 'regex:/:00$/', 'after:from'],
             'purpose' => ['required', 'string', 'max:255'],
-        ], [
+        ], $this->timeMessages() + [
             'purpose.required' => 'Add the event name and what it is for.',
             'purpose.max' => 'Keep the event name and purpose under 255 characters.',
-            'date.required' => 'Pick the event date.',
-            'date.after' => 'Pick a date from tomorrow onwards.',
-            'date.before_or_equal' => 'Pick a date within the next 12 months.',
-            'from.required' => 'Pick a start time.',
-            'to.required' => 'Pick an end time.',
-            'from.regex' => 'Use whole hours, like 09:00.',
-            'to.regex' => 'Use whole hours, like 12:00.',
-            'to.after' => 'Pick an end time after the start time.',
         ]);
 
         BookingRules::expireOverdueEvents();
@@ -73,8 +68,10 @@ class EventRequestController extends Controller
         $startsAt = Carbon::parse($data['date'] . ' ' . $data['from']);
         $endsAt = Carbon::parse($data['date'] . ' ' . $data['to']);
 
-        if ($data['from'] < substr($unit->facility->opens_at, 0, 5) || $data['to'] > substr($unit->facility->closes_at, 0, 5)) {
-            return back()->withInput()->withErrors(['from' => 'Pick a time between ' . substr($unit->facility->opens_at, 0, 5) . ' and ' . substr($unit->facility->closes_at, 0, 5) . '.']);
+        $timeError = $this->timeError($unit, $data['from'], $data['to']);
+
+        if ($timeError) {
+            return back()->withInput()->withErrors($timeError);
         }
 
         $booking = DB::transaction(function () use ($unit, $member, $role, $startsAt, $endsAt, $data) {
@@ -111,6 +108,158 @@ class EventRequestController extends Controller
             ->get();
 
         return view('booking.event-status', compact('events'));
+    }
+
+    public function rescheduleForm($booking)
+    {
+        BookingRules::expireOverdueEvents();
+
+        $event = $this->myEvent($booking);
+
+        if (! $this->canMove($event)) {
+            return redirect()->route('booking.event-status')->withErrors(['event' => 'This event can no longer be moved.']);
+        }
+
+        $venues = [$event->unit_id => $event->unit->facility->name . ' · ' . $event->unit->name];
+        $hours = [$event->unit_id => $this->hoursFor($event->unit)];
+
+        return view('booking.event-request', compact('venues', 'hours', 'event'));
+    }
+
+    public function reschedule(Request $request, $booking)
+    {
+        $event = $this->myEvent($booking);
+
+        $data = $request->validate([
+            'date' => $this->dateRules(),
+            'from' => ['required', 'date_format:H:i', 'regex:/:00$/'],
+            'to' => ['required', 'date_format:H:i', 'regex:/:00$/', 'after:from'],
+        ], $this->timeMessages());
+
+        BookingRules::expireOverdueEvents();
+        $event->refresh();
+
+        if (! $this->canMove($event)) {
+            return redirect()->route('booking.event-status')->withErrors(['event' => 'This event can no longer be moved.']);
+        }
+
+        $timeError = $this->timeError($event->unit, $data['from'], $data['to']);
+
+        if ($timeError) {
+            return back()->withInput()->withErrors($timeError);
+        }
+
+        $startsAt = Carbon::parse($data['date'] . ' ' . $data['from']);
+        $endsAt = Carbon::parse($data['date'] . ' ' . $data['to']);
+
+        if ($startsAt->eq($event->starts_at) && $endsAt->eq($event->ends_at)) {
+            return back()->withInput()->withErrors(['date' => 'That is the time you already have. Pick a different one.']);
+        }
+
+        $sameLength = $startsAt->diffInHours($endsAt) == $event->starts_at->diffInHours($event->ends_at);
+
+        if ($event->approved_by && (! $sameLength || $startsAt->isWeekend() !== $event->starts_at->isWeekend())) {
+            return back()->withInput()->withErrors(['date' => 'An approved event keeps its price, so it must stay ' . $event->starts_at->diffInHours($event->ends_at) . ' hours long and on a ' . ($event->starts_at->isWeekend() ? 'weekend' : 'weekday') . '. Cancel it and send a new request instead.']);
+        }
+
+        $error = DB::transaction(function () use ($event, $startsAt, $endsAt) {
+            $fresh = Booking::lockForUpdate()->find($event->id);
+
+            if (! $this->canMove($fresh)) {
+                return 'This event can no longer be moved.';
+            }
+
+            if (! BookingRules::hasRoom($event->unit, $startsAt, $endsAt, $fresh->id)) {
+                return 'That venue is booked or closed at that time. Pick another time.';
+            }
+
+            $fresh->starts_at = $startsAt;
+            $fresh->ends_at = $endsAt;
+            $fresh->save();
+
+            $this->moveDueDates($fresh);
+
+            return null;
+        });
+
+        if ($error) {
+            return back()->withInput()->withErrors(['from' => $error]);
+        }
+
+        $event->refresh();
+
+        $this->tell(
+            $event,
+            'Your event was moved',
+            $event->purpose . ' is now on ' . $this->when($event) . '.',
+            'View request',
+            route('booking.event-status'),
+            [
+                'heading' => 'Event moved',
+                'badge' => $event->approved_by ? 'Approved' : 'Pending',
+                'badgeTone' => $event->approved_by ? 'success' : 'info',
+                'details' => ['Event' => $event->purpose] + EmailService::bookingDetails($event),
+                'reference' => EmailService::bookingReference($event),
+            ]
+        );
+
+        return redirect()->route('booking.event-status')->with('status', 'Moved to ' . $this->when($event) . '.');
+    }
+
+    public function cancel($booking)
+    {
+        $event = $this->myEvent($booking);
+
+        try {
+            $error = DB::transaction(function () use ($event) {
+                $fresh = Booking::lockForUpdate()->find($event->id);
+
+                if (! in_array($fresh->status, ['pending', 'confirmed']) || $fresh->starts_at->isPast()) {
+                    return 'This event can no longer be cancelled.';
+                }
+
+                (new BookingContext($fresh))->cancel();
+
+                $unpaid = $fresh->payments()
+                    ->where('status', 'pending')
+                    ->whereDoesntHave('shares', function ($query) {
+                        $query->where('status', 'paid');
+                    })
+                    ->get();
+
+                foreach ($unpaid as $payment) {
+                    $payment->update(['status' => 'cancelled']);
+                }
+
+                return null;
+            });
+        } catch (BookingStateException $e) {
+            $error = $e->getMessage();
+        }
+
+        if ($error) {
+            return back()->withErrors(['event' => $error]);
+        }
+
+        $event->refresh();
+        $refundNote = $this->refundDeposit($event);
+
+        $this->tell(
+            $event,
+            'Your event was cancelled',
+            $event->purpose . ' on ' . $this->when($event) . ' was cancelled.' . $refundNote,
+            'Send a new request',
+            route('booking.event-request'),
+            [
+                'heading' => 'Event cancelled',
+                'badge' => 'Cancelled',
+                'badgeTone' => 'danger',
+                'details' => ['Event' => $event->purpose] + EmailService::bookingDetails($event),
+                'reference' => EmailService::bookingReference($event),
+            ]
+        );
+
+        return redirect()->route('booking.event-status')->with('status', 'Event cancelled. The venue is free for others now.' . $refundNote);
     }
 
     public function pending(Request $request)
@@ -359,6 +508,138 @@ class EventRequestController extends Controller
         }
 
         return $due->eq($now->copy()->addDays(14)) ? 'within 14 days' : 'by ' . $due->format('D j M Y');
+    }
+
+    private function myEvent($id)
+    {
+        $event = $this->member()->bookings()
+            ->with('unit.facility', 'member.user')
+            ->whereNotNull('purpose')
+            ->find($id);
+
+        if (! $event) {
+            abort(404);
+        }
+
+        return $event;
+    }
+
+    private function canMove(Booking $event)
+    {
+        $paid = $event->payments()
+            ->where(function ($query) {
+                $query->where('status', 'paid')->orWhereHas('shares', function ($query) {
+                    $query->where('status', 'paid');
+                });
+            })
+            ->exists();
+
+        return $event->status === 'pending' && $event->starts_at->isFuture() && ! $paid;
+    }
+
+    private function moveDueDates(Booking $event)
+    {
+        $deposit = $event->payments()->where('type', 'deposit')->first();
+
+        if (! $deposit) {
+            return;
+        }
+
+        $due = app(EventPaymentController::class)->dueDates($event, $deposit->created_at);
+
+        foreach ($event->payments()->where('status', 'pending')->get() as $payment) {
+            if (isset($due[$payment->type])) {
+                $payment->due_at = $due[$payment->type];
+                $payment->save();
+            }
+        }
+    }
+
+    private function refundDeposit(Booking $event)
+    {
+        $paid = $event->payments()
+            ->where(function ($query) {
+                $query->where('status', 'paid')->orWhereHas('shares', function ($query) {
+                    $query->where('status', 'paid');
+                });
+            })
+            ->exists();
+
+        if (! $paid) {
+            return '';
+        }
+
+        try {
+            $refunded = RefundService::refundBooking($event, 'Event cancelled by the member');
+        } catch (\Throwable $e) {
+            report($e);
+
+            return ' We could not start your refund. Please request one from your payment history.';
+        }
+
+        if ($refunded > 0) {
+            return ' Your payment is being refunded to your original payment method.';
+        }
+
+        return ' We could not refund you automatically. The Sports Office will review your refund.';
+    }
+
+    private function hoursFor(Unit $unit)
+    {
+        $opens = substr($unit->facility->opens_at ?: '09:00', 0, 5);
+        $closes = substr($unit->facility->closes_at ?: '21:00', 0, 5);
+        $lastStart = Carbon::parse($closes)->subHour()->format('H:i');
+
+        return [
+            'opens' => $opens,
+            'closes' => $closes,
+            'lastStart' => $lastStart,
+            'firstEnd' => Carbon::parse($opens)->addHour()->format('H:i'),
+            'text' => 'Whole hours only, from ' . $this->clock($opens) . ' to ' . $this->clock($closes) . '.',
+            'fromError' => 'Pick a start time between ' . $this->clock($opens) . ' and ' . $this->clock($lastStart) . '.',
+            'toError' => $unit->facility->name . ' closes at ' . $this->clock($closes) . '. Pick an end time by then.',
+        ];
+    }
+
+    private function timeError(Unit $unit, $from, $to)
+    {
+        $hours = $this->hoursFor($unit);
+
+        if ($from < $hours['opens'] || $from > $hours['lastStart']) {
+            return ['from' => $hours['fromError']];
+        }
+
+        if ($to > $hours['closes']) {
+            return ['to' => $hours['toError']];
+        }
+
+        return null;
+    }
+
+    private function clock($time)
+    {
+        return Carbon::parse($time)->format('g:i A');
+    }
+
+    private function dateRules()
+    {
+        return ['required', 'date_format:Y-m-d', 'after:today', 'before_or_equal:' . today()->addYear()->toDateString()];
+    }
+
+    private function timeMessages()
+    {
+        return [
+            'date.required' => 'Pick the event date.',
+            'date.after' => 'Pick a date from tomorrow onwards.',
+            'date.before_or_equal' => 'Pick a date within the next 12 months.',
+            'from.required' => 'Pick a start time.',
+            'to.required' => 'Pick an end time.',
+            'from.date_format' => 'Use whole hours, like 9:00 AM.',
+            'to.date_format' => 'Use whole hours, like 12:00 PM.',
+            'from.regex' => 'Use whole hours, like 9:00 AM.',
+            'to.regex' => 'Use whole hours, like 12:00 PM.',
+            'to.after' => 'Pick an end time after the start time.',
+        ];
     }
 
     private function when(Booking $booking)
