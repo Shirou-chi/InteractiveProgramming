@@ -20,8 +20,9 @@ class EmailNotificationObserver implements Observer
             return;
         }
 
-        $buttonText = $subject->getLink() ? 'View details' : null;
+        $options = $subject->getEmailOptions();
+        $buttonText = $subject->getLink() ? ($options['buttonText'] ?? 'View details') : null;
 
-        EmailService::send($user->email, 'TAR UMT FBS: ' . NotificationCenter::TYPES[$subject->getType()], $subject->getMessage(), $buttonText, $subject->getLink());
+        EmailService::send($user->email, 'TAR UMT FBS: ' . NotificationCenter::TYPES[$subject->getType()], $subject->getMessage(), $buttonText, $subject->getLink(), $options);
     }
 }

@@ -10,6 +10,7 @@ use App\Services\BookingRules;
 use App\Services\EmailService;
 use App\States\BookingContext;
 use App\States\BookingStateException;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -207,12 +208,27 @@ class EventRequestController extends Controller
 
         $booking->refresh();
 
+        $details = ['Event' => $booking->purpose] + EmailService::bookingDetails($booking);
+        $deposit = $this->depositFor($booking);
+
+        if ($deposit) {
+            $details['Deposit amount'] = 'RM' . number_format($deposit->amount, 2);
+            $details['Deposit due'] = $deposit->due_at->format('D j M Y, H:i');
+        }
+
         $this->tell(
             $booking,
             'Your event request was approved',
             $booking->purpose . ' on ' . $this->when($booking) . ' was approved. Please pay the 50% deposit ' . $this->depositDeadline($booking) . '.',
             'Pay deposit',
-            route('payment.event-deposit', ['booking' => $booking->id])
+            route('payment.event-deposit', ['booking' => $booking->id]),
+            [
+                'heading' => 'Event request approved',
+                'badge' => 'Approved',
+                'badgeTone' => 'success',
+                'details' => $details,
+                'reference' => EmailService::bookingReference($booking),
+            ]
         );
 
         return redirect()->route('booking.admin.event-approval')->with('status', 'Approved: ' . $booking->purpose);
@@ -258,23 +274,49 @@ class EventRequestController extends Controller
             'Your event request was rejected',
             $booking->purpose . ' on ' . $this->when($booking) . ' was rejected. Reason: ' . $data['reason'],
             'Send a new request',
-            route('booking.event-request')
+            route('booking.event-request'),
+            [
+                'heading' => 'Event request rejected',
+                'badge' => 'Rejected',
+                'badgeTone' => 'danger',
+                'details' => ['Event' => $booking->purpose] + EmailService::bookingDetails($booking) + ['Reason' => $booking->reject_reason],
+                'reference' => EmailService::bookingReference($booking),
+            ]
         );
 
         return redirect()->route('booking.admin.event-approval')->with('status', 'Rejected: ' . $booking->purpose);
     }
 
-    private function tell(Booking $booking, $subject, $message, $button, $link)
+    private function tell(Booking $booking, $subject, $message, $button, $link, $options)
     {
         $user = $booking->member->user;
 
-        NotificationCenter::send($user, 'event_decision', $message, $link);
+        NotificationCenter::send($user, 'event_decision', $message, $link, $options + ['buttonText' => $button]);
 
         $emailed = NotificationPreference::where('user_id', $user->id)->where('type', 'event_decision')->value('send_email');
 
         if (! $emailed) {
-            EmailService::send($user->email, $subject, $message, $button, $link);
+            EmailService::send($user->email, $subject, $message, $button, $link, $options);
         }
+    }
+
+    private function depositFor(Booking $booking)
+    {
+        try {
+            DB::transaction(function () use ($booking) {
+                Booking::lockForUpdate()->find($booking->id);
+
+                if (! $booking->payments()->where('type', 'deposit')->exists()) {
+                    app(EventPaymentController::class)->createParts($booking);
+                }
+            });
+        } catch (ModelNotFoundException $e) {
+            report($e);
+
+            return null;
+        }
+
+        return $booking->payments()->where('type', 'deposit')->first();
     }
 
     private function pendingEvents()
