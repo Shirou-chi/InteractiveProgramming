@@ -66,6 +66,12 @@ class BookingController extends Controller
 
         $startsAt = Carbon::parse($data['date'] . ' ' . $data['time']);
         $endsAt = $startsAt->copy()->addHour();
+
+        if (! in_array($startsAt->hour, $this->startHours($facility, 1))) {
+            return redirect()->route('booking.grid', ['facility' => $facility->id, 'date' => $data['date']]);
+        }
+
+        $canBookTwo = in_array($startsAt->hour, $this->startHours($facility, 2));
         $bookings = BookingRules::bookingsBetween($facility, $startsAt, $endsAt);
         $closures = BookingRules::closuresBetween($facility, $startsAt, $endsAt);
 
@@ -79,7 +85,7 @@ class BookingController extends Controller
         $service = FacilityServiceClient::availability($facility->id, $startsAt->toDateString(), BookingRules::roleOf($this->member()));
         $rate = is_numeric($service['price'] ?? null) ? $service['price'] : null;
 
-        return view('booking.book-unit', compact('facility', 'startsAt', 'endsAt', 'courts', 'picked', 'rate'));
+        return view('booking.book-unit', compact('facility', 'startsAt', 'endsAt', 'courts', 'picked', 'rate', 'canBookTwo'));
     }
 
     public function shared(Request $request, ?Facility $facility = null)

@@ -68,10 +68,13 @@
                                 <label class="btn btn-secondary m3-pick w-100" for="length-1">1 hour</label>
                             </div>
                             <div class="col-6">
-                                <input type="radio" class="btn-check" name="hours" id="length-2" value="2">
+                                <input type="radio" class="btn-check" name="hours" id="length-2" value="2" @disabled(! $canBookTwo)>
                                 <label class="btn btn-secondary m3-pick w-100" for="length-2">2 hours</label>
                             </div>
                         </div>
+                        @unless ($canBookTwo)
+                            <p class="small text-body-secondary mt-2 mb-0">{{ $facility->name }} closes at {{ substr($facility->closes_at, 0, 5) }}, so only 1 hour is left.</p>
+                        @endunless
                     </fieldset>
 
                     <dl class="mb-0 mt-auto">

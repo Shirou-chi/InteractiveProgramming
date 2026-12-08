@@ -220,4 +220,49 @@ class BookingRulesTest extends TestCase
 
         $this->post('/bookings/' . $moving->id . '/reschedule', ['starts_at' => '2026-12-07 16:00'])->assertRedirectContains('/ticket');
     }
+
+    public function test_court_page_near_closing_only_offers_one_hour(): void
+    {
+        $facilityId = $this->court(1)->facility_id;
+
+        $this->get('/book/unit/' . $facilityId . '?date=2026-12-08&time=21:00')
+            ->assertOk()
+            ->assertSee('id="length-2" value="2" disabled', false)
+            ->assertSee('Badminton closes at 22:00, so only 1 hour is left.');
+
+        $this->get('/book/unit/' . $facilityId . '?date=2026-12-08&time=20:00')
+            ->assertOk()
+            ->assertDontSee('id="length-2" value="2" disabled', false)
+            ->assertDontSee('only 1 hour is left');
+
+        $this->get('/book/unit/' . $facilityId . '?date=2026-12-08&time=22:00')
+            ->assertRedirect(route('booking.grid', ['facility' => $facilityId, 'date' => '2026-12-08']));
+    }
+
+    public function test_booking_past_closing_is_refused(): void
+    {
+        $count = Booking::count();
+
+        $this->book($this->court(1), '2026-12-08 21:00', 2)->assertSessionHasErrors(['starts_at' => 'Pick a time between 08:00 and 22:00.']);
+        $this->book($this->court(1), '2026-12-08 22:00')->assertSessionHasErrors('starts_at');
+        $this->book($this->gymFloor(), '2026-12-08 23:00')->assertSessionHasErrors('starts_at');
+        $this->assertSame($count, Booking::count());
+
+        $this->book($this->court(1), '2026-12-08 21:00')->assertRedirectContains('/ticket');
+        $this->assertSame('2026-12-08 22:00', Booking::latest('id')->first()->ends_at->format('Y-m-d H:i'));
+    }
+
+    public function test_two_hour_booking_cannot_be_moved_past_closing(): void
+    {
+        $booking = $this->bookingFor($this->me(), $this->court(1), '2026-12-08 09:00:00');
+        $booking->update(['ends_at' => '2026-12-08 11:00:00']);
+
+        $this->post('/bookings/' . $booking->id . '/reschedule', ['starts_at' => '2026-12-08 21:00'])
+            ->assertSessionHasErrors(['starts_at' => 'That time is outside opening hours.']);
+        $this->assertSame('2026-12-08 09:00', $booking->fresh()->starts_at->format('Y-m-d H:i'));
+
+        $html = $this->get('/bookings/' . $booking->id . '/manage')->assertOk()->getContent();
+        $this->assertStringContainsString('data-starts="2026-12-08 20:00"', $html);
+        $this->assertStringNotContainsString('data-starts="2026-12-08 21:00"', $html);
+    }
 }
