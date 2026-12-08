@@ -12,8 +12,9 @@ class PenaltyController extends Controller
     public function index(Request $request)
     {
         $member = $request->user()->member;
-        $penalties = $member->penalties()->with('booking.unit.facility')->withExists('appeals')->latest()->latest('id')->get();
-        $appealable = $penalties->filter(fn ($penalty) => PenaltyService::canAppeal($penalty));
+        $allPenalties = $member->penalties()->withExists('appeals')->latest()->latest('id')->get();
+        $penalties = $member->penalties()->with('booking.unit.facility')->latest()->latest('id')->paginate(10)->withQueryString();
+        $appealable = $allPenalties->filter(fn ($penalty) => PenaltyService::canAppeal($penalty));
         $ban = PenaltyService::activeBan($member);
         $selected = $appealable->firstWhere('id', $request->integer('appeal'))
             ?? $appealable->firstWhere('id', $ban?->id)
@@ -24,6 +25,7 @@ class PenaltyController extends Controller
             'penalties' => $penalties,
             'appealable' => $appealable,
             'selected' => $selected,
+            'waitingAppeal' => $allPenalties->contains('status', 'appealed'),
         ]);
     }
 

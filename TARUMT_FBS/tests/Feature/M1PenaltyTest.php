@@ -367,6 +367,50 @@ class M1PenaltyTest extends TestCase
             ->assertSee('col-xl-8 card-stack order-first order-xl-0', false);
     }
 
+    public function test_penalty_list_is_paged_and_keeps_the_picked_appeal(): void
+    {
+        $member = $this->member();
+        $penalties = collect(range(1, 25))->map(fn ($i) => Penalty::create(['member_id' => $member->user_id, 'amount' => 5, 'reason' => 'Late return ' . $i, 'type' => 'fine', 'status' => 'active']));
+        $oldest = $penalties->first();
+        $onPageTwo = $penalties[14];
+
+        $this->actingAs($member->user)->get('/penalties')
+            ->assertOk()
+            ->assertSee('1–10 of 25')
+            ->assertSee('/penalties?page=2', false);
+
+        $this->actingAs($member->user)->get('/penalties?appeal=' . $oldest->id . '&page=2')
+            ->assertOk()
+            ->assertSee('11–20 of 25')
+            ->assertSee('/penalties?appeal=' . $oldest->id . '&amp;page=3', false)
+            ->assertSee('/penalties?appeal=' . $onPageTwo->id . '&amp;page=2', false)
+            ->assertViewHas('selected', fn ($selected) => $selected->is($oldest));
+    }
+
+    public function test_decided_appeals_are_paged_and_keep_the_open_appeal(): void
+    {
+        $member = $this->member();
+        $appeals = collect(range(1, 25))->map(function ($i) use ($member) {
+            $penalty = Penalty::create(['member_id' => $member->user_id, 'amount' => 0, 'reason' => 'No-show ' . $i, 'type' => 'ban', 'ends_at' => now()->addDays(3), 'status' => 'lifted']);
+
+            return PenaltyAppeal::create(['penalty_id' => $penalty->id, 'explanation' => "Something else\nI was sick that day.", 'status' => 'approved']);
+        });
+        $open = $appeals->first();
+        $admin = $this->admin();
+
+        $this->actingAs($admin)->get('/admin/appeals')
+            ->assertOk()
+            ->assertViewHas('decided', fn ($decided) => $decided->count() === 10)
+            ->assertSee('/admin/appeals?decided_page=2', false);
+
+        $this->actingAs($admin)->get('/admin/appeals?appeal=' . $open->id . '&decided_page=2')
+            ->assertOk()
+            ->assertViewHas('decided', fn ($decided) => $decided->count() === 10)
+            ->assertViewHas('selected', fn ($selected) => $selected->is($open))
+            ->assertSee('/admin/appeals?appeal=' . $open->id . '&amp;decided_page=3', false)
+            ->assertSee('/admin/appeals?appeal=' . $appeals[14]->id . '&amp;decided_page=2', false);
+    }
+
     private function sendAppeal($member, $penalty)
     {
         return $this->actingAs($member->user)->from('/penalties')->post('/penalties/' . $penalty->id . '/appeal', [

@@ -44,7 +44,7 @@
                                         $isOpen = $selected && $selected->id === $item->id;
                                         $itemName = $item->penalty->member->user->name;
                                     @endphp
-                                    <a href="{{ route('member.admin.appeals', array_filter(['appeal' => $item->id, 'page' => request('page')])) }}"
+                                    <a href="{{ route('member.admin.appeals', array_filter(['appeal' => $item->id, 'page' => request('page'), 'decided_page' => request('decided_page')])) }}"
                                        class="d-flex align-items-center gap-3 p-3 text-body text-decoration-none rounded-4 {{ $isOpen ? 'border border-primary bg-body-secondary' : '' }}"
                                        @if ($isOpen) aria-current="true" @endif>
                                         <span class="avatar" aria-hidden="true">{{ strtoupper(mb_substr($itemName, 0, 2)) }}</span>
@@ -61,13 +61,13 @@
                                 @endforeach
                             </nav>
                         @endif
-                        @if ($group === 'Waiting' && $pending->hasPages())
+                        @if ($items->hasPages())
                             <div class="d-flex gap-2 mt-3">
-                                @if ($pending->previousPageUrl())
-                                    <a href="{{ $pending->previousPageUrl() }}" class="btn btn-secondary btn-sm">Newer</a>
+                                @if ($items->previousPageUrl())
+                                    <a href="{{ $items->previousPageUrl() }}" class="btn btn-secondary btn-sm">Newer</a>
                                 @endif
-                                @if ($pending->nextPageUrl())
-                                    <a href="{{ $pending->nextPageUrl() }}" class="btn btn-secondary btn-sm">Show older</a>
+                                @if ($items->nextPageUrl())
+                                    <a href="{{ $items->nextPageUrl() }}" class="btn btn-secondary btn-sm">Show older</a>
                                 @endif
                             </div>
                         @endif
