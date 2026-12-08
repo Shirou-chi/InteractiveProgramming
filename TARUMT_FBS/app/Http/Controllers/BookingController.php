@@ -618,7 +618,7 @@ class BookingController extends Controller
                 }
 
                 $member = Member::lockForUpdate()->find($fresh->member_id);
-                BookingRules::lockUnits($fresh->unit);
+                BookingRules::lockUnits($booking->unit);
                 $dayBooking = BookingRules::bookingOnDay($member, $startsAt, $fresh->id);
 
                 if ($dayBooking) {
@@ -699,7 +699,7 @@ class BookingController extends Controller
                 }
 
                 $member = Member::lockForUpdate()->find($fresh->member_id);
-                BookingRules::lockUnits($fresh->unit);
+                BookingRules::lockUnits($booking->unit);
 
                 if (BookingRules::bookingOnDay($member, $fresh->starts_at, $fresh->id)) {
                     (new BookingContext($fresh))->cancel();

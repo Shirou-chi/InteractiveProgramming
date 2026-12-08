@@ -71,16 +71,17 @@ class BookingRules
 
     public static function lockUnits(Unit $unit)
     {
-        $facility = $unit->facility;
+        $name = $unit->facility->name;
 
-        if ($facility->name === self::HALL_FACILITY) {
-            $ids = Unit::whereIn('facility_id', self::linkedFacilityIds($facility))->pluck('id');
+        if ($name === self::HALL_FACILITY) {
+            $query = Unit::whereIn('facility_id', Facility::whereIn('name', [self::HALL_FACILITY, self::HALL_COVERS])->select('id'));
+        } elseif ($name === self::HALL_COVERS) {
+            $query = Unit::where('units.id', $unit->id)->orWhereIn('facility_id', Facility::where('name', self::HALL_FACILITY)->select('id'));
         } else {
-            $others = array_diff(self::linkedFacilityIds($facility), [$facility->id]);
-            $ids = Unit::whereIn('facility_id', $others)->pluck('id')->push($unit->id);
+            $query = Unit::where('units.id', $unit->id);
         }
 
-        return Unit::whereIn('id', $ids)->orderBy('id')->lockForUpdate()->get();
+        return $query->orderBy('id')->lockForUpdate()->get();
     }
 
     public static function hasRoom(Unit $unit, Carbon $startsAt, Carbon $endsAt, $ignoreId = null)
