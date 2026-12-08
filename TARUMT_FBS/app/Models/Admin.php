@@ -10,6 +10,10 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Admin extends Model
 {
+    public const ROLE_FACILITY_ADMIN = 'facility_admin';
+
+    public const ROLE_SUPER_ADMIN = 'super_admin';
+
     protected $primaryKey = 'user_id';
 
     public $incrementing = false;
@@ -20,6 +24,7 @@ class Admin extends Model
         'user_id',
         'granted_at',
         'revoked_at',
+        'role',
     ];
 
     protected function casts(): array
@@ -39,6 +44,11 @@ class Admin extends Model
         }
 
         return $admin;
+    }
+
+    public function isSuperAdmin(): bool
+    {
+        return $this->role === self::ROLE_SUPER_ADMIN && $this->revoked_at === null;
     }
 
     public function user(): BelongsTo

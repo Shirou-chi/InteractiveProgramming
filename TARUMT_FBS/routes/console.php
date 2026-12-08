@@ -1,14 +1,92 @@
 <?php
 
+use App\Models\Admin;
+use App\Models\AuditLog;
 use App\Models\Payment;
+use App\Models\User;
 use App\Services\EmailService;
+use App\Support\PasswordPolicy;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schedule;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Str;
 
 Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
 })->purpose('Display an inspiring quote');
+
+Artisan::command('admins:bootstrap-super {email}', function (string $email): int {
+    $email = Str::lower(trim($email));
+
+    if (! filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($email) > 254) {
+        $this->error('Enter a valid email address.');
+
+        return 1;
+    }
+
+    if (Admin::query()->where('role', Admin::ROLE_SUPER_ADMIN)->whereNull('revoked_at')->exists()) {
+        $this->error('An active super admin already exists.');
+
+        return 1;
+    }
+
+    if (User::query()->where('email', $email)->exists()) {
+        $this->error('This email already has an account. No existing account was changed.');
+
+        return 1;
+    }
+
+    $name = trim((string) $this->ask('Super admin name'));
+    if ($name === '' || mb_strlen($name) > 150) {
+        $this->error('Enter a name of up to 150 characters.');
+
+        return 1;
+    }
+
+    $password = (string) $this->secret('Password (8–25 characters, at least one uppercase letter)');
+    $confirmation = (string) $this->secret('Confirm password');
+    $validation = Validator::make([
+        'password' => $password,
+        'password_confirmation' => $confirmation,
+    ], [
+        'password' => ['required', 'confirmed', ...PasswordPolicy::rules()],
+    ], PasswordPolicy::messages());
+
+    if ($validation->fails()) {
+        $this->error($validation->errors()->first('password'));
+
+        return 1;
+    }
+
+    DB::transaction(function () use ($email, $name, $password): void {
+        $user = User::query()->create([
+            'name' => $name,
+            'email' => $email,
+            'password' => $password,
+            'status' => 'active',
+            'email_verified_at' => now(),
+        ]);
+
+        Admin::query()->create([
+            'user_id' => $user->id,
+            'role' => Admin::ROLE_SUPER_ADMIN,
+            'granted_at' => now(),
+        ]);
+
+        AuditLog::query()->create([
+            'user_id' => $user->id,
+            'action' => 'Bootstrapped super admin',
+            'target' => 'Admin #'.$user->id,
+            'reason' => 'Initial administrator setup from local console',
+        ]);
+    });
+
+    $this->info('Super admin created. Sign in at /admin/login.');
+
+    return 0;
+})->purpose('Create the first super admin with a password entered securely at the console');
 
 Artisan::command('payments:remind', function () {
     $sent = 0;

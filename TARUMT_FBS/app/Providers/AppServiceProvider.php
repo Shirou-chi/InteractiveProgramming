@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Models\Admin;
 use App\Models\User;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
@@ -32,6 +33,10 @@ class AppServiceProvider extends ServiceProvider
         Gate::define('access-admin', fn (User $user): bool => $user->status === 'active'
             && $user->email_verified_at !== null
             && $user->admin()->whereNull('revoked_at')->exists());
+
+        Gate::define('access-super-admin', fn (User $user): bool => $user->status === 'active'
+            && $user->email_verified_at !== null
+            && $user->admin()->where('role', Admin::ROLE_SUPER_ADMIN)->whereNull('revoked_at')->exists());
 
         RateLimiter::for('registration', function (Request $request): array {
             $email = Str::lower(trim((string) $request->input('email', $request->session()->get('registration.email'))));
