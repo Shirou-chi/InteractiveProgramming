@@ -39,10 +39,10 @@ class PromoCodeController extends Controller
 
         $promoCode->update($data);
 
-        return redirect()->route('payment.admin.promo-codes')->with('status', 'Promo code ' . $promoCode->code . ' updated.');
+        return redirect()->route('payment.admin.promo-codes', ['page' => max(1, $request->integer('page'))])->with('status', 'Promo code ' . $promoCode->code . ' updated.');
     }
 
-    public function deactivate(PromoCode $promoCode)
+    public function deactivate(Request $request, PromoCode $promoCode)
     {
         abort_unless(Admin::current(), 403);
 
@@ -53,7 +53,7 @@ class PromoCodeController extends Controller
         $promoCode->ends_at = now();
         $promoCode->save();
 
-        return redirect()->route('payment.admin.promo-codes')->with('status', 'Promo code ' . $promoCode->code . ' deactivated.');
+        return redirect()->route('payment.admin.promo-codes', ['page' => max(1, $request->integer('page'))])->with('status', 'Promo code ' . $promoCode->code . ' deactivated.');
     }
 
     private function rules(Request $request, $id = null)

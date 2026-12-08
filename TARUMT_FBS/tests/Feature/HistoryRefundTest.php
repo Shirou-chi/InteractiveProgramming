@@ -270,7 +270,7 @@ class HistoryRefundTest extends TestCase
         $refund = $this->pendingRefund($payment);
 
         $this->post('/admin/refunds/' . $refund->id . '/reject')
-            ->assertRedirect(route('payment.admin.refunds', ['refund' => $refund->id]));
+            ->assertRedirect(route('payment.admin.refunds', ['page' => 1, 'refund' => $refund->id]));
 
         $this->assertSame('rejected', $refund->fresh()->status);
         $this->assertSame($this->demoAdmin()->user_id, $refund->fresh()->reviewed_by);
@@ -318,7 +318,7 @@ class HistoryRefundTest extends TestCase
 
         try {
             $this->post('/admin/refunds/' . $refund->id . '/approve')
-                ->assertRedirect(route('payment.admin.refunds', ['refund' => $refund->id]))
+                ->assertRedirect(route('payment.admin.refunds', ['page' => 1, 'refund' => $refund->id]))
                 ->assertSessionHas('status', 'Refund of RM17.90 approved.');
         } finally {
             ApiRequestor::setHttpClient(null);
@@ -468,7 +468,7 @@ class HistoryRefundTest extends TestCase
 
         try {
             $this->post('/admin/refunds/' . $refund->id . '/approve')
-                ->assertRedirect(route('payment.admin.refunds', ['refund' => $refund->id]))
+                ->assertRedirect(route('payment.admin.refunds', ['page' => 1, 'refund' => $refund->id]))
                 ->assertSessionHas('status', 'Refund of RM17.90 approved.');
         } finally {
             ApiRequestor::setHttpClient(null);
@@ -511,7 +511,7 @@ class HistoryRefundTest extends TestCase
 
         try {
             $this->post('/admin/refunds/' . $refund->id . '/approve')
-                ->assertRedirect(route('payment.admin.refunds', ['refund' => $refund->id]))
+                ->assertRedirect(route('payment.admin.refunds', ['page' => 1, 'refund' => $refund->id]))
                 ->assertSessionHas('status', 'Refund of RM8.95 approved.');
         } finally {
             ApiRequestor::setHttpClient(null);
@@ -549,7 +549,7 @@ class HistoryRefundTest extends TestCase
 
         try {
             $this->post('/admin/refunds/' . $refund->id . '/approve')
-                ->assertRedirect(route('payment.admin.refunds', ['refund' => $refund->id]))
+                ->assertRedirect(route('payment.admin.refunds', ['page' => 1, 'refund' => $refund->id]))
                 ->assertSessionHasErrors('refund');
         } finally {
             ApiRequestor::setHttpClient(null);
@@ -661,5 +661,48 @@ class HistoryRefundTest extends TestCase
             ->assertSee('3 requests waiting.')
             ->assertSee('11–11 of 11')
             ->assertSee('RM80.00');
+    }
+
+    public function test_history_past_the_last_page_redirects_to_the_last_page(): void
+    {
+        $this->manyPayments(11);
+
+        $this->get('/payments?page=99')->assertRedirect('/payments?page=2');
+    }
+
+    public function test_admin_refunds_past_the_last_page_redirect_to_the_last_page_with_the_pager(): void
+    {
+        $this->signInAsAdmin();
+
+        foreach ($this->manyPayments(11) as $payment) {
+            $this->pendingRefund($payment);
+        }
+
+        $this->get('/admin/refunds?page=999')->assertRedirect('/admin/refunds?page=2');
+
+        $this->get('/admin/refunds?page=2')
+            ->assertOk()
+            ->assertSee('11–11 of 11')
+            ->assertDontSee('No refund requests yet');
+    }
+
+    public function test_approve_and_reject_return_to_the_same_page_and_refund(): void
+    {
+        $this->signInAsAdmin();
+
+        $refunds = [];
+
+        foreach ($this->manyPayments(11) as $payment) {
+            $refunds[] = $this->pendingRefund($payment);
+        }
+
+        $this->post('/admin/refunds/' . $refunds[0]->id . '/approve', ['page' => 2])
+            ->assertRedirect(route('payment.admin.refunds', ['page' => 2, 'refund' => $refunds[0]->id]));
+
+        $this->post('/admin/refunds/' . $refunds[0]->id . '/reject', ['page' => 2])
+            ->assertRedirect(route('payment.admin.refunds', ['page' => 2, 'refund' => $refunds[0]->id]));
+
+        $this->post('/admin/refunds/' . $refunds[1]->id . '/reject', ['page' => 'abc'])
+            ->assertRedirect(route('payment.admin.refunds', ['page' => 1, 'refund' => $refunds[1]->id]));
     }
 }

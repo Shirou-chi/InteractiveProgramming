@@ -59,6 +59,7 @@
                                                     <form action="{{ route('payment.admin.promo-codes.deactivate', $code) }}" method="post"
                                                           onsubmit="return confirm(@js('Deactivate ' . $code->code . "? Members can't use it from now."))">
                                                         @csrf
+                                                        <input type="hidden" name="page" value="{{ $codes->currentPage() }}">
                                                         <button type="submit" class="btn btn-sm btn-secondary">Deactivate</button>
                                                     </form>
                                                 @endif
@@ -107,6 +108,7 @@
                 <form action="{{ route('payment.admin.promo-codes.update', $editing) }}" method="post" class="card h-100" aria-labelledby="new-title">
                     @csrf
                     @method('PUT')
+                    <input type="hidden" name="page" value="{{ $codes->currentPage() }}">
             @else
                 <form action="{{ route('payment.admin.promo-codes.store') }}" method="post" class="card h-100" aria-labelledby="new-title">
                     @csrf
@@ -165,7 +167,7 @@
                 <div class="card-footer d-grid gap-2 d-sm-flex flex-sm-row-reverse px-4 py-3">
                     <button type="submit" class="btn btn-primary">{{ $editing ? 'Save changes' : 'Create code' }}</button>
                     @if ($editing)
-                        <a href="{{ route('payment.admin.promo-codes') }}" class="btn btn-secondary">Cancel</a>
+                        <a href="{{ route('payment.admin.promo-codes', ['page' => $codes->currentPage()]) }}" class="btn btn-secondary">Cancel</a>
                     @endif
                 </div>
             </form>

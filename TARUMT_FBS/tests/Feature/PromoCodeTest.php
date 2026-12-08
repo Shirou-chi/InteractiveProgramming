@@ -97,7 +97,7 @@ class PromoCodeTest extends TestCase
         $promo = PromoCode::where('code', 'WELCOME10')->first();
 
         $this->put('/admin/promo-codes/' . $promo->id, $this->validData(['code' => 'WELCOME10', 'discount_value' => 25]))
-            ->assertRedirect('/admin/promo-codes')
+            ->assertRedirect('/admin/promo-codes?page=1')
             ->assertSessionHasNoErrors();
 
         $this->assertSame('25.00', $promo->fresh()->discount_value);
@@ -108,7 +108,7 @@ class PromoCodeTest extends TestCase
         $promo = PromoCode::where('code', 'WELCOME10')->first();
 
         $this->post('/admin/promo-codes/' . $promo->id . '/deactivate')
-            ->assertRedirect('/admin/promo-codes');
+            ->assertRedirect('/admin/promo-codes?page=1');
 
         $this->assertTrue($promo->fresh()->ends_at->lte(now()));
     }
@@ -190,5 +190,19 @@ class PromoCodeTest extends TestCase
             ->assertSee('7 codes live.')
             ->assertSee('11–11 of 11')
             ->assertSee('WELCOME10');
+    }
+
+    public function test_update_and_deactivate_keep_the_page(): void
+    {
+        $code = PromoCode::where('code', 'WELCOME10')->firstOrFail();
+
+        $this->put('/admin/promo-codes/' . $code->id, $this->validData(['code' => 'WELCOME10', 'page' => 2]))
+            ->assertRedirect('/admin/promo-codes?page=2');
+
+        $this->post('/admin/promo-codes/' . $code->id . '/deactivate', ['page' => 2])
+            ->assertRedirect('/admin/promo-codes?page=2');
+
+        $this->post('/admin/promo-codes/' . $code->id . '/deactivate', ['page' => '-5'])
+            ->assertRedirect('/admin/promo-codes?page=1');
     }
 }

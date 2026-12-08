@@ -16,7 +16,7 @@
         <div class="alert alert-danger" role="alert">{{ $errors->first() }}</div>
     @endif
 
-    @if (! $selected)
+    @if ($refunds->total() === 0)
         <p class="text-body-secondary">No refund requests yet. Members can ask for a refund from their payment history.</p>
     @else
         @php
@@ -94,10 +94,12 @@
                         <div class="card-footer d-grid gap-2 d-sm-flex flex-sm-row-reverse px-4 py-3">
                             <form action="{{ route('payment.admin.refunds.approve', $selected) }}" method="post" onsubmit="return confirm(@js('Send ' . $amount . ' back to ' . $selectedBooking->member->user->name . ' through Stripe?'))">
                                 @csrf
+                                <input type="hidden" name="page" value="{{ $refunds->currentPage() }}">
                                 <button type="submit" class="btn btn-primary w-100">Approve {{ $amount }}</button>
                             </form>
                             <form action="{{ route('payment.admin.refunds.reject', $selected) }}" method="post" onsubmit="return confirm(@js('Reject this ' . $amount . ' refund for ' . $selectedBooking->member->user->name . '?'))">
                                 @csrf
+                                <input type="hidden" name="page" value="{{ $refunds->currentPage() }}">
                                 <button type="submit" class="btn btn-secondary w-100">Reject</button>
                             </form>
                         </div>

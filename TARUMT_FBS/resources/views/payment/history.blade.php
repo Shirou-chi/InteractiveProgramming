@@ -20,7 +20,7 @@
         <div class="alert alert-danger" role="alert">{{ session('error') }}</div>
     @endif
 
-    @if ($months->isEmpty())
+    @if ($payments->total() === 0)
         <p class="text-body-secondary mb-3">No payments yet. Book a court to get started.</p>
         <a href="{{ route('facility.browse') }}" class="btn btn-primary">Find a court</a>
     @endif

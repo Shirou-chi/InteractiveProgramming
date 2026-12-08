@@ -4,10 +4,11 @@ namespace App\Http\Controllers;
 
 use App\Models\Member;
 use App\Models\Payment;
+use Illuminate\Http\Request;
 
 class PaymentHistoryController extends Controller
 {
-    public function index()
+    public function index(Request $request)
     {
         $payments = Payment::with('booking.unit.facility', 'refunds')
             ->withCount('shares')
@@ -17,6 +18,10 @@ class PaymentHistoryController extends Controller
             ->latest('id')
             ->paginate(10)
             ->withQueryString();
+
+        if ($payments->currentPage() > $payments->lastPage() && $payments->total() > 0) {
+            return redirect()->route('payment.history', array_merge($request->query(), ['page' => $payments->lastPage()]));
+        }
 
         $paidThisYear = Payment::whereHas('booking', function ($query) {
             $query->where('member_id', Member::current()?->user_id);
