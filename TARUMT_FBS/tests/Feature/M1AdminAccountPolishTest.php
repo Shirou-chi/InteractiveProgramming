@@ -133,6 +133,7 @@ class M1AdminAccountPolishTest extends TestCase
 
     public function test_password_up_to_64_characters_is_accepted(): void
     {
+        config(['mail.default' => 'array']);
         $super = $this->admin('super@tarc.edu.my', Admin::ROLE_SUPER_ADMIN);
         $thirty = 'A'.str_repeat('b', 29);
         $tooLong = 'A'.str_repeat('b', 64);
