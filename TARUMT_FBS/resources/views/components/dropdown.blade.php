@@ -1,4 +1,4 @@
-@props(['label', 'name', 'options' => [], 'selected' => null, 'id' => null, 'placeholder' => null, 'error' => null, 'filters' => [], 'filterBy' => null])
+@props(['label', 'name', 'options' => [], 'selected' => null, 'id' => null, 'placeholder' => null, 'error' => null, 'filters' => [], 'filterBy' => null, 'optionData' => []])
 @php
     $id = $id ?? $name;
     if (array_is_list($options)) {
@@ -23,7 +23,8 @@
             @php $isPicked = (string) $value === $selected && ! $showPlaceholder; @endphp
             <li>
                 <button type="button" class="dropdown-item {{ $isPicked ? 'active' : '' }}" data-value="{{ $value }}"
-                        aria-current="{{ $isPicked ? 'true' : 'false' }}" @isset($filters[$value]) data-filter="{{ $filters[$value] }}" @endisset>
+                        aria-current="{{ $isPicked ? 'true' : 'false' }}" @isset($filters[$value]) data-filter="{{ $filters[$value] }}" @endisset
+                        @foreach ($optionData[$value] ?? [] as $dataKey => $dataValue) data-{{ $dataKey }}="{{ $dataValue }}" @endforeach>
                     {{ $text }} <i class="bi bi-check-lg" aria-hidden="true"></i>
                 </button>
             </li>

@@ -137,6 +137,32 @@ class CheckInTest extends TestCase
         $this->assertSame('ban', $penalty->type);
     }
 
+    public function test_scheduled_run_twice_and_import_leave_one_ban_per_no_show(): void
+    {
+        Mail::fake();
+        Http::fake(function ($request) {
+            $response = app(BookingApiController::class)->noShows(Request::create($request->url()));
+
+            return Http::response($response->getData(true), $response->status());
+        });
+        $late = $this->courtOneBooking();
+        $this->travelTo('2026-12-08 19:16:00');
+
+        $this->artisan('bookings:process-no-shows')->expectsOutput('Marked 1 no-show(s) and created 1 booking ban(s).')->assertSuccessful();
+        $this->artisan('bookings:process-no-shows')->expectsOutput('Marked 0 no-show(s) and created 0 booking ban(s).')->assertSuccessful();
+        $this->post('/admin/appeals/import-no-shows')->assertRedirect(route('member.admin.appeals'));
+        $this->assertSame([$late->id], Penalty::pluck('booking_id')->all());
+
+        $older = $this->demoMember()->bookings()->where('id', '!=', $late->id)->whereNull('purpose')->first();
+        $older->update(['status' => 'no_show']);
+        $this->post('/admin/check-in/no-shows');
+        $this->post('/admin/check-in/no-shows');
+
+        $this->assertSame('no_show', $late->fresh()->status);
+        $this->assertEqualsCanonicalizing([$late->id, $older->id], Penalty::pluck('booking_id')->all());
+        $this->assertSame(3, $late->member->user->notifications()->where('type', 'ban')->count());
+    }
+
     public function test_checked_in_booking_is_not_marked_as_no_show(): void
     {
         $booking = $this->courtOneBooking();

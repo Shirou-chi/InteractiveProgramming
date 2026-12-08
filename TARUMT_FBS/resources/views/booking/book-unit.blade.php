@@ -10,8 +10,11 @@
     $minPax = $paxUnit ? max(1, $paxUnit->min_pax) : 1;
     $maxPax = $paxUnit ? max($minPax, $paxUnit->max_pax) : 1;
     $players = min($maxPax, max(1, (int) old('players', $minPax)));
-    $missing = max(0, $minPax - $players);
-    $fill = old('fill');
+    $idRows = min($maxPax - 1, 20);
+    $oldIds = array_slice(array_values(old('player_ids', [])), 0, $players - 1);
+    $known = 1 + count(array_filter($oldIds, fn ($id) => trim((string) $id) !== ''));
+    $openPlaces = max(0, (int) old('open_places', 0));
+    $short = max(0, $minPax - max($players, $known + $openPlaces));
 @endphp
 
 @section('content')
@@ -27,7 +30,7 @@
                 <a href="{{ session('day_booking') }}">Open that booking</a>
             @endif
             @foreach (session('unpaid_holds', []) as $hold)
-                <div>{{ $hold['label'] }} (<a href="{{ $hold['pay'] }}">Pay now</a> / <a href="{{ $hold['cancel'] }}">Cancel</a>)</div>
+                <div>{{ $hold['label'] }} (<a href="{{ $hold['pay'] }}" data-confirm-title="Pay for {{ $hold['label'] }}?" data-confirm="You check the total and pay on the next page." data-confirm-ok="Go to payment">Pay now</a> / <a href="{{ $hold['cancel'] }}">Cancel</a>)</div>
             @endforeach
         </div>
     @endif
@@ -58,7 +61,8 @@
         </div>
 
         <div class="col-lg-4 col-xl-5">
-            <form action="{{ route('booking.store') }}" method="post" id="court-pick" class="card h-100" aria-labelledby="pick-title">
+            <form action="{{ route('booking.store') }}" method="post" id="court-pick" class="card h-100" aria-labelledby="pick-title"
+                  data-confirm-title="Book {{ $picked['unit']->name ?? 'this court' }}?" data-confirm="{{ $facility->name }} · {{ $pickedDate }} from {{ $startsAt->format('H:i') }}. {{ $free ? 'It is confirmed straight away.' : 'You pay at checkout next.' }}" data-confirm-ok="{{ $free ? 'Confirm booking' : 'Continue to payment' }}">
                 @csrf
                 <input type="hidden" name="unit_id" id="unit-id" value="{{ $picked['unit']->id ?? '' }}">
                 <input type="hidden" name="starts_at" value="{{ $startsAt->format('Y-m-d H:i') }}">
@@ -86,7 +90,7 @@
                     </fieldset>
 
                     @if ($maxPax > 1)
-                        <div class="mb-4" data-players data-min="{{ $minPax }}">
+                        <div class="mb-4" data-players data-min="{{ $minPax }}" data-max="{{ $maxPax }}">
                             <label for="players" class="form-label">How many players?</label>
                             <input type="number" id="players" name="players" class="form-control @error('players') is-invalid @enderror" value="{{ $players }}" min="1" max="{{ $maxPax }}" inputmode="numeric" required aria-describedby="players-help @error('players') players-error @enderror">
                             @error('players')
@@ -94,33 +98,27 @@
                             @enderror
                             <p id="players-help" class="form-text mb-0">Count yourself too. {{ $facility->name }} {{ $minPax > 1 ? 'needs at least ' . $minPax . ' players.' : 'takes up to ' . $maxPax . ' players.' }}</p>
 
-                            @if ($minPax > 1)
-                                <fieldset class="mt-3" data-missing @if ($missing === 0) hidden @endif>
-                                    <legend class="form-label">You're <span data-missing-count>{{ $missing }}</span> short. Fill the empty places:</legend>
-                                    <div class="form-check">
-                                        <input class="form-check-input" type="radio" name="fill" id="fill-ids" value="ids" @checked($fill === 'ids')>
-                                        <label class="form-check-label" for="fill-ids">Add them by student or staff ID</label>
+                            <fieldset class="mt-3" data-id-rows @if ($players < 2) hidden @endif>
+                                <legend class="form-label">Other players' student or staff IDs</legend>
+                                <p class="small text-body-secondary mb-2">Add the ones you know. Leave the rest empty.</p>
+                                @for ($i = 0; $i < $idRows; $i++)
+                                    <div class="mb-2" data-id-row="{{ $i }}" @if ($i >= $players - 1) hidden @endif>
+                                        <label for="player-id-{{ $i }}" class="form-label small mb-1">Player {{ $i + 2 }} ID (optional)</label>
+                                        <input type="text" id="player-id-{{ $i }}" name="player_ids[]" class="form-control @error('player_ids.' . $i) is-invalid @enderror" value="{{ old('player_ids.' . $i) }}" maxlength="32" autocomplete="off" autocapitalize="characters" aria-describedby="player-name-{{ $i }}" data-player-id>
+                                        <p id="player-name-{{ $i }}" class="small mt-1 mb-0 {{ $errors->has('player_ids.' . $i) ? 'text-danger' : 'text-body-secondary' }}" aria-live="polite">{{ $errors->first('player_ids.' . $i) }}</p>
                                     </div>
-                                    <div class="form-check">
-                                        <input class="form-check-input" type="radio" name="fill" id="fill-match" value="match" @checked($fill === 'match')>
-                                        <label class="form-check-label" for="fill-match">Post the empty places as an open match</label>
-                                    </div>
-                                    @error('fill')
-                                        <p class="small text-danger mt-1 mb-0">{{ $message }}</p>
-                                    @enderror
+                                @endfor
+                            </fieldset>
 
-                                    <div class="mt-3" data-fill-ids @if ($fill !== 'ids') hidden @endif>
-                                        @for ($i = 0; $i < $minPax - 1; $i++)
-                                            <div class="mb-2" data-id-row="{{ $i }}" @if ($i >= $missing) hidden @endif>
-                                                <label for="player-id-{{ $i }}" class="form-label small mb-1">Player {{ $i + 2 }} student or staff ID</label>
-                                                <input type="text" id="player-id-{{ $i }}" name="player_ids[]" class="form-control @error('player_ids.' . $i) is-invalid @enderror" value="{{ old('player_ids.' . $i) }}" maxlength="32" autocomplete="off" autocapitalize="characters" aria-describedby="player-name-{{ $i }}" data-player-id>
-                                                <p id="player-name-{{ $i }}" class="small mt-1 mb-0 {{ $errors->has('player_ids.' . $i) ? 'text-danger' : 'text-body-secondary' }}" aria-live="polite">{{ $errors->first('player_ids.' . $i) }}</p>
-                                            </div>
-                                        @endfor
-                                    </div>
-                                    <p class="small text-body-secondary mt-2 mb-0" data-fill-match @if ($fill !== 'match') hidden @endif>The empty places go on Open matches so other members can join you.</p>
-                                </fieldset>
-                            @endif
+                            <div class="mt-3">
+                                <label for="open-places" class="form-label">Open places for others to join</label>
+                                <input type="number" id="open-places" name="open_places" class="form-control @error('open_places') is-invalid @enderror" value="{{ $openPlaces }}" min="0" max="{{ $maxPax - $known }}" inputmode="numeric" aria-describedby="open-help @error('open_places') open-error @enderror">
+                                @error('open_places')
+                                    <div id="open-error" class="invalid-feedback">{{ $message }}</div>
+                                @enderror
+                                <p id="open-help" class="form-text mb-0">These go on Open matches so other members can join you. Up to <span data-open-max>{{ $maxPax - $known }}</span>. Leave 0 to keep the court to yourselves.</p>
+                                <p class="small text-warning mt-1 mb-0" data-short @if ($short === 0) hidden @endif aria-live="polite">You're <span data-short-count>{{ $short }}</span> short of {{ $minPax }}. Add players or open places.</p>
+                            </div>
                         </div>
                     @endif
 
@@ -144,6 +142,8 @@
             </form>
         </div>
     </div>
+
+    <x-confirm-modal />
 @endsection
 
 @push('scripts')
@@ -152,34 +152,45 @@
             document.querySelectorAll('[data-unit-id]').forEach(function (slot) {
                 slot.addEventListener('click', function () {
                     document.getElementById('unit-id').value = slot.dataset.unitId;
+                    document.getElementById('court-pick').dataset.confirmTitle = 'Book ' + slot.querySelector('.slot-time').textContent.trim() + '?';
                 });
             });
 
             const box = document.querySelector('[data-players]');
-            const missingBox = document.querySelector('[data-missing]');
 
-            if (!box || !missingBox) {
+            if (!box) {
                 return;
             }
 
             const players = document.getElementById('players');
-            const idsBox = document.querySelector('[data-fill-ids]');
-            const matchText = document.querySelector('[data-fill-match]');
+            const open = document.getElementById('open-places');
+            const minPax = Number(box.dataset.min);
+            const maxPax = Number(box.dataset.max);
 
-            function showMissing() {
-                const missing = Math.max(0, Number(box.dataset.min) - (Number(players.value) || 1));
-                missingBox.hidden = missing === 0;
-                missingBox.querySelector('[data-missing-count]').textContent = missing;
+            function showPlayers() {
+                const count = Math.min(maxPax, Math.max(1, Number(players.value) || 1));
+                let known = 1;
+
                 document.querySelectorAll('[data-id-row]').forEach(function (row) {
-                    row.hidden = Number(row.dataset.idRow) >= missing;
+                    row.hidden = Number(row.dataset.idRow) >= count - 1;
+                    if (!row.hidden && row.querySelector('input').value.trim()) {
+                        known++;
+                    }
                 });
-                idsBox.hidden = !document.getElementById('fill-ids').checked;
-                matchText.hidden = !document.getElementById('fill-match').checked;
+                document.querySelector('[data-id-rows]').hidden = count < 2;
+
+                open.max = maxPax - known;
+                document.querySelector('[data-open-max]').textContent = maxPax - known;
+
+                const short = minPax - Math.max(count, known + (Number(open.value) || 0));
+                document.querySelector('[data-short]').hidden = short <= 0;
+                document.querySelector('[data-short-count]').textContent = short;
             }
 
-            players.addEventListener('input', showMissing);
-            document.querySelectorAll('input[name="fill"]').forEach(function (radio) {
-                radio.addEventListener('change', showMissing);
+            players.addEventListener('input', showPlayers);
+            open.addEventListener('input', showPlayers);
+            document.querySelectorAll('[data-player-id]').forEach(function (input) {
+                input.addEventListener('input', showPlayers);
             });
 
             document.querySelectorAll('[data-player-id]').forEach(function (input) {
