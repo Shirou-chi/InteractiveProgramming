@@ -14,7 +14,7 @@ class NoShowProcessor
 
     public static function run(bool $includePast = false): array
     {
-        $marked = 0;
+        $marked = [];
         $banned = 0;
 
         Booking::query()
@@ -22,6 +22,7 @@ class NoShowProcessor
             ->whereNull('checked_in_at')
             ->where('starts_at', '<', now()->subMinutes(self::CHECK_IN_GRACE_MINUTES))
             ->when(! $includePast, fn ($query) => $query->whereNull('purpose')->where('ends_at', '>', now()))
+            ->with('member.user', 'unit.facility')
             ->chunkById(100, function ($bookings) use (&$marked, $includePast): void {
                 foreach ($bookings as $candidate) {
                     $changed = DB::transaction(function () use ($candidate, $includePast): bool {
@@ -39,10 +40,14 @@ class NoShowProcessor
                     });
 
                     if ($changed) {
-                        $marked++;
+                        $marked[] = $candidate;
                     }
                 }
             });
+
+        foreach ($marked as $booking) {
+            NoShowMarker::tell($booking);
+        }
 
         Booking::query()
             ->with('member.user', 'unit.facility')
@@ -63,6 +68,6 @@ class NoShowProcessor
                 }
             });
 
-        return ['marked' => $marked, 'banned' => $banned];
+        return ['marked' => count($marked), 'banned' => $banned];
     }
 }

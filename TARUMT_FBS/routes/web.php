@@ -136,7 +136,9 @@ Route::middleware(['auth', 'can:access-member'])->group(function (): void {
     Route::get('/book/player', [BookingController::class, 'player'])->middleware('throttle:30,1')->name('booking.player');
     Route::post('/book', [BookingController::class, 'store'])->middleware('throttle:20,1')->name('booking.store');
     Route::get('/book/{facility?}', [BookingController::class, 'grid'])->whereNumber('facility')->name('booking.grid');
+    Route::get('/book/{facility}/slots', [BookingController::class, 'slots'])->whereNumber('facility')->middleware('throttle:60,1')->name('booking.slots');
     Route::get('/bookings', [BookingController::class, 'index'])->name('booking.my-bookings');
+    Route::get('/bookings/statuses', [BookingController::class, 'statuses'])->middleware('throttle:60,1')->name('booking.statuses');
     Route::get('/bookings/ticket', [BookingController::class, 'nextTicket'])->name('booking.ticket');
     Route::get('/bookings/manage', [BookingController::class, 'nextManage'])->name('booking.cancel-reschedule');
     Route::get('/bookings/{booking}/ticket', [BookingController::class, 'ticket'])->whereNumber('booking')->name('booking.show-ticket');

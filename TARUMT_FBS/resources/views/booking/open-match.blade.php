@@ -63,12 +63,12 @@
                     @if ($isMine)
                         <span class="btn btn-secondary btn-sm disabled" aria-disabled="true">Your match</span>
                     @elseif ($joined)
-                        <form action="{{ route('booking.open-match.leave', ['match' => $match->id]) }}" method="post">
+                        <form action="{{ route('booking.open-match.leave', ['match' => $match->id]) }}" method="post" data-confirm-title="Leave {{ $court }}, {{ $booking->starts_at->format('D j M H:i') }}?" data-confirm="Your place opens for others. You can't leave within 2 hours of the start." data-confirm-ok="Leave match">
                             @csrf
                             <button type="submit" class="btn btn-outline-danger btn-sm" data-busy-label="Leaving…" aria-label="Leave {{ $court }}, {{ $booking->starts_at->format('D j M H:i') }}">Leave</button>
                         </form>
                     @else
-                        <form action="{{ route('booking.open-match.join', ['match' => $match->id]) }}" method="post">
+                        <form action="{{ route('booking.open-match.join', ['match' => $match->id]) }}" method="post" data-confirm-title="Join {{ $court }}, {{ $booking->starts_at->format('D j M H:i') }}?" data-confirm="You play with {{ $booking->member->user->name }}. It goes into My bookings, and you can't leave within 2 hours of the start." data-confirm-ok="Join match">
                             @csrf
                             <button type="submit" class="btn btn-secondary btn-sm" data-busy-label="Joining…" aria-label="Join {{ $court }}, {{ $booking->starts_at->format('D j M H:i') }}">Join</button>
                         </form>
@@ -88,4 +88,6 @@
             </nav>
         @endif
     </section>
+
+    <x-confirm-modal />
 @endsection

@@ -1,5 +1,6 @@
 import 'bootstrap-icons/font/bootstrap-icons.css';
 import * as bootstrap from 'bootstrap';
+import { live } from './live';
 
 window.bootstrap = bootstrap;
 
@@ -141,6 +142,19 @@ function unpickSlot(grid) {
     }
 }
 
+function clearPick(grid) {
+    unpickSlot(grid);
+    const summary = document.querySelector(grid.dataset.slotGrid);
+    summary.querySelector('[data-summary-time]').textContent = '--:--';
+    summary.querySelector('[data-summary-text]').textContent = 'Pick a time';
+
+    const link = summary.querySelector('[data-summary-link]');
+    link.classList.add('disabled');
+    link.setAttribute('aria-disabled', 'true');
+    link.setAttribute('tabindex', '-1');
+    link.removeAttribute('href');
+}
+
 document.querySelectorAll('[data-slot-grid]').forEach((grid) => {
     grid.addEventListener('click', (event) => {
         const slot = event.target.closest('.slot');
@@ -193,16 +207,7 @@ document.querySelectorAll('[data-day-target]').forEach((button) => {
 
         const grid = document.querySelector('[data-slot-grid]');
         if (grid && grid.dataset.slotGrid) {
-            unpickSlot(grid);
-            const summary = document.querySelector(grid.dataset.slotGrid);
-            summary.querySelector('[data-summary-time]').textContent = '--:--';
-            summary.querySelector('[data-summary-text]').textContent = 'Pick a time';
-
-            const link = summary.querySelector('[data-summary-link]');
-            link.classList.add('disabled');
-            link.setAttribute('aria-disabled', 'true');
-            link.setAttribute('tabindex', '-1');
-            link.removeAttribute('href');
+            clearPick(grid);
         }
 
         if (button.dataset.pickTime) {
@@ -221,6 +226,94 @@ document.querySelectorAll('[data-day-target]').forEach((button) => {
     });
 });
 
+function slotElement(old, cell) {
+    const isLink = cell.href && cell.state !== 'free';
+    const slot = document.createElement(isLink ? 'a' : 'button');
+    ['text', 'label', 'time'].forEach((key) => {
+        if (old.dataset[key] !== undefined) {
+            slot.dataset[key] = old.dataset[key];
+        }
+    });
+    slot.dataset.state = cell.state;
+    slot.className = 'slot slot-' + cell.state + (isLink ? ' text-decoration-none' : '');
+    if (isLink) {
+        slot.href = cell.href;
+        slot.setAttribute('aria-label', cell.time + ', ' + cell.label + '. See other times');
+    } else {
+        slot.type = 'button';
+        slot.disabled = cell.state !== 'free';
+    }
+
+    const time = document.createElement('span');
+    time.className = 'slot-time';
+    time.textContent = cell.time + ' ';
+    if (isLink) {
+        time.insertAdjacentHTML('beforeend', '<i class="bi bi-arrow-right" aria-hidden="true"></i>');
+    } else if (cell.state === 'unreleased') {
+        time.insertAdjacentHTML('beforeend', '<i class="bi bi-lock" aria-hidden="true"></i>');
+    }
+    const label = document.createElement('span');
+    label.className = 'slot-label';
+    label.textContent = cell.label;
+    slot.append(time, label);
+
+    return slot;
+}
+
+function showSlots(grid, panel, data) {
+    data.cells.forEach((cell) => {
+        const old = panel.querySelector('[data-time="' + cell.time + '"]');
+        if (!old) {
+            return;
+        }
+        if (old.dataset.state === cell.state) {
+            old.querySelector('.slot-label').textContent = cell.label;
+            return;
+        }
+        if (old.classList.contains('slot-selected')) {
+            clearPick(grid);
+        }
+        old.replaceWith(slotElement(old, cell));
+    });
+
+    const day = document.querySelector('[data-day-target="' + panel.dataset.dayPanel + '"] [data-day-status]');
+    if (day) {
+        day.textContent = data.status;
+    }
+}
+
+const liveGrid = document.querySelector('[data-live-slots]');
+if (liveGrid) {
+    let stopSlots = null;
+
+    function watchDay() {
+        if (stopSlots) {
+            stopSlots();
+        }
+        const panel = liveGrid.querySelector('[data-day-panel]:not([hidden])');
+        if (panel) {
+            stopSlots = live(liveGrid.dataset.liveSlots + '?date=' + panel.dataset.date, 30000, (data) => showSlots(liveGrid, panel, data));
+        }
+    }
+
+    document.querySelectorAll('[data-day-target]').forEach((button) => button.addEventListener('click', watchDay));
+    watchDay();
+}
+
+const liveBookings = document.querySelector('[data-live-bookings]');
+if (liveBookings) {
+    const tones = { confirmed: 'success', pending: 'warning', 'checked-in': 'primary', 'no-show': 'danger', cancelled: 'neutral' };
+
+    live(liveBookings.dataset.liveBookings, 30000, (data) => {
+        data.bookings.forEach((booking) => {
+            document.querySelectorAll('[data-booking-status="' + booking.id + '"]').forEach((badge) => {
+                badge.className = 'pill pill-' + (tones[booking.status] || 'neutral') + ' pill-dot';
+                badge.textContent = booking.label;
+            });
+        });
+    });
+}
+
 document.querySelectorAll('input[name="session"]').forEach((radio) => {
     radio.addEventListener('change', () => {
         const spotCard = document.querySelector('[data-spot-card]');
@@ -228,6 +321,7 @@ document.querySelectorAll('input[name="session"]').forEach((radio) => {
         const leftLine = spotCard.querySelector('[data-spot-left]');
 
         spotCard.querySelector('[data-spot-text]').textContent = radio.dataset.name + ' · ' + radio.dataset.date + ' · ' + radio.dataset.time;
+        spotCard.dataset.confirmTitle = 'Book ' + radio.dataset.date + ' · ' + radio.dataset.time + '?';
         leftLine.textContent = left + ' of ' + radio.dataset.max + ' spots left';
         leftLine.classList.toggle('text-warning', left <= 3);
         leftLine.hidden = false;
@@ -370,6 +464,61 @@ document.querySelectorAll('[data-theme-choice]').forEach((radio) => {
 
 lightQuery.addEventListener('change', showTheme);
 showTheme();
+
+const confirmBox = document.querySelector('[data-confirm-modal]');
+if (confirmBox) {
+    const confirmModal = bootstrap.Modal.getOrCreateInstance(confirmBox);
+    const okButton = confirmBox.querySelector('[data-confirm-ok]');
+    let goAhead = null;
+
+    function askFirst(trigger, go) {
+        confirmBox.querySelector('[data-confirm-title]').textContent = trigger.dataset.confirmTitle || 'Are you sure?';
+        confirmBox.querySelector('[data-confirm-text]').textContent = trigger.dataset.confirm;
+        okButton.textContent = trigger.dataset.confirmOk || 'Continue';
+        goAhead = go;
+        confirmModal.show();
+    }
+
+    okButton.addEventListener('click', () => {
+        const go = goAhead;
+        goAhead = null;
+        confirmModal.hide();
+        if (go) {
+            go();
+        }
+    });
+
+    document.addEventListener('submit', (event) => {
+        const form = event.target;
+        if (!form.dataset.confirm || form.dataset.submitting) {
+            return;
+        }
+        if (form.dataset.confirmed) {
+            delete form.dataset.confirmed;
+            return;
+        }
+        if (!form.checkValidity()) {
+            return;
+        }
+        event.preventDefault();
+        const submitter = event.submitter;
+        askFirst(form, () => {
+            form.dataset.confirmed = 'true';
+            form.requestSubmit(submitter);
+        });
+    }, true);
+
+    document.addEventListener('click', (event) => {
+        const link = event.target.closest('a[data-confirm]');
+        if (!link || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) {
+            return;
+        }
+        event.preventDefault();
+        askFirst(link, () => {
+            window.location.href = link.href;
+        });
+    });
+}
 
 function submitButtons(form) {
     return Array.from(form.elements).filter((element) => element.type === 'submit' || element.type === 'image');
