@@ -59,7 +59,7 @@
                     @if ($event->status === 'pending' && $event->approved_by)
                         <div class="card-footer d-flex flex-wrap gap-2 px-4 py-3">
                             @if (! $deposit || $deposit->status !== 'paid')
-                                <a href="{{ route('payment.event-deposit', ['booking' => $event->id]) }}" class="btn btn-primary">Pay deposit</a>
+                                <a href="{{ route('payment.event-deposit', ['booking' => $event->id]) }}" class="btn btn-primary" data-confirm-title="Pay the deposit for {{ $event->purpose }}?" data-confirm="You check the amount and pay on the next page." data-confirm-ok="Go to payment">Pay deposit</a>
                             @endif
                             <a href="{{ route('booking.show-ticket', ['booking' => $event->id]) }}" class="btn btn-secondary">Ticket</a>
                             @if ($canMove)
@@ -116,4 +116,6 @@
                             keep="Keep event" confirm="Cancel event" />
         @endif
     @endforeach
+
+    <x-confirm-modal />
 @endsection

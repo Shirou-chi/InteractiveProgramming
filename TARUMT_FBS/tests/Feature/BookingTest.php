@@ -355,6 +355,22 @@ class BookingTest extends TestCase
         $this->get('/bookings?show=0')->assertSessionHasErrors('show');
     }
 
+    public function test_booking_pay_event_and_match_actions_ask_first(): void
+    {
+        $modal = 'data-confirm-modal';
+
+        $this->get('/book/unit/' . $this->court(1)->facility_id . '?date=2026-12-07&time=12:00')
+            ->assertSee('id="court-pick" class="card h-100" aria-labelledby="pick-title"', false)
+            ->assertSee('data-confirm-title="Book Court 1?"', false)
+            ->assertSee($modal, false);
+        $this->get('/events/new')->assertSee('data-confirm-title="Send this request?"', false)->assertSee($modal, false);
+        $this->get('/matches')->assertSee('data-confirm-title="Join Badminton', false)->assertSee($modal, false);
+
+        $this->actingAs(User::where('email', 'demo.alumni@example.com')->first());
+        $this->book($this->court(1), '2026-12-07 12:00');
+        $this->get('/bookings')->assertSee('data-confirm-title="Pay for Badminton Court 1, Mon 7 Dec 12:00?"', false)->assertSee($modal, false);
+    }
+
     public function test_old_ticket_link_opens_the_next_booking(): void
     {
         $next = $this->demoMember()->bookings()->whereNull('purpose')->orderBy('starts_at')->first();
@@ -694,7 +710,7 @@ class BookingTest extends TestCase
 
         $this->assertStringContainsString('href="' . route('booking.manage', ['booking' => $booking->id]) . '" class="btn btn-link text-body fw-semibold text-decoration-none">Reschedule</a>', $html);
         $this->assertStringContainsString('href="' . route('booking.show-ticket', ['booking' => $booking->id]) . '" class="btn btn-secondary">Show QR</a>', $html);
-        $this->assertSame(3, substr_count($html, 'class="modal fade"'));
+        $this->assertSame(3, substr_count($html, 'class="modal fade" id="cancel-'));
 
         $booking->update(['starts_at' => '2026-12-07 11:00:00', 'ends_at' => '2026-12-07 12:00:00']);
         $this->get('/bookings')->assertOk()->assertDontSee('data-bs-target="#cancel-' . $booking->id . '"', false);

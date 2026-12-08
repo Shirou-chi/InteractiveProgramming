@@ -30,7 +30,7 @@
                 <a href="{{ session('day_booking') }}">Open that booking</a>
             @endif
             @foreach (session('unpaid_holds', []) as $hold)
-                <div>{{ $hold['label'] }} (<a href="{{ $hold['pay'] }}">Pay now</a> / <a href="{{ $hold['cancel'] }}">Cancel</a>)</div>
+                <div>{{ $hold['label'] }} (<a href="{{ $hold['pay'] }}" data-confirm-title="Pay for {{ $hold['label'] }}?" data-confirm="You check the total and pay on the next page." data-confirm-ok="Go to payment">Pay now</a> / <a href="{{ $hold['cancel'] }}">Cancel</a>)</div>
             @endforeach
         </div>
     @endif
@@ -61,7 +61,8 @@
         </div>
 
         <div class="col-lg-4 col-xl-5">
-            <form action="{{ route('booking.store') }}" method="post" id="court-pick" class="card h-100" aria-labelledby="pick-title">
+            <form action="{{ route('booking.store') }}" method="post" id="court-pick" class="card h-100" aria-labelledby="pick-title"
+                  data-confirm-title="Book {{ $picked['unit']->name ?? 'this court' }}?" data-confirm="{{ $facility->name }} · {{ $pickedDate }} from {{ $startsAt->format('H:i') }}. {{ $free ? 'It is confirmed straight away.' : 'You pay at checkout next.' }}" data-confirm-ok="{{ $free ? 'Confirm booking' : 'Continue to payment' }}">
                 @csrf
                 <input type="hidden" name="unit_id" id="unit-id" value="{{ $picked['unit']->id ?? '' }}">
                 <input type="hidden" name="starts_at" value="{{ $startsAt->format('Y-m-d H:i') }}">
@@ -141,6 +142,8 @@
             </form>
         </div>
     </div>
+
+    <x-confirm-modal />
 @endsection
 
 @push('scripts')
@@ -149,6 +152,7 @@
             document.querySelectorAll('[data-unit-id]').forEach(function (slot) {
                 slot.addEventListener('click', function () {
                     document.getElementById('unit-id').value = slot.dataset.unitId;
+                    document.getElementById('court-pick').dataset.confirmTitle = 'Book ' + slot.querySelector('.slot-time').textContent.trim() + '?';
                 });
             });
 

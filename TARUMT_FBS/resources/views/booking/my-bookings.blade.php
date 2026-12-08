@@ -14,8 +14,15 @@
         $isOwner = $booking->member_id == $member->user_id;
         $canChange = $isOwner && in_array($booking->status, ['pending', 'confirmed']) && $booking->starts_at->copy()->subHours(2)->isFuture();
 
+        $confirm = new \Illuminate\View\ComponentAttributeBag();
+
         if ($booking->status === 'pending' && $isOwner) {
             $main = ['Pay now', route('payment.checkout', ['booking' => $booking->id])];
+            $confirm = new \Illuminate\View\ComponentAttributeBag([
+                'data-confirm-title' => 'Pay for ' . $booking->unit->facility->name . ' ' . $booking->unit->name . ', ' . $booking->starts_at->format('D j M H:i') . '?',
+                'data-confirm' => 'You check the total and pay on the next page.',
+                'data-confirm-ok' => 'Go to payment',
+            ]);
         } else {
             $main = ['Show QR', route('booking.show-ticket', ['booking' => $booking->id])];
         }
@@ -27,6 +34,7 @@
             'code' => 'BK-' . str_pad($booking->id, 5, '0', STR_PAD_LEFT),
             'status' => str_replace('_', '-', $booking->status),
             'main' => $main,
+            'confirm' => $confirm,
             'canChange' => $canChange,
             'reschedule' => route('booking.manage', ['booking' => $booking->id]),
         ];
@@ -87,7 +95,7 @@
                         @endif
                     </div>
                     <div class="m3-actions">
-                        <a href="{{ $card['main'][1] }}" class="btn btn-secondary">{{ $card['main'][0] }}</a>
+                        <a href="{{ $card['main'][1] }}" {{ $card['confirm']->merge(['class' => 'btn btn-secondary']) }}>{{ $card['main'][0] }}</a>
                         @if ($card['canChange'])
                             <a href="{{ $card['reschedule'] }}" class="btn btn-link text-body fw-semibold text-decoration-none">Reschedule</a>
                             <button type="button" class="btn btn-link link-danger fw-semibold text-decoration-none" data-bs-toggle="modal" data-bs-target="#cancel-{{ $card['booking']->id }}">Cancel</button>
@@ -107,7 +115,7 @@
                 <p class="small text-body-secondary mb-2"><i class="bi bi-qr-code me-1" aria-hidden="true"></i>Show this QR at the counter to check in.</p>
             @endif
             <div class="d-flex flex-wrap gap-2 mb-3">
-                <a href="{{ $cards[0]['main'][1] }}" class="btn btn-secondary flex-grow-1">{{ $cards[0]['main'][0] === 'Show QR' ? 'Open ticket' : $cards[0]['main'][0] }}</a>
+                <a href="{{ $cards[0]['main'][1] }}" {{ $cards[0]['confirm']->merge(['class' => 'btn btn-secondary flex-grow-1']) }}>{{ $cards[0]['main'][0] === 'Show QR' ? 'Open ticket' : $cards[0]['main'][0] }}</a>
                 @if ($cards[0]['canChange'])
                     <a href="{{ $cards[0]['reschedule'] }}" class="btn btn-secondary flex-grow-1">Reschedule</a>
                     <button type="button" class="btn btn-outline-danger flex-grow-1" data-bs-toggle="modal" data-bs-target="#cancel-{{ $next->id }}">Cancel</button>
@@ -118,7 +126,7 @@
         @foreach ($cards as $card)
             @continue($filter === 'upcoming' && $loop->first)
             <div class="border-bottom {{ $filter === 'upcoming' ? 'pb-3' : '' }}">
-                <a href="{{ $card['main'][1] }}" class="d-flex align-items-center gap-3 py-3 text-body text-decoration-none">
+                <a href="{{ $card['main'][1] }}" {{ $card['confirm']->merge(['class' => 'd-flex align-items-center gap-3 py-3 text-body text-decoration-none']) }}>
                     <span class="lh-sm">
                         <span class="d-block small text-body-secondary">{{ $card['booking']->starts_at->format('D') }}</span>
                         <span class="fs-4">{{ $card['booking']->starts_at->format('j') }}</span>
@@ -131,7 +139,7 @@
                 </a>
                 @if ($filter === 'upcoming')
                     <div class="d-flex flex-wrap gap-2">
-                        <a href="{{ $card['main'][1] }}" class="btn btn-secondary btn-sm">{{ $card['main'][0] }}</a>
+                        <a href="{{ $card['main'][1] }}" {{ $card['confirm']->merge(['class' => 'btn btn-secondary btn-sm']) }}>{{ $card['main'][0] }}</a>
                         @if ($card['canChange'])
                             <a href="{{ $card['reschedule'] }}" class="btn btn-secondary btn-sm">Reschedule</a>
                             <button type="button" class="btn btn-outline-danger btn-sm" data-bs-toggle="modal" data-bs-target="#cancel-{{ $card['booking']->id }}">Cancel</button>
@@ -156,7 +164,7 @@
                             <p class="fw-semibold mb-0">{{ $event->purpose }}</p>
                             <p class="small text-body-secondary mb-0">{{ $event->unit->facility->name }} · {{ $event->starts_at->format('D j M') }}</p>
                             @if ($event->approved_by && $event->status === 'pending')
-                                <a href="{{ route('payment.event-deposit', ['booking' => $event->id]) }}" class="btn btn-primary btn-sm mt-2">Pay deposit</a>
+                                <a href="{{ route('payment.event-deposit', ['booking' => $event->id]) }}" class="btn btn-primary btn-sm mt-2" data-confirm-title="Pay the deposit for {{ $event->purpose }}?" data-confirm="You check the amount and pay on the next page." data-confirm-ok="Go to payment">Pay deposit</a>
                             @endif
                         </div>
                         <span class="money-row-amount"></span>
@@ -187,4 +195,6 @@
                             text="The court goes back to other members. If you paid, we refund you automatically." />
         @endif
     @endforeach
+
+    <x-confirm-modal />
 @endsection

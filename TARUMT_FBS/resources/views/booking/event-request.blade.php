@@ -55,7 +55,8 @@
 
     <div class="row g-4 g-xl-5">
         <div class="col-lg-7">
-            <form action="{{ $event ? route('booking.event-reschedule.store', ['booking' => $event->id]) : route('booking.event-request.store') }}" method="post" class="card h-100" aria-labelledby="form-title" data-focus-error>
+            <form action="{{ $event ? route('booking.event-reschedule.store', ['booking' => $event->id]) : route('booking.event-request.store') }}" method="post" class="card h-100" aria-labelledby="form-title" data-focus-error
+                  data-confirm-title="{{ $event ? 'Move this event?' : 'Send this request?' }}" data-confirm="{{ $event ? 'The new date and time replace the current one.' . ($event->approved_by ? ' Your payment due dates move with it.' : ' The Sports Office reviews it with your request.') : 'The Sports Office reviews it, usually within 3 working days. If it is approved, you pay a 50% deposit.' }}" data-confirm-ok="{{ $event ? 'Move event' : 'Send request' }}">
                 @csrf
                 <div class="card-body">
                     <h2 id="form-title" class="h3 mb-3">{{ $event ? 'New date and time' : 'Your event' }}</h2>
@@ -165,6 +166,8 @@
             </div>
         @endunless
     </div>
+
+    <x-confirm-modal />
 @endsection
 
 @push('scripts')

@@ -228,6 +228,7 @@ document.querySelectorAll('input[name="session"]').forEach((radio) => {
         const leftLine = spotCard.querySelector('[data-spot-left]');
 
         spotCard.querySelector('[data-spot-text]').textContent = radio.dataset.name + ' · ' + radio.dataset.date + ' · ' + radio.dataset.time;
+        spotCard.dataset.confirmTitle = 'Book ' + radio.dataset.date + ' · ' + radio.dataset.time + '?';
         leftLine.textContent = left + ' of ' + radio.dataset.max + ' spots left';
         leftLine.classList.toggle('text-warning', left <= 3);
         leftLine.hidden = false;
@@ -370,6 +371,61 @@ document.querySelectorAll('[data-theme-choice]').forEach((radio) => {
 
 lightQuery.addEventListener('change', showTheme);
 showTheme();
+
+const confirmBox = document.querySelector('[data-confirm-modal]');
+if (confirmBox) {
+    const confirmModal = bootstrap.Modal.getOrCreateInstance(confirmBox);
+    const okButton = confirmBox.querySelector('[data-confirm-ok]');
+    let goAhead = null;
+
+    function askFirst(trigger, go) {
+        confirmBox.querySelector('[data-confirm-title]').textContent = trigger.dataset.confirmTitle || 'Are you sure?';
+        confirmBox.querySelector('[data-confirm-text]').textContent = trigger.dataset.confirm;
+        okButton.textContent = trigger.dataset.confirmOk || 'Continue';
+        goAhead = go;
+        confirmModal.show();
+    }
+
+    okButton.addEventListener('click', () => {
+        const go = goAhead;
+        goAhead = null;
+        confirmModal.hide();
+        if (go) {
+            go();
+        }
+    });
+
+    document.addEventListener('submit', (event) => {
+        const form = event.target;
+        if (!form.dataset.confirm || form.dataset.submitting) {
+            return;
+        }
+        if (form.dataset.confirmed) {
+            delete form.dataset.confirmed;
+            return;
+        }
+        if (!form.checkValidity()) {
+            return;
+        }
+        event.preventDefault();
+        const submitter = event.submitter;
+        askFirst(form, () => {
+            form.dataset.confirmed = 'true';
+            form.requestSubmit(submitter);
+        });
+    }, true);
+
+    document.addEventListener('click', (event) => {
+        const link = event.target.closest('a[data-confirm]');
+        if (!link || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) {
+            return;
+        }
+        event.preventDefault();
+        askFirst(link, () => {
+            window.location.href = link.href;
+        });
+    });
+}
 
 function submitButtons(form) {
     return Array.from(form.elements).filter((element) => element.type === 'submit' || element.type === 'image');
