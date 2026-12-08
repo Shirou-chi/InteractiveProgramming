@@ -55,7 +55,9 @@ class BookingPlayersTest extends TestCase
             ->assertOk()
             ->assertSee('How many players?')
             ->assertSee('Badminton needs at least 2 players.')
-            ->assertSee('Open places for others to join');
+            ->assertSee('Empty rows go on Open matches for others to join.')
+            ->assertDontSee('Open places for others to join')
+            ->assertDontSee('name="open_places"', false);
     }
 
     public function test_enough_players_books_without_ids(): void
@@ -65,7 +67,7 @@ class BookingPlayersTest extends TestCase
         $booking = Booking::latest('id')->first();
         $this->assertSame('confirmed', $booking->status);
         $this->assertSame(0, $booking->bookingParticipants()->count());
-        $this->assertNull($booking->openMatch);
+        $this->assertSame(3, $booking->openMatch->target_pax);
     }
 
     public function test_missing_player_is_added_by_student_id(): void
@@ -98,7 +100,7 @@ class BookingPlayersTest extends TestCase
         $this->book(['players' => 2, 'player_ids' => ['24WMR00001']])
             ->assertSessionHasErrors(['player_ids.0' => 'That is your own ID. Add the other players.']);
         $this->book(['players' => 1])
-            ->assertSessionHasErrors(['open_places' => 'Badminton needs at least 2 players. Add more players or open 1 place for others to join.']);
+            ->assertSessionHasErrors(['players' => 'Badminton needs at least 2 players.']);
         $this->book(['players' => 5])->assertSessionHasErrors('players');
         $this->book(['players' => 0])->assertSessionHasErrors('players');
 
@@ -135,7 +137,7 @@ class BookingPlayersTest extends TestCase
 
     public function test_empty_places_are_posted_as_an_open_match(): void
     {
-        $this->book(['players' => 1, 'open_places' => 1])->assertRedirect();
+        $this->book(['players' => 2])->assertRedirect();
 
         $booking = Booking::latest('id')->first();
         $match = OpenMatch::where('booking_id', $booking->id)->first();
@@ -145,26 +147,30 @@ class BookingPlayersTest extends TestCase
         $this->get('/matches')->assertSee('Badminton Court 1')->assertSee('1 of 2 players');
     }
 
-    public function test_places_can_be_opened_when_the_minimum_is_already_met(): void
+    public function test_empty_rows_beyond_the_known_players_are_open_places(): void
     {
         $second = User::where('email', 'demo2@student.tarc.edu.my')->first();
 
-        $this->book(['players' => 3, 'player_ids' => ['24WMR09002', ''], 'open_places' => 2])->assertRedirect();
+        $this->book(['players' => 3, 'player_ids' => ['24WMR09002', '']])->assertRedirect();
 
         $booking = Booking::latest('id')->first();
         $this->assertSame([$second->id], $booking->bookingParticipants()->pluck('member_id')->all());
-        $this->assertSame(4, $booking->openMatch->target_pax);
-        $this->get('/matches')->assertSee('2 of 4 players');
+        $this->assertSame(3, $booking->openMatch->target_pax);
+        $this->get('/matches')->assertSee('2 of 3 players');
     }
 
-    public function test_open_places_must_fit_the_court_after_the_known_players(): void
+    public function test_a_full_court_of_known_players_opens_no_match(): void
+    {
+        $this->book(['players' => 2, 'player_ids' => ['24WMR09002']])->assertRedirect();
+
+        $this->assertNull(Booking::latest('id')->first()->openMatch);
+    }
+
+    public function test_players_must_fit_the_court(): void
     {
         $count = Booking::count();
 
-        $this->book(['players' => 2, 'player_ids' => ['24WMR09002'], 'open_places' => 3])
-            ->assertSessionHasErrors(['open_places' => 'You can open up to 2 places. Court 1 takes up to 4 players.']);
-        $this->book(['players' => 1, 'open_places' => 4])->assertSessionHasErrors('open_places');
-        $this->book(['players' => 1, 'open_places' => -1])->assertSessionHasErrors('open_places');
+        $this->book(['players' => 5])->assertSessionHasErrors(['players' => 'Court 1 takes up to 4 players.']);
 
         $this->assertSame($count, Booking::count());
     }
