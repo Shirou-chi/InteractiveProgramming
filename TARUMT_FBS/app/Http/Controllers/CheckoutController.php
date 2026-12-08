@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Booking;
 use App\Models\Member;
+use App\Models\Unit;
 use App\Models\Payment;
 use App\Models\PaymentShare;
 use App\Models\Price;
@@ -455,6 +456,17 @@ class CheckoutController extends Controller
                 return null;
             }
 
+            if (! $fresh->purpose) {
+                $member = Member::lockForUpdate()->find($fresh->member_id);
+                Unit::lockForUpdate()->find($fresh->unit_id);
+
+                if ($member && BookingRules::bookingOnDay($member, $fresh->starts_at, $fresh->id)) {
+                    (new BookingContext($fresh))->cancel();
+
+                    return 'day';
+                }
+            }
+
             if (! $fresh->purpose && $fresh->starts_at->isPast()) {
                 (new BookingContext($fresh))->cancel();
 
@@ -471,6 +483,12 @@ class CheckoutController extends Controller
 
             return 'confirmed';
         });
+
+        if ($result === 'day') {
+            RefundService::refundBooking($booking, 'Member already had a booking that day');
+
+            return 'You already have a booking that day, so this booking is not confirmed. Your payment is being refunded.';
+        }
 
         if ($result === 'late') {
             RefundService::refundBooking($booking, 'The booking time passed before the payment finished');
