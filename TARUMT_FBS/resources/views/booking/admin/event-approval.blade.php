@@ -13,9 +13,12 @@
 @endphp
 
 @section('content')
-    <header class="mb-4 mb-md-5">
-        <h1 class="mb-2">Event requests</h1>
-        <p class="text-body-secondary mb-0">{{ $requests->count() }} waiting for a decision. The member pays a 50% deposit after you approve.</p>
+    <header class="d-flex flex-wrap align-items-end justify-content-between gap-3 mb-4 mb-md-5">
+        <div>
+            <h1 class="mb-2">Event requests</h1>
+            <p class="text-body-secondary mb-0">{{ $requests->count() }} waiting for a decision. The member pays a 50% deposit after you approve.</p>
+        </div>
+        <a href="{{ route('booking.admin.event-history') }}" class="btn btn-secondary"><i class="bi bi-clock-history me-1" aria-hidden="true"></i>History</a>
     </header>
 
     @if (session('status'))

@@ -11,6 +11,7 @@ use App\Models\Penalty;
 use App\Models\Unit;
 use App\Models\User;
 use Database\Seeders\DemoSeeder;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -448,5 +449,101 @@ class EventRequestTest extends TestCase
 
         $this->get('/bookings')->assertOk()->assertSee('Club welcome day')->assertDontSee('Rejected')->assertDontSee($deposit, false);
         $this->get('/events')->assertOk()->assertSee('Club welcome day')->assertDontSee('Rejected')->assertDontSee($deposit, false);
+    }
+
+    private function decided(string $purpose, array $changes): Booking
+    {
+        $event = $this->myRequest($purpose);
+        $event->forceFill($changes)->save();
+
+        return $event;
+    }
+
+    public function test_history_lists_decided_requests_and_filters_by_status(): void
+    {
+        $this->decided('Rejected day', ['status' => 'cancelled', 'reject_reason' => 'Hall is closed']);
+        $this->decided('Expired day', ['status' => 'cancelled', 'approved_by' => $this->demoAdmin()->user_id, 'reject_reason' => 'Deposit not paid in time']);
+        $this->myRequest('Waiting day');
+
+        $this->asAdmin()->get('/admin/events')->assertOk()->assertSee(route('booking.admin.event-history'), false);
+
+        $this->get('/admin/events/history')
+            ->assertOk()
+            ->assertSee('Club tournament')
+            ->assertSee('Rejected day')
+            ->assertSee('Expired day')
+            ->assertDontSee('Waiting day')
+            ->assertDontSee('Inter-faculty badminton friendly');
+
+        $this->get('/admin/events/history?status=approved')->assertOk()->assertSee('Club tournament')->assertDontSee('Rejected day')->assertDontSee('Expired day');
+        $this->get('/admin/events/history?status=rejected')->assertOk()->assertSee('Rejected day')->assertDontSee('Club tournament')->assertDontSee('Expired day');
+        $this->get('/admin/events/history?status=cancelled')->assertOk()->assertSee('Expired day')->assertDontSee('Rejected day')->assertDontSee('Club tournament');
+
+        $this->get('/admin/events/history?status=pending')->assertSessionHasErrors('status');
+        $this->get('/admin/events/history?q=' . str_repeat('a', 101))->assertSessionHasErrors('q');
+    }
+
+    public function test_history_search_matches_purpose_member_and_facility(): void
+    {
+        $gym = Unit::where('name', 'Gym floor 1')->first();
+        $this->decided('Rejected day', ['status' => 'cancelled', 'reject_reason' => 'Hall is closed', 'unit_id' => $gym->id]);
+        $this->decided('Other member day', ['status' => 'cancelled', 'reject_reason' => 'Clash', 'member_id' => User::where('email', 'demo2@student.tarc.edu.my')->first()->id]);
+
+        $this->asAdmin()->get('/admin/events/history?q=tournament')->assertOk()->assertSee('Club tournament')->assertDontSee('Rejected day');
+        $this->get('/admin/events/history?q=' . urlencode($gym->facility->name))->assertOk()->assertSee('Rejected day')->assertDontSee('Club tournament');
+        $this->get('/admin/events/history?q=Student+Two')->assertOk()->assertSee('Other member day')->assertDontSee('Club tournament');
+        $this->get('/admin/events/history?q=demo2%40student')->assertOk()->assertSee('Other member day')->assertDontSee('Rejected day');
+        $this->get('/admin/events/history?q=nothing+like+this')->assertOk()->assertSee('No requests match this search or status.');
+        $this->get('/admin/events/history?q=%25')->assertOk()->assertSee('No requests match this search or status.');
+        $this->get('/admin/events/history?q=_')->assertOk()->assertSee('No requests match this search or status.');
+    }
+
+    public function test_history_shows_eight_per_page_without_lazy_loading(): void
+    {
+        for ($i = 1; $i <= 9; $i++) {
+            $this->decided('Rejected day ' . $i, ['status' => 'cancelled', 'reject_reason' => 'Hall is closed']);
+        }
+
+        Model::preventLazyLoading();
+        $this->beforeApplicationDestroyed(fn () => Model::preventLazyLoading(false));
+
+        $this->asAdmin()->get('/admin/events/history?status=rejected')
+            ->assertOk()
+            ->assertViewHas('events', fn ($events) => $events->count() === 8 && $events->total() === 9)
+            ->assertSee('Rejected day 9')
+            ->assertDontSee('Rejected day 1<', false)
+            ->assertSee('status=rejected&amp;page=2', false);
+
+        $this->get('/admin/events/history?status=rejected&page=2')
+            ->assertOk()
+            ->assertViewHas('events', fn ($events) => $events->count() === 1)
+            ->assertSee('Rejected day 1<', false);
+    }
+
+    public function test_history_details_are_read_only(): void
+    {
+        $event = $this->decided('Rejected day', ['status' => 'cancelled', 'reject_reason' => 'Hall is closed']);
+        $waiting = $this->myRequest('Waiting day');
+
+        $this->asAdmin()->get('/admin/events/history')->assertSee(route('booking.admin.event-history.show', ['booking' => $event->id]), false);
+
+        $this->get('/admin/events/history/' . $event->id)
+            ->assertOk()
+            ->assertSee('Rejected day')
+            ->assertSee('Hall is closed')
+            ->assertSee('Demo Student')
+            ->assertDontSee(route('booking.admin.event-approve', ['booking' => $event->id]), false)
+            ->assertDontSee(route('booking.admin.event-reject', ['booking' => $event->id]), false)
+            ->assertDontSee('name="reason"', false);
+
+        $this->get('/admin/events/history/' . $waiting->id)->assertNotFound();
+    }
+
+    public function test_member_cannot_open_the_history(): void
+    {
+        $event = $this->decided('Rejected day', ['status' => 'cancelled', 'reject_reason' => 'Hall is closed']);
+
+        $this->get('/admin/events/history')->assertForbidden();
+        $this->get('/admin/events/history/' . $event->id)->assertForbidden();
     }
 }

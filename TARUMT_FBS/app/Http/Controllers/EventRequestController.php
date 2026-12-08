@@ -10,10 +10,12 @@ use App\Services\BookingRules;
 use App\Services\EmailService;
 use App\States\BookingContext;
 use App\States\BookingStateException;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 
 class EventRequestController extends Controller
 {
@@ -124,6 +126,60 @@ class EventRequestController extends Controller
         return view('booking.admin.event-approval', compact('requests', 'picked'));
     }
 
+    public function history(Request $request)
+    {
+        $this->admin();
+
+        $filters = $request->validate([
+            'status' => ['nullable', Rule::in(['approved', 'rejected', 'cancelled'])],
+            'q' => ['nullable', 'string', 'max:100'],
+        ]);
+
+        BookingRules::expireOverdueEvents();
+
+        $query = $this->decidedEvents();
+        $status = $filters['status'] ?? null;
+
+        if ($status === 'approved') {
+            $query->whereNotNull('approved_by')->where('status', '!=', 'cancelled');
+        } elseif ($status === 'rejected') {
+            $query->where('status', 'cancelled')->whereNull('approved_by')->whereNotNull('reject_reason');
+        } elseif ($status === 'cancelled') {
+            $query->where('status', 'cancelled')->where(function ($query) {
+                $query->whereNotNull('approved_by')->orWhereNull('reject_reason');
+            });
+        }
+
+        $search = trim($filters['q'] ?? '');
+
+        if ($search !== '') {
+            $like = '%' . str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $search) . '%';
+
+            $query->where(function ($query) use ($like) {
+                $query->whereRaw("purpose like ? escape '!'", [$like])
+                    ->orWhereHas('member.user', function ($user) use ($like) {
+                        $user->whereRaw("name like ? escape '!'", [$like])->orWhereRaw("email like ? escape '!'", [$like]);
+                    })
+                    ->orWhereHas('unit.facility', function ($facility) use ($like) {
+                        $facility->whereRaw("name like ? escape '!'", [$like]);
+                    });
+            });
+        }
+
+        $events = $query->orderByDesc('id')->paginate(8)->withQueryString();
+
+        return view('booking.admin.event-history', compact('events', 'filters'));
+    }
+
+    public function historyShow($booking)
+    {
+        $this->admin();
+
+        $event = $this->decidedEvents()->with('approver.user')->findOrFail($booking);
+
+        return view('booking.admin.event-history-show', compact('event'));
+    }
+
     public function approve($booking)
     {
         $admin = $this->admin();
@@ -152,12 +208,27 @@ class EventRequestController extends Controller
 
         $booking->refresh();
 
+        $details = ['Event' => $booking->purpose] + EmailService::bookingDetails($booking);
+        $deposit = $this->depositFor($booking);
+
+        if ($deposit) {
+            $details['Deposit amount'] = 'RM' . number_format($deposit->amount, 2);
+            $details['Deposit due'] = $deposit->due_at->format('D j M Y, H:i');
+        }
+
         $this->tell(
             $booking,
             'Your event request was approved',
             $booking->purpose . ' on ' . $this->when($booking) . ' was approved. Please pay the 50% deposit ' . $this->depositDeadline($booking) . '.',
             'Pay deposit',
-            route('payment.event-deposit', ['booking' => $booking->id])
+            route('payment.event-deposit', ['booking' => $booking->id]),
+            [
+                'heading' => 'Event request approved',
+                'badge' => 'Approved',
+                'badgeTone' => 'success',
+                'details' => $details,
+                'reference' => EmailService::bookingReference($booking),
+            ]
         );
 
         return redirect()->route('booking.admin.event-approval')->with('status', 'Approved: ' . $booking->purpose);
@@ -203,23 +274,49 @@ class EventRequestController extends Controller
             'Your event request was rejected',
             $booking->purpose . ' on ' . $this->when($booking) . ' was rejected. Reason: ' . $data['reason'],
             'Send a new request',
-            route('booking.event-request')
+            route('booking.event-request'),
+            [
+                'heading' => 'Event request rejected',
+                'badge' => 'Rejected',
+                'badgeTone' => 'danger',
+                'details' => ['Event' => $booking->purpose] + EmailService::bookingDetails($booking) + ['Reason' => $booking->reject_reason],
+                'reference' => EmailService::bookingReference($booking),
+            ]
         );
 
         return redirect()->route('booking.admin.event-approval')->with('status', 'Rejected: ' . $booking->purpose);
     }
 
-    private function tell(Booking $booking, $subject, $message, $button, $link)
+    private function tell(Booking $booking, $subject, $message, $button, $link, $options)
     {
         $user = $booking->member->user;
 
-        NotificationCenter::send($user, 'event_decision', $message, $link);
+        NotificationCenter::send($user, 'event_decision', $message, $link, $options + ['buttonText' => $button]);
 
         $emailed = NotificationPreference::where('user_id', $user->id)->where('type', 'event_decision')->value('send_email');
 
         if (! $emailed) {
-            EmailService::send($user->email, $subject, $message, $button, $link);
+            EmailService::send($user->email, $subject, $message, $button, $link, $options);
         }
+    }
+
+    private function depositFor(Booking $booking)
+    {
+        try {
+            DB::transaction(function () use ($booking) {
+                Booking::lockForUpdate()->find($booking->id);
+
+                if (! $booking->payments()->where('type', 'deposit')->exists()) {
+                    app(EventPaymentController::class)->createParts($booking);
+                }
+            });
+        } catch (ModelNotFoundException $e) {
+            report($e);
+
+            return null;
+        }
+
+        return $booking->payments()->where('type', 'deposit')->first();
     }
 
     private function pendingEvents()
@@ -229,6 +326,15 @@ class EventRequestController extends Controller
             ->where('status', 'pending')
             ->whereNull('approved_by')
             ->orderBy('starts_at');
+    }
+
+    private function decidedEvents()
+    {
+        return Booking::with('unit.facility', 'member.user')
+            ->whereNotNull('purpose')
+            ->where(function ($query) {
+                $query->where('status', '!=', 'pending')->orWhereNotNull('approved_by');
+            });
     }
 
     private function venueUnits()
