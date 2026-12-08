@@ -6,6 +6,7 @@ use App\Models\Booking;
 use App\Models\Closure;
 use App\Models\DamageReport;
 use App\Models\Facility;
+use App\Models\Unit;
 use App\Patterns\Facility\FacilityTypeService;
 use Illuminate\Support\Carbon;
 
@@ -52,18 +53,59 @@ class AvailabilityService
         $from = Carbon::parse($date)->startOfDay();
         $unitIds = $facility->units->pluck('id');
 
+        $linkedUnitIds = Unit::whereIn('facility_id', BookingRules::linkedFacilityIds($facility))->pluck('id');
+
         $closures = self::closuresFor($facility, $date);
-        $bookings = self::takenBookings($unitIds, $from, $from->copy()->addDay());
+        $bookings = self::takenBookings($linkedUnitIds, $from, $from->copy()->addDay());
         $brokenUnitIds = DamageReport::whereIn('unit_id', $unitIds)->where('status', '!=', 'resolved')->pluck('unit_id')->all();
         $shared = $facility->booking_mode === 'shared';
 
         $slots = [];
 
         foreach (FacilityTypeService::creatorFor($facility)->slotsFor($facility, $date) as $slot) {
-            $slots[] = self::checkSlot($slot, $closures, $bookings, $brokenUnitIds, $shared);
+            $slots[] = self::checkSlot($slot, $closures, $bookings, $brokenUnitIds, $shared, $unitIds->all());
         }
 
         return $slots;
+    }
+
+    public static function scheduleGrid(Facility $facility, string $date): array
+    {
+        $shared = $facility->booking_mode === 'shared';
+        $hours = [];
+        $rows = [];
+
+        foreach (self::slotsFor($facility, $date) as $slot) {
+            if (Carbon::parse($slot['endsAt'])->lte(now())) {
+                continue;
+            }
+
+            $hour = substr($slot['startsAt'], 11, 5);
+            $hours[$hour] = $hour;
+            $reason = $slot['reason'];
+
+            if ($reason === 'Past') {
+                $reason = 'Already started';
+            } elseif ($shared && $reason === 'Booked') {
+                $reason = 'Full';
+            }
+
+            $rows[$slot['unitID']]['unitID'] = $slot['unitID'];
+            $rows[$slot['unitID']]['unit'] = $slot['unit'];
+            $rows[$slot['unitID']]['cells'][] = [
+                'hour' => $hour,
+                'free' => $slot['available'],
+                'spotsLeft' => $slot['spotsLeft'],
+                'reason' => $reason,
+            ];
+        }
+
+        return [
+            'date' => $date,
+            'shared' => $shared,
+            'hours' => array_values($hours),
+            'rows' => array_values($rows),
+        ];
     }
 
     public static function onlyTaken($query)
@@ -71,6 +113,8 @@ class AvailabilityService
         return $query->whereNotIn('status', self::NOT_TAKEN_STATUSES)
             ->where(function ($query) {
                 $query->where('status', '!=', 'pending')
+                    ->orWhereNotNull('approved_by')
+                    ->orWhereNotNull('purpose')
                     ->orWhere('created_at', '>', now()->subMinutes(self::PENDING_HOLD_MINUTES));
             });
     }
@@ -83,7 +127,7 @@ class AvailabilityService
             ->get();
     }
 
-    private static function checkSlot(array $slot, $closures, $bookings, array $brokenUnitIds, bool $shared): array
+    private static function checkSlot(array $slot, $closures, $bookings, array $brokenUnitIds, bool $shared, array $ownUnitIds): array
     {
         $unitId = $slot['unit_id'];
         $startsAt = $slot['starts_at'];
@@ -99,6 +143,10 @@ class AvailabilityService
             return $booking->unit_id == $unitId && $booking->starts_at < $endsAt && $booking->ends_at > $startsAt;
         })->count();
 
+        $linkedTaken = $bookings->contains(function ($booking) use ($ownUnitIds, $startsAt, $endsAt) {
+            return ! in_array($booking->unit_id, $ownUnitIds) && $booking->starts_at < $endsAt && $booking->ends_at > $startsAt;
+        });
+
         $room = $shared ? $slot['spots'] : 1;
         $reason = null;
 
@@ -108,7 +156,7 @@ class AvailabilityService
             $reason = $closure->reason;
         } elseif (in_array($unitId, $brokenUnitIds)) {
             $reason = 'Under repair';
-        } elseif ($taken >= $room) {
+        } elseif ($linkedTaken || $taken >= $room) {
             $reason = 'Booked';
         }
 

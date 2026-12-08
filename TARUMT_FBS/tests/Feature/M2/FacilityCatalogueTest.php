@@ -27,6 +27,17 @@ class FacilityCatalogueTest extends TestCase
         Http::fake();
     }
 
+    private function allPages(string $url): string
+    {
+        $html = '';
+
+        foreach ([1, 2] as $page) {
+            $html .= $this->get($url . (str_contains($url, '?') ? '&' : '?') . 'page=' . $page)->assertOk()->getContent();
+        }
+
+        return $html;
+    }
+
     public function test_browse_lists_facilities_grouped_by_venue(): void
     {
         $this->get('/facilities')
@@ -92,25 +103,26 @@ class FacilityCatalogueTest extends TestCase
     {
         $student = User::where('email', 'demo@student.tarc.edu.my')->firstOrFail();
 
-        $this->actingAs($student)->get('/facilities?mine=1')
-            ->assertOk()
-            ->assertSee('Snooker')
-            ->assertSee('Karaoke Room')
-            ->assertSee('Tennis')
-            ->assertDontSee('Football Field');
+        $this->actingAs($student);
+        $html = $this->allPages('/facilities?mine=1');
+
+        $this->assertStringContainsString('Snooker', $html);
+        $this->assertStringContainsString('Karaoke Room', $html);
+        $this->assertStringContainsString('Tennis', $html);
+        $this->assertStringNotContainsString('Football Field', $html);
     }
 
     public function test_only_what_i_can_book_hides_students_only_facilities_from_guests(): void
     {
-        $this->get('/facilities')->assertOk()->assertSee('Snooker');
+        $this->assertStringContainsString('Snooker', $this->allPages('/facilities'));
 
-        $this->get('/facilities?mine=1')
-            ->assertOk()
-            ->assertSee('Tennis')
-            ->assertSee('Swimming Pool')
-            ->assertDontSee('Snooker')
-            ->assertDontSee('Karaoke Room')
-            ->assertDontSee('Track');
+        $html = $this->allPages('/facilities?mine=1');
+
+        $this->assertStringContainsString('Tennis', $html);
+        $this->assertStringContainsString('Swimming Pool', $html);
+        $this->assertStringNotContainsString('Snooker', $html);
+        $this->assertStringNotContainsString('Karaoke Room', $html);
+        $this->assertStringNotContainsString('Track', $html);
     }
 
     public function test_only_what_i_can_book_is_empty_for_a_banned_or_inactive_member(): void
@@ -276,10 +288,11 @@ class FacilityCatalogueTest extends TestCase
             ->assertOk()
             ->assertSee('Who can book: Alumni, Public.');
 
-        $this->actingAs($student)->get('/facilities?mine=1')
-            ->assertOk()
-            ->assertSee('Snooker')
-            ->assertDontSee('href="' . route('facility.detail', $tennis) . '"', false);
+        $this->actingAs($student);
+        $html = $this->allPages('/facilities?mine=1');
+
+        $this->assertStringContainsString('Snooker', $html);
+        $this->assertStringNotContainsString('href="' . route('facility.detail', $tennis) . '"', $html);
     }
 
     public function test_staff_is_not_listed_without_a_staff_price(): void

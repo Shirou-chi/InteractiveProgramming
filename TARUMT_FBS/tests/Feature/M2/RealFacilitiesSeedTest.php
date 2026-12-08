@@ -8,7 +8,9 @@ use App\Models\Equipment;
 use App\Models\Facility;
 use App\Models\Price;
 use App\Models\Unit;
+use App\Models\User;
 use Database\Seeders\DatabaseSeeder;
+use Database\Seeders\TarumtFacilitySeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
@@ -25,7 +27,7 @@ class RealFacilitiesSeedTest extends TestCase
         Http::fake();
     }
 
-    public function test_seeding_twice_gives_the_18_real_facilities(): void
+    public function test_seeding_twice_gives_the_19_real_facilities(): void
     {
         $this->seed(DatabaseSeeder::class);
         $before = [Facility::count(), Unit::count(), Price::count(), Category::count(), Equipment::count(), Booking::count()];
@@ -35,8 +37,8 @@ class RealFacilitiesSeedTest extends TestCase
         $this->seed(DatabaseSeeder::class);
 
         $this->assertSame($before, [Facility::count(), Unit::count(), Price::count(), Category::count(), Equipment::count(), Booking::count()]);
-        $this->assertSame(18, Facility::count());
-        $this->assertSame(18, Facility::query()->get()->unique(fn ($facility) => $facility->name . '|' . $facility->building)->count());
+        $this->assertSame(19, Facility::count());
+        $this->assertSame(19, Facility::query()->get()->unique(fn ($facility) => $facility->name . '|' . $facility->building)->count());
         $this->assertSame($badmintonId, Facility::where('name', 'Badminton')->value('id'));
         $this->assertEquals($bookingUnits, Booking::orderBy('id')->pluck('unit_id', 'id'));
 
@@ -63,10 +65,43 @@ class RealFacilitiesSeedTest extends TestCase
             $this->assertTrue($booking->unit->is_active);
         }
 
-        $html = $this->get('/facilities')->assertOk()->getContent();
+        $html = $this->get('/facilities')->assertOk()->getContent() . $this->get('/facilities?page=2')->assertOk()->getContent();
 
         foreach (Facility::all()->countBy('name') as $name => $count) {
             $this->assertSame($count, substr_count($html, '<h4 class="mb-0">' . e($name) . '</h4>'), $name);
         }
+    }
+
+    public function test_facility_seeder_runs_alone_twice_on_an_empty_database(): void
+    {
+        $this->seed(TarumtFacilitySeeder::class);
+        $before = [Facility::count(), Unit::count(), Price::count(), Category::count()];
+
+        $this->seed(TarumtFacilitySeeder::class);
+
+        $this->assertSame($before, [Facility::count(), Unit::count(), Price::count(), Category::count()]);
+        $this->assertSame(19, Facility::count());
+        $this->assertSame(0, User::count());
+    }
+
+    public function test_whole_hall_is_an_events_only_venue(): void
+    {
+        $this->seed(DatabaseSeeder::class);
+
+        $hall = Facility::with(['units', 'prices'])->where('name', 'Sports Complex (Whole Hall)')->where('building', 'Sports Complex')->firstOrFail();
+        $badminton = Facility::where('name', 'Badminton')->where('building', 'Sports Complex')->firstOrFail();
+
+        $this->assertSame('unit', $hall->booking_mode);
+        $this->assertSame($badminton->category_id, $hall->category_id);
+        $this->assertSame(['09:00', '21:00'], [substr($hall->opens_at, 0, 5), substr($hall->closes_at, 0, 5)]);
+        $this->assertFalse($hall->allow_alumni);
+        $this->assertFalse($hall->allow_public);
+        $this->assertTrue($hall->prices->isEmpty());
+        $this->assertEquals([['Whole hall', 'Ground Floor', 1, 200]], $hall->units->map(fn ($unit) => [$unit->name, $unit->floor, $unit->min_pax, $unit->max_pax])->all());
+
+        $student = User::where('email', 'demo@student.tarc.edu.my')->firstOrFail();
+
+        $this->actingAs($student)->get('/events/new')->assertOk()->assertSee('Sports Complex (Whole Hall) · Whole hall');
+        $this->get('/facilities?q=Whole+Hall')->assertOk()->assertSee('Events only')->assertDontSee('href="' . route('facility.detail', $hall) . '"', false);
     }
 }

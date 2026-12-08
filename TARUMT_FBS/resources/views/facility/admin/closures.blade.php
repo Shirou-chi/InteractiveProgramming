@@ -29,7 +29,7 @@
         <div class="col-xl-7">
             <section class="card h-100" aria-labelledby="list-title">
                 <div class="card-body">
-                    <h2 id="list-title" class="h3 mb-2">Scheduled closures <span class="text-body-secondary fw-normal">· {{ $closures->count() }} upcoming</span></h2>
+                    <h2 id="list-title" class="h3 mb-2">Scheduled closures <span class="text-body-secondary fw-normal">· {{ $closures->total() }} upcoming</span></h2>
 
                     @forelse ($closures as $closure)
                         <div class="d-flex align-items-center gap-3 py-3 {{ $loop->last ? '' : 'border-bottom' }}">
@@ -47,6 +47,7 @@
                     @empty
                         <p class="text-body-secondary mb-0">No upcoming closures.</p>
                     @endforelse
+                    @include('facility.partials.pager', ['items' => $closures, 'label' => 'Closure pages'])
                 </div>
             </section>
         </div>

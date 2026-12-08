@@ -9,7 +9,6 @@
     $fromNew = $errors->newFacility->any();
     $fromUnit = $errors->unit->any();
     $lastUnit = $selected?->units->last();
-    $pickerOptions = $tree->flatten()->mapWithKeys(fn ($facility) => [$facility->id => $facility->name . ' · ' . $facility->building])->all();
 @endphp
 
 @section('content')
@@ -61,7 +60,7 @@
                                                 @foreach ($facilities as $facility)
                                                     @php $active = $facility->id === $selected->id; @endphp
                                                     <li>
-                                                        <a href="{{ route('facility.admin.facilities', ['facility' => $facility->id]) }}#facility-form" class="d-flex align-items-center gap-2 py-1 px-2 lh-sm text-body text-decoration-none rounded-2 border {{ $active ? 'border-primary' : 'border-0' }}"
+                                                        <a href="{{ route('facility.admin.facilities', ['facility' => $facility->id, 'page' => $facilityPages->currentPage()]) }}#facility-form" class="d-flex align-items-center gap-2 py-1 px-2 lh-sm text-body text-decoration-none rounded-2 border {{ $active ? 'border-primary' : 'border-0' }}"
                                                            @if ($active) aria-current="true" @endif>
                                                             <i class="bi bi-grid {{ $active ? 'text-primary' : 'text-body-secondary' }}" aria-hidden="true"></i>
                                                             <span class="flex-grow-1">{{ $facility->name }}</span>
@@ -76,6 +75,7 @@
                             </li>
                         @endforeach
                     </ul>
+                    @include('facility.partials.pager', ['items' => $facilityPages, 'label' => 'Facility pages'])
                 </div>
             </nav>
         </div>

@@ -710,6 +710,12 @@ a:focus-visible,
 .m2-mark-returned { --bs-btn-active-bg: var(--fbs-success-soft); --bs-btn-active-color: var(--fbs-success); --bs-btn-active-border-color: var(--fbs-success); }
 .m2-mark-late     { --bs-btn-active-bg: var(--fbs-warning-soft); --bs-btn-active-color: var(--fbs-warning); --bs-btn-active-border-color: var(--fbs-warning); }
 .m2-mark-damaged  { --bs-btn-active-bg: var(--fbs-danger-soft);  --bs-btn-active-color: var(--fbs-danger);  --bs-btn-active-border-color: var(--fbs-danger); }
+.m2-grid { position: relative; overflow-x: auto; }
+.m2-grid-table { border-collapse: separate; border-spacing: .25rem; }
+.m2-grid-unit { position: sticky; left: 0; z-index: 1; min-width: 6.5rem; padding-right: .5rem; background: var(--bs-card-bg); box-shadow: 0 0 0 .25rem var(--bs-card-bg); white-space: nowrap; text-align: left; }
+.m2-cell { min-width: 3.75rem; padding: .375rem .25rem; border-radius: .5rem; font-size: .75rem; text-align: center; white-space: nowrap; }
+.m2-cell-free { background: var(--fbs-success-soft); color: var(--fbs-success); }
+.m2-cell-taken { background: var(--fbs-slot-booked); color: var(--fbs-subtle); }
 
 .m3-pick { --bs-btn-active-bg: var(--fbs-lime); --bs-btn-active-color: var(--fbs-on-lime); --bs-btn-active-border-color: var(--fbs-lime); }
 .m3-day { flex-shrink: 0; min-width: 5.5rem; border-radius: .75rem; line-height: 1.3; }

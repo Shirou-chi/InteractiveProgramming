@@ -300,6 +300,42 @@ if (liveGrid) {
     watchDay();
 }
 
+const liveSchedule = document.querySelector('[data-live-schedule]');
+if (liveSchedule) {
+    live(liveSchedule.dataset.liveSchedule, 30000, (data) => {
+        data.rows.forEach((row) => {
+            row.cells.forEach((cell) => {
+                const td = liveSchedule.querySelector('[data-unit="' + row.unitID + '"][data-hour="' + cell.hour + '"]');
+                if (!td) {
+                    return;
+                }
+
+                let text = 'Taken';
+                let hidden = ' at ' + cell.hour + ': ' + cell.reason;
+                if (cell.free) {
+                    text = data.shared ? cell.spotsLeft + ' left' : 'Free';
+                    hidden = ' at ' + cell.hour;
+                } else if (cell.reason === 'Full') {
+                    text = 'Full';
+                    hidden = ' at ' + cell.hour;
+                }
+
+                td.className = 'm2-cell ' + (cell.free ? 'm2-cell-free' : 'm2-cell-taken');
+                if (cell.free) {
+                    td.removeAttribute('title');
+                } else {
+                    td.title = cell.reason;
+                }
+
+                const span = document.createElement('span');
+                span.className = 'visually-hidden';
+                span.textContent = hidden;
+                td.replaceChildren(text, span);
+            });
+        });
+    });
+}
+
 const liveBookings = document.querySelector('[data-live-bookings]');
 if (liveBookings) {
     const tones = { confirmed: 'success', pending: 'warning', 'checked-in': 'primary', 'no-show': 'danger', cancelled: 'neutral' };

@@ -26,15 +26,13 @@ class FacilityController extends Controller
         $category = $data['category'] ?? null;
         $mine = (bool) ($data['mine'] ?? false);
 
-        $facilities = Facility::with(['units', 'prices'])
+        $query = Facility::with(['units', 'prices'])
             ->when($q, function ($query) use ($q) {
                 $query->where('name', 'like', '%' . $q . '%');
             })
             ->when($category, function ($query) use ($category) {
                 $query->where('category_id', $category);
-            })
-            ->orderBy('id')
-            ->get();
+            });
 
         $member = $request->user() ? Member::current() : null;
 
@@ -42,16 +40,32 @@ class FacilityController extends Controller
             $eligibility = $member ? EligibilityClient::check($member->user_id) : null;
             $role = $eligibility['role'] ?? ($member ? $member->accountType() : 'public');
             $blocked = ! empty($eligibility['banned']) || ($eligibility['accountStatus'] ?? 'active') !== 'active';
-            $facilities = $blocked ? collect() : $facilities->filter(fn ($facility) => in_array($role, $facility->bookableRoles()))->values();
+
+            if ($blocked) {
+                $query->whereRaw('1 = 0');
+            } else {
+                $query->whereHas('prices', function ($query) use ($role) {
+                    $query->where('role', $role);
+                });
+
+                if (in_array($role, ['alumni', 'public'])) {
+                    $query->where('allow_' . $role, true);
+                }
+            }
         }
 
-        $venues = $facilities->groupBy('building')->map(function ($items) {
+        $venueCount = (clone $query)->distinct()->count('building');
+        $facilities = $query->orderBy('id')->paginate(12)->withQueryString();
+
+        $venues = $facilities->getCollection()->groupBy('building')->map(function ($items) {
             return $items->groupBy(fn ($facility) => $facility->floorName());
         });
 
         return view('facility.browse', [
             'venues' => $venues,
-            'total' => $facilities->count(),
+            'facilityPages' => $facilities,
+            'total' => $facilities->total(),
+            'venueCount' => $venueCount,
             'categories' => Category::orderBy('name')->get(),
             'q' => $q,
             'category' => $category,
@@ -62,9 +76,7 @@ class FacilityController extends Controller
 
     public function show(Request $request, Facility $facility)
     {
-        $validator = Validator::make($request->query(), [
-            'date' => 'required|date_format:Y-m-d|after_or_equal:today|before_or_equal:' . today()->addDays(7)->toDateString(),
-        ]);
+        $validator = Validator::make($request->query(), ['date' => $this->dateRule()]);
 
         $date = $validator->fails() ? today()->toDateString() : $request->query('date');
 
@@ -84,12 +96,31 @@ class FacilityController extends Controller
             'facility' => $facility,
             'bookingLabel' => $bookingLabel,
             'date' => $date,
-            'slots' => AvailabilityService::slotsFor($facility, $date),
+            'grid' => AvailabilityService::scheduleGrid($facility, $date),
             'eligibility' => $eligibility,
             'yourPrice' => $yourPrice,
             'prices' => $this->priceRows($facility),
             'rules' => $this->rules($facility, $bookingLabel),
         ]);
+    }
+
+    public function schedule(Request $request, Facility $facility)
+    {
+        $validator = Validator::make($request->query(), ['date' => $this->dateRule()]);
+
+        if ($validator->fails()) {
+            return response()->json([
+                'message' => 'Pick a date from today to ' . today()->addDays(7)->toDateString() . '.',
+                'errors' => $validator->errors(),
+            ], 422);
+        }
+
+        $facility->load('units');
+
+        return response()->json([
+            'facilityID' => $facility->id,
+            'facility' => $facility->name,
+        ] + AvailabilityService::scheduleGrid($facility, $request->query('date')));
     }
 
     public function photo(Facility $facility)
@@ -101,6 +132,11 @@ class FacilityController extends Controller
         }
 
         return Storage::disk('local')->response($path, null, ['X-Content-Type-Options' => 'nosniff']);
+    }
+
+    private function dateRule(): string
+    {
+        return 'required|date_format:Y-m-d|after_or_equal:today|before_or_equal:' . today()->addDays(7)->toDateString();
     }
 
     private function priceRows(Facility $facility): array

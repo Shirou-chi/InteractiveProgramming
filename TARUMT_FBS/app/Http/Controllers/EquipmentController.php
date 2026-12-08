@@ -16,16 +16,17 @@ class EquipmentController extends Controller
 {
     public function index(Request $request)
     {
-        $equipment = Equipment::with('facility')
+        $query = Equipment::with('facility')
             ->withSum(['rentals as out_now' => function ($query) {
                 $query->whereNull('return_status')->whereHas('booking', function ($query) {
                     AvailabilityService::onlyTaken($query)->where('starts_at', '<=', now());
                 });
             }], 'quantity')
             ->orderBy('facility_id')
-            ->orderBy('name')
-            ->get();
-        $freeNow = $equipment->mapWithKeys(fn ($item) => [$item->id => max(0, $item->stock - (int) $item->out_now)]);
+            ->orderBy('name');
+        $allEquipment = $query->get();
+        $equipment = $query->paginate(10)->withQueryString();
+        $freeNow = $allEquipment->mapWithKeys(fn ($item) => [$item->id => max(0, $item->stock - (int) $item->out_now)]);
 
         $rentals = Rental::with('booking.member.user', 'booking.unit', 'equipment')
             ->whereHas('booking', function ($query) {
@@ -40,13 +41,13 @@ class EquipmentController extends Controller
 
         return view('facility.admin.equipment', [
             'equipment' => $equipment,
-            'editing' => $equipment->firstWhere('id', $request->integer('equipment')),
+            'editing' => $allEquipment->firstWhere('id', $request->integer('equipment')),
             'rentals' => $rentals,
             'facilityOptions' => Facility::orderBy('building')->orderBy('id')->get()
                 ->mapWithKeys(fn ($facility) => [$facility->id => $facility->name . ' · ' . $facility->building])
                 ->all(),
             'freeNow' => $freeNow,
-            'outNow' => $equipment->sum(fn ($item) => $item->stock - $freeNow[$item->id]),
+            'outNow' => $allEquipment->sum(fn ($item) => $item->stock - $freeNow[$item->id]),
             'lateToday' => Rental::where('return_status', 'late')->where('updated_at', '>=', today())->count(),
             'damagedThisMonth' => Rental::where('return_status', 'damaged')->where('updated_at', '>=', now()->startOfMonth())->count(),
         ]);

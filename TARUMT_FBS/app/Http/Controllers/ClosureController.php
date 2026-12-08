@@ -24,7 +24,8 @@ class ClosureController extends Controller
         $closures = Closure::with('facility', 'unit')
             ->where('ends_at', '>=', now())
             ->orderBy('starts_at')
-            ->get();
+            ->paginate(10)
+            ->withQueryString();
 
         $facilities = Facility::with('units')->orderBy('building')->orderBy('id')->get();
 
