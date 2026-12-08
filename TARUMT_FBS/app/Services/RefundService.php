@@ -142,7 +142,19 @@ class RefundService
         EmailService::send(
             $member->user->email,
             'Your refund of RM' . number_format($amount, 2),
-            'RM' . number_format($amount, 2) . ' for your booking at ' . $place . ' on ' . $when . ' has been refunded to your original payment method.'
+            'RM' . number_format($amount, 2) . ' for your booking at ' . $place . ' on ' . $when . ' has been refunded to your original payment method.',
+            null,
+            null,
+            [
+                'heading' => 'Refund sent',
+                'badge' => 'Refunded',
+                'badgeTone' => 'info',
+                'details' => EmailService::bookingDetails($booking) + [
+                    'Refund amount' => 'RM' . number_format($amount, 2),
+                    'Refund status' => 'Sent to your original payment method',
+                ],
+                'reference' => EmailService::bookingReference($booking),
+            ]
         );
     }
 }
