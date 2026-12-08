@@ -18,7 +18,7 @@ class AdminAppealController extends Controller
     public function index(Request $request)
     {
         $pending = PenaltyAppeal::with('penalty.member.user')->where('status', 'pending')->latest()->latest('id')->paginate(20)->withQueryString();
-        $decided = PenaltyAppeal::with('penalty.member.user')->where('status', '!=', 'pending')->latest('updated_at')->limit(10)->get();
+        $decided = PenaltyAppeal::with('penalty.member.user')->where('status', '!=', 'pending')->latest('updated_at')->latest('id')->paginate(10, ['*'], 'decided_page')->withQueryString();
         $selected = $pending->first();
 
         if ($request->filled('appeal')) {

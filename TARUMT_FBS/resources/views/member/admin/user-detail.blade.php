@@ -5,7 +5,6 @@
 @section('content')
     @php $alumni = $user->member->alumniProfile; @endphp
     <header class="mb-4 mb-md-5">
-        <a href="{{ route('member.admin.users') }}" class="d-inline-block small text-body-secondary mb-2"><i class="bi bi-arrow-left me-1" aria-hidden="true"></i>Users</a>
         <h1 class="mb-2">{{ $user->name }}</h1>
         <p class="text-body-secondary mb-0">{{ $user->email }} · {{ $user->member->member_no }} · joined {{ $user->member->joined_at?->format('d M Y') ?? 'unknown' }}</p>
     </header>

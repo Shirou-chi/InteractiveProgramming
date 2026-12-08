@@ -63,6 +63,7 @@ Route::middleware(['auth', 'can:access-member'])->group(function (): void {
     Route::get('/penalties', [PenaltyController::class, 'index'])->name('member.penalty');
     Route::post('/penalties/{id}/appeal', [PenaltyController::class, 'appeal'])->whereNumber('id')->name('member.penalty.appeal');
     Route::get('/notifications', [NotificationController::class, 'index'])->name('member.notifications');
+    Route::get('/notifications/unread-count', [NotificationController::class, 'unreadCount'])->name('member.notifications.unread');
     Route::post('/notifications/read-all', [NotificationController::class, 'markAllRead'])->name('member.notifications.read-all');
     Route::post('/notifications/preferences', [NotificationController::class, 'savePreferences'])->name('member.notifications.preferences');
     Route::post('/notifications/{id}/read', [NotificationController::class, 'markRead'])->whereNumber('id')->name('member.notifications.read');
