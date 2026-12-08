@@ -15,6 +15,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 
 class EventRequestController extends Controller
 {
@@ -123,6 +124,60 @@ class EventRequestController extends Controller
         $picked = $requests->firstWhere('id', $request->integer('booking')) ?? $requests->first();
 
         return view('booking.admin.event-approval', compact('requests', 'picked'));
+    }
+
+    public function history(Request $request)
+    {
+        $this->admin();
+
+        $filters = $request->validate([
+            'status' => ['nullable', Rule::in(['approved', 'rejected', 'cancelled'])],
+            'q' => ['nullable', 'string', 'max:100'],
+        ]);
+
+        BookingRules::expireOverdueEvents();
+
+        $query = $this->decidedEvents();
+        $status = $filters['status'] ?? null;
+
+        if ($status === 'approved') {
+            $query->whereNotNull('approved_by')->where('status', '!=', 'cancelled');
+        } elseif ($status === 'rejected') {
+            $query->where('status', 'cancelled')->whereNull('approved_by')->whereNotNull('reject_reason');
+        } elseif ($status === 'cancelled') {
+            $query->where('status', 'cancelled')->where(function ($query) {
+                $query->whereNotNull('approved_by')->orWhereNull('reject_reason');
+            });
+        }
+
+        $search = trim($filters['q'] ?? '');
+
+        if ($search !== '') {
+            $like = '%' . str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $search) . '%';
+
+            $query->where(function ($query) use ($like) {
+                $query->whereRaw("purpose like ? escape '!'", [$like])
+                    ->orWhereHas('member.user', function ($user) use ($like) {
+                        $user->whereRaw("name like ? escape '!'", [$like])->orWhereRaw("email like ? escape '!'", [$like]);
+                    })
+                    ->orWhereHas('unit.facility', function ($facility) use ($like) {
+                        $facility->whereRaw("name like ? escape '!'", [$like]);
+                    });
+            });
+        }
+
+        $events = $query->orderByDesc('id')->paginate(8)->withQueryString();
+
+        return view('booking.admin.event-history', compact('events', 'filters'));
+    }
+
+    public function historyShow($booking)
+    {
+        $this->admin();
+
+        $event = $this->decidedEvents()->with('approver.user')->findOrFail($booking);
+
+        return view('booking.admin.event-history-show', compact('event'));
     }
 
     public function approve($booking)
@@ -271,6 +326,15 @@ class EventRequestController extends Controller
             ->where('status', 'pending')
             ->whereNull('approved_by')
             ->orderBy('starts_at');
+    }
+
+    private function decidedEvents()
+    {
+        return Booking::with('unit.facility', 'member.user')
+            ->whereNotNull('purpose')
+            ->where(function ($query) {
+                $query->where('status', '!=', 'pending')->orWhereNotNull('approved_by');
+            });
     }
 
     private function venueUnits()

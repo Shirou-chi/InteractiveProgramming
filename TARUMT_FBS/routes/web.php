@@ -154,6 +154,8 @@ Route::middleware(['auth', 'can:access-admin'])->group(function (): void {
     Route::post('/admin/check-in', [CheckInController::class, 'store'])->name('booking.admin.check-in.store');
     Route::post('/admin/check-in/no-shows', [CheckInController::class, 'noShows'])->name('booking.admin.no-shows');
     Route::get('/admin/events', [EventRequestController::class, 'pending'])->name('booking.admin.event-approval');
+    Route::get('/admin/events/history', [EventRequestController::class, 'history'])->name('booking.admin.event-history');
+    Route::get('/admin/events/history/{booking}', [EventRequestController::class, 'historyShow'])->whereNumber('booking')->name('booking.admin.event-history.show');
     Route::post('/admin/events/{booking}/approve', [EventRequestController::class, 'approve'])->whereNumber('booking')->name('booking.admin.event-approve');
     Route::post('/admin/events/{booking}/reject', [EventRequestController::class, 'reject'])->whereNumber('booking')->name('booking.admin.event-reject');
 });
