@@ -180,6 +180,23 @@ class OpenMatchTest extends TestCase
         $this->assertSame('open', $match->fresh()->status);
     }
 
+    public function test_match_cannot_be_left_inside_two_hours_of_the_start(): void
+    {
+        $match = $this->seededMatch();
+        $this->post('/matches/' . $match->id . '/join');
+        $match->booking->update(['starts_at' => '2026-12-07 11:30:00', 'ends_at' => '2026-12-07 12:30:00']);
+
+        $this->post('/matches/' . $match->id . '/leave')
+            ->assertSessionHasErrors(['match' => "You can't leave within 2 hours of the start."]);
+
+        $this->assertSame(1, $match->booking->bookingParticipants()->count());
+        $this->assertSame('confirmed', $match->booking->fresh()->status);
+
+        $match->booking->update(['starts_at' => '2026-12-07 12:30:00', 'ends_at' => '2026-12-07 13:30:00']);
+        $this->post('/matches/' . $match->id . '/leave')->assertRedirect(route('booking.open-match'));
+        $this->assertSame(0, $match->booking->bookingParticipants()->count());
+    }
+
     public function test_past_match_cannot_be_left(): void
     {
         $match = $this->seededMatch();

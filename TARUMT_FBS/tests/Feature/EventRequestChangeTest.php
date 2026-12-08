@@ -4,6 +4,8 @@ namespace Tests\Feature;
 
 use App\Mail\BasicMail;
 use App\Models\Booking;
+use App\Models\Category;
+use App\Models\Facility;
 use App\Models\Refund;
 use App\Models\Unit;
 use App\Models\User;
@@ -134,12 +136,40 @@ class EventRequestChangeTest extends TestCase
         $html = $this->get('/events/new')
             ->assertOk()
             ->assertSee('Whole hours only, from 8:00 AM to 10:00 PM.')
-            ->assertSee('min="08:00" max="21:00"', false)
-            ->assertSee('min="09:00" max="22:00"', false)
+            ->assertDontSee('<option value="07:00"', false)
             ->getContent();
+
+        $this->assertMatchesRegularExpression('/data-opens="08:00"\s+data-closes="22:00"/', $html);
+        $this->assertMatchesRegularExpression('/<option value="08:00"\s*>8:00 AM<\/option>/', $html);
+        $this->assertMatchesRegularExpression('/<option value="22:00"\s*>10:00 PM<\/option>/', $html);
 
         $this->assertLessThan(strpos($html, 'aria-labelledby="form-title"'), strpos($html, '>My requests</a>'));
         $this->assertStringContainsString('within 3 working days.</p>', substr($html, 0, strpos($html, '>My requests</a>')));
+    }
+
+    public function test_hours_outside_the_picked_venue_are_disabled(): void
+    {
+        $hall = Facility::create([
+            'category_id' => Category::first()->id,
+            'name' => 'Main Hall',
+            'building' => 'Sports Complex',
+            'booking_mode' => 'unit',
+            'opens_at' => '07:00',
+            'closes_at' => '23:00',
+        ]);
+        $hallUnit = Unit::create(['facility_id' => $hall->id, 'name' => 'Whole hall', 'floor' => 'GF', 'min_pax' => 1, 'max_pax' => 200, 'is_active' => true]);
+
+        $html = $this->get('/events/new')->assertOk()->getContent();
+
+        $this->assertMatchesRegularExpression('/<option value="07:00"\s+disabled>7:00 AM<\/option>/', $html);
+        $this->assertMatchesRegularExpression('/<option value="08:00"\s*>8:00 AM<\/option>/', $html);
+        $this->assertMatchesRegularExpression('/<option value="23:00"\s+disabled>11:00 PM<\/option>/', $html);
+        $this->assertMatchesRegularExpression('/data-opens="07:00"\s+data-closes="23:00"/', $html);
+
+        $html = $this->withSession(['_old_input' => ['unit_id' => $hallUnit->id]])->get('/events/new')->getContent();
+
+        $this->assertMatchesRegularExpression('/<option value="07:00"\s*>7:00 AM<\/option>/', $html);
+        $this->assertMatchesRegularExpression('/<option value="23:00"\s*>11:00 PM<\/option>/', $html);
     }
 
     public function test_time_errors_use_the_input_format_and_land_on_their_own_field(): void

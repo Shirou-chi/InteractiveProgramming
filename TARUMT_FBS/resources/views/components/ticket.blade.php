@@ -12,13 +12,14 @@
     'code',
     'status' => 'confirmed',
     'qr' => null,
+    'bookingId' => null,
 ])
 @if ($layout === 'vertical')
     <article {{ $attributes->merge(['class' => 'ticket ticket-vertical']) }} aria-label="Booking {{ $code }}: {{ $facility }}, {{ $start }} to {{ $end }}">
         <div class="ticket-body">
             <div class="d-flex flex-wrap align-items-center gap-3 mb-2">
                 <span class="text-body-secondary small me-auto">{{ $facility }} · {{ $venue }}</span>
-                <x-status-badge :type="$status" />
+                <x-status-badge :type="$status" :data-booking-status="$bookingId" />
             </div>
             <div class="d-flex flex-wrap align-items-end column-gap-3 mb-2">
                 <span class="ticket-time">{{ $start }}</span>
@@ -42,7 +43,7 @@
         <div class="ticket-body">
             <div class="d-flex flex-wrap align-items-center gap-3 mb-3">
                 <span class="text-body-secondary small">{{ $facility }} · {{ $venue }}</span>
-                <x-status-badge :type="$status" />
+                <x-status-badge :type="$status" :data-booking-status="$bookingId" />
             </div>
 
             <div class="d-flex align-items-end gap-3 mb-3 mb-md-4">

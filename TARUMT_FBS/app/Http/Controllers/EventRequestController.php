@@ -74,6 +74,7 @@ class EventRequestController extends Controller
             return back()->withInput()->withErrors($timeError);
         }
 
+        BookingRules::hallFacilities();
         $booking = DB::transaction(function () use ($unit, $member, $role, $startsAt, $endsAt, $data) {
             if (! BookingRules::hasRoom($unit, $startsAt, $endsAt)) {
                 return null;
@@ -99,15 +100,27 @@ class EventRequestController extends Controller
         return redirect()->route('booking.event-status')->with('status', 'Request sent. The Sports Office will reply here.');
     }
 
-    public function index()
+    public function index(Request $request)
     {
-        $events = $this->member()->bookings()
-            ->with('unit.facility', 'payments')
-            ->whereNotNull('purpose')
-            ->orderByDesc('starts_at')
-            ->get();
+        $request->validate(['filter' => ['nullable', 'in:upcoming,past,cancelled']]);
 
-        return view('booking.event-status', compact('events'));
+        $filter = $request->input('filter', 'upcoming');
+
+        $query = $this->member()->bookings()
+            ->with('unit.facility', 'payments')
+            ->whereNotNull('purpose');
+
+        if ($filter === 'cancelled') {
+            $query->where('status', 'cancelled')->orderByDesc('starts_at');
+        } elseif ($filter === 'past') {
+            $query->where('status', '!=', 'cancelled')->where('ends_at', '<=', now())->orderByDesc('starts_at');
+        } else {
+            $query->where('status', '!=', 'cancelled')->where('ends_at', '>', now())->orderBy('starts_at');
+        }
+
+        $events = $query->orderByDesc('id')->paginate(6)->withQueryString();
+
+        return view('booking.event-status', compact('events', 'filter'));
     }
 
     public function rescheduleForm($booking)
@@ -156,6 +169,7 @@ class EventRequestController extends Controller
             return back()->withInput()->withErrors(['date' => 'That is the time you already have. Pick a different one.']);
         }
 
+        BookingRules::hallFacilities();
         $error = DB::transaction(function () use ($event, $startsAt, $endsAt) {
             $fresh = Booking::lockForUpdate()->find($event->id);
 
@@ -330,6 +344,7 @@ class EventRequestController extends Controller
         $admin = $this->admin();
         $booking = $this->pendingEvents()->findOrFail($booking);
 
+        BookingRules::hallFacilities();
         $error = DB::transaction(function () use ($booking, $admin) {
             $fresh = Booking::lockForUpdate()->find($booking->id);
 
