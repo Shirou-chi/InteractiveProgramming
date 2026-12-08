@@ -3,8 +3,10 @@
 namespace App\Http\Controllers;
 
 use App\Models\Booking;
+use App\Models\BookingParticipant;
 use App\Models\Facility;
 use App\Models\Member;
+use App\Models\OpenMatch;
 use App\Models\Unit;
 use App\Observers\NotificationCenter;
 use App\Services\BookingPlayers;
@@ -236,6 +238,15 @@ class BookingController extends Controller
             return back()->withErrors(['starts_at' => $booking])->with('unpaid_holds', $links);
         }
 
+        foreach ($players as $player) {
+            NotificationCenter::send(
+                $player->user,
+                'booking_reminder',
+                $member->user->name . ' added you as a player at ' . $facility->name . ' ' . $unit->name . ' on ' . $startsAt->format('D j M, H:i') . '. It shows in My bookings once it is confirmed. Not playing? Leave the booking from its ticket.',
+                route('booking.show-ticket', ['booking' => $booking->id])
+            );
+        }
+
         if ($free) {
             (new BookingContext($booking))->confirm();
             $this->tellConfirmed($booking);
@@ -368,8 +379,10 @@ class BookingController extends Controller
         $all = Booking::with('unit.facility')
             ->where(function ($query) use ($member) {
                 $query->where('member_id', $member->user_id)
-                    ->orWhereHas('bookingParticipants', function ($query) use ($member) {
-                        $query->where('member_id', $member->user_id);
+                    ->orWhere(function ($query) use ($member) {
+                        $query->where('status', '!=', 'pending')->whereHas('bookingParticipants', function ($query) use ($member) {
+                            $query->where('member_id', $member->user_id);
+                        });
                     });
             })
             ->orderBy('starts_at')
@@ -458,6 +471,33 @@ class BookingController extends Controller
 
         return redirect()->route('booking.my-bookings')
             ->with('status', 'Booking cancelled. ' . $booking->unit->name . ' is free for others now.' . $this->refund($booking));
+    }
+
+    public function leave($booking)
+    {
+        $memberId = $this->member()->user_id;
+
+        $left = DB::transaction(function () use ($booking, $memberId) {
+            $fresh = Booking::lockForUpdate()->find($booking);
+
+            if (! $fresh || ! in_array($fresh->status, ['pending', 'confirmed']) || $fresh->starts_at->isPast()) {
+                return false;
+            }
+
+            $removed = BookingParticipant::where('booking_id', $fresh->id)->where('member_id', $memberId)->delete();
+
+            if ($removed) {
+                OpenMatch::where('booking_id', $fresh->id)->where('status', 'closed')->update(['status' => 'open']);
+            }
+
+            return (bool) $removed;
+        });
+
+        if (! $left) {
+            return back()->withErrors(['booking' => 'You are not a player on this booking, or it has already started.']);
+        }
+
+        return redirect()->route('booking.my-bookings')->with('status', 'You left the booking. It is no longer in My bookings.');
     }
 
     public function reschedule(Request $request, $booking)

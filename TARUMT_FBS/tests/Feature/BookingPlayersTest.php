@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Booking;
 use App\Models\Member;
+use App\Models\Notification;
 use App\Models\OpenMatch;
 use App\Models\Penalty;
 use App\Models\StaffProfile;
@@ -164,5 +165,54 @@ class BookingPlayersTest extends TestCase
         $this->getJson('/book/player?id=NOPE&facility=' . $facility)->assertOk()->assertJson(['ok' => false, 'message' => 'No member has this student or staff ID.']);
         $this->getJson('/book/player?id=24WMR00001&facility=' . $facility)->assertOk()->assertJson(['ok' => false]);
         $this->getJson('/book/player?facility=' . $facility)->assertStatus(422);
+    }
+
+    public function test_added_player_is_told_who_added_them(): void
+    {
+        $second = User::where('email', 'demo2@student.tarc.edu.my')->first();
+
+        $this->book(['players' => 1, 'fill' => 'ids', 'player_ids' => ['24WMR09002']])->assertRedirect();
+
+        $notice = Notification::where('user_id', $second->id)->latest('id')->first();
+        $this->assertNotNull($notice);
+        $this->assertStringContainsString($this->demoMember()->user->name . ' added you as a player at Badminton Court 1 on Mon 7 Dec, 12:00.', $notice->message);
+    }
+
+    public function test_added_player_can_leave_the_booking(): void
+    {
+        $this->book(['players' => 1, 'fill' => 'ids', 'player_ids' => ['24WMR09002']])->assertRedirect();
+        $booking = Booking::latest('id')->first();
+        $code = 'BK-' . str_pad($booking->id, 5, '0', STR_PAD_LEFT);
+
+        $this->post('/bookings/' . $booking->id . '/leave')->assertSessionHasErrors('booking');
+
+        $this->actingAs(User::where('email', 'demo2@student.tarc.edu.my')->first());
+        $this->get('/bookings')->assertSee($code);
+        $this->get('/bookings/' . $booking->id . '/ticket')
+            ->assertSee('Leave booking')
+            ->assertSee('action="' . route('booking.leave', ['booking' => $booking->id]) . '"', false);
+
+        $this->post('/bookings/' . $booking->id . '/leave')->assertRedirect(route('booking.my-bookings'));
+
+        $this->assertSame(0, $booking->bookingParticipants()->count());
+        $this->assertSame('confirmed', $booking->fresh()->status);
+        $this->get('/bookings')->assertDontSee($code);
+        $this->get('/bookings/' . $booking->id . '/ticket')->assertNotFound();
+        $this->post('/bookings/' . $booking->id . '/leave')->assertSessionHasErrors('booking');
+    }
+
+    public function test_unpaid_hold_shows_to_added_players_only_once_confirmed(): void
+    {
+        $this->actingAs(User::where('email', 'demo.alumni@example.com')->first());
+        $this->book(['players' => 1, 'fill' => 'ids', 'player_ids' => ['24WMR00001']]);
+        $booking = Booking::latest('id')->first();
+        $code = 'BK-' . str_pad($booking->id, 5, '0', STR_PAD_LEFT);
+        $this->assertSame('pending', $booking->status);
+
+        $this->actingAs(User::where('email', 'demo@student.tarc.edu.my')->first());
+        $this->get('/bookings')->assertOk()->assertDontSee($code);
+
+        $booking->update(['status' => 'confirmed']);
+        $this->get('/bookings')->assertSee($code);
     }
 }

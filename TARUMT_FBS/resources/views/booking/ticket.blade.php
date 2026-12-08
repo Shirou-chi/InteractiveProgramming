@@ -23,7 +23,12 @@
 
     $canChange = $isOwner && ! $booking->purpose && in_array($booking->status, ['pending', 'confirmed']) && $booking->starts_at->copy()->subHours(2)->isFuture();
 
+    $canLeave = ! $isOwner && in_array($booking->status, ['pending', 'confirmed']) && $booking->starts_at->isFuture();
+
     $changes = [];
+    if ($canLeave) {
+        $changes[] = ['icon' => 'bi-box-arrow-right', 'title' => 'Leave booking', 'text' => 'Not playing? Take yourself off this booking.', 'modal' => '#leave-' . $booking->id];
+    }
     if ($canChange) {
         $changes[] = ['icon' => 'bi-arrow-left-right', 'title' => 'Reschedule', 'text' => 'Up to 2 hours before the start.', 'href' => route('booking.manage', ['booking' => $booking->id])];
         $changes[] = ['icon' => 'bi-x-lg', 'title' => 'Cancel', 'text' => 'Releases the court to others.', 'modal' => '#cancel-' . $booking->id];
@@ -104,5 +109,12 @@
         <x-cancel-modal :id="'cancel-' . $booking->id" :action="route('booking.cancel', ['booking' => $booking->id])"
                         :title="'Cancel ' . $facility->name . ' ' . $booking->unit->name . ', ' . $booking->starts_at->format('D j M H:i') . '?'"
                         text="The court goes back to other members. If you paid, we refund you automatically." />
+    @endif
+
+    @if ($canLeave)
+        <x-cancel-modal :id="'leave-' . $booking->id" :action="route('booking.leave', ['booking' => $booking->id])"
+                        :title="'Leave ' . $facility->name . ' ' . $booking->unit->name . ', ' . $booking->starts_at->format('D j M H:i') . '?'"
+                        :text="$booking->member->user->name . ' keeps the booking. It comes off your My bookings.'"
+                        keep="Stay in booking" confirm="Leave booking" />
     @endif
 @endsection

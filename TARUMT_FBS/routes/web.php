@@ -142,6 +142,7 @@ Route::middleware(['auth', 'can:access-member'])->group(function (): void {
     Route::get('/bookings/{booking}/manage', [BookingController::class, 'manage'])->whereNumber('booking')->name('booking.manage');
     Route::post('/bookings/{booking}/cancel', [BookingController::class, 'cancel'])->whereNumber('booking')->name('booking.cancel');
     Route::post('/bookings/{booking}/reschedule', [BookingController::class, 'reschedule'])->whereNumber('booking')->name('booking.reschedule');
+    Route::post('/bookings/{booking}/leave', [BookingController::class, 'leave'])->whereNumber('booking')->name('booking.leave');
     Route::get('/events/new', [EventRequestController::class, 'create'])->name('booking.event-request');
     Route::post('/events', [EventRequestController::class, 'store'])->name('booking.event-request.store');
     Route::get('/events', [EventRequestController::class, 'index'])->name('booking.event-status');
