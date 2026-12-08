@@ -19,6 +19,39 @@ class BookingRules
 
     const MAX_UNPAID_HOLDS = 2;
 
+    const RELEASE_TIME = '21:30';
+
+    public static function opensAt(Carbon $date)
+    {
+        return Carbon::parse($date->copy()->subDays(2)->toDateString() . ' ' . self::RELEASE_TIME);
+    }
+
+    public static function isOpen(Carbon $date)
+    {
+        return self::opensAt($date)->lte(now());
+    }
+
+    public static function opensLabel(Carbon $date)
+    {
+        return 'Opens ' . self::opensAt($date)->format('D H:i');
+    }
+
+    public static function lockedState(Carbon $startsAt)
+    {
+        if (self::isOpen($startsAt)) {
+            return null;
+        }
+
+        return ['state' => 'unreleased', 'label' => self::opensLabel($startsAt), 'left' => 0];
+    }
+
+    public static function nextRelease()
+    {
+        $release = Carbon::parse(today()->toDateString() . ' ' . self::RELEASE_TIME);
+
+        return $release->isFuture() ? $release : $release->addDay();
+    }
+
     public static function hasRoom(Unit $unit, Carbon $startsAt, Carbon $endsAt, $ignoreId = null)
     {
         Unit::lockForUpdate()->find($unit->id);

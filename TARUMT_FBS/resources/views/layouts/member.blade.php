@@ -80,8 +80,8 @@
             <span class="d-none d-xl-inline" aria-hidden="true">·</span>
             <span class="text-body d-none d-xl-inline">KL Setapak</span>
 
-            <span class="ms-auto d-none d-lg-inline">Next release · {{ $now->copy()->addDays(7)->format('D j M') }}</span>
-            <span class="countdown-chip ms-auto ms-lg-0" data-countdown="21:30" aria-label="Time until next slot release">--:--:--</span>
+            <span class="ms-auto d-none d-lg-inline">Next release · {{ \App\Services\BookingRules::nextRelease()->format('D j M, H:i') }}</span>
+            <span class="countdown-chip ms-auto ms-lg-0" data-countdown="{{ \App\Services\BookingRules::RELEASE_TIME }}" aria-label="Time until next slot release">--:--:--</span>
 
             <form class="strip-search position-relative d-none d-lg-block" role="search" action="{{ route('facility.browse') }}">
                 <label for="strip-search" class="visually-hidden">Search a sport or court</label>

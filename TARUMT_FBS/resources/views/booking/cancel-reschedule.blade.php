@@ -35,9 +35,12 @@
                     <p class="text-body-secondary mb-3">Pick a new day and time on {{ $booking->unit->name }} ({{ $length }} h).</p>
                     <div class="d-flex flex-md-wrap gap-2 overflow-x-auto pb-2 mb-3" role="group" aria-label="New day">
                         @foreach ($days as $i => $day)
-                            <button type="button" class="btn chip m3-day" data-day-target="{{ $i }}" aria-pressed="{{ $i === $pickedDay ? 'true' : 'false' }}">
+                            <button type="button" class="btn chip m3-day" data-day-target="{{ $i }}" aria-pressed="{{ $i === $pickedDay ? 'true' : 'false' }}" @disabled($day['locked'])>
                                 <span class="d-block small">{{ $day['name'] }}</span>
                                 <span class="d-block fw-semibold">{{ $day['short'] }}</span>
+                                @if ($day['locked'])
+                                    <span class="d-block small">{{ $day['status'] }}</span>
+                                @endif
                             </button>
                         @endforeach
                     </div>

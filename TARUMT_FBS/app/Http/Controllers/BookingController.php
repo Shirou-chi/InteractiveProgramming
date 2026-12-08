@@ -71,7 +71,7 @@ class BookingController extends Controller
         $courts = [];
 
         foreach ($this->activeUnits($facility) as $unit) {
-            $courts[] = ['unit' => $unit] + BookingRules::slotState($unit, $startsAt, $endsAt, $bookings, $closures);
+            $courts[] = ['unit' => $unit] + (BookingRules::lockedState($startsAt) ?? BookingRules::slotState($unit, $startsAt, $endsAt, $bookings, $closures));
         }
 
         $picked = collect($courts)->firstWhere('state', 'free');
@@ -112,7 +112,7 @@ class BookingController extends Controller
     {
         $data = $request->validate([
             'unit_id' => ['required', 'integer'],
-            'starts_at' => ['required', 'date_format:Y-m-d H:i', 'regex:/:00$/', 'after:now', 'before:' . today()->addDays(self::DAYS_AHEAD)->toDateString()],
+            'starts_at' => ['required', 'date_format:Y-m-d H:i', 'regex:/:00$/', 'after:now'],
             'hours' => ['nullable', 'integer', 'in:1,2'],
         ], $this->timeMessages());
 
@@ -142,6 +142,10 @@ class BookingController extends Controller
 
         if (! in_array($startsAt->hour, $this->startHours($facility, $hours))) {
             return back()->withErrors(['starts_at' => 'Pick a time between ' . substr($facility->opens_at, 0, 5) . ' and ' . substr($facility->closes_at, 0, 5) . '.']);
+        }
+
+        if (! BookingRules::isOpen($startsAt)) {
+            return back()->withErrors(['starts_at' => $this->notOpenMessage($startsAt)]);
         }
 
         $price = BookingRules::priceFor($facility, $role, $startsAt);
@@ -392,7 +396,7 @@ class BookingController extends Controller
         $booking = $this->findBooking($booking);
 
         $data = $request->validate([
-            'starts_at' => ['required', 'date_format:Y-m-d H:i', 'regex:/:00$/', 'after:now', 'before:' . today()->addDays(self::DAYS_AHEAD)->toDateString()],
+            'starts_at' => ['required', 'date_format:Y-m-d H:i', 'regex:/:00$/', 'after:now'],
         ], $this->timeMessages());
 
         if ($this->tooLate($booking)) {
@@ -405,6 +409,10 @@ class BookingController extends Controller
 
         if (! in_array($startsAt->hour, $this->startHours($booking->unit->facility, $length))) {
             return back()->withErrors(['starts_at' => 'That time is outside opening hours.']);
+        }
+
+        if (! BookingRules::isOpen($startsAt)) {
+            return back()->withErrors(['starts_at' => $this->notOpenMessage($startsAt)]);
         }
 
         if ($startsAt->isWeekend() !== $booking->starts_at->isWeekend()) {
@@ -627,8 +635,12 @@ class BookingController extends Controller
             'starts_at.required' => 'Pick a time first.',
             'starts_at.regex' => 'Pick a time on the hour, like 09:00.',
             'starts_at.after' => 'That time has already started. Pick a later one.',
-            'starts_at.before' => 'You can book up to ' . self::DAYS_AHEAD . ' days ahead. Pick an earlier date.',
         ];
+    }
+
+    private function notOpenMessage(Carbon $startsAt)
+    {
+        return $startsAt->format('D j M') . ' is not open for booking yet. It ' . lcfirst(BookingRules::opensLabel($startsAt)) . '.';
     }
 
     private function tooLateMessage()
@@ -652,13 +664,15 @@ class BookingController extends Controller
             }
 
             $open = collect($cells)->where('state', 'free')->count();
+            $locked = ! BookingRules::isOpen($date);
 
             $days[] = [
                 'date' => $date->toDateString(),
                 'name' => $i === 0 ? 'Today' : $date->format('D'),
                 'short' => $date->format('j M'),
                 'label' => $date->format('D j M'),
-                'status' => $open > 0 ? $open . ' open' : 'Full',
+                'status' => $locked ? BookingRules::opensLabel($date) : ($open > 0 ? $open . ' open' : 'Full'),
+                'locked' => $locked,
                 'cells' => $cells,
             ];
         }
@@ -668,6 +682,12 @@ class BookingController extends Controller
 
     private function gridCell($units, Carbon $startsAt, Carbon $endsAt, $bookings, $closures)
     {
+        $locked = BookingRules::lockedState($startsAt);
+
+        if ($locked) {
+            return ['time' => $startsAt->format('H:i'), 'ends' => $endsAt->format('H:i'), 'startsAt' => $startsAt->format('Y-m-d H:i')] + $locked;
+        }
+
         $slots = $units->map(fn ($unit) => BookingRules::slotState($unit, $startsAt, $endsAt, $bookings, $closures));
         $left = $slots->sum('left');
 
@@ -709,13 +729,13 @@ class BookingController extends Controller
     private function pickDay($days, $date)
     {
         foreach ($days as $i => $day) {
-            if ($day['date'] === $date) {
+            if ($day['date'] === $date && ! $day['locked']) {
                 return $i;
             }
         }
 
         foreach ($days as $i => $day) {
-            if ($day['status'] !== 'Full') {
+            if ($day['status'] !== 'Full' && ! $day['locked']) {
                 return $i;
             }
         }

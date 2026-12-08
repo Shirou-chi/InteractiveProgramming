@@ -16,7 +16,7 @@
     <h2 class="h5 mb-3">1. Pick a date</h2>
     <div class="d-flex flex-md-wrap gap-2 overflow-x-auto pb-2 mb-4" role="group" aria-label="Date">
         @foreach ($days as $i => $day)
-            <button type="button" class="btn chip m3-day" data-day-target="{{ $i }}" aria-pressed="{{ $i === $pickedDay ? 'true' : 'false' }}">
+            <button type="button" class="btn chip m3-day" data-day-target="{{ $i }}" aria-pressed="{{ $i === $pickedDay ? 'true' : 'false' }}" @disabled($day['locked'])>
                 <span class="d-block small">{{ $day['name'] }}</span>
                 <span class="d-block fw-semibold">{{ $day['short'] }}</span>
                 <span class="d-block small">{{ $day['status'] }}</span>

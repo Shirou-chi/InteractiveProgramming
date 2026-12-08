@@ -30,7 +30,7 @@
                     <h2 id="sessions-title" class="h3 mb-3">Sessions</h2>
                     <div class="d-flex flex-md-wrap gap-2 overflow-x-auto pb-2 mb-3" role="group" aria-label="Date">
                         @foreach ($days as $i => $day)
-                            <button type="button" class="btn chip m3-day" data-day-target="{{ $i }}" aria-pressed="{{ $i === $pickedDay ? 'true' : 'false' }}">
+                            <button type="button" class="btn chip m3-day" data-day-target="{{ $i }}" aria-pressed="{{ $i === $pickedDay ? 'true' : 'false' }}" @disabled($day['locked'])>
                                 <span class="d-block small">{{ $day['name'] }}</span>
                                 <span class="d-block fw-semibold">{{ $day['short'] }}</span>
                                 <span class="d-block small">{{ $day['status'] }}</span>
@@ -62,6 +62,8 @@
                                     </span>
                                     @if ($isPast)
                                         <span class="d-block small text-body-secondary mt-2">Past</span>
+                                    @elseif ($cell['state'] === 'unreleased')
+                                        <span class="d-block small text-body-secondary mt-2">{{ $cell['label'] }}</span>
                                     @elseif ($isClosed)
                                         <span class="d-block small text-warning mt-2">Closed: {{ $cell['label'] }}</span>
                                     @elseif ($left === 0)
