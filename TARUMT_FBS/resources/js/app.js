@@ -123,6 +123,48 @@ document.querySelectorAll('.form-dropdown[data-filter-by]').forEach((dropdown) =
     applyFilter();
 });
 
+const eventVenue = document.querySelector('.form-dropdown[data-event-venue]');
+
+if (eventVenue) {
+    const venueInput = eventVenue.querySelector('input[type="hidden"]');
+    const venueMenu = eventVenue.querySelector('.dropdown-menu');
+    const facilityMenu = document.getElementById('event-facility').closest('.form-dropdown').querySelector('.dropdown-menu');
+
+    function limitHours(select, isOpen) {
+        select.querySelectorAll('option').forEach((option) => {
+            option.disabled = !isOpen(option.value);
+        });
+
+        if (select.selectedOptions[0] && select.selectedOptions[0].disabled) {
+            const first = select.querySelector('option:not(:disabled)');
+            select.value = first ? first.value : '';
+        }
+    }
+
+    function showHours() {
+        const picked = venueMenu.querySelector('.dropdown-item[data-value="' + venueInput.value + '"]');
+
+        if (!picked || !picked.dataset.opens) {
+            return;
+        }
+
+        const opens = picked.dataset.opens;
+        const closes = picked.dataset.closes;
+        limitHours(document.querySelector('[data-hour-from]'), (hour) => hour >= opens && hour < closes);
+        limitHours(document.querySelector('[data-hour-to]'), (hour) => hour > opens && hour <= closes);
+        document.querySelector('[data-hours-text]').textContent = picked.dataset.hoursText;
+    }
+
+    facilityMenu.addEventListener('click', () => {
+        const first = venueMenu.querySelector('li:not([hidden]) .dropdown-item');
+
+        if (!venueInput.value && first) {
+            first.click();
+        }
+    });
+    venueMenu.addEventListener('click', showHours);
+}
+
 const firstInvalid = document.querySelector('[data-focus-error] .is-invalid');
 if (firstInvalid) {
     const modal = firstInvalid.closest('.modal');
