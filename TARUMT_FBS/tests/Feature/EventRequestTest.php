@@ -303,7 +303,7 @@ class EventRequestTest extends TestCase
         });
         $this->assertDatabaseHas('notifications', ['user_id' => $event->member_id, 'type' => 'event_decision']);
 
-        $this->asMember()->get('/events')
+        $this->asMember()->get('/events?filter=cancelled')
             ->assertSee('Rejected')
             ->assertSee('&lt;b&gt;Hall is closed&lt;/b&gt;', false)
             ->assertDontSee('<b>Hall is closed</b>', false);
@@ -444,6 +444,28 @@ class EventRequestTest extends TestCase
             ->assertSee('aria-describedby="reason-error"', false);
     }
 
+    public function test_event_list_follows_the_filter_and_shows_six_a_page(): void
+    {
+        $this->myRequest('Old club night')->update(['starts_at' => '2026-12-01 09:00:00', 'ends_at' => '2026-12-01 12:00:00', 'status' => 'confirmed']);
+        $this->myRequest('Dropped quiz night')->update(['status' => 'cancelled']);
+
+        for ($i = 1; $i <= 7; $i++) {
+            $this->myRequest('Future meet ' . $i)->update(['starts_at' => '2026-12-' . (19 + $i) . ' 09:00:00', 'ends_at' => '2026-12-' . (19 + $i) . ' 10:00:00']);
+        }
+
+        $this->get('/events')->assertOk()
+            ->assertSee('Future meet 1')
+            ->assertDontSee('Future meet 7')
+            ->assertDontSee('Old club night')
+            ->assertDontSee('Dropped quiz night')
+            ->assertSee('1–6 of', false)
+            ->assertSee(route('booking.event-status', ['page' => 2]), false);
+        $this->get('/events?page=2')->assertSee('Future meet 7');
+        $this->get('/events?filter=past')->assertSee('Old club night')->assertDontSee('Dropped quiz night')->assertDontSee('Future meet 1');
+        $this->get('/events?filter=cancelled')->assertSee('Dropped quiz night')->assertDontSee('Old club night')->assertDontSee('Future meet 1');
+        $this->get('/events?filter=nope')->assertRedirect();
+    }
+
     public function test_cancelled_event_is_not_called_rejected_and_has_no_deposit_link(): void
     {
         $event = $this->myRequest();
@@ -451,7 +473,7 @@ class EventRequestTest extends TestCase
         $deposit = route('payment.event-deposit', ['booking' => $event->id]);
 
         $this->get('/bookings')->assertOk()->assertSee('Club welcome day')->assertDontSee('Rejected')->assertDontSee($deposit, false);
-        $this->get('/events')->assertOk()->assertSee('Club welcome day')->assertDontSee('Rejected')->assertDontSee($deposit, false);
+        $this->get('/events?filter=cancelled')->assertOk()->assertSee('Club welcome day')->assertDontSee('Rejected')->assertDontSee($deposit, false);
     }
 
     private function decided(string $purpose, array $changes): Booking
