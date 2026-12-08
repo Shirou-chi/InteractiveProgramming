@@ -108,10 +108,10 @@ class CheckInTest extends TestCase
         $this->assertSame('no_show', $late->fresh()->status);
         $this->assertSame('confirmed', $future->fresh()->status);
 
-        $this->followingRedirects()->post('/admin/check-in/no-shows')->assertSee('Marked 0 bookings as no-show.');
+        $this->followingRedirects()->post('/admin/check-in/no-shows')->assertSee('Marked 0 bookings as no-show and created 0 booking bans.');
     }
 
-    public function test_no_show_sends_a_notice_and_m1_import_makes_exactly_one_ban(): void
+    public function test_no_show_creates_one_ban_and_import_does_not_duplicate_it(): void
     {
         Mail::fake();
         Http::fake(function ($request) {
@@ -126,7 +126,7 @@ class CheckInTest extends TestCase
 
         $this->assertDatabaseHas('notifications', ['user_id' => $late->member_id, 'type' => 'ban']);
         Mail::assertSent(BasicMail::class, fn ($mail) => $mail->hasTo('demo@student.tarc.edu.my'));
-        $this->assertSame(0, Penalty::count());
+        $this->assertSame(1, Penalty::count());
 
         $this->post('/admin/appeals/import-no-shows')->assertRedirect(route('member.admin.appeals'));
         $this->post('/admin/appeals/import-no-shows');
@@ -167,7 +167,7 @@ class CheckInTest extends TestCase
         $this->travelTo('2026-12-08 19:16:00');
         $this->changeOnFirstLoad($booking, ['status' => 'checked_in', 'checked_in_at' => '2026-12-08 19:05:00']);
 
-        $this->followingRedirects()->post('/admin/check-in/no-shows')->assertSee('Marked 0 bookings as no-show.');
+        $this->followingRedirects()->post('/admin/check-in/no-shows')->assertSee('Marked 0 bookings as no-show and created 0 booking bans.');
 
         $this->assertSame('checked_in', $booking->fresh()->status);
         $this->assertDatabaseMissing('notifications', ['user_id' => $booking->member_id, 'type' => 'ban']);

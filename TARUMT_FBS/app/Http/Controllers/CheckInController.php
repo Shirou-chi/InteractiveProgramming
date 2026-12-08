@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Booking;
 use App\Services\NoShowMarker;
+use App\Services\NoShowProcessor;
 use App\States\BookingContext;
 use App\States\BookingStateException;
 use Illuminate\Http\Request;
@@ -12,7 +13,7 @@ use Illuminate\Support\Str;
 
 class CheckInController extends Controller
 {
-    const WINDOW_MINUTES = 15;
+    const WINDOW_MINUTES = NoShowProcessor::CHECK_IN_GRACE_MINUTES;
 
     public function index()
     {
@@ -28,8 +29,14 @@ class CheckInController extends Controller
 
         $checkedIn = Booking::with('member.user', 'unit.facility', 'bookingParticipants')->find(session('checked_in'));
         $lateCount = NoShowMarker::lateBookings()->count();
+        $noShows = Booking::with('member.user', 'unit.facility', 'penalty')
+            ->where('status', 'no_show')
+            ->orderByDesc('starts_at')
+            ->orderByDesc('id')
+            ->paginate(10, ['*'], 'no_show_page')
+            ->withQueryString();
 
-        return view('booking.admin.check-in', compact('today', 'checkedIn', 'lateCount'));
+        return view('booking.admin.check-in', compact('today', 'checkedIn', 'lateCount', 'noShows'));
     }
 
     public function store(Request $request)
@@ -77,9 +84,11 @@ class CheckInController extends Controller
     {
         $this->admin();
 
-        $count = NoShowMarker::markAll();
+        $result = NoShowProcessor::run(includePast: true);
 
-        return redirect()->route('booking.admin.check-in')->with('status', 'Marked ' . $count . ' ' . Str::plural('booking', $count) . ' as no-show.');
+        return redirect()->route('booking.admin.check-in')->with('status',
+            'Marked '.$result['marked'].' '.Str::plural('booking', $result['marked']).' as no-show and created '
+            .$result['banned'].' '.Str::plural('booking ban', $result['banned']).'.');
     }
 
     private function code(Booking $booking)

@@ -6,6 +6,7 @@ use App\Models\Payment;
 use App\Models\User;
 use App\Services\EmailService;
 use App\Services\NoShowMarker;
+use App\Services\NoShowProcessor;
 use App\Support\PasswordPolicy;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
@@ -178,4 +179,10 @@ Artisan::command('bookings:mark-no-shows', function () {
     $this->info('Marked ' . $count . ' booking(s) as no-show.');
 })->purpose('Mark confirmed bookings with no check-in 15 minutes after the start as no-shows');
 
-Schedule::command('bookings:mark-no-shows')->everyMinute();
+Artisan::command('bookings:process-no-shows', function (): void {
+    $result = NoShowProcessor::run();
+
+    $this->info('Marked '.$result['marked'].' no-show(s) and created '.$result['banned'].' booking ban(s).');
+})->purpose('Mark missed check-ins and create three-day booking bans');
+
+Schedule::command('bookings:process-no-shows')->everyMinute();

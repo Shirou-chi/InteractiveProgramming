@@ -33,6 +33,7 @@
     $adminName = auth()->user()?->name ?? 'Admin';
     $adminInitials = strtoupper(mb_substr($adminName, 0, 2));
     $toReview = $toReview ?? (auth()->check() ? collect(\App\Http\Controllers\AdminHomeController::openItems())->sum('count') : 0);
+    $pendingAppeals = $pendingAppeals ?? (auth()->check() ? \App\Models\PenaltyAppeal::where('status', 'pending')->count() : 0);
 @endphp
 <!DOCTYPE html>
 <html lang="en" data-bs-theme="dark">
@@ -66,9 +67,12 @@
                                     }
                                 }
                             @endphp
-                            <a href="{{ route($link['route']) }}" class="admin-nav-link {{ $active ? 'active' : '' }}"
+                            <a href="{{ route($link['route']) }}" class="admin-nav-link {{ $active ? 'active' : '' }} {{ $link['route'] === 'member.admin.appeals' ? 'appeals-link' : '' }}"
                                @if ($active) aria-current="page" @endif>
                                 <i class="bi {{ $link['icon'] }}" aria-hidden="true"></i>{{ $link['label'] }}
+                                @if ($link['route'] === 'member.admin.appeals' && $pendingAppeals > 0)
+                                    <span class="badge rounded-pill text-bg-primary ms-auto">{{ $pendingAppeals }}</span>
+                                @endif
                             </a>
                         @endforeach
                     @endforeach

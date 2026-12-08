@@ -458,6 +458,7 @@ html:has(.bottom-nav) { scroll-padding-bottom: calc(5rem + env(safe-area-inset-b
 .admin-nav-link.active { background: var(--fbs-surface-2); border-color: var(--fbs-border); }
 .admin-nav-link.active .bi { color: var(--fbs-accent); }
 .admin-nav-link.active::after { content: ""; width: .375rem; height: .375rem; margin-left: auto; border-radius: 50%; background: var(--fbs-accent); }
+.admin-nav-link.appeals-link.active::after { display: none; }
 
 .auth-aside {
     background: radial-gradient(ellipse 80% 55% at 40% 70%, rgba($lime, .14), transparent 70%), var(--fbs-sidebar);
