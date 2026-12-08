@@ -74,7 +74,7 @@ class EventPaymentController extends CheckoutController
         return view('payment.event-deposit', compact('booking', 'deposit', 'balance', 'parts', 'total', 'paid'));
     }
 
-    private function createParts(Booking $booking)
+    public function createParts(Booking $booking)
     {
         $full = $this->breakdown($booking, null);
         $earliest = now()->addDay();

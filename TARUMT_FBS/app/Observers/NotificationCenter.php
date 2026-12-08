@@ -16,13 +16,13 @@ class NotificationCenter
         'account' => 'Account updates',
     ];
 
-    public static function send(User $user, string $type, string $message, ?string $link = null)
+    public static function send(User $user, string $type, string $message, ?string $link = null, array $emailOptions = [])
     {
         if (! array_key_exists($type, self::TYPES)) {
             throw new InvalidArgumentException('Unknown notification type: ' . $type);
         }
 
-        $event = new NotificationEvent($user, $type, $message, $link);
+        $event = new NotificationEvent($user, $type, $message, $link, $emailOptions);
         $event->attach(new InAppNotificationObserver());
         $event->attach(new EmailNotificationObserver());
         $event->attach(new AuditLogObserver());

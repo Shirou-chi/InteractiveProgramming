@@ -7,6 +7,7 @@ use App\Models\Penalty;
 use App\Models\PenaltyAppeal;
 use App\Observers\NotificationCenter;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use InvalidArgumentException;
 
 class PenaltyService
@@ -58,11 +59,30 @@ class PenaltyService
 
         if ($type === 'ban') {
             $message = 'You have a ' . $penalty->days() . '-day booking ban: ' . $reason . '. Ends ' . $endsAt->format('d M Y H:i') . '.';
+            $options = [
+                'heading' => 'Your bookings are paused',
+                'badge' => 'Booking paused',
+                'badgeTone' => 'warning',
+                'details' => [
+                    'Reason' => $reason,
+                    'Length' => $penalty->days() . ' ' . Str::plural('day', $penalty->days()),
+                    'Ends' => $endsAt->format('D j M Y, H:i'),
+                ],
+            ];
         } else {
             $message = 'You have a RM' . number_format($amount, 2) . ' fine: ' . $reason . '.';
+            $options = [
+                'heading' => 'You have a fine',
+                'badge' => 'Fine',
+                'badgeTone' => 'warning',
+                'details' => [
+                    'Amount' => 'RM' . number_format($amount, 2),
+                    'Reason' => $reason,
+                ],
+            ];
         }
 
-        self::notify($penalty, $message);
+        self::notify($penalty, $message, $options);
 
         return $penalty;
     }
@@ -153,15 +173,30 @@ class PenaltyService
             $message .= ' Admin note: ' . $reply;
         }
 
-        self::notify($penalty, $message);
+        $details = [
+            'Penalty' => self::TYPES[$penalty->type],
+            'Reason' => $penalty->reason,
+            'Result' => $approve ? 'Lifted' : 'Stays in place',
+        ];
+
+        if ($reply) {
+            $details['Admin note'] = $reply;
+        }
+
+        self::notify($penalty, $message, [
+            'heading' => $approve ? 'Appeal approved' : 'Appeal rejected',
+            'badge' => $approve ? 'Approved' : 'Rejected',
+            'badgeTone' => $approve ? 'success' : 'danger',
+            'details' => $details,
+        ]);
 
         return $result;
     }
 
-    private static function notify(Penalty $penalty, $message)
+    private static function notify(Penalty $penalty, $message, $options = [])
     {
         try {
-            NotificationCenter::send($penalty->member->user, 'ban', $message, route('member.penalty'));
+            NotificationCenter::send($penalty->member->user, 'ban', $message, route('member.penalty'), $options);
         } catch (\Throwable $e) {
             report($e);
         }

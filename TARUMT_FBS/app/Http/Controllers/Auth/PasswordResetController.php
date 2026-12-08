@@ -46,6 +46,7 @@ class PasswordResetController extends Controller
                 "Use the button to choose a new password.\n\nThe link works once and expires in 60 minutes. If you did not ask for it, you can ignore this email.",
                 'Reset password',
                 route('password.reset', ['token' => $token, 'email' => $email]),
+                ['heading' => 'Reset your password'],
             );
 
             if (! $sent) {

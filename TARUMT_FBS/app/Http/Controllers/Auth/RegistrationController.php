@@ -238,6 +238,13 @@ class RegistrationController extends Controller
             $email,
             'Your TAR UMT verification code',
             "Your TAR UMT Facility Booking verification code is {$code}.\n\nIt expires in 10 minutes. If you did not request an account, you can ignore this email.",
+            null,
+            null,
+            [
+                'heading' => 'Your verification code',
+                'code' => $code,
+                'footnote' => 'This code expires in 10 minutes.',
+            ],
         );
 
         if (! $sent) {
