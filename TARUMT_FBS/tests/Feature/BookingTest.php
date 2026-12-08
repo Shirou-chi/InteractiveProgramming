@@ -373,6 +373,68 @@ class BookingTest extends TestCase
         $this->get('/bookings')->assertSee('data-confirm-title="Pay for Badminton Court 1, Mon 7 Dec 12:00?"', false)->assertSee($modal, false);
     }
 
+    public function test_slot_states_json_follows_new_bookings(): void
+    {
+        $url = '/book/' . $this->court(1)->facility_id . '/slots?date=2026-12-07';
+
+        $this->getJson($url)->assertOk()
+            ->assertJsonStructure(['date', 'status', 'cells' => [['time', 'state', 'label', 'href']]])
+            ->assertJsonPath('date', '2026-12-07')
+            ->assertJsonFragment(['time' => '12:00', 'state' => 'free', 'label' => '4 open', 'href' => null]);
+
+        foreach ([1, 2, 3, 4] as $number) {
+            Booking::create([
+                'member_id' => $this->secondUser()->id,
+                'unit_id' => $this->court($number)->id,
+                'booking_as' => 'student',
+                'starts_at' => '2026-12-07 12:00:00',
+                'ends_at' => '2026-12-07 13:00:00',
+                'status' => 'confirmed',
+                'qr_token' => Str::random(32),
+            ]);
+        }
+
+        $this->getJson($url)->assertOk()->assertJsonFragment([
+            'time' => '12:00',
+            'state' => 'booked',
+            'label' => 'Full',
+            'href' => route('booking.alternatives', ['unit' => $this->court(1)->id, 'starts_at' => '2026-12-07 12:00', 'hours' => 1]),
+        ]);
+
+        $this->getJson('/book/' . $this->court(1)->facility_id . '/slots?date=2026-12-30')->assertNotFound();
+        $this->getJson('/book/' . $this->court(1)->facility_id . '/slots?date=nope')->assertStatus(422);
+        $this->getJson('/book/' . Facility::where('name', 'Gymnasium')->first()->id . '/slots?date=2026-12-07')->assertNotFound();
+        $this->getJson('/book/999999/slots?date=2026-12-07')->assertNotFound();
+
+        Auth::logout();
+        $this->getJson($url)->assertUnauthorized();
+    }
+
+    public function test_booking_status_json_only_lists_my_bookings(): void
+    {
+        $mine = $this->myBooking('2026-12-12 09:00:00');
+        $other = $this->secondMemberBooking();
+
+        $bookings = $this->getJson('/bookings/statuses')->assertOk()->json('bookings');
+        $ids = collect($bookings)->pluck('id');
+
+        $this->assertSame(['id', 'status', 'label'], array_keys($bookings[0]));
+        $this->assertTrue($ids->contains($mine->id));
+        $this->assertFalse($ids->contains($other->id));
+        $this->getJson('/bookings/statuses')->assertJsonFragment(['id' => $mine->id, 'status' => 'confirmed', 'label' => 'Confirmed']);
+
+        $mine->update(['status' => 'checked_in']);
+        $this->getJson('/bookings/statuses')->assertJsonFragment(['id' => $mine->id, 'status' => 'checked-in', 'label' => 'Checked-in']);
+
+        BookingParticipant::create(['booking_id' => $other->id, 'member_id' => $this->demoMember()->user_id]);
+        $this->getJson('/bookings/statuses')->assertJsonFragment(['id' => $other->id, 'status' => 'confirmed']);
+
+        $this->get('/bookings?show=9')->assertSee('data-booking-status="' . $mine->id . '"', false)->assertSee('data-live-bookings="/bookings/statuses"', false);
+
+        Auth::logout();
+        $this->getJson('/bookings/statuses')->assertUnauthorized();
+    }
+
     public function test_old_ticket_link_opens_the_next_booking(): void
     {
         $next = $this->demoMember()->bookings()->whereNull('purpose')->orderBy('starts_at')->first();

@@ -400,17 +400,7 @@ class BookingController extends Controller
         $showEvents = (int) $request->input('events', self::SHOW_STEP);
         $member = $this->member();
 
-        $all = Booking::with('unit.facility')
-            ->where(function ($query) use ($member) {
-                $query->where('member_id', $member->user_id)
-                    ->orWhere(function ($query) use ($member) {
-                        $query->where('status', '!=', 'pending')->whereHas('bookingParticipants', function ($query) use ($member) {
-                            $query->where('member_id', $member->user_id);
-                        });
-                    });
-            })
-            ->orderBy('starts_at')
-            ->get();
+        $all = $this->myBookings($member)->with('unit.facility')->orderBy('starts_at')->get();
 
         $events = $all->filter(fn ($booking) => $booking->purpose);
         $bookings = $all->reject(fn ($booking) => $booking->purpose);
@@ -427,6 +417,60 @@ class BookingController extends Controller
         $events = $events->take($showEvents);
 
         return view('booking.my-bookings', compact('member', 'filter', 'groups', 'shown', 'events', 'moreBookings', 'moreEvents'));
+    }
+
+    public function statuses()
+    {
+        $bookings = $this->myBookings($this->member())->whereNull('purpose')->get(['id', 'status']);
+
+        return response()->json([
+            'bookings' => $bookings->map(fn ($booking) => [
+                'id' => $booking->id,
+                'status' => str_replace('_', '-', $booking->status),
+                'label' => ucfirst(str_replace('_', '-', $booking->status)),
+            ])->values(),
+        ]);
+    }
+
+    public function slots(Request $request, Facility $facility)
+    {
+        $data = $request->validate(['date' => ['required', 'date_format:Y-m-d']]);
+
+        if ($this->isShared($facility) || $this->eventsOnly($facility)) {
+            abort(404);
+        }
+
+        $units = $this->activeUnits($facility);
+        $day = collect($this->weekDays($facility, $units))->firstWhere('date', $data['date']);
+
+        if (! $day || $units->isEmpty()) {
+            abort(404);
+        }
+
+        $cells = collect($day['cells'])->map(function ($cell) use ($units) {
+            $isTaken = in_array($cell['state'], ['booked', 'closed']) && $cell['label'] !== 'Past';
+
+            return [
+                'time' => $cell['time'],
+                'state' => $cell['state'],
+                'label' => $cell['label'],
+                'href' => $isTaken ? route('booking.alternatives', ['unit' => $units->first()->id, 'starts_at' => $cell['startsAt'], 'hours' => 1]) : null,
+            ];
+        });
+
+        return response()->json(['date' => $day['date'], 'status' => $day['status'], 'cells' => $cells]);
+    }
+
+    private function myBookings(Member $member)
+    {
+        return Booking::where(function ($query) use ($member) {
+            $query->where('member_id', $member->user_id)
+                ->orWhere(function ($query) use ($member) {
+                    $query->where('status', '!=', 'pending')->whereHas('bookingParticipants', function ($query) use ($member) {
+                        $query->where('member_id', $member->user_id);
+                    });
+                });
+        });
     }
 
     public function nextTicket()

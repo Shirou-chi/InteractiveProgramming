@@ -60,7 +60,7 @@
         <div class="alert alert-danger" role="alert">{{ $errors->first() }}</div>
     @endif
 
-    <nav id="bookings-list" class="d-flex flex-wrap gap-2 mb-4" aria-label="Filter bookings">
+    <nav id="bookings-list" class="d-flex flex-wrap gap-2 mb-4" aria-label="Filter bookings" data-live-bookings="{{ route('booking.statuses', [], false) }}">
         @foreach ($filters as $key => $text)
             <a href="{{ route('booking.my-bookings', ['filter' => $key]) }}" class="btn btn-sm chip {{ $filter === $key ? 'active' : '' }}"
                @if ($filter === $key) aria-current="page" @endif>{{ $text }}</a>
@@ -83,7 +83,7 @@
                     <div class="me-auto">
                         <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
                             <h2 class="h3 mb-0">{{ $card['name'] }}</h2>
-                            <x-status-badge :type="$card['status']" />
+                            <x-status-badge :type="$card['status']" :data-booking-status="$card['booking']->id" />
                         </div>
                         <p class="mb-0">
                             <span class="font-monospace fw-medium">{{ $card['booking']->starts_at->format('H:i') }}-{{ $card['booking']->ends_at->format('H:i') }}</span>
@@ -110,7 +110,7 @@
         @if ($filter === 'upcoming' && $next)
             <x-ticket layout="vertical" :facility="$next->unit->facility->name" :venue="$next->unit->facility->building" :start="$next->starts_at->format('H:i')" :end="$next->ends_at->format('H:i')"
                       :court="Str::after($next->unit->name, 'Court ')" :date="$next->starts_at->format('D j M')" :check-in-by="$next->starts_at->copy()->addMinutes(15)->format('H:i')"
-                      :code="$cards[0]['code']" :status="$cards[0]['status']" :qr="$next->status === 'confirmed' ? $next->qr_token : null" class="mb-2" />
+                      :code="$cards[0]['code']" :status="$cards[0]['status']" :booking-id="$next->id" :qr="$next->status === 'confirmed' ? $next->qr_token : null" class="mb-2" />
             @if ($cards[0]['main'][0] === 'Show QR')
                 <p class="small text-body-secondary mb-2"><i class="bi bi-qr-code me-1" aria-hidden="true"></i>Show this QR at the counter to check in.</p>
             @endif
@@ -135,7 +135,7 @@
                         <span class="d-block">{{ $card['name'] }}</span>
                         <small class="text-body-secondary">{{ $card['booking']->starts_at->format('H:i') }} · {{ $card['place'] }}</small>
                     </span>
-                    <x-status-badge :type="$card['status']" />
+                    <x-status-badge :type="$card['status']" :data-booking-status="$card['booking']->id" />
                 </a>
                 @if ($filter === 'upcoming')
                     <div class="d-flex flex-wrap gap-2">

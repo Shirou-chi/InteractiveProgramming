@@ -19,15 +19,15 @@
             <button type="button" class="btn chip m3-day" data-day-target="{{ $i }}" aria-pressed="{{ $i === $pickedDay ? 'true' : 'false' }}" @disabled($day['locked'])>
                 <span class="d-block small">{{ $day['name'] }}</span>
                 <span class="d-block fw-semibold">{{ $day['short'] }}</span>
-                <span class="d-block small">{{ $day['status'] }}</span>
+                <span class="d-block small" data-day-status>{{ $day['status'] }}</span>
             </button>
         @endforeach
     </div>
 
     <h2 class="h5 mb-3">2. Pick a time</h2>
-    <div class="mb-4" data-slot-grid="#week-summary">
+    <div class="mb-4" data-slot-grid="#week-summary" data-live-slots="{{ route('booking.slots', ['facility' => $facility->id], false) }}">
         @foreach ($days as $i => $day)
-            <section aria-label="Times on {{ $day['label'] }}" data-day-panel="{{ $i }}" @if ($i !== $pickedDay) hidden @endif>
+            <section aria-label="Times on {{ $day['label'] }}" data-day-panel="{{ $i }}" data-date="{{ $day['date'] }}" @if ($i !== $pickedDay) hidden @endif>
                 <div class="m3-slots">
                     @foreach ($day['cells'] as $cell)
                         @php
@@ -38,7 +38,7 @@
                             $isTaken = in_array($state, ['booked', 'closed']) && $cell['label'] !== 'Past' && $units->isNotEmpty();
                             $otherTimes = $isTaken ? route('booking.alternatives', ['unit' => $units->first()->id, 'starts_at' => $cell['startsAt'], 'hours' => 1]) : null;
                         @endphp
-                        <x-slot-cell :state="$state" :time="$cell['time']" :label="$cell['label']" :href="$otherTimes" data-text="{{ $day['date'] }}" data-label="{{ $day['label'] }}" data-time="{{ $cell['time'] }}" />
+                        <x-slot-cell :state="$state" :time="$cell['time']" :label="$cell['label']" :href="$otherTimes" data-text="{{ $day['date'] }}" data-label="{{ $day['label'] }}" data-time="{{ $cell['time'] }}" data-state="{{ $cell['state'] }}" />
                     @endforeach
                 </div>
             </section>

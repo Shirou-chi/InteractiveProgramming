@@ -98,6 +98,10 @@ class HallRuleTest extends TestCase
 
         $this->get('/book/unit/' . $this->court(1)->facility_id . '?date=2026-12-07&time=12:00')->assertOk()->assertSee('No open court');
         $this->get('/book/unit/' . $this->court(1)->facility_id . '?date=2026-12-07&time=14:00')->assertOk()->assertDontSee('No open court');
+        $this->getJson('/book/' . $this->court(1)->facility_id . '/slots?date=2026-12-07')
+            ->assertJsonFragment(['time' => '13:00', 'state' => 'booked', 'label' => 'Full'])
+            ->assertJsonFragment(['time' => '14:00', 'state' => 'free']);
+        $this->getJson('/book/' . $this->hall->facility_id . '/slots?date=2026-12-07')->assertNotFound();
 
         $this->post('/book', ['unit_id' => $this->court(1)->id, 'starts_at' => '2026-12-07 13:00', 'hours' => 1])->assertRedirectContains('/book/full');
         $this->post('/book', ['unit_id' => $this->court(1)->id, 'starts_at' => '2026-12-07 11:00', 'hours' => 2])->assertRedirectContains('/book/full');
