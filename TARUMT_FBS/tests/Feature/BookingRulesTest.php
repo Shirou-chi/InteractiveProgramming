@@ -447,9 +447,9 @@ class BookingRulesTest extends TestCase
 
     public function test_no_show_command_runs_every_minute(): void
     {
-        $this->artisan('schedule:list')->expectsOutputToContain('bookings:mark-no-shows')->assertSuccessful();
+        $this->artisan('schedule:list')->expectsOutputToContain('bookings:process-no-shows')->assertSuccessful();
         $event = collect(app(Schedule::class)->events())
-            ->first(fn ($event) => str_contains($event->command, 'bookings:mark-no-shows'));
+            ->first(fn ($event) => str_contains($event->command, 'bookings:process-no-shows'));
         $this->assertSame('* * * * *', $event->expression);
     }
 

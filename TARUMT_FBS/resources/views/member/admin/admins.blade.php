@@ -26,7 +26,7 @@
             <section class="card" aria-labelledby="create-admin-title">
                 <div class="card-body">
                     <h2 id="create-admin-title" class="h3 mb-2">Add facility admin</h2>
-                    <p class="small text-body-secondary mb-4">Set a temporary password and give it to the new admin securely. They must change it when they first sign in.</p>
+                    <p class="small text-body-secondary mb-4">Set a temporary password. We will email it to the new admin, who must change it when they first sign in.</p>
                     <form action="{{ route('member.admin.admins.store') }}" method="post" class="row g-3">
                         @csrf
                         <div class="col-12">

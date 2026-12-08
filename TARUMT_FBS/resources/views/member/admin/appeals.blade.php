@@ -26,8 +26,9 @@
                 @csrf
                 <div class="card-body">
                     <h2 id="no-show-title" class="h3 mb-1">No-shows</h2>
-                    <p class="small text-body-secondary mb-3">Get no-shows from the Booking module. Each new one becomes a 3-day booking ban.</p>
+                    <p class="small text-body-secondary mb-3">No-shows are normally processed automatically. Use this to retry any records still missing a 3-day booking ban.</p>
                     <button type="submit" class="btn btn-secondary w-100">Import no-shows</button>
+                    <a href="{{ route('booking.admin.check-in') }}#no-show-records" class="d-block small mt-3">View no-show records</a>
                 </div>
             </form>
 
