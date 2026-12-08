@@ -22,7 +22,9 @@ class CheckInController extends Controller
             ->whereDate('starts_at', today())
             ->where('status', '!=', 'cancelled')
             ->orderBy('starts_at')
-            ->get();
+            ->orderBy('id')
+            ->paginate(5)
+            ->withQueryString();
 
         $checkedIn = Booking::with('member.user', 'unit.facility', 'bookingParticipants')->find(session('checked_in'));
         $lateCount = $this->lateBookings()->count();
@@ -35,7 +37,9 @@ class CheckInController extends Controller
         $this->admin();
 
         $data = $request->validate([
-            'qr_token' => ['required', 'string', 'max:64'],
+            'qr_token' => ['required', 'string', 'max:64', 'regex:/^[A-Za-z0-9-]+$/'],
+        ], [
+            'qr_token.regex' => 'No booking matches this code.',
         ]);
 
         $code = trim($data['qr_token']);

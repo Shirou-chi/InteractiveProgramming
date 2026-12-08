@@ -23,12 +23,22 @@
                     <form class="text-start" action="{{ route('booking.admin.check-in.store') }}" method="post">
                         @csrf
                         <label for="booking-code" class="form-label">Booking code</label>
-                        <div class="d-flex gap-2">
-                            <input type="text" id="booking-code" name="qr_token" class="form-control font-monospace @error('qr_token') is-invalid @enderror" maxlength="64" value="{{ old('qr_token') }}" required autofocus
+                        <div class="d-flex flex-wrap gap-2">
+                            <input type="text" id="booking-code" name="qr_token" class="form-control font-monospace w-auto flex-grow-1 @error('qr_token') is-invalid @enderror" maxlength="64" value="{{ old('qr_token') }}" required autofocus
                                    @error('qr_token') aria-describedby="checkin-error" @enderror>
                             <button type="submit" class="btn btn-secondary text-nowrap" data-busy-label="Checking in…">Check in</button>
+                            <button type="button" id="scan-start" class="btn btn-primary text-nowrap"><i class="bi bi-camera me-1" aria-hidden="true"></i>Scan QR</button>
                         </div>
                     </form>
+                    <div id="scan-panel" class="mt-3" hidden>
+                        <video id="scan-video" class="w-100 rounded-4 border border-3 border-primary" playsinline muted></video>
+                        <canvas id="scan-canvas" hidden></canvas>
+                        <div class="d-flex align-items-center justify-content-between gap-2 mt-2">
+                            <span class="small text-body-secondary">Point the camera at the member's QR.</span>
+                            <button type="button" id="scan-stop" class="btn btn-secondary btn-sm">Stop</button>
+                        </div>
+                    </div>
+                    <div id="scan-error" class="alert alert-danger text-start mt-3 mb-0" role="alert" hidden></div>
                 </div>
             </section>
         </div>
@@ -106,6 +116,15 @@
                             </tbody>
                         </table>
                     </div>
+                    @if ($today->hasPages())
+                        <nav class="d-flex align-items-center gap-2 mt-3" aria-label="Today pages">
+                            <span class="small text-body-secondary me-auto">{{ $today->firstItem() }}–{{ $today->lastItem() }} of {{ $today->total() }}</span>
+                            @if ($today->onFirstPage()) <span class="btn btn-secondary btn-sm disabled">Previous</span>
+                            @else <a href="{{ $today->previousPageUrl() }}" class="btn btn-secondary btn-sm">Previous</a> @endif
+                            @if ($today->hasMorePages()) <a href="{{ $today->nextPageUrl() }}" class="btn btn-secondary btn-sm">Next</a>
+                            @else <span class="btn btn-secondary btn-sm disabled">Next</span> @endif
+                        </nav>
+                    @endif
                 </div>
             </section>
         </div>
@@ -130,3 +149,96 @@
         </div>
     @endif
 @endsection
+
+@push('scripts')
+    <script src="{{ asset('js/jsQR.min.js') }}"></script>
+    <script>
+        var scanStart = document.getElementById('scan-start');
+        var scanStop = document.getElementById('scan-stop');
+        var scanPanel = document.getElementById('scan-panel');
+        var scanVideo = document.getElementById('scan-video');
+        var scanCanvas = document.getElementById('scan-canvas');
+        var scanError = document.getElementById('scan-error');
+        var codeInput = document.getElementById('booking-code');
+        var scanStream = null;
+
+        function showScanError(message) {
+            scanError.textContent = message;
+            scanError.hidden = false;
+        }
+
+        function stopScan() {
+            if (scanStream) {
+                scanStream.getTracks().forEach(function (track) {
+                    track.stop();
+                });
+            }
+
+            scanStream = null;
+            scanVideo.srcObject = null;
+            scanPanel.hidden = true;
+            scanStart.disabled = false;
+        }
+
+        function readFrame() {
+            if (! scanStream) {
+                return;
+            }
+
+            if (scanVideo.readyState === scanVideo.HAVE_ENOUGH_DATA) {
+                scanCanvas.width = scanVideo.videoWidth;
+                scanCanvas.height = scanVideo.videoHeight;
+
+                var context = scanCanvas.getContext('2d', { willReadFrequently: true });
+                context.drawImage(scanVideo, 0, 0, scanCanvas.width, scanCanvas.height);
+
+                var image = context.getImageData(0, 0, scanCanvas.width, scanCanvas.height);
+                var code = jsQR(image.data, image.width, image.height);
+
+                if (code && code.data) {
+                    stopScan();
+                    codeInput.value = code.data.trim();
+                    codeInput.form.requestSubmit();
+                    return;
+                }
+            }
+
+            requestAnimationFrame(readFrame);
+        }
+
+        scanStart.addEventListener('click', function () {
+            scanError.hidden = true;
+
+            if (! window.isSecureContext || ! navigator.mediaDevices || ! navigator.mediaDevices.getUserMedia) {
+                showScanError('Camera scanning needs HTTPS or localhost. Type the booking code instead.');
+                return;
+            }
+
+            scanStart.disabled = true;
+
+            navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } })
+                .then(function (stream) {
+                    scanStream = stream;
+                    scanVideo.srcObject = stream;
+                    scanPanel.hidden = false;
+                    return scanVideo.play();
+                })
+                .then(function () {
+                    requestAnimationFrame(readFrame);
+                })
+                .catch(function (error) {
+                    stopScan();
+
+                    if (error.name === 'NotAllowedError') {
+                        showScanError('Camera permission was denied. Allow it in your browser settings, or type the code.');
+                    } else if (error.name === 'NotFoundError') {
+                        showScanError('No camera found. Type the booking code instead.');
+                    } else {
+                        showScanError('The camera could not start. Type the booking code instead.');
+                    }
+                });
+        });
+
+        scanStop.addEventListener('click', stopScan);
+    </script>
+@endpush
