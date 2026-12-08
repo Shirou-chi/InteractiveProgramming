@@ -14,15 +14,19 @@ class FacilityAdminController extends Controller
 {
     public function index(Request $request)
     {
-        $facilities = Facility::with('units')->orderBy('building')->orderBy('id')->get();
-        $selected = $facilities->firstWhere('id', $request->integer('facility')) ?? $facilities->first();
+        $facilities = Facility::with('units')->orderBy('building')->orderBy('id')->paginate(12)->withQueryString();
+        $selected = Facility::with('units')->find($request->integer('facility')) ?? $facilities->first();
 
-        $tree = $facilities->groupBy('building')->map(function ($items) {
+        $tree = $facilities->getCollection()->groupBy('building')->map(function ($items) {
             return $items->groupBy(fn ($facility) => $facility->floorName() ?: 'No units yet');
         });
 
         return view('facility.admin.facilities', [
             'tree' => $tree,
+            'facilityPages' => $facilities,
+            'pickerOptions' => Facility::orderBy('building')->orderBy('id')->get()
+                ->mapWithKeys(fn ($facility) => [$facility->id => $facility->name . ' · ' . $facility->building])
+                ->all(),
             'selected' => $selected,
             'editingUnit' => $selected?->units->firstWhere('id', $request->integer('unit')),
             'categories' => Category::withCount('facilities')->orderBy('name')->get(),

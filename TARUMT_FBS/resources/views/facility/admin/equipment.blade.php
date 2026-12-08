@@ -87,11 +87,12 @@
                                 <span class="small {{ $free <= 2 ? 'text-warning' : 'text-body-secondary' }}">{{ $free }} of {{ $item->stock }} free</span>
                             </div>
                             <span class="money-row-amount">RM{{ number_format($item->rental_price, 2) }}</span>
-                            <a href="{{ route('facility.admin.equipment', ['equipment' => $item->id]) }}" class="btn btn-sm btn-secondary">Edit<span class="visually-hidden"> {{ $item->name }}</span></a>
+                            <a href="{{ route('facility.admin.equipment', ['equipment' => $item->id, 'page' => $equipment->currentPage()]) }}" class="btn btn-sm btn-secondary">Edit<span class="visually-hidden"> {{ $item->name }}</span></a>
                         </div>
                     @empty
                         <p class="text-body-secondary mb-0">No equipment yet. Use Add item.</p>
                     @endforelse
+                    @include('facility.partials.pager', ['items' => $equipment, 'label' => 'Equipment pages'])
                 </div>
 
                 @if ($editing)

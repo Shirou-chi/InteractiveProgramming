@@ -66,6 +66,45 @@ class AvailabilityService
         return $slots;
     }
 
+    public static function scheduleGrid(Facility $facility, string $date): array
+    {
+        $shared = $facility->booking_mode === 'shared';
+        $hours = [];
+        $rows = [];
+
+        foreach (self::slotsFor($facility, $date) as $slot) {
+            if (Carbon::parse($slot['endsAt'])->lte(now())) {
+                continue;
+            }
+
+            $hour = substr($slot['startsAt'], 11, 5);
+            $hours[$hour] = $hour;
+            $reason = $slot['reason'];
+
+            if ($reason === 'Past') {
+                $reason = 'Already started';
+            } elseif ($shared && $reason === 'Booked') {
+                $reason = 'Full';
+            }
+
+            $rows[$slot['unitID']]['unitID'] = $slot['unitID'];
+            $rows[$slot['unitID']]['unit'] = $slot['unit'];
+            $rows[$slot['unitID']]['cells'][] = [
+                'hour' => $hour,
+                'free' => $slot['available'],
+                'spotsLeft' => $slot['spotsLeft'],
+                'reason' => $reason,
+            ];
+        }
+
+        return [
+            'date' => $date,
+            'shared' => $shared,
+            'hours' => array_values($hours),
+            'rows' => array_values($rows),
+        ];
+    }
+
     public static function onlyTaken($query)
     {
         return $query->whereNotIn('status', self::NOT_TAKEN_STATUSES)

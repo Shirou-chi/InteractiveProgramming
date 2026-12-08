@@ -36,7 +36,7 @@
                     </div>
                     @forelse ($reports as $report)
                         @php $active = $report->id === $selected->id; @endphp
-                        <a href="{{ route('facility.admin.damage-reports', ['status' => $status, 'report' => $report->id]) }}"
+                        <a href="{{ route('facility.admin.damage-reports', ['status' => $status, 'report' => $report->id, 'page' => $reports->currentPage()]) }}"
                            class="d-flex align-items-center gap-3 p-3 text-body text-decoration-none {{ $active ? 'border border-primary rounded-4 bg-body-secondary' : ($loop->last ? '' : 'border-bottom') }}"
                            @if ($active) aria-current="true" @endif>
                             <span class="flex-grow-1">
@@ -49,6 +49,7 @@
                     @empty
                         <p class="text-body-secondary mb-0">No reports here.</p>
                     @endforelse
+                    @include('facility.partials.pager', ['items' => $reports, 'label' => 'Report pages'])
                 </div>
             </section>
         </div>
