@@ -173,7 +173,7 @@ Artisan::command('payments:remind', function () {
 Schedule::command('payments:remind')->hourly();
 
 Artisan::command('bookings:mark-no-shows', function () {
-    $count = NoShowMarker::markAll();
+    $count = NoShowMarker::markAll(false);
 
     $this->info('Marked ' . $count . ' booking(s) as no-show.');
 })->purpose('Mark confirmed bookings with no check-in 15 minutes after the start as no-shows');

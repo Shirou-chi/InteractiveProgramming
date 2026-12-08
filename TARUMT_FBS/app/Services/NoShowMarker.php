@@ -11,18 +11,19 @@ class NoShowMarker
 {
     const LATE_MINUTES = 15;
 
-    public static function lateBookings()
+    public static function lateBookings($withEvents = true)
     {
         return Booking::where('status', 'confirmed')
             ->whereNull('checked_in_at')
-            ->where('starts_at', '<', now()->subMinutes(self::LATE_MINUTES));
+            ->where('starts_at', '<', now()->subMinutes(self::LATE_MINUTES))
+            ->when(! $withEvents, fn ($query) => $query->whereNull('purpose'));
     }
 
-    public static function markAll()
+    public static function markAll($withEvents = true)
     {
         $marked = [];
 
-        foreach (self::lateBookings()->with('member.user', 'unit.facility')->get() as $booking) {
+        foreach (self::lateBookings($withEvents)->with('member.user', 'unit.facility')->get() as $booking) {
             if (self::mark($booking)) {
                 $marked[] = $booking;
             }
