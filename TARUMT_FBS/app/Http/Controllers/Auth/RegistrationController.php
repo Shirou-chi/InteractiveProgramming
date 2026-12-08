@@ -20,6 +20,8 @@ use Illuminate\Validation\ValidationException;
 
 class RegistrationController extends Controller
 {
+    private const RESEND_COOLDOWN_SECONDS = 60;
+
     public function sendCode(Request $request): RedirectResponse
     {
         $request->merge(['email' => Str::lower(trim((string) $request->input('email')))]);
@@ -43,6 +45,7 @@ class RegistrationController extends Controller
             'email' => $data['email'],
             'type' => $data['account_type'],
             'verified_at' => null,
+            'resend_available_at' => now()->addSeconds(self::RESEND_COOLDOWN_SECONDS)->timestamp,
         ]);
 
         return redirect()->route('register-otp')->with('status', 'We sent a verification code to your email.');
@@ -60,9 +63,17 @@ class RegistrationController extends Controller
             return redirect()->route('register-details');
         }
 
+        $availableAt = (int) $request->session()->get('registration.resend_available_at', 0);
+
+        if ($availableAt > now()->timestamp) {
+            return back()->withErrors(['resend' => 'Please wait ' . ($availableAt - now()->timestamp) . ' seconds before requesting another code.']);
+        }
+
         if (! $this->issueCode($email)) {
             return back()->withErrors(['code' => "We couldn't send the code. Try again."]);
         }
+
+        $request->session()->put('registration.resend_available_at', now()->addSeconds(self::RESEND_COOLDOWN_SECONDS)->timestamp);
 
         return redirect()->route('register-otp')->with('status', 'A new verification code was sent.');
     }

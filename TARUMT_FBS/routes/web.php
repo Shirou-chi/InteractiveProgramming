@@ -7,6 +7,7 @@ use App\Http\Controllers\AdminUserController;
 use App\Http\Controllers\AdminAlumniReviewController;
 use App\Http\Controllers\AdminAppealController;
 use App\Http\Controllers\AdminHomeController;
+use App\Http\Controllers\AdminAccountController;
 use App\Http\Controllers\MemberProfileController;
 use App\Http\Controllers\BookingApiController;
 use App\Http\Controllers\BookingController;
@@ -63,7 +64,7 @@ Route::middleware(['auth', 'can:access-member'])->group(function (): void {
     Route::post('/notifications/preferences', [NotificationController::class, 'savePreferences'])->name('member.notifications.preferences');
     Route::post('/notifications/{id}/read', [NotificationController::class, 'markRead'])->whereNumber('id')->name('member.notifications.read');
 });
-Route::middleware(['auth', 'can:access-admin'])->group(function (): void {
+Route::middleware(['auth', 'can:access-super-admin'])->group(function (): void {
     Route::get('/admin/users', [AdminUserController::class, 'index'])->name('member.admin.users');
     Route::get('/admin/users/{user}', [AdminUserController::class, 'show'])->name('member.admin.user-detail');
     Route::post('/admin/users/{user}/suspend', [AdminUserController::class, 'suspend'])->name('member.admin.users.suspend');
@@ -71,13 +72,21 @@ Route::middleware(['auth', 'can:access-admin'])->group(function (): void {
     Route::post('/admin/users/{user}/alumni/approve', [AdminAlumniReviewController::class, 'approve'])->name('member.admin.alumni.approve');
     Route::post('/admin/users/{user}/alumni/reject', [AdminAlumniReviewController::class, 'reject'])->name('member.admin.alumni.reject');
 });
-Route::middleware(['auth', 'can:access-admin'])->group(function (): void {
+Route::middleware(['auth', 'can:access-super-admin'])->group(function (): void {
     Route::get('/admin/appeals', [AdminAppealController::class, 'index'])->name('member.admin.appeals');
     Route::post('/admin/appeals/{appeal}/approve', [AdminAppealController::class, 'approve'])->name('member.admin.appeals.approve');
     Route::post('/admin/appeals/{appeal}/reject', [AdminAppealController::class, 'reject'])->name('member.admin.appeals.reject');
     Route::post('/admin/appeals/import-no-shows', [AdminAppealController::class, 'importNoShows'])->name('member.admin.appeals.import-no-shows');
 });
-Route::get('/admin/audit-log', [AdminUserController::class, 'auditLog'])->middleware(['auth', 'can:access-admin'])->name('member.admin.audit-log');
+Route::get('/admin/audit-log', [AdminUserController::class, 'auditLog'])->middleware(['auth', 'can:access-super-admin'])->name('member.admin.audit-log');
+Route::middleware(['auth', 'can:access-super-admin'])->group(function (): void {
+    Route::get('/admin/admins', [AdminAccountController::class, 'index'])->name('member.admin.admins');
+    Route::post('/admin/admins', [AdminAccountController::class, 'store'])->name('member.admin.admins.store');
+    Route::put('/admin/admins/{admin}/facilities', [AdminAccountController::class, 'updateFacilities'])->name('member.admin.admins.facilities.update');
+    Route::put('/admin/admins/{admin}/password', [AdminAccountController::class, 'resetPassword'])->middleware('throttle:6,1')->name('member.admin.admins.password.update');
+    Route::post('/admin/admins/{admin}/revoke', [AdminAccountController::class, 'revoke'])->name('member.admin.admins.revoke');
+    Route::post('/admin/admins/{admin}/restore', [AdminAccountController::class, 'restore'])->name('member.admin.admins.restore');
+});
 
 Route::get('/facilities', [\App\Http\Controllers\FacilityController::class, 'index'])->name('facility.browse');
 Route::middleware(['auth', 'can:access-member'])->group(function () {
@@ -167,7 +176,7 @@ Route::middleware(['auth', 'can:access-member'])->group(function (): void {
     Route::get('/payments/{payment}/calendar.ics', [PaymentHistoryController::class, 'calendar'])->name('payment.calendar');
     Route::get('/payments/booking-lookup', [BookingLookupController::class, 'show'])->name('payment.booking-lookup');
 });
-Route::middleware(['auth', 'can:access-admin'])->group(function (): void {
+Route::middleware(['auth', 'can:access-super-admin'])->group(function (): void {
     Route::get('/admin/promo-codes', [PromoCodeController::class, 'index'])->name('payment.admin.promo-codes');
     Route::post('/admin/promo-codes', [PromoCodeController::class, 'store'])->name('payment.admin.promo-codes.store');
     Route::put('/admin/promo-codes/{promoCode}', [PromoCodeController::class, 'update'])->name('payment.admin.promo-codes.update');

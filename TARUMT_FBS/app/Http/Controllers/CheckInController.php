@@ -6,6 +6,7 @@ use App\Models\Booking;
 use App\Observers\NotificationCenter;
 use App\States\BookingContext;
 use App\States\BookingStateException;
+use App\Support\AdminFacilityAccess;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -18,13 +19,13 @@ class CheckInController extends Controller
     {
         $this->admin();
 
-        $today = Booking::with('member.user', 'unit.facility')
+        $today = AdminFacilityAccess::scopeThroughUnit(Booking::with('member.user', 'unit.facility'))
             ->whereDate('starts_at', today())
             ->where('status', '!=', 'cancelled')
             ->orderBy('starts_at')
             ->get();
 
-        $checkedIn = Booking::with('member.user', 'unit.facility', 'bookingParticipants')->find(session('checked_in'));
+        $checkedIn = AdminFacilityAccess::scopeThroughUnit(Booking::with('member.user', 'unit.facility', 'bookingParticipants'))->find(session('checked_in'));
         $lateCount = $this->lateBookings()->count();
 
         return view('booking.admin.check-in', compact('today', 'checkedIn', 'lateCount'));
@@ -49,6 +50,8 @@ class CheckInController extends Controller
         if (! $booking) {
             return back()->withInput()->withErrors(['qr_token' => 'No booking matches this code.']);
         }
+
+        AdminFacilityAccess::authorize($booking->unit->facility_id);
 
         $opens = $booking->starts_at->copy()->subMinutes(self::WINDOW_MINUTES);
         $closes = $booking->starts_at->copy()->addMinutes(self::WINDOW_MINUTES);
@@ -104,7 +107,7 @@ class CheckInController extends Controller
 
     private function lateBookings()
     {
-        return Booking::where('status', 'confirmed')
+        return AdminFacilityAccess::scopeThroughUnit(Booking::where('status', 'confirmed'))
             ->whereNull('checked_in_at')
             ->where('starts_at', '<', now()->subMinutes(self::WINDOW_MINUTES));
     }

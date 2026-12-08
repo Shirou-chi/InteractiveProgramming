@@ -8,6 +8,7 @@ use App\Models\Penalty;
 use App\Models\Rental;
 use App\Observers\NotificationCenter;
 use App\Services\AvailabilityService;
+use App\Support\AdminFacilityAccess;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
@@ -16,7 +17,7 @@ class EquipmentController extends Controller
 {
     public function index(Request $request)
     {
-        $equipment = Equipment::with('facility')
+        $equipment = AdminFacilityAccess::scope(Equipment::with('facility'))
             ->withSum(['rentals as out_now' => function ($query) {
                 $query->whereNull('return_status')->whereHas('booking', function ($query) {
                     AvailabilityService::onlyTaken($query)->where('starts_at', '<=', now());
@@ -28,6 +29,7 @@ class EquipmentController extends Controller
         $freeNow = $equipment->mapWithKeys(fn ($item) => [$item->id => max(0, $item->stock - (int) $item->out_now)]);
 
         $rentals = Rental::with('booking.member.user', 'booking.unit', 'equipment')
+            ->whereHas('equipment', fn ($query) => AdminFacilityAccess::scope($query))
             ->whereHas('booking', function ($query) {
                 $query->whereNotIn('status', AvailabilityService::NOT_TAKEN_STATUSES)
                     ->where('starts_at', '<', today()->addDay());
@@ -42,13 +44,13 @@ class EquipmentController extends Controller
             'equipment' => $equipment,
             'editing' => $equipment->firstWhere('id', $request->integer('equipment')),
             'rentals' => $rentals,
-            'facilityOptions' => Facility::orderBy('building')->orderBy('id')->get()
+            'facilityOptions' => AdminFacilityAccess::scope(Facility::query(), 'id')->orderBy('building')->orderBy('id')->get()
                 ->mapWithKeys(fn ($facility) => [$facility->id => $facility->name . ' · ' . $facility->building])
                 ->all(),
             'freeNow' => $freeNow,
             'outNow' => $equipment->sum(fn ($item) => $item->stock - $freeNow[$item->id]),
-            'lateToday' => Rental::where('return_status', 'late')->where('updated_at', '>=', today())->count(),
-            'damagedThisMonth' => Rental::where('return_status', 'damaged')->where('updated_at', '>=', now()->startOfMonth())->count(),
+            'lateToday' => Rental::whereHas('equipment', fn ($query) => AdminFacilityAccess::scope($query))->where('return_status', 'late')->where('updated_at', '>=', today())->count(),
+            'damagedThisMonth' => Rental::whereHas('equipment', fn ($query) => AdminFacilityAccess::scope($query))->where('return_status', 'damaged')->where('updated_at', '>=', now()->startOfMonth())->count(),
         ]);
     }
 
@@ -58,6 +60,8 @@ class EquipmentController extends Controller
             'facility_id' => ['required', 'integer', 'exists:facilities,id'],
         ], ['facility_id.required' => 'Pick a facility.'], ['facility_id' => 'facility', 'stock' => 'stock count', 'rental_price' => 'rental price']);
 
+        AdminFacilityAccess::authorize((int) $data['facility_id']);
+
         $item = Equipment::create($data);
 
         return redirect()->route('facility.admin.equipment')->with('status', $item->name . ' added.');
@@ -65,6 +69,7 @@ class EquipmentController extends Controller
 
     public function update(Request $request, Equipment $equipment)
     {
+        AdminFacilityAccess::authorize($equipment->facility_id);
         $data = $request->validate($this->rules(), [], ['stock' => 'stock count', 'rental_price' => 'rental price']);
 
         $equipment->update($data);
@@ -74,6 +79,7 @@ class EquipmentController extends Controller
 
     public function destroy(Equipment $equipment)
     {
+        AdminFacilityAccess::authorize($equipment->facility_id);
         if ($equipment->rentals()->exists()) {
             return redirect()->route('facility.admin.equipment')
                 ->with('error', $equipment->name . ' has rentals, so it cannot be deleted. Set its stock to 0 instead.');
@@ -86,6 +92,7 @@ class EquipmentController extends Controller
 
     public function markReturn(Request $request, Rental $rental)
     {
+        AdminFacilityAccess::authorize($rental->equipment->facility_id);
         $data = $request->validate([
             'return_status' => ['required', Rule::in(Rental::RETURN_STATUSES)],
         ]);

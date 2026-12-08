@@ -28,8 +28,24 @@
 
         <form action="{{ route('register.resend') }}" method="post" class="mt-3">
             @csrf
-            <button type="submit" class="btn btn-link p-0">Send a new code</button>
+            @php $resendSeconds = max(0, (int) session('registration.resend_available_at', 0) - now()->timestamp); @endphp
+            <button type="submit" class="btn btn-link p-0" data-resend-seconds="{{ $resendSeconds }}" @disabled($resendSeconds > 0)>Send a new code{{ $resendSeconds > 0 ? ' in '.$resendSeconds.'s' : '' }}</button>
+            @error('resend') <div class="small text-danger mt-1" role="alert">{{ $message }}</div> @enderror
         </form>
+        <script>
+            document.addEventListener('DOMContentLoaded', () => {
+                const button = document.querySelector('[data-resend-seconds]');
+                if (!button) return;
+                const until = Date.now() + Number(button.dataset.resendSeconds) * 1000;
+                const tick = () => {
+                    const seconds = Math.max(0, Math.ceil((until - Date.now()) / 1000));
+                    button.disabled = seconds > 0;
+                    button.textContent = seconds > 0 ? `Send a new code in ${seconds}s` : 'Send a new code';
+                    if (seconds > 0) window.setTimeout(tick, 250);
+                };
+                tick();
+            });
+        </script>
     @else
         <p class="text-body-secondary">Start by choosing your account type and email.</p>
     @endif

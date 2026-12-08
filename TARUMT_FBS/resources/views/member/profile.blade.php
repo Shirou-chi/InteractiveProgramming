@@ -50,6 +50,12 @@
         @endforeach
     </div>
 
+    <nav class="d-flex flex-wrap gap-2 mb-4" aria-label="Profile sections">
+        <a class="btn btn-secondary btn-sm" href="#details-title">Personal details</a>
+        <a class="btn btn-secondary btn-sm" href="#{{ $alumni ? 'alumni-title' : 'membership-title' }}">Membership</a>
+        <a class="btn btn-secondary btn-sm" href="#account-title">Account security</a>
+    </nav>
+
     <div class="row g-4 g-xl-5">
         <div class="col-xl-7 card-stack">
             <section class="card" aria-labelledby="details-title">
@@ -161,7 +167,7 @@
                 <div class="card-body">
                     <div class="d-flex align-items-center gap-2 mb-2">
                         <i class="bi bi-shield-check text-primary" aria-hidden="true"></i>
-                        <h2 id="account-title" class="h3 mb-0">Account status</h2>
+                        <h2 id="account-title" class="h3 mb-0">Account security</h2>
                     </div>
                     <dl class="mb-0">
                         <div class="money-row py-3 border-bottom"><dt class="fw-normal text-body-secondary">Account</dt><dd class="mb-0"><x-status-badge type="confirmed" label="Active" /></dd></div>
@@ -172,12 +178,10 @@
 
             <section class="card" aria-labelledby="password-title">
                 <div class="card-body">
-                    <div class="d-flex align-items-center gap-2 mb-2">
-                        <i class="bi bi-key text-primary" aria-hidden="true"></i>
-                        <h2 id="password-title" class="h3 mb-0">Change password</h2>
-                    </div>
-                    <p class="small text-body-secondary mb-4">You will sign in again after changing your password.</p>
-                    <form action="{{ route('member.profile.password.update') }}" method="post" class="row g-3">
+                    <details @if ($errors->has('current_password') || $errors->has('password') || $errors->has('password_confirmation')) open @endif>
+                        <summary id="password-title" style="cursor: pointer"><h2 class="h3 d-inline">Change password</h2></summary>
+                        <p class="small text-body-secondary mt-3 mb-4">You will sign in again after changing your password.</p>
+                        <form action="{{ route('member.profile.password.update') }}" method="post" class="row g-3">
                         @csrf
                         @method('PATCH')
                         <div class="col-12">
@@ -197,16 +201,16 @@
                             @error('password_confirmation') <div id="confirm-password-error" class="invalid-feedback">{{ $message }}</div> @enderror
                         </div>
                         <div class="col-12"><button type="submit" class="btn btn-primary">Change password</button></div>
-                    </form>
+                        </form>
+                    </details>
                 </div>
             </section>
 
             <section class="card" aria-labelledby="appearance-title">
                 <div class="card-body">
-                    <div class="d-flex align-items-center gap-2 mb-2">
-                        <i class="bi bi-palette text-primary" aria-hidden="true"></i>
-                        <h2 id="appearance-title" class="h3 mb-0">Appearance</h2>
-                    </div>
+                    <details>
+                    <summary id="appearance-title" style="cursor: pointer"><h2 class="h3 d-inline">Appearance</h2></summary>
+                    <div class="mt-3">
                     <p class="small text-body-secondary mb-3">System follows your device setting.</p>
                     <fieldset>
                         <legend class="visually-hidden">Theme</legend>
@@ -217,6 +221,8 @@
                             @endforeach
                         </div>
                     </fieldset>
+                    </div>
+                    </details>
                 </div>
             </section>
         </div>

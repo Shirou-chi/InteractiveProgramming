@@ -5,13 +5,14 @@ namespace App\Http\Controllers;
 use App\Models\Facility;
 use App\Patterns\Facility\FacilityTypeService;
 use App\Services\AvailabilityService;
+use App\Support\AdminFacilityAccess;
 use Illuminate\Http\Request;
 
 class ScheduleController extends Controller
 {
     public function index(Request $request)
     {
-        $facilities = Facility::with('units')->orderBy('building')->orderBy('id')->get();
+        $facilities = AdminFacilityAccess::scope(Facility::with('units'), 'id')->orderBy('building')->orderBy('id')->get();
         $facility = $facilities->firstWhere('id', $request->integer('facility')) ?? $facilities->first();
 
         if (! $facility) {
@@ -32,6 +33,7 @@ class ScheduleController extends Controller
 
     public function update(Request $request, Facility $facility)
     {
+        AdminFacilityAccess::authorize($facility->id);
         $data = $request->validate([
             'opens_at' => ['required', 'date_format:H:i'],
             'closes_at' => ['required', 'date_format:H:i', 'after:opens_at'],

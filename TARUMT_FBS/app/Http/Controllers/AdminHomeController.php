@@ -7,12 +7,13 @@ use App\Models\Booking;
 use App\Models\DamageReport;
 use App\Models\PenaltyAppeal;
 use App\Models\Refund;
+use App\Support\AdminFacilityAccess;
 
 class AdminHomeController extends Controller
 {
     public function index()
     {
-        $todayBookings = Booking::whereDate('starts_at', today())->where('status', '!=', 'cancelled');
+        $todayBookings = AdminFacilityAccess::scopeThroughUnit(Booking::whereDate('starts_at', today())->where('status', '!=', 'cancelled'));
 
         $items = collect(self::openItems())->where('count', '>', 0);
 
@@ -27,19 +28,23 @@ class AdminHomeController extends Controller
 
     public static function openItems()
     {
-        return [
+        $items = [
             [
                 'what' => 'Event requests waiting for approval',
                 'module' => 'Event requests',
-                'count' => Booking::whereNotNull('purpose')->where('status', 'pending')->whereNull('approved_by')->count(),
+                'count' => AdminFacilityAccess::scopeThroughUnit(Booking::whereNotNull('purpose')->where('status', 'pending')->whereNull('approved_by'))->count(),
                 'url' => route('booking.admin.event-approval'),
             ],
             [
                 'what' => 'Damage reports not assigned yet',
                 'module' => 'Damage reports',
-                'count' => DamageReport::where('status', DamageReport::OPEN)->count(),
+                'count' => AdminFacilityAccess::scopeThroughUnit(DamageReport::where('status', DamageReport::OPEN))->count(),
                 'url' => route('facility.admin.damage-reports', ['status' => DamageReport::OPEN]),
             ],
+        ];
+
+        if (auth()->user()?->admin?->isSuperAdmin()) {
+            array_push($items,
             [
                 'what' => 'Penalty appeals to review',
                 'module' => 'Appeals',
@@ -57,7 +62,9 @@ class AdminHomeController extends Controller
                 'module' => 'Users',
                 'count' => AlumniProfile::whereNull('verified_at')->whereNull('rejected_at')->count(),
                 'url' => route('member.admin.users', ['status' => 'pending-alumni']),
-            ],
-        ];
+            ]);
+        }
+
+        return $items;
     }
 }
