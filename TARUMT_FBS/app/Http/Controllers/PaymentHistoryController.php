@@ -15,21 +15,21 @@ class PaymentHistoryController extends Controller
                 $query->where('member_id', Member::current()?->user_id);
             })
             ->latest('id')
-            ->get();
+            ->paginate(10)
+            ->withQueryString();
 
-        $paidThisYear = 0;
+        $paidThisYear = Payment::whereHas('booking', function ($query) {
+            $query->where('member_id', Member::current()?->user_id);
+        })
+            ->where('status', 'paid')
+            ->whereBetween('paid_at', [now()->startOfYear(), now()->endOfYear()])
+            ->sum('amount');
 
-        foreach ($payments as $payment) {
-            if ($payment->status === 'paid' && $payment->paid_at && $payment->paid_at->year === now()->year) {
-                $paidThisYear += $payment->amount;
-            }
-        }
-
-        $months = $payments->groupBy(function ($payment) {
+        $months = $payments->getCollection()->groupBy(function ($payment) {
             return $payment->created_at->format('F Y');
         });
 
-        return view('payment.history', compact('months', 'paidThisYear'));
+        return view('payment.history', compact('payments', 'months', 'paidThisYear'));
     }
 
     public function receipt(Payment $payment)

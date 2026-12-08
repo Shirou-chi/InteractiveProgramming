@@ -13,7 +13,7 @@ class PromoCodeController extends Controller
     {
         abort_unless(Admin::current(), 403);
 
-        $codes = PromoCode::withCount('payments')->orderByDesc('id')->get();
+        $codes = PromoCode::withCount('payments')->orderByDesc('id')->paginate(10)->withQueryString();
         $activeCount = PromoCode::where('starts_at', '<=', now())->where('ends_at', '>', now())->count();
         $editing = PromoCode::find($request->integer('edit'));
 

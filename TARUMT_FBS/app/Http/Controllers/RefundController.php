@@ -64,21 +64,19 @@ class RefundController extends Controller
     {
         abort_unless(Admin::current(), 403);
 
-        $pending = Refund::with('payment.booking.unit.facility', 'payment.booking.member.user')
-            ->where('status', 'pending')
-            ->orderBy('requested_at')
-            ->get();
-
-        $others = Refund::with('payment.booking.unit.facility', 'payment.booking.member.user')
-            ->where('status', '!=', 'pending')
+        $refunds = Refund::with('payment.booking.unit.facility', 'payment.booking.member.user')
+            ->orderByRaw("case when status = 'pending' then 0 else 1 end")
+            ->orderByRaw("case when status = 'pending' then requested_at end")
             ->orderByDesc('requested_at')
-            ->get();
+            ->orderByDesc('id')
+            ->paginate(10)
+            ->withQueryString();
 
-        $refunds = $pending->concat($others);
-        $selected = $refunds->firstWhere('id', $request->integer('refund')) ?? $refunds->first();
+        $selected = Refund::with('payment.booking.unit.facility', 'payment.booking.member.user')->find($request->integer('refund')) ?? $refunds->first();
+        $pendingCount = Refund::where('status', 'pending')->count();
         $approvedTotal = Refund::where('status', 'approved')->sum('amount');
 
-        return view('payment.admin.refunds', compact('refunds', 'pending', 'selected', 'approvedTotal'));
+        return view('payment.admin.refunds', compact('refunds', 'pendingCount', 'selected', 'approvedTotal'));
     }
 
     public function approve(Refund $refund)

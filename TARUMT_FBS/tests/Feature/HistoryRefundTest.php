@@ -582,4 +582,84 @@ class HistoryRefundTest extends TestCase
             ->assertRedirect(route('payment.history'))
             ->assertSessionHas('warning', 'Pick a payment to refund.');
     }
+
+    private function manyPayments(int $count): array
+    {
+        $booking = $this->demoMember()->bookings()->first();
+        $payments = [];
+
+        for ($i = 1; $i <= $count; $i++) {
+            $payments[] = Payment::create([
+                'booking_id' => $booking->id,
+                'type' => 'booking',
+                'status' => 'paid',
+                'subtotal' => 10.00,
+                'discount' => 0,
+                'sst' => 0,
+                'fee' => 0,
+                'amount' => 10.00,
+                'method' => 'card',
+                'card_last4' => '4242',
+                'receipt_no' => 'RCP-PAGE-' . $i,
+                'paid_at' => now(),
+            ]);
+        }
+
+        return $payments;
+    }
+
+    public function test_history_shows_ten_per_page_and_totals_every_payment(): void
+    {
+        $this->manyPayments(11);
+
+        $this->get('/payments')
+            ->assertOk()
+            ->assertViewHas('payments', fn ($payments) => $payments->count() === 10 && $payments->total() === 11)
+            ->assertSee('1–10 of 11')
+            ->assertSee('RM110.00 paid this year.')
+            ->assertSee(now()->format('F Y'))
+            ->assertSee('/payments?page=2', false);
+
+        $this->get('/payments?page=2')
+            ->assertOk()
+            ->assertViewHas('payments', fn ($payments) => $payments->count() === 1)
+            ->assertSee('11–11 of 11')
+            ->assertSee('RM110.00 paid this year.')
+            ->assertSee(now()->format('F Y'));
+    }
+
+    public function test_admin_refunds_show_ten_per_page_with_pending_first_and_totals_every_row(): void
+    {
+        $this->signInAsAdmin();
+
+        foreach ($this->manyPayments(11) as $i => $payment) {
+            Refund::create([
+                'payment_id' => $payment->id,
+                'amount' => 10.00,
+                'reason' => 'Rain',
+                'status' => $i < 3 ? 'pending' : 'approved',
+                'requested_at' => now()->subHours($i),
+            ]);
+        }
+
+        $first = Refund::where('status', 'pending')->orderBy('requested_at')->first();
+
+        $this->get('/admin/refunds')
+            ->assertOk()
+            ->assertViewHas('refunds', fn ($refunds) => $refunds->count() === 10
+                && $refunds->total() === 11
+                && $refunds->take(3)->every(fn ($refund) => $refund->status === 'pending')
+                && $refunds->first()->id === $first->id)
+            ->assertSee('3 requests waiting.')
+            ->assertSee('1–10 of 11')
+            ->assertSee('RM80.00');
+
+        $this->get('/admin/refunds?page=2&refund=' . $first->id)
+            ->assertOk()
+            ->assertViewHas('refunds', fn ($refunds) => $refunds->count() === 1 && $refunds->first()->status === 'approved')
+            ->assertViewHas('selected', fn ($selected) => $selected->id === $first->id)
+            ->assertSee('3 requests waiting.')
+            ->assertSee('11–11 of 11')
+            ->assertSee('RM80.00');
+    }
 }
