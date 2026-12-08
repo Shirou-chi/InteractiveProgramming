@@ -66,20 +66,26 @@ class BookingController extends Controller
 
         $startsAt = Carbon::parse($data['date'] . ' ' . $data['time']);
         $endsAt = $startsAt->copy()->addHour();
+
+        if (! in_array($startsAt->hour, $this->startHours($facility, 1))) {
+            return redirect()->route('booking.grid', ['facility' => $facility->id, 'date' => $data['date']]);
+        }
+
+        $canBookTwo = in_array($startsAt->hour, $this->startHours($facility, 2));
         $bookings = BookingRules::bookingsBetween($facility, $startsAt, $endsAt);
         $closures = BookingRules::closuresBetween($facility, $startsAt, $endsAt);
 
         $courts = [];
 
         foreach ($this->activeUnits($facility) as $unit) {
-            $courts[] = ['unit' => $unit] + BookingRules::slotState($unit, $startsAt, $endsAt, $bookings, $closures);
+            $courts[] = ['unit' => $unit] + (BookingRules::lockedState($startsAt) ?? BookingRules::slotState($unit, $startsAt, $endsAt, $bookings, $closures));
         }
 
         $picked = collect($courts)->firstWhere('state', 'free');
         $service = FacilityServiceClient::availability($facility->id, $startsAt->toDateString(), BookingRules::roleOf($this->member()));
         $rate = is_numeric($service['price'] ?? null) ? $service['price'] : null;
 
-        return view('booking.book-unit', compact('facility', 'startsAt', 'endsAt', 'courts', 'picked', 'rate'));
+        return view('booking.book-unit', compact('facility', 'startsAt', 'endsAt', 'courts', 'picked', 'rate', 'canBookTwo'));
     }
 
     public function shared(Request $request, ?Facility $facility = null)
@@ -113,7 +119,7 @@ class BookingController extends Controller
     {
         $data = $request->validate([
             'unit_id' => ['required', 'integer'],
-            'starts_at' => ['required', 'date_format:Y-m-d H:i', 'regex:/:00$/', 'after:now', 'before:' . today()->addDays(self::DAYS_AHEAD)->toDateString()],
+            'starts_at' => ['required', 'date_format:Y-m-d H:i', 'regex:/:00$/', 'after:now'],
             'hours' => ['nullable', 'integer', 'in:1,2'],
         ], $this->timeMessages());
 
@@ -145,12 +151,24 @@ class BookingController extends Controller
             return back()->withErrors(['starts_at' => 'Pick a time between ' . substr($facility->opens_at, 0, 5) . ' and ' . substr($facility->closes_at, 0, 5) . '.']);
         }
 
+        if (! BookingRules::isOpen($startsAt)) {
+            return back()->withErrors(['starts_at' => $this->notOpenMessage($startsAt)]);
+        }
+
         $price = BookingRules::priceFor($facility, $role, $startsAt);
         $free = $price !== null && (float) $price === 0.0;
         $holds = collect();
+        $dayBooking = null;
 
-        $booking = DB::transaction(function () use ($unit, $member, $role, $startsAt, $endsAt, $free, &$holds) {
+        $booking = DB::transaction(function () use ($unit, $member, $role, $startsAt, $endsAt, $free, &$holds, &$dayBooking) {
             Member::lockForUpdate()->find($member->user_id);
+            Unit::lockForUpdate()->find($unit->id);
+
+            $dayBooking = BookingRules::bookingOnDay($member, $startsAt);
+
+            if ($dayBooking) {
+                return BookingRules::oneADayMessage($dayBooking);
+            }
 
             if (! BookingRules::hasRoom($unit, $startsAt, $endsAt)) {
                 return null;
@@ -189,6 +207,10 @@ class BookingController extends Controller
             return redirect()->route('booking.alternatives', ['unit' => $unit->id, 'starts_at' => $data['starts_at'], 'hours' => $hours]);
         }
 
+        if (is_string($booking) && $dayBooking) {
+            return back()->withErrors(['starts_at' => $booking])->with('day_booking', route('booking.show-ticket', ['booking' => $dayBooking->id]));
+        }
+
         if (is_string($booking)) {
             $links = $holds->map(fn ($hold) => [
                 'label' => $hold->unit->facility->name . ' ' . $hold->unit->name . ' · ' . $hold->starts_at->format('D j M H:i'),
@@ -219,37 +241,54 @@ class BookingController extends Controller
             'unit' => ['required', 'integer'],
             'starts_at' => ['required', 'date_format:Y-m-d H:i'],
             'hours' => ['required', 'integer', 'in:1,2'],
+            'booking' => ['nullable', 'integer'],
         ]);
 
-        $unit = Unit::with('facility')->find($data['unit']);
+        $moving = isset($data['booking']) ? $this->findBooking($data['booking']) : null;
+        $unit = $moving ? $moving->unit : Unit::with('facility')->find($data['unit']);
 
         if (! $unit) {
             abort(404);
         }
 
         $facility = $unit->facility;
-        $hours = (int) $data['hours'];
+        $hours = $moving ? (int) $moving->starts_at->diffInHours($moving->ends_at) : (int) $data['hours'];
         $wanted = Carbon::parse($data['starts_at']);
-        $wantedEnd = $wanted->copy()->addHours($hours);
+        $busyDays = BookingRules::dayBookings($this->member(), $moving?->id)->map(fn ($booking) => $booking->starts_at->toDateString())->all();
 
-        $sameUnit = collect($this->weekDays($facility, collect([$unit]), $hours))
+        $sameUnit = collect($this->weekDays($facility, collect([$unit]), $hours, $moving?->id))
             ->flatMap(fn ($day) => $day['cells'])
             ->where('state', 'free')
             ->map(fn ($cell) => Carbon::parse($cell['startsAt']))
+            ->reject(fn ($startsAt) => in_array($startsAt->toDateString(), $busyDays))
+            ->reject(fn ($startsAt) => $moving && ($startsAt->eq($moving->starts_at) || $startsAt->isWeekend() !== $moving->starts_at->isWeekend()))
             ->sortBy(fn ($startsAt) => abs($startsAt->diffInMinutes($wanted)))
             ->take(3);
 
-        $bookings = BookingRules::bookingsBetween($facility, $wanted, $wantedEnd);
-        $closures = BookingRules::closuresBetween($facility, $wanted, $wantedEnd);
+        $otherUnits = collect();
 
-        $otherUnits = $this->activeUnits($facility)
-            ->where('id', '!=', $unit->id)
-            ->filter(fn ($other) => BookingRules::slotState($other, $wanted, $wantedEnd, $bookings, $closures)['state'] === 'free')
-            ->take(3);
+        if (! $moving && BookingRules::isOpen($wanted) && ! in_array($wanted->toDateString(), $busyDays)) {
+            $otherUnits = $this->freeOtherUnits($unit, $wanted, $wanted->copy()->addHours($hours));
+        }
 
         $rate = BookingRules::priceFor($facility, BookingRules::roleOf($this->member()), $wanted);
 
-        return view('booking.alternatives', compact('unit', 'facility', 'hours', 'wanted', 'sameUnit', 'otherUnits', 'rate'));
+        return view('booking.alternatives', compact('unit', 'facility', 'hours', 'wanted', 'sameUnit', 'otherUnits', 'rate', 'moving'));
+    }
+
+    private function freeOtherUnits(Unit $unit, Carbon $startsAt, Carbon $endsAt)
+    {
+        if (! in_array($startsAt->hour, $this->startHours($unit->facility, (int) $startsAt->diffInHours($endsAt)))) {
+            return collect();
+        }
+
+        $bookings = BookingRules::bookingsBetween($unit->facility, $startsAt, $endsAt);
+        $closures = BookingRules::closuresBetween($unit->facility, $startsAt, $endsAt);
+
+        return $this->activeUnits($unit->facility)
+            ->where('id', '!=', $unit->id)
+            ->filter(fn ($other) => BookingRules::slotState($other, $startsAt, $endsAt, $bookings, $closures)['state'] === 'free')
+            ->take(3);
     }
 
     public function banned(Request $request)
@@ -393,7 +432,7 @@ class BookingController extends Controller
         $booking = $this->findBooking($booking);
 
         $data = $request->validate([
-            'starts_at' => ['required', 'date_format:Y-m-d H:i', 'regex:/:00$/', 'after:now', 'before:' . today()->addDays(self::DAYS_AHEAD)->toDateString()],
+            'starts_at' => ['required', 'date_format:Y-m-d H:i', 'regex:/:00$/', 'after:now'],
         ], $this->timeMessages());
 
         if ($this->tooLate($booking)) {
@@ -408,12 +447,18 @@ class BookingController extends Controller
             return back()->withErrors(['starts_at' => 'That time is outside opening hours.']);
         }
 
+        if (! BookingRules::isOpen($startsAt)) {
+            return back()->withErrors(['starts_at' => $this->notOpenMessage($startsAt)]);
+        }
+
         if ($startsAt->isWeekend() !== $booking->starts_at->isWeekend()) {
             return back()->withErrors(['starts_at' => 'This move changes the price. Cancel and book again instead.']);
         }
 
+        $dayBooking = null;
+
         try {
-            $error = DB::transaction(function () use ($booking, $startsAt, $endsAt) {
+            $error = DB::transaction(function () use ($booking, $startsAt, $endsAt, &$dayBooking) {
                 $fresh = Booking::lockForUpdate()->find($booking->id);
 
                 if (! $fresh || $fresh->member_id != $this->member()->user_id || $fresh->purpose) {
@@ -422,6 +467,14 @@ class BookingController extends Controller
 
                 if ($this->tooLate($fresh)) {
                     return ['booking' => $this->tooLateMessage()];
+                }
+
+                $member = Member::lockForUpdate()->find($fresh->member_id);
+                Unit::lockForUpdate()->find($fresh->unit_id);
+                $dayBooking = BookingRules::bookingOnDay($member, $startsAt, $fresh->id);
+
+                if ($dayBooking) {
+                    return ['starts_at' => BookingRules::oneADayMessage($dayBooking)];
                 }
 
                 if (! BookingRules::hasRoom($booking->unit, $startsAt, $endsAt, $fresh->id)) {
@@ -436,6 +489,10 @@ class BookingController extends Controller
             $error = ['booking' => $e->getMessage()];
         }
 
+        if ($error && $dayBooking) {
+            return back()->withErrors($error)->with('day_booking', route('booking.show-ticket', ['booking' => $dayBooking->id]));
+        }
+
         if ($error) {
             return back()->withErrors($error);
         }
@@ -444,7 +501,7 @@ class BookingController extends Controller
             ->with('status', 'Moved to ' . $startsAt->format('D j M, H:i') . '.');
     }
 
-    private function refund(Booking $booking)
+    private function refund(Booking $booking, $reason = 'Booking cancelled before cut-off')
     {
         $paid = $booking->payments()
             ->where(function ($query) {
@@ -459,7 +516,7 @@ class BookingController extends Controller
         }
 
         try {
-            $refunded = RefundService::refundBooking($booking, 'Booking cancelled before cut-off');
+            $refunded = RefundService::refundBooking($booking, $reason);
         } catch (\Throwable $e) {
             report($e);
 
@@ -493,6 +550,15 @@ class BookingController extends Controller
                     return null;
                 }
 
+                $member = Member::lockForUpdate()->find($fresh->member_id);
+                Unit::lockForUpdate()->find($fresh->unit_id);
+
+                if (BookingRules::bookingOnDay($member, $fresh->starts_at, $fresh->id)) {
+                    (new BookingContext($fresh))->cancel();
+
+                    return 'day';
+                }
+
                 if (! BookingRules::hasRoom($fresh->unit, $fresh->starts_at, $fresh->ends_at, $fresh->id)) {
                     return false;
                 }
@@ -506,6 +572,10 @@ class BookingController extends Controller
         }
 
         $booking->refresh();
+
+        if ($confirmed === 'day') {
+            return 'You already have a booking that day, so this booking was cancelled.' . $this->refund($booking, 'Member already had a booking that day');
+        }
 
         if ($confirmed === false) {
             return 'Your payment went through, but this time is no longer free. Please request a refund.';
@@ -629,8 +699,12 @@ class BookingController extends Controller
             'starts_at.required' => 'Pick a time first.',
             'starts_at.regex' => 'Pick a time on the hour, like 09:00.',
             'starts_at.after' => 'That time has already started. Pick a later one.',
-            'starts_at.before' => 'You can book up to ' . self::DAYS_AHEAD . ' days ahead. Pick an earlier date.',
         ];
+    }
+
+    private function notOpenMessage(Carbon $startsAt)
+    {
+        return $startsAt->format('D j M') . ' is not open for booking yet. It ' . lcfirst(BookingRules::opensLabel($startsAt)) . '.';
     }
 
     private function tooLateMessage()
@@ -654,13 +728,15 @@ class BookingController extends Controller
             }
 
             $open = collect($cells)->where('state', 'free')->count();
+            $locked = ! BookingRules::isOpen($date);
 
             $days[] = [
                 'date' => $date->toDateString(),
                 'name' => $i === 0 ? 'Today' : $date->format('D'),
                 'short' => $date->format('j M'),
                 'label' => $date->format('D j M'),
-                'status' => $open > 0 ? $open . ' open' : 'Full',
+                'status' => $locked ? BookingRules::opensLabel($date) : ($open > 0 ? $open . ' open' : 'Full'),
+                'locked' => $locked,
                 'cells' => $cells,
             ];
         }
@@ -670,6 +746,12 @@ class BookingController extends Controller
 
     private function gridCell($units, Carbon $startsAt, Carbon $endsAt, $bookings, $closures)
     {
+        $locked = BookingRules::lockedState($startsAt);
+
+        if ($locked) {
+            return ['time' => $startsAt->format('H:i'), 'ends' => $endsAt->format('H:i'), 'startsAt' => $startsAt->format('Y-m-d H:i')] + $locked;
+        }
+
         $slots = $units->map(fn ($unit) => BookingRules::slotState($unit, $startsAt, $endsAt, $bookings, $closures));
         $left = $slots->sum('left');
 
@@ -711,13 +793,13 @@ class BookingController extends Controller
     private function pickDay($days, $date)
     {
         foreach ($days as $i => $day) {
-            if ($day['date'] === $date) {
+            if ($day['date'] === $date && ! $day['locked']) {
                 return $i;
             }
         }
 
         foreach ($days as $i => $day) {
-            if ($day['status'] !== 'Full') {
+            if ($day['status'] !== 'Full' && ! $day['locked']) {
                 return $i;
             }
         }

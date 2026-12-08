@@ -144,7 +144,7 @@ function unpickSlot(grid) {
 document.querySelectorAll('[data-slot-grid]').forEach((grid) => {
     grid.addEventListener('click', (event) => {
         const slot = event.target.closest('.slot');
-        if (!slot || slot.disabled || slot.classList.contains('slot-selected')) {
+        if (!slot || slot.disabled || slot.tagName === 'A' || slot.classList.contains('slot-selected')) {
             return;
         }
 

@@ -17,6 +17,9 @@
     @if ($errors->any())
         <div class="alert alert-danger" role="alert">
             {{ $errors->first() }}
+            @if (session('day_booking'))
+                <a href="{{ session('day_booking') }}">Open that booking</a>
+            @endif
             @foreach (session('unpaid_holds', []) as $hold)
                 <div>{{ $hold['label'] }} (<a href="{{ $hold['pay'] }}">Pay now</a> / <a href="{{ $hold['cancel'] }}">Cancel</a>)</div>
             @endforeach
@@ -37,8 +40,10 @@
                             @foreach ($courts as $court)
                                 @php
                                     $isPicked = $picked && $court['unit']->id === $picked['unit']->id;
+                                    $isTaken = in_array($court['state'], ['booked', 'closed']) && $court['label'] !== 'Past';
+                                    $otherTimes = $isTaken ? route('booking.alternatives', ['unit' => $court['unit']->id, 'starts_at' => $startsAt->format('Y-m-d H:i'), 'hours' => 1]) : null;
                                 @endphp
-                                <x-slot-cell :state="$isPicked ? 'selected' : $court['state']" :time="$court['unit']->name" :label="$court['label']" data-text="{{ $pickedDate }} · {{ $timeText }}" data-unit-id="{{ $court['unit']->id }}" />
+                                <x-slot-cell :state="$isPicked ? 'selected' : $court['state']" :time="$court['unit']->name" :label="$court['label']" :href="$otherTimes" data-text="{{ $pickedDate }} · {{ $timeText }}" data-unit-id="{{ $court['unit']->id }}" />
                             @endforeach
                         </div>
                     </div>
@@ -65,10 +70,13 @@
                                 <label class="btn btn-secondary m3-pick w-100" for="length-1">1 hour</label>
                             </div>
                             <div class="col-6">
-                                <input type="radio" class="btn-check" name="hours" id="length-2" value="2">
+                                <input type="radio" class="btn-check" name="hours" id="length-2" value="2" @disabled(! $canBookTwo)>
                                 <label class="btn btn-secondary m3-pick w-100" for="length-2">2 hours</label>
                             </div>
                         </div>
+                        @unless ($canBookTwo)
+                            <p class="small text-body-secondary mt-2 mb-0">{{ $facility->name }} closes at {{ substr($facility->closes_at, 0, 5) }}, so only 1 hour is left.</p>
+                        @endunless
                     </fieldset>
 
                     <dl class="mb-0 mt-auto">

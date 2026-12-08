@@ -582,7 +582,8 @@ html:has(.bottom-nav) { scroll-padding-bottom: calc(5rem + env(safe-area-inset-b
 }
 .slot-time { font-family: $font-family-monospace; font-size: .875rem; font-weight: 500; white-space: nowrap; }
 .slot-free .slot-label { color: var(--fbs-success); }
-.slot-free:hover { border-color: var(--fbs-border-strong); }
+.slot-free:hover,
+a.slot:hover { border-color: var(--fbs-border-strong); }
 .slot-selected { background: var(--fbs-lime); border-color: var(--fbs-lime); color: var(--fbs-on-lime); }
 .slot-booked { background: var(--fbs-slot-booked); color: var(--fbs-subtle); }
 .slot-closed { background: var(--fbs-warning-soft); border-color: var(--fbs-warning); color: var(--fbs-warning); }

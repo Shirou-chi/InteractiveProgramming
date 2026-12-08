@@ -22,7 +22,12 @@
     @if ($tooLate)
         <div class="alert alert-warning" role="status">Changes close 2 hours before the start time, so this booking can't be moved or cancelled any more.</div>
     @elseif ($errors->any())
-        <div class="alert alert-danger" role="alert">{{ $errors->first() }}</div>
+        <div class="alert alert-danger" role="alert">
+            {{ $errors->first() }}
+            @if (session('day_booking'))
+                <a href="{{ session('day_booking') }}">Open that booking</a>
+            @endif
+        </div>
     @endif
 
     <div class="row g-4 g-xl-5">
@@ -35,9 +40,12 @@
                     <p class="text-body-secondary mb-3">Pick a new day and time on {{ $booking->unit->name }} ({{ $length }} h).</p>
                     <div class="d-flex flex-md-wrap gap-2 overflow-x-auto pb-2 mb-3" role="group" aria-label="New day">
                         @foreach ($days as $i => $day)
-                            <button type="button" class="btn chip m3-day" data-day-target="{{ $i }}" aria-pressed="{{ $i === $pickedDay ? 'true' : 'false' }}">
+                            <button type="button" class="btn chip m3-day" data-day-target="{{ $i }}" aria-pressed="{{ $i === $pickedDay ? 'true' : 'false' }}" @disabled($day['locked'])>
                                 <span class="d-block small">{{ $day['name'] }}</span>
                                 <span class="d-block fw-semibold">{{ $day['short'] }}</span>
+                                @if ($day['locked'])
+                                    <span class="d-block small">{{ $day['status'] }}</span>
+                                @endif
                             </button>
                         @endforeach
                     </div>
@@ -45,7 +53,11 @@
                         @foreach ($days as $i => $day)
                             <div class="m3-slots mb-4" data-day-panel="{{ $i }}" @if ($i !== $pickedDay) hidden @endif>
                                 @foreach ($day['cells'] as $cell)
-                                    <x-slot-cell :state="$cell['state']" :time="$cell['time']" :label="$cell['state'] === 'free' ? 'Open' : $cell['label']"
+                                    @php
+                                        $isTaken = in_array($cell['state'], ['booked', 'closed']) && $cell['label'] !== 'Past';
+                                        $otherTimes = $isTaken ? route('booking.alternatives', ['unit' => $booking->unit_id, 'starts_at' => $cell['startsAt'], 'hours' => $length, 'booking' => $booking->id]) : null;
+                                    @endphp
+                                    <x-slot-cell :state="$cell['state']" :time="$cell['time']" :label="$cell['state'] === 'free' ? 'Open' : $cell['label']" :href="$otherTimes"
                                                  data-starts="{{ $cell['startsAt'] }}" data-text="{{ $day['label'] }} · {{ $cell['time'] }}" />
                                 @endforeach
                             </div>

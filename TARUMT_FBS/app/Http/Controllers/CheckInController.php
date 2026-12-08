@@ -3,7 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Booking;
-use App\Observers\NotificationCenter;
+use App\Services\NoShowMarker;
 use App\States\BookingContext;
 use App\States\BookingStateException;
 use Illuminate\Http\Request;
@@ -27,7 +27,7 @@ class CheckInController extends Controller
             ->withQueryString();
 
         $checkedIn = Booking::with('member.user', 'unit.facility', 'bookingParticipants')->find(session('checked_in'));
-        $lateCount = $this->lateBookings()->count();
+        $lateCount = NoShowMarker::lateBookings()->count();
 
         return view('booking.admin.check-in', compact('today', 'checkedIn', 'lateCount'));
     }
@@ -77,40 +77,9 @@ class CheckInController extends Controller
     {
         $this->admin();
 
-        $late = $this->lateBookings()->with('member.user', 'unit.facility')->get();
+        $count = NoShowMarker::markAll();
 
-        $marked = [];
-
-        foreach ($late as $booking) {
-            try {
-                DB::transaction(function () use ($booking) {
-                    $fresh = Booking::lockForUpdate()->find($booking->id);
-                    (new BookingContext($fresh))->markNoShow();
-                });
-            } catch (BookingStateException $e) {
-                continue;
-            }
-
-            $marked[] = $booking;
-        }
-
-        foreach ($marked as $booking) {
-            NotificationCenter::send(
-                $booking->member->user,
-                'ban',
-                'You missed your booking at ' . $booking->unit->facility->name . ' ' . $booking->unit->name . ' on ' . $booking->starts_at->format('D j M, H:i') . '. A no-show can lead to a booking ban.',
-                route('booking.my-bookings', ['filter' => 'past'])
-            );
-        }
-
-        return redirect()->route('booking.admin.check-in')->with('status', 'Marked ' . count($marked) . ' ' . Str::plural('booking', count($marked)) . ' as no-show.');
-    }
-
-    private function lateBookings()
-    {
-        return Booking::where('status', 'confirmed')
-            ->whereNull('checked_in_at')
-            ->where('starts_at', '<', now()->subMinutes(self::WINDOW_MINUTES));
+        return redirect()->route('booking.admin.check-in')->with('status', 'Marked ' . $count . ' ' . Str::plural('booking', $count) . ' as no-show.');
     }
 
     private function code(Booking $booking)
