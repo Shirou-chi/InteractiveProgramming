@@ -8,6 +8,7 @@ use App\Models\Facility;
 use App\Models\Member;
 use App\Models\OpenMatch;
 use App\Models\Unit;
+use Illuminate\Support\Str;
 
 class BookingPlayers
 {
@@ -53,35 +54,22 @@ class BookingPlayers
 
     public static function check(array $data, Unit $unit, Member $booker)
     {
-        $players = (int) ($data['players'] ?? $unit->min_pax);
-        $missing = $unit->min_pax - $players;
-        $fill = $data['fill'] ?? null;
+        if (! isset($data['players'])) {
+            return [[], [], 0];
+        }
+
+        $players = (int) $data['players'];
 
         if ($players > $unit->max_pax) {
             return [['players' => $unit->name . ' takes up to ' . $unit->max_pax . ' players.'], [], 0];
         }
 
-        if ($missing <= 0) {
-            return [[], [], 0];
-        }
-
-        if ($fill === 'match') {
-            return [[], [], $missing];
-        }
-
-        if ($fill !== 'ids') {
-            return [['fill' => $unit->facility->name . ' needs at least ' . $unit->min_pax . ' players. Add the missing players by ID or post the empty places as an open match.'], [], 0];
-        }
-
+        $ids = array_slice(array_values($data['player_ids'] ?? []), 0, max(0, $players - 1));
         $errors = [];
         $members = [];
 
-        for ($i = 0; $i < $missing; $i++) {
-            $id = $data['player_ids'][$i] ?? '';
-
+        foreach ($ids as $i => $id) {
             if (trim((string) $id) === '') {
-                $errors['player_ids.' . $i] = 'Enter a student or staff ID.';
-
                 continue;
             }
 
@@ -99,7 +87,25 @@ class BookingPlayers
             }
         }
 
-        return [$errors, $members, 0];
+        if ($errors) {
+            return [$errors, [], 0];
+        }
+
+        $known = 1 + count($members);
+        $open = (int) ($data['open_places'] ?? 0);
+        $room = $unit->max_pax - $known;
+
+        if ($open > $room) {
+            return [['open_places' => 'You can open up to ' . $room . ' ' . Str::plural('place', $room) . '. ' . $unit->name . ' takes up to ' . $unit->max_pax . ' players.'], [], 0];
+        }
+
+        if (max($players, $known + $open) < $unit->min_pax) {
+            $short = $unit->min_pax - max($players, $known + $open);
+
+            return [['open_places' => $unit->facility->name . ' needs at least ' . $unit->min_pax . ' players. Add more players or open ' . $short . ' ' . Str::plural('place', $short) . ' for others to join.'], [], 0];
+        }
+
+        return [[], $members, $open];
     }
 
     public static function save(Booking $booking, $members, $openPlaces)

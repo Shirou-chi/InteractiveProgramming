@@ -125,7 +125,7 @@ class BookingController extends Controller
             'starts_at' => ['required', 'date_format:Y-m-d H:i', 'regex:/:00$/', 'after:now'],
             'hours' => ['nullable', 'integer', 'in:1,2'],
             'players' => ['nullable', 'integer', 'min:1'],
-            'fill' => ['nullable', 'in:ids,match'],
+            'open_places' => ['nullable', 'integer', 'min:0'],
             'player_ids' => ['nullable', 'array', 'max:20'],
             'player_ids.*' => ['nullable', 'string', 'max:32'],
         ], $this->timeMessages());
