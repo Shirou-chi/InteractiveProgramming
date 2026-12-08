@@ -12,6 +12,7 @@ class InAppNotificationObserver implements Observer
             'user_id' => $subject->getUser()->id,
             'type' => $subject->getType(),
             'message' => $subject->getMessage(),
+            'action_url' => $subject->getLink(),
         ]);
     }
 }
