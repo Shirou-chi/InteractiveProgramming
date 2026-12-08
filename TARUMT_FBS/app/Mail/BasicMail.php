@@ -51,7 +51,7 @@ class BasicMail extends Mailable
                 'reference' => $this->options['reference'] ?? null,
                 'code' => $this->options['code'] ?? null,
                 'footnote' => $this->options['footnote'] ?? null,
-                'preheader' => Str::limit(preg_replace('/\s+/', ' ', (string) $this->messageText), 110),
+                'preheader' => $this->options['preheader'] ?? Str::limit(preg_replace('/\s+/', ' ', (string) $this->messageText), 110),
             ],
         );
     }

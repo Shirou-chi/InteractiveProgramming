@@ -26,6 +26,7 @@
                         <div class="money-row py-3 border-bottom"><dt class="fw-normal text-body-secondary">Member number</dt><dd class="mb-0 font-monospace">{{ $user->member->member_no }}</dd></div>
                         <div class="money-row py-3 border-bottom"><dt class="fw-normal text-body-secondary">Phone</dt><dd class="mb-0">{{ $user->member->phone_number ?: '—' }}</dd></div>
                         <div class="money-row py-3 border-bottom"><dt class="fw-normal text-body-secondary">Bookings</dt><dd class="mb-0">{{ $user->member->bookings_count }}</dd></div>
+                        <div class="money-row py-3 border-bottom"><dt class="fw-normal text-body-secondary">No-shows</dt><dd class="mb-0">{{ $user->member->no_shows_count }}</dd></div>
                         @if ($user->member->studentProfile)
                             <div class="money-row py-3 border-bottom"><dt class="fw-normal text-body-secondary">Student ID</dt><dd class="mb-0">{{ $user->member->studentProfile->student_id }}</dd></div>
                             <div class="money-row py-3"><dt class="fw-normal text-body-secondary">Programme</dt><dd class="mb-0">{{ $user->member->studentProfile->programme }}</dd></div>

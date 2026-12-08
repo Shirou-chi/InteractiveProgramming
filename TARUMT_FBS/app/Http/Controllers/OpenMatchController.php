@@ -6,6 +6,7 @@ use App\Models\Booking;
 use App\Models\BookingParticipant;
 use App\Models\Facility;
 use App\Models\OpenMatch;
+use App\Observers\NotificationCenter;
 use App\Services\BookingRules;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -52,7 +53,7 @@ class OpenMatchController extends Controller
             return redirect()->route('booking.banned', ['facility' => $facility->id]);
         }
 
-        $message = DB::transaction(function () use ($match, $member) {
+        $result = DB::transaction(function () use ($match, $member) {
             $match = $this->openMatches()->lockForUpdate()->find($match);
 
             if (! $match) {
@@ -77,11 +78,24 @@ class OpenMatchController extends Controller
                 $match->save();
             }
 
-            return null;
+            return $booking;
         });
 
-        if ($message) {
-            return back()->withErrors(['match' => $message]);
+        if (is_string($result)) {
+            return back()->withErrors(['match' => $result]);
+        }
+
+        $booking = $result->loadMissing('unit.facility', 'member.user');
+
+        try {
+            NotificationCenter::send(
+                $booking->member->user,
+                'open_match',
+                $member->user->name.' joined your open match for '.$booking->unit->facility->name.' '.$booking->unit->name.' on '.$booking->starts_at->format('D j M, H:i').'.',
+                route('booking.show-ticket', ['booking' => $booking->id]),
+            );
+        } catch (\Throwable $e) {
+            report($e);
         }
 
         return redirect()->route('booking.open-match')->with('status', 'You joined the match. It is in My bookings now.');
