@@ -8,9 +8,13 @@ use App\Models\Refund;
 use App\Models\Unit;
 use App\Models\User;
 use Database\Seeders\DemoSeeder;
+use Illuminate\Database\Events\TransactionBeginning;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
+use Stripe\ApiRequestor;
+use Stripe\HttpClient\ClientInterface;
 use Tests\TestCase;
 
 class EventRequestChangeTest extends TestCase
@@ -26,6 +30,48 @@ class EventRequestChangeTest extends TestCase
         $this->seed(DemoSeeder::class);
         $this->asMember();
         Mail::fake();
+    }
+
+    protected function tearDown(): void
+    {
+        ApiRequestor::setHttpClient(null);
+
+        parent::tearDown();
+    }
+
+    private function fakeStripe(array $sessions)
+    {
+        config(['services.stripe.secret' => 'sk_test_fake']);
+
+        $stripe = new class($sessions) implements ClientInterface {
+            public $calls = [];
+
+            public function __construct(private array $sessions)
+            {
+            }
+
+            public function request($method, $absUrl, $headers, $params, $hasFile, $apiMode = 'v1', $maxNetworkRetries = null)
+            {
+                $path = parse_url($absUrl, PHP_URL_PATH);
+                $this->calls[] = [$method, $path, $params];
+
+                if (preg_match('#^/v1/checkout/sessions/([^/]+)(/expire)?$#', $path, $match)) {
+                    $session = ['id' => $match[1], 'object' => 'checkout.session'] + ($this->sessions[$match[1]] ?? ['status' => 'expired', 'payment_status' => 'unpaid']);
+
+                    if (isset($match[2])) {
+                        $session['status'] = 'expired';
+                    }
+
+                    return [json_encode($session), 200, []];
+                }
+
+                return [json_encode(['id' => 're_' . count($this->calls), 'object' => 'refund', 'status' => 'succeeded']), 200, []];
+            }
+        };
+
+        ApiRequestor::setHttpClient($stripe);
+
+        return $stripe;
     }
 
     private function asMember()
@@ -242,5 +288,45 @@ class EventRequestChangeTest extends TestCase
         $this->move($event, '2026-12-26', '09:00', '12:00')->assertSessionHasErrors(['event' => 'This event can no longer be moved.']);
 
         $this->assertSame('2026-12-19 09:00', $event->fresh()->starts_at->format('Y-m-d H:i'));
+    }
+
+    public function test_cancelling_an_approved_event_closes_open_checkouts_and_refunds_a_finished_one(): void
+    {
+        $event = $this->approved();
+        $deposit = $event->payments()->where('type', 'deposit')->first();
+        $balance = $event->payments()->where('type', 'balance')->first();
+        $deposit->update(['reference' => 'cs_paid']);
+        $balance->update(['reference' => 'cs_open']);
+        $stripe = $this->fakeStripe([
+            'cs_paid' => ['status' => 'complete', 'payment_status' => 'paid', 'payment_intent' => 'pi_paid'],
+            'cs_open' => ['status' => 'open', 'payment_status' => 'unpaid'],
+        ]);
+
+        $this->post('/events/' . $event->id . '/cancel')
+            ->assertRedirect(route('booking.event-status'))
+            ->assertSessionHas('status', 'Event cancelled. The venue is free for others now. Your payment is being refunded to your original payment method.');
+
+        $posts = collect($stripe->calls)->where(0, 'post')->pluck(1)->all();
+        $this->assertContains('/v1/checkout/sessions/cs_open/expire', $posts);
+        $this->assertNotContains('/v1/checkout/sessions/cs_paid/expire', $posts);
+        $this->assertSame(['pi_paid'], collect($stripe->calls)->where(1, '/v1/refunds')->pluck('2.payment_intent')->all());
+        $this->assertSame('cancelled', $event->fresh()->status);
+        $this->assertSame('refunded', $deposit->fresh()->status);
+        $this->assertSame('cancelled', $balance->fresh()->status);
+        $this->assertSame($deposit->id, Refund::sole()->payment_id);
+    }
+
+    public function test_approval_landing_during_a_move_still_keeps_the_length_rule(): void
+    {
+        $event = $this->myRequest();
+        $adminId = User::where('email', 'admin@tarc.edu.my')->value('id');
+
+        Event::listen(TransactionBeginning::class, function () use ($event, $adminId) {
+            Booking::whereKey($event->id)->update(['approved_by' => $adminId]);
+        });
+
+        $this->move($event, '2026-12-19', '09:00', '13:00')->assertSessionHasErrors('date');
+
+        $this->assertSame('2026-12-19 12:00', $event->fresh()->ends_at->format('Y-m-d H:i'));
     }
 }

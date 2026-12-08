@@ -156,21 +156,21 @@ class EventRequestController extends Controller
             return back()->withInput()->withErrors(['date' => 'That is the time you already have. Pick a different one.']);
         }
 
-        $sameLength = $startsAt->diffInHours($endsAt) == $event->starts_at->diffInHours($event->ends_at);
-
-        if ($event->approved_by && (! $sameLength || $startsAt->isWeekend() !== $event->starts_at->isWeekend())) {
-            return back()->withInput()->withErrors(['date' => 'An approved event keeps its price, so it must stay ' . $event->starts_at->diffInHours($event->ends_at) . ' hours long and on a ' . ($event->starts_at->isWeekend() ? 'weekend' : 'weekday') . '. Cancel it and send a new request instead.']);
-        }
-
         $error = DB::transaction(function () use ($event, $startsAt, $endsAt) {
             $fresh = Booking::lockForUpdate()->find($event->id);
 
             if (! $this->canMove($fresh)) {
-                return 'This event can no longer be moved.';
+                return ['from' => 'This event can no longer be moved.'];
+            }
+
+            $sameLength = $startsAt->diffInHours($endsAt) == $fresh->starts_at->diffInHours($fresh->ends_at);
+
+            if ($fresh->approved_by && (! $sameLength || $startsAt->isWeekend() !== $fresh->starts_at->isWeekend())) {
+                return ['date' => 'An approved event keeps its price, so it must stay ' . $fresh->starts_at->diffInHours($fresh->ends_at) . ' hours long and on a ' . ($fresh->starts_at->isWeekend() ? 'weekend' : 'weekday') . '. Cancel it and send a new request instead.'];
             }
 
             if (! BookingRules::hasRoom($event->unit, $startsAt, $endsAt, $fresh->id)) {
-                return 'That venue is booked or closed at that time. Pick another time.';
+                return ['from' => 'That venue is booked or closed at that time. Pick another time.'];
             }
 
             $fresh->starts_at = $startsAt;
@@ -183,7 +183,7 @@ class EventRequestController extends Controller
         });
 
         if ($error) {
-            return back()->withInput()->withErrors(['from' => $error]);
+            return back()->withInput()->withErrors($error);
         }
 
         $event->refresh();
@@ -220,17 +220,6 @@ class EventRequestController extends Controller
 
                 (new BookingContext($fresh))->cancel();
 
-                $unpaid = $fresh->payments()
-                    ->where('status', 'pending')
-                    ->whereDoesntHave('shares', function ($query) {
-                        $query->where('status', 'paid');
-                    })
-                    ->get();
-
-                foreach ($unpaid as $payment) {
-                    $payment->update(['status' => 'cancelled']);
-                }
-
                 return null;
             });
         } catch (BookingStateException $e) {
@@ -242,6 +231,13 @@ class EventRequestController extends Controller
         }
 
         $event->refresh();
+
+        try {
+            ClosureController::closeCheckout($event);
+        } catch (\Throwable $e) {
+            report($e);
+        }
+
         $refundNote = $this->refundDeposit($event);
 
         $this->tell(
