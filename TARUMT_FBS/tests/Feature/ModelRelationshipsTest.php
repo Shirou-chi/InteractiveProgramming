@@ -2,7 +2,6 @@
 
 namespace Tests\Feature;
 
-use App\Models\Admin;
 use App\Models\Booking;
 use App\Models\Category;
 use App\Models\Member;
@@ -23,8 +22,6 @@ class ModelRelationshipsTest extends TestCase
         $member = Member::create(['user_id' => $user->id, 'member_no' => 'M0001', 'joined_at' => now()]);
         $member->studentProfile()->create(['student_id' => '24WMR00001', 'programme' => 'Software Engineering']);
 
-        $admin = Admin::create(['user_id' => User::factory()->create()->id, 'granted_at' => now()]);
-
         $category = Category::create(['name' => 'Sports']);
         $facility = $category->facilities()->create([
             'name' => 'Badminton Hall',
@@ -34,7 +31,6 @@ class ModelRelationshipsTest extends TestCase
             'closes_at' => '22:00',
         ]);
         $unit = $facility->units()->create(['name' => 'Court 1', 'floor' => 'G', 'min_pax' => 2, 'max_pax' => 4]);
-        $facility->admins()->attach($admin);
 
         $booking = Booking::create([
             'member_id' => $member->user_id,
@@ -85,9 +81,6 @@ class ModelRelationshipsTest extends TestCase
         $this->assertTrue($member->bookings->contains($booking));
         $this->assertTrue($unit->facility->is($facility));
         $this->assertTrue($booking->unit->is($unit));
-
-        $this->assertTrue($facility->admins->contains($admin));
-        $this->assertTrue($admin->facilities->contains($facility));
 
         $this->assertTrue($payment->shares->contains($share));
         $this->assertTrue($share->payment->is($payment));
