@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Mail\BasicMail;
 use App\Models\Booking;
 use App\Models\Closure;
+use App\Models\Penalty;
 use App\Models\Unit;
 use App\Models\User;
 use App\Services\BookingRules;
@@ -381,17 +382,18 @@ class BookingRulesTest extends TestCase
         $pending = $this->bookingFor($this->me(), $this->court(4), '2026-12-07 08:00:00', 'pending');
         $tooSoon = $this->bookingFor($this->me(), $this->court(4), '2026-12-07 09:50:00');
 
-        $this->artisan('bookings:mark-no-shows')->expectsOutput('Marked 1 booking(s) as no-show.')->assertSuccessful();
-        $this->artisan('bookings:mark-no-shows')->expectsOutput('Marked 0 booking(s) as no-show.')->assertSuccessful();
+        $this->artisan('bookings:process-no-shows')->expectsOutput('Marked 1 no-show(s) and created 1 booking ban(s).')->assertSuccessful();
+        $this->artisan('bookings:process-no-shows')->expectsOutput('Marked 0 no-show(s) and created 0 booking ban(s).')->assertSuccessful();
 
         $this->assertSame('no_show', $late->fresh()->status);
         $this->assertSame('checked_in', $checkedIn->fresh()->status);
         $this->assertSame('cancelled', $cancelled->fresh()->status);
         $this->assertSame('pending', $pending->fresh()->status);
         $this->assertSame('confirmed', $tooSoon->fresh()->status);
-        $this->assertSame(1, $demo->notifications()->where('type', 'ban')->count());
+        $this->assertSame(2, $demo->notifications()->where('type', 'ban')->count());
+        $this->assertSame([$late->id], Penalty::pluck('booking_id')->all());
 
-        Mail::assertSent(BasicMail::class, 1);
+        Mail::assertSent(BasicMail::class, 2);
         Mail::assertSent(BasicMail::class, function (BasicMail $mail) use ($late) {
             return $mail->hasTo('demo@student.tarc.edu.my')
                 && $mail->options['badge'] === 'No-show'
@@ -401,7 +403,7 @@ class BookingRulesTest extends TestCase
         });
 
         $this->travelTo('2026-12-07 10:06:00');
-        $this->artisan('bookings:mark-no-shows')->expectsOutput('Marked 1 booking(s) as no-show.');
+        $this->artisan('bookings:process-no-shows')->expectsOutput('Marked 1 no-show(s) and created 1 booking ban(s).');
         $this->assertSame('no_show', $tooSoon->fresh()->status);
     }
 
@@ -412,12 +414,14 @@ class BookingRulesTest extends TestCase
             'status' => 'confirmed',
         ]);
 
-        $this->artisan('bookings:mark-no-shows')->assertSuccessful();
+        $this->artisan('bookings:process-no-shows')->assertSuccessful();
         $this->assertSame('confirmed', $event->fresh()->status);
+        $this->assertSame(0, Penalty::count());
 
         $this->actingAs(User::where('email', 'admin@tarc.edu.my')->first());
         $this->post('/admin/check-in/no-shows')->assertRedirect(route('booking.admin.check-in'));
         $this->assertSame('no_show', $event->fresh()->status);
+        $this->assertSame([$event->id], Penalty::pluck('booking_id')->all());
     }
 
     public function test_booking_transactions_lock_the_unit_before_any_plain_read(): void
@@ -441,7 +445,7 @@ class BookingRulesTest extends TestCase
 
         $this->book($this->court(1), '2026-12-07 10:00')->assertRedirectContains('/book/full');
 
-        $this->artisan('bookings:mark-no-shows');
+        $this->artisan('bookings:process-no-shows');
         $this->book($this->court(1), '2026-12-07 10:00')->assertRedirectContains('/ticket');
     }
 

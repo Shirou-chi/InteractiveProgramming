@@ -33,7 +33,7 @@ class NoShowMarker
             self::tell($booking);
         }
 
-        return count($marked);
+        return $marked;
     }
 
     private static function mark(Booking $booking)
