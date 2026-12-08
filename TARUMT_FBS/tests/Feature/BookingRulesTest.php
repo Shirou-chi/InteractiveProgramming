@@ -9,6 +9,7 @@ use App\Services\BookingRules;
 use Database\Seeders\DemoSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use Tests\TestCase;
@@ -264,5 +265,104 @@ class BookingRulesTest extends TestCase
         $html = $this->get('/bookings/' . $booking->id . '/manage')->assertOk()->getContent();
         $this->assertStringContainsString('data-starts="2026-12-08 20:00"', $html);
         $this->assertStringNotContainsString('data-starts="2026-12-08 21:00"', $html);
+    }
+
+    private function locksUnit(callable $action)
+    {
+        $base = DB::transactionLevel();
+        $locked = false;
+
+        DB::listen(function ($query) use ($base, &$locked) {
+            $isUnitRead = preg_match('/^select .* from [`"]units[`"] where [`"]units[`"]\.[`"]id[`"] = \?/', $query->sql);
+            $isLock = DB::getDriverName() === 'sqlite' || str_contains($query->sql, 'for update');
+
+            if ($isUnitRead && $isLock && DB::transactionLevel() > $base) {
+                $locked = true;
+            }
+        });
+
+        $response = $action();
+        $this->assertTrue($locked, 'The unit row was not locked inside a transaction.');
+
+        return $response;
+    }
+
+    private function eventFor(User $user, Unit $unit, string $from, string $to, array $changes = []): Booking
+    {
+        return Booking::create(array_merge([
+            'member_id' => $user->id,
+            'unit_id' => $unit->id,
+            'booking_as' => 'student',
+            'starts_at' => $from,
+            'ends_at' => $to,
+            'status' => 'pending',
+            'purpose' => 'Club day',
+            'qr_token' => Str::random(32),
+        ], $changes));
+    }
+
+    public function test_new_booking_cannot_overlap_an_active_booking(): void
+    {
+        $this->bookingFor(User::where('email', 'demo@student.tarc.edu.my')->first(), $this->court(4), '2026-12-08 10:00:00');
+        $count = Booking::count();
+
+        $this->locksUnit(fn () => $this->book($this->court(4), '2026-12-08 09:00', 2))->assertRedirectContains('/book/full');
+        $this->assertSame($count, Booking::count());
+
+        $this->locksUnit(fn () => $this->book($this->court(4), '2026-12-08 11:00'))->assertRedirectContains('/ticket');
+    }
+
+    public function test_reschedule_cannot_overlap_an_active_booking(): void
+    {
+        $this->bookingFor(User::where('email', 'demo@student.tarc.edu.my')->first(), $this->court(4), '2026-12-08 12:00:00');
+        $moving = $this->bookingFor($this->me(), $this->court(4), '2026-12-08 09:00:00');
+        $moving->update(['ends_at' => '2026-12-08 11:00:00']);
+
+        $this->locksUnit(fn () => $this->post('/bookings/' . $moving->id . '/reschedule', ['starts_at' => '2026-12-08 11:00']))
+            ->assertSessionHasErrors(['starts_at' => 'That time was just taken. Please pick another.']);
+        $this->assertSame('2026-12-08 09:00', $moving->fresh()->starts_at->format('Y-m-d H:i'));
+
+        $this->post('/bookings/' . $moving->id . '/reschedule', ['starts_at' => '2026-12-08 10:00'])->assertRedirectContains('/ticket');
+    }
+
+    public function test_event_approval_cannot_overlap_an_active_booking(): void
+    {
+        $admin = User::where('email', 'admin@tarc.edu.my')->first();
+        $event = $this->eventFor($this->me(), $this->court(4), '2026-12-19 09:00:00', '2026-12-19 12:00:00');
+        $this->bookingFor(User::where('email', 'demo@student.tarc.edu.my')->first(), $this->court(4), '2026-12-19 11:00:00');
+
+        $this->actingAs($admin);
+        $this->locksUnit(fn () => $this->post('/admin/events/' . $event->id . '/approve'))->assertSessionHasErrors('booking');
+        $this->assertNull($event->fresh()->approved_by);
+        $this->assertSame(0, $event->payments()->count());
+    }
+
+    public function test_event_request_cannot_overlap_an_active_booking(): void
+    {
+        $this->bookingFor(User::where('email', 'demo@student.tarc.edu.my')->first(), $this->court(4), '2026-12-08 10:00:00');
+        $count = Booking::count();
+
+        $this->locksUnit(fn () => $this->post('/events', [
+            'unit_id' => $this->court(4)->id,
+            'date' => '2026-12-08',
+            'from' => '09:00',
+            'to' => '12:00',
+            'purpose' => 'Club day',
+        ]))->assertSessionHasErrors('from');
+        $this->assertSame($count, Booking::count());
+    }
+
+    public function test_booking_cannot_overlap_a_pending_or_approved_event(): void
+    {
+        $demo = User::where('email', 'demo@student.tarc.edu.my')->first();
+        $this->eventFor($demo, $this->court(4), '2026-12-08 09:00:00', '2026-12-08 11:00:00');
+        $this->eventFor($demo, $this->court(4), '2026-12-08 14:00:00', '2026-12-08 16:00:00', ['approved_by' => $admin = User::where('email', 'admin@tarc.edu.my')->first()->id]);
+        $this->eventFor($demo, $this->court(4), '2026-12-08 17:00:00', '2026-12-08 19:00:00', ['approved_by' => $admin, 'status' => 'confirmed']);
+        $this->travel(20)->minutes();
+
+        $this->locksUnit(fn () => $this->book($this->court(4), '2026-12-08 10:00'))->assertRedirectContains('/book/full');
+        $this->book($this->court(4), '2026-12-08 15:00')->assertRedirectContains('/book/full');
+        $this->book($this->court(4), '2026-12-08 18:00')->assertRedirectContains('/book/full');
+        $this->book($this->court(4), '2026-12-08 12:00')->assertRedirectContains('/ticket');
     }
 }
