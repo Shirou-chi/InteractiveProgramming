@@ -147,7 +147,7 @@ class EmailDesignTest extends TestCase
         $member = $this->demoMember();
         NotificationPreference::create(['user_id' => $member->user_id, 'type' => 'booking_reminder', 'send_email' => true]);
 
-        $this->actingAs($member->user)->post('/book', ['unit_id' => Unit::where('name', 'Court 1')->first()->id, 'starts_at' => '2026-12-08 09:00', 'hours' => 1]);
+        $this->actingAs($member->user)->post('/book', ['unit_id' => Unit::where('name', 'Court 1')->first()->id, 'starts_at' => '2026-12-07 12:00', 'hours' => 1]);
 
         $booking = Booking::latest('id')->first();
         $this->assertSame('confirmed', $booking->status);
@@ -157,8 +157,8 @@ class EmailDesignTest extends TestCase
 
             return $mail->options['heading'] === 'Booking confirmed'
                 && $details['Court'] === 'Court 1'
-                && $details['Date'] === 'Tue 8 Dec 2026'
-                && $details['Time'] === '09:00-10:00'
+                && $details['Date'] === 'Mon 7 Dec 2026'
+                && $details['Time'] === '12:00-13:00'
                 && $details['Amount paid'] === 'Free'
                 && $mail->options['reference'] === 'BK-' . str_pad($booking->id, 5, '0', STR_PAD_LEFT)
                 && $mail->buttonText === 'View ticket';
