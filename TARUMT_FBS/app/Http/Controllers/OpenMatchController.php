@@ -91,7 +91,7 @@ class OpenMatchController extends Controller
     {
         $member = $this->member();
 
-        $left = DB::transaction(function () use ($match, $member) {
+        $message = DB::transaction(function () use ($match, $member) {
             $match = OpenMatch::whereHas('booking', function ($query) {
                 $this->stillOn($query);
             })->lockForUpdate()->find($match);
@@ -100,22 +100,29 @@ class OpenMatchController extends Controller
                 abort(404);
             }
 
-            $removed = BookingParticipant::where('booking_id', $match->booking_id)->where('member_id', $member->user_id)->delete();
+            $booking = Booking::lockForUpdate()->find($match->booking_id);
+            $player = BookingParticipant::where('booking_id', $booking->id)->where('member_id', $member->user_id);
 
-            if (! $removed) {
-                return false;
+            if (! $player->exists()) {
+                return 'You are not playing in this match.';
             }
+
+            if (now()->gt($booking->starts_at->copy()->subHours(BookingController::CUT_OFF_HOURS))) {
+                return "You can't leave within " . BookingController::CUT_OFF_HOURS . ' hours of the start.';
+            }
+
+            $player->delete();
 
             if ($match->status === 'closed') {
                 $match->status = 'open';
                 $match->save();
             }
 
-            return true;
+            return null;
         });
 
-        if (! $left) {
-            return back()->withErrors(['match' => 'You are not playing in this match.']);
+        if ($message) {
+            return back()->withErrors(['match' => $message]);
         }
 
         return redirect()->route('booking.open-match')->with('status', 'You left the match. Your place is open for others now.');
