@@ -16,15 +16,25 @@ document.querySelectorAll('[data-password-requirements]').forEach((list) => {
     function updateRequirements() {
         const value = input.value;
         list.hidden = value.length === 0;
+        let allMet = true;
         list.querySelectorAll('[data-password-rule]').forEach((item) => {
             const met = checks[item.dataset.passwordRule](value);
             const icon = item.querySelector('.bi');
+
+            allMet &&= met;
 
             item.dataset.met = String(met);
             icon.classList.toggle('bi-check', met);
             icon.classList.toggle('bi-x', !met);
             item.querySelector('[data-password-rule-status]').textContent = met ? 'Met: ' : 'Not met: ';
         });
+
+        const title = list.querySelector('[data-password-title]');
+        title.dataset.met = String(allMet);
+        const message = allMet
+            ? 'Password meets all requirements.'
+            : 'Please create a password that meets all requirements below.';
+        if (title.textContent !== message) title.textContent = message;
     }
 
     input.addEventListener('input', updateRequirements);

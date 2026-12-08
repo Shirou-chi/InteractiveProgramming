@@ -1,7 +1,7 @@
 @props(['id', 'input'])
 
 <div id="{{ $id }}" class="password-requirements mt-2" data-password-requirements data-password-input="{{ $input }}" hidden>
-    <p class="password-requirements-title small mb-2">Please create a password that meets all requirements below.</p>
+    <p class="password-requirements-title small mb-2" data-password-title data-met="false" aria-live="polite">Please create a password that meets all requirements below.</p>
     <ul class="list-unstyled small mb-0">
         @foreach ([
             ['rule' => 'min', 'label' => 'At least 8 characters', 'met' => false],
