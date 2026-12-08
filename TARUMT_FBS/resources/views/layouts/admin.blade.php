@@ -124,6 +124,7 @@
         </header>
 
         <main id="main" class="px-3 px-md-5 py-4 py-md-5">
+            <x-breadcrumbs />
             @yield('content')
         </main>
     </div>

@@ -788,3 +788,12 @@ a:focus-visible,
 .m4-bar-muted { background-color: rgba(var(--bs-body-color-rgb), .25); }
 .m4-heatmap { display: grid; grid-template-columns: 2.5rem repeat(12, minmax(0, 1fr)); gap: .25rem; align-items: center; min-width: 20rem; }
 .m4-heatmap-cell { height: 1.5rem; border-radius: .25rem; }
+
+.app-breadcrumbs { --bs-breadcrumb-divider-color: var(--fbs-subtle); --bs-breadcrumb-item-active-color: var(--fbs-ink); }
+.app-breadcrumbs a { color: var(--fbs-muted); text-decoration: none; }
+.app-breadcrumbs a:hover { color: var(--fbs-ink); text-decoration: underline; }
+.app-breadcrumbs .breadcrumb { flex-wrap: nowrap; min-width: 0; }
+.app-breadcrumbs .breadcrumb-item { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.app-breadcrumbs .breadcrumb-item:first-child { flex-shrink: 0; }
+.app-breadcrumbs .breadcrumb-item:not(:first-child):not(:last-child) { max-width: 12rem; }
+@media (pointer: coarse) { .app-breadcrumbs-back { min-height: 44px; } }
