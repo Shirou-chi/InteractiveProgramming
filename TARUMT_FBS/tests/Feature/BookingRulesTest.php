@@ -2,15 +2,18 @@
 
 namespace Tests\Feature;
 
+use App\Mail\BasicMail;
 use App\Models\Booking;
 use App\Models\Unit;
 use App\Models\User;
 use App\Services\BookingRules;
 use Database\Seeders\DemoSeeder;
+use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
 use Tests\TestCase;
 
@@ -364,5 +367,61 @@ class BookingRulesTest extends TestCase
         $this->book($this->court(4), '2026-12-08 15:00')->assertRedirectContains('/book/full');
         $this->book($this->court(4), '2026-12-08 18:00')->assertRedirectContains('/book/full');
         $this->book($this->court(4), '2026-12-08 12:00')->assertRedirectContains('/ticket');
+    }
+
+    public function test_auto_no_show_marks_late_bookings_once_and_leaves_others_alone(): void
+    {
+        Mail::fake();
+        $demo = User::where('email', 'demo@student.tarc.edu.my')->first();
+        $late = $this->bookingFor($demo, $this->court(1), '2026-12-07 09:00:00');
+        $checkedIn = $this->bookingFor($this->me(), $this->court(2), '2026-12-07 09:00:00', 'checked_in');
+        $checkedIn->update(['checked_in_at' => '2026-12-07 09:05:00']);
+        $cancelled = $this->bookingFor($this->me(), $this->court(3), '2026-12-07 09:00:00', 'cancelled');
+        $pending = $this->bookingFor($this->me(), $this->court(4), '2026-12-07 08:00:00', 'pending');
+        $tooSoon = $this->bookingFor($this->me(), $this->court(4), '2026-12-07 09:50:00');
+
+        $this->artisan('bookings:mark-no-shows')->expectsOutput('Marked 1 booking(s) as no-show.')->assertSuccessful();
+        $this->artisan('bookings:mark-no-shows')->expectsOutput('Marked 0 booking(s) as no-show.')->assertSuccessful();
+
+        $this->assertSame('no_show', $late->fresh()->status);
+        $this->assertSame('checked_in', $checkedIn->fresh()->status);
+        $this->assertSame('cancelled', $cancelled->fresh()->status);
+        $this->assertSame('pending', $pending->fresh()->status);
+        $this->assertSame('confirmed', $tooSoon->fresh()->status);
+        $this->assertSame(1, $demo->notifications()->where('type', 'ban')->count());
+
+        Mail::assertSent(BasicMail::class, 1);
+        Mail::assertSent(BasicMail::class, function (BasicMail $mail) use ($late) {
+            return $mail->hasTo('demo@student.tarc.edu.my')
+                && $mail->options['badge'] === 'No-show'
+                && $mail->options['reference'] === 'BK-' . str_pad($late->id, 5, '0', STR_PAD_LEFT)
+                && $mail->options['details']['Court'] === 'Court 1'
+                && $mail->options['details']['Time'] === '09:00-10:00';
+        });
+
+        $this->travelTo('2026-12-07 10:06:00');
+        $this->artisan('bookings:mark-no-shows')->expectsOutput('Marked 1 booking(s) as no-show.');
+        $this->assertSame('no_show', $tooSoon->fresh()->status);
+    }
+
+    public function test_no_show_frees_the_rest_of_the_slot(): void
+    {
+        $demo = User::where('email', 'demo@student.tarc.edu.my')->first();
+        $late = $this->bookingFor($demo, $this->court(1), '2026-12-07 09:00:00');
+        $late->update(['ends_at' => '2026-12-07 11:00:00']);
+        $this->travelTo('2026-12-07 09:30:00');
+
+        $this->book($this->court(1), '2026-12-07 10:00')->assertRedirectContains('/book/full');
+
+        $this->artisan('bookings:mark-no-shows');
+        $this->book($this->court(1), '2026-12-07 10:00')->assertRedirectContains('/ticket');
+    }
+
+    public function test_no_show_command_runs_every_minute(): void
+    {
+        $this->artisan('schedule:list')->expectsOutputToContain('bookings:mark-no-shows')->assertSuccessful();
+        $event = collect(app(Schedule::class)->events())
+            ->first(fn ($event) => str_contains($event->command, 'bookings:mark-no-shows'));
+        $this->assertSame('* * * * *', $event->expression);
     }
 }
