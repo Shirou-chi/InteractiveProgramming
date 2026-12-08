@@ -132,6 +132,7 @@ Route::middleware(['auth', 'can:access-member'])->group(function (): void {
     Route::get('/book/banned', [BookingController::class, 'banned'])->name('booking.banned');
     Route::get('/book/session/{facility?}', [BookingController::class, 'shared'])->whereNumber('facility')->name('booking.book-shared');
     Route::get('/book/unit/{facility?}', [BookingController::class, 'unit'])->whereNumber('facility')->name('booking.book-unit');
+    Route::get('/book/player', [BookingController::class, 'player'])->middleware('throttle:30,1')->name('booking.player');
     Route::post('/book', [BookingController::class, 'store'])->middleware('throttle:20,1')->name('booking.store');
     Route::get('/book/{facility?}', [BookingController::class, 'grid'])->whereNumber('facility')->name('booking.grid');
     Route::get('/bookings', [BookingController::class, 'index'])->name('booking.my-bookings');

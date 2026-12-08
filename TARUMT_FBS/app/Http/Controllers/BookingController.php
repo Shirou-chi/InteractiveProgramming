@@ -7,6 +7,7 @@ use App\Models\Facility;
 use App\Models\Member;
 use App\Models\Unit;
 use App\Observers\NotificationCenter;
+use App\Services\BookingPlayers;
 use App\Services\BookingRules;
 use App\Services\EmailService;
 use App\Services\FacilityServiceClient;
@@ -121,6 +122,10 @@ class BookingController extends Controller
             'unit_id' => ['required', 'integer'],
             'starts_at' => ['required', 'date_format:Y-m-d H:i', 'regex:/:00$/', 'after:now'],
             'hours' => ['nullable', 'integer', 'in:1,2'],
+            'players' => ['nullable', 'integer', 'min:1'],
+            'fill' => ['nullable', 'in:ids,match'],
+            'player_ids' => ['nullable', 'array', 'max:20'],
+            'player_ids.*' => ['nullable', 'string', 'max:32'],
         ], $this->timeMessages());
 
         BookingRules::expireOverdueEvents();
@@ -155,12 +160,18 @@ class BookingController extends Controller
             return back()->withErrors(['starts_at' => $this->notOpenMessage($startsAt)]);
         }
 
+        [$playerErrors, $players, $openPlaces] = $this->isShared($facility) ? [[], [], 0] : BookingPlayers::check($data, $unit, $member);
+
+        if ($playerErrors) {
+            return back()->withInput()->withErrors($playerErrors);
+        }
+
         $price = BookingRules::priceFor($facility, $role, $startsAt);
         $free = $price !== null && (float) $price === 0.0;
         $holds = collect();
         $dayBooking = null;
 
-        $booking = DB::transaction(function () use ($unit, $member, $role, $startsAt, $endsAt, $free, &$holds, &$dayBooking) {
+        $booking = DB::transaction(function () use ($unit, $member, $role, $startsAt, $endsAt, $free, $players, $openPlaces, &$holds, &$dayBooking) {
             Member::lockForUpdate()->find($member->user_id);
 
             $dayBooking = BookingRules::bookingOnDay($member, $startsAt);
@@ -191,7 +202,7 @@ class BookingController extends Controller
                 }
             }
 
-            return Booking::create([
+            $booking = Booking::create([
                 'member_id' => $member->user_id,
                 'unit_id' => $unit->id,
                 'booking_as' => $role,
@@ -200,6 +211,10 @@ class BookingController extends Controller
                 'status' => 'pending',
                 'qr_token' => Str::random(32),
             ]);
+
+            BookingPlayers::save($booking, $players, $openPlaces);
+
+            return $booking;
         });
 
         if (! $booking) {
@@ -228,6 +243,24 @@ class BookingController extends Controller
         }
 
         return redirect()->route('payment.checkout', ['booking' => $booking->id]);
+    }
+
+    public function player(Request $request)
+    {
+        $data = $request->validate([
+            'id' => ['required', 'string', 'max:32'],
+            'facility' => ['required', 'integer'],
+        ]);
+
+        $facility = Facility::findOrFail($data['facility']);
+        $player = BookingPlayers::find($data['id']);
+        $problem = BookingPlayers::problem($player, $this->member(), $facility);
+
+        if ($problem) {
+            return response()->json(['ok' => false, 'message' => $problem]);
+        }
+
+        return response()->json(['ok' => true, 'name' => $player->user->name]);
     }
 
     public function alternatives(Request $request)
