@@ -90,7 +90,7 @@
 
         <div class="col-lg-5">
             <form action="{{ route('booking.store') }}" method="post" id="spot-form" class="card" aria-labelledby="spot-title" data-spot-card
-                  data-confirm-title="Book {{ $picked ? $days[$pickedDay]['label'] . ' · ' . $picked['time'] : 'this session' }}?" data-confirm="{{ $facility->name }}, one spot for 1 hour. {{ $free ? 'It is confirmed straight away.' : 'You pay at checkout next.' }}" data-confirm-ok="{{ $free ? 'Confirm booking' : 'Book my spot' }}">
+                  data-confirm-title="Book {{ $picked ? $days[$pickedDay]['label'] . ' · ' . $picked['time'] : 'this session' }}?" data-confirm="{{ $facility->name }}, one spot for 1 hour.{{ $free ? '' : ' You pay at checkout next.' }}" data-confirm-ok="{{ $free ? 'Confirm booking' : 'Book my spot' }}">
                 @csrf
                 <input type="hidden" name="unit_id" value="{{ $unit->id }}">
                 <input type="hidden" name="starts_at" id="starts-at" value="{{ $picked['startsAt'] ?? '' }}">
@@ -124,7 +124,9 @@
                 </div>
                 <div class="card-footer px-4 py-3">
                     <button type="submit" class="btn btn-primary w-100 mb-2" data-spot-book data-busy-label="Booking…" @disabled(! $picked)>{{ $free ? 'Confirm booking' : 'Book my spot' }}</button>
-                    <p class="small text-body-secondary text-center mb-0">{{ $free ? 'Your spot is confirmed straight away.' : 'Your spot stays pending until it is paid.' }}</p>
+                    @unless ($free)
+                        <p class="small text-body-secondary text-center mb-0">Your spot stays pending until it is paid.</p>
+                    @endunless
                 </div>
             </form>
         </div>

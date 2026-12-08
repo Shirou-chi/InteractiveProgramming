@@ -62,7 +62,7 @@
                         <h2 class="h3 mb-2">{{ $group[0] }}</h2>
                         @forelse ($group[1] as $option)
                             <form action="{{ $moving ? route('booking.reschedule', ['booking' => $moving->id]) : route('booking.store') }}" method="post" class="money-row money-row-3 py-3 {{ $loop->last ? '' : 'border-bottom' }}"
-                                  data-confirm-title="{{ $moving ? 'Move to' : 'Book' }} {{ $option['unit']->name }}, {{ $option['when']->format('D j M · H:i') }}?" data-confirm="{{ $moving ? 'Your booking moves to this time.' : ($price === 'Free' ? 'It is confirmed straight away.' : 'You pay at checkout next.') }}" data-confirm-ok="{{ $moving ? 'Move here' : 'Book' }}">
+                                  data-confirm-title="{{ $moving ? 'Move to' : 'Book' }} {{ $option['unit']->name }}, {{ $option['when']->format('D j M · H:i') }}?" data-confirm="{{ $moving ? 'Your booking moves to this time.' : ($price === 'Free' ? '' : 'You pay at checkout next.') }}" data-confirm-ok="{{ $moving ? 'Move here' : 'Book' }}">
                                 @csrf
                                 <input type="hidden" name="unit_id" value="{{ $option['unit']->id }}">
                                 <input type="hidden" name="starts_at" value="{{ $option['when']->format('Y-m-d H:i') }}">
