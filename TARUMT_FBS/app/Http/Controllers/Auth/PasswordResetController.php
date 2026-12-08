@@ -68,7 +68,8 @@ class PasswordResetController extends Controller
         $data = $request->validate([
             'token' => ['required', 'string', 'size:64'],
             'email' => ['required', 'email'],
-            'password' => ['required', 'confirmed', ...PasswordPolicy::rules()],
+            'password' => ['required', ...PasswordPolicy::rules()],
+            'password_confirmation' => ['required', 'same:password'],
         ], PasswordPolicy::messages());
 
         $user = User::where('email', $data['email'])->where('status', 'active')->first();
@@ -88,6 +89,7 @@ class PasswordResetController extends Controller
         $user->password = $data['password'];
         $user->setRememberToken(Str::random(60));
         $user->save();
+        $user->admin()->where('must_change_password', true)->update(['must_change_password' => false]);
 
         return redirect()->route('login')->with('status', 'Password changed. You can sign in now.');
     }

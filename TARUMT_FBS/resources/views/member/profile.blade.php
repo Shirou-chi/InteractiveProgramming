@@ -191,13 +191,13 @@
                         </div>
                         <div class="col-12">
                             <label for="new-password" class="form-label">New password</label>
-                            <input type="password" id="new-password" name="password" class="form-control @error('password') is-invalid @enderror" autocomplete="new-password" aria-describedby="profile-password-requirements @error('password') new-password-error @enderror" @error('password') aria-invalid="true" @enderror minlength="8" maxlength="25" pattern=".*[A-Z].*" required>
+                            <input type="password" id="new-password" name="password" class="form-control @error('password') is-invalid @enderror" autocomplete="new-password" aria-describedby="profile-password-requirements @error('password') new-password-error @enderror" @error('password') aria-invalid="true" @enderror minlength="8" maxlength="64" pattern=".*[A-Z].*" required>
                             @error('password') <div id="new-password-error" class="invalid-feedback">{{ $message }}</div> @enderror
                             <x-password-requirements id="profile-password-requirements" input="new-password" />
                         </div>
                         <div class="col-12">
                             <label for="confirm-password" class="form-label">Confirm new password</label>
-                            <input type="password" id="confirm-password" name="password_confirmation" class="form-control @error('password_confirmation') is-invalid @enderror" autocomplete="new-password" @error('password_confirmation') aria-invalid="true" aria-describedby="confirm-password-error" @enderror minlength="8" maxlength="25" required>
+                            <input type="password" id="confirm-password" name="password_confirmation" class="form-control @error('password_confirmation') is-invalid @enderror" autocomplete="new-password" @error('password_confirmation') aria-invalid="true" aria-describedby="confirm-password-error" @enderror minlength="8" maxlength="64" required>
                             @error('password_confirmation') <div id="confirm-password-error" class="invalid-feedback">{{ $message }}</div> @enderror
                         </div>
                         <div class="col-12"><button type="submit" class="btn btn-primary">Change password</button></div>

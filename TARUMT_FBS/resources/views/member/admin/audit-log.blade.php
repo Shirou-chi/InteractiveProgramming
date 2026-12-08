@@ -17,7 +17,7 @@
             <label for="action-filter" class="form-label">Action</label>
             <select id="action-filter" name="action" class="form-select">
                 <option value="">All actions</option>
-                @foreach (['Suspended account', 'Restored account', 'Approved Alumni ID', 'Rejected Alumni ID', 'Resubmitted Alumni ID', 'Updated profile', 'Changed password', 'Bootstrapped super admin', 'Created facility admin', 'Updated facility admin', 'Updated admin facilities', 'Reset facility admin password', 'Revoked facility admin', 'Restored facility admin', 'Approved appeal', 'Rejected appeal', 'Sent notification'] as $action)
+                @foreach (['Suspended account', 'Restored account', 'Approved Alumni ID', 'Rejected Alumni ID', 'Resubmitted Alumni ID', 'Updated profile', 'Changed password', 'Bootstrapped super admin', 'Created facility admin', 'Updated facility admin', 'Reset facility admin password', 'Revoked facility admin', 'Restored facility admin', 'Approved appeal', 'Rejected appeal', 'Sent notification'] as $action)
                     <option value="{{ $action }}" @selected(($filters['action'] ?? '') === $action)>{{ $action }}</option>
                 @endforeach
             </select>

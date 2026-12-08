@@ -24,11 +24,13 @@ class LoginController extends Controller
 
     public function logout(Request $request): RedirectResponse
     {
+        $isAdmin = $request->user()->admin()->exists();
+
         Auth::logout();
         $request->session()->invalidate();
         $request->session()->regenerateToken();
 
-        return redirect()->route('login')->with('status', "You've signed out.");
+        return redirect()->route($isAdmin ? 'admin-login' : 'login')->with('status', "You've signed out.");
     }
 
     private function authenticate(Request $request, bool $admin): RedirectResponse

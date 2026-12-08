@@ -139,7 +139,8 @@ class RegistrationController extends Controller
 
         $data = $request->validate(array_merge([
             'name' => ['required', 'string', 'max:150'],
-            'password' => ['required', 'confirmed', ...PasswordPolicy::rules()],
+            'password' => ['required', ...PasswordPolicy::rules()],
+            'password_confirmation' => ['required', 'same:password'],
         ], $profileRules), array_merge(PasswordPolicy::messages(), [
             'alumni_id.regex' => 'Use the format A19-04432.',
             'unique' => 'This :attribute is already registered.',

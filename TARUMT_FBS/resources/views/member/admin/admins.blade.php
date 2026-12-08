@@ -26,28 +26,29 @@
             <section class="card" aria-labelledby="create-admin-title">
                 <div class="card-body">
                     <h2 id="create-admin-title" class="h3 mb-2">Add facility admin</h2>
-                    <p class="small text-body-secondary mb-4">Set a temporary password and give it to the new admin securely. They must change it when they first sign in. Use an inbox they can access if email verification or 2FA is added later.</p>
+                    <p class="small text-body-secondary mb-4">Set a temporary password and give it to the new admin securely. They must change it when they first sign in.</p>
                     <form action="{{ route('member.admin.admins.store') }}" method="post" class="row g-3">
                         @csrf
                         <div class="col-12">
                             <label for="admin-name" class="form-label">Full name</label>
-                            <input id="admin-name" name="name" type="text" class="form-control @error('name', 'createAdmin') is-invalid @enderror" value="{{ old('name') }}" maxlength="150" autocomplete="off" required>
-                            @error('name', 'createAdmin') <div class="invalid-feedback">{{ $message }}</div> @enderror
+                            <input id="admin-name" name="name" type="text" class="form-control @error('name', 'createAdmin') is-invalid @enderror" value="{{ $errors->createAdmin->any() ? old('name') : '' }}" maxlength="150" autocomplete="off" @error('name', 'createAdmin') aria-invalid="true" aria-describedby="admin-name-error" @enderror required>
+                            @error('name', 'createAdmin') <div id="admin-name-error" class="invalid-feedback">{{ $message }}</div> @enderror
                         </div>
                         <div class="col-12">
                             <label for="admin-email" class="form-label">Email</label>
-                            <input id="admin-email" name="email" type="email" class="form-control @error('email', 'createAdmin') is-invalid @enderror" value="{{ old('email') }}" maxlength="254" autocomplete="off" required>
-                            @error('email', 'createAdmin') <div class="invalid-feedback">{{ $message }}</div> @enderror
+                            <input id="admin-email" name="email" type="email" class="form-control @error('email', 'createAdmin') is-invalid @enderror" value="{{ $errors->createAdmin->any() ? old('email') : '' }}" maxlength="254" autocomplete="off" @error('email', 'createAdmin') aria-invalid="true" aria-describedby="admin-email-error" @enderror required>
+                            @error('email', 'createAdmin') <div id="admin-email-error" class="invalid-feedback">{{ $message }}</div> @enderror
                         </div>
                         <div class="col-12">
                             <label for="admin-password" class="form-label">Temporary password</label>
-                            <input id="admin-password" name="password" type="password" class="form-control @error('password', 'createAdmin') is-invalid @enderror" minlength="8" maxlength="25" pattern=".*[A-Z].*" autocomplete="new-password" aria-describedby="admin-password-requirements" required>
-                            @error('password', 'createAdmin') <div class="invalid-feedback">{{ $message }}</div> @enderror
+                            <input id="admin-password" name="password" type="password" class="form-control @error('password', 'createAdmin') is-invalid @enderror" minlength="8" maxlength="64" pattern=".*[A-Z].*" autocomplete="new-password" aria-describedby="admin-password-requirements @error('password', 'createAdmin') admin-password-error @enderror" @error('password', 'createAdmin') aria-invalid="true" @enderror required>
+                            @error('password', 'createAdmin') <div id="admin-password-error" class="invalid-feedback">{{ $message }}</div> @enderror
                             <x-password-requirements id="admin-password-requirements" input="admin-password" />
                         </div>
                         <div class="col-12">
                             <label for="admin-password-confirmation" class="form-label">Confirm temporary password</label>
-                            <input id="admin-password-confirmation" name="password_confirmation" type="password" class="form-control" minlength="8" maxlength="25" autocomplete="new-password" required>
+                            <input id="admin-password-confirmation" name="password_confirmation" type="password" class="form-control @error('password_confirmation', 'createAdmin') is-invalid @enderror" minlength="8" maxlength="64" autocomplete="new-password" @error('password_confirmation', 'createAdmin') aria-invalid="true" aria-describedby="admin-password-confirmation-error" @enderror required>
+                            @error('password_confirmation', 'createAdmin') <div id="admin-password-confirmation-error" class="invalid-feedback">{{ $message }}</div> @enderror
                         </div>
                         <div class="col-12"><button type="submit" class="btn btn-primary">Create admin</button></div>
                     </form>
@@ -68,7 +69,7 @@
                             </div>
                             <x-status-badge :type="$admin->revoked_at ? 'danger' : 'confirmed'" :label="$admin->revoked_at ? 'Revoked' : 'Active'" />
                         </div>
-                        <p class="small text-body-secondary mb-3">Access to all facilities.</p>
+                        <p class="small text-body-secondary mb-3">{{ $admin->revoked_at ? 'No access while revoked.' : 'Access to all facilities.' }}</p>
                         <details class="mb-3" @if ($editing && $errors->editAdmin->any()) open @endif>
                             <summary class="small">Edit name and email</summary>
                             <form action="{{ route('member.admin.admins.update', $admin) }}" method="post" class="row g-3 mt-1">
@@ -77,34 +78,26 @@
                                 <input type="hidden" name="editing_admin" value="{{ $admin->user_id }}">
                                 <div class="col-md-6">
                                     <label for="admin-{{ $admin->user_id }}-name" class="form-label">Full name</label>
-                                    <input id="admin-{{ $admin->user_id }}-name" name="name" type="text" class="form-control @if ($editing && $errors->editAdmin->has('name')) is-invalid @endif" value="{{ $editing ? old('name', $admin->user->name) : $admin->user->name }}" maxlength="150" autocomplete="off" required>
+                                    <input id="admin-{{ $admin->user_id }}-name" name="name" type="text" class="form-control @if ($editing && $errors->editAdmin->has('name')) is-invalid @endif" value="{{ $editing ? old('name', $admin->user->name) : $admin->user->name }}" maxlength="150" autocomplete="off" @if ($editing && $errors->editAdmin->has('name')) aria-invalid="true" aria-describedby="admin-{{ $admin->user_id }}-name-error" @endif required>
                                     @if ($editing && $errors->editAdmin->has('name'))
-                                        <div class="invalid-feedback">{{ $errors->editAdmin->first('name') }}</div>
+                                        <div id="admin-{{ $admin->user_id }}-name-error" class="invalid-feedback">{{ $errors->editAdmin->first('name') }}</div>
                                     @endif
                                 </div>
                                 <div class="col-md-6">
                                     <label for="admin-{{ $admin->user_id }}-email" class="form-label">Email</label>
-                                    <input id="admin-{{ $admin->user_id }}-email" name="email" type="email" class="form-control @if ($editing && $errors->editAdmin->has('email')) is-invalid @endif" value="{{ $editing ? old('email', $admin->user->email) : $admin->user->email }}" maxlength="254" autocomplete="off" required>
+                                    <input id="admin-{{ $admin->user_id }}-email" name="email" type="email" class="form-control @if ($editing && $errors->editAdmin->has('email')) is-invalid @endif" value="{{ $editing ? old('email', $admin->user->email) : $admin->user->email }}" maxlength="254" autocomplete="off" @if ($editing && $errors->editAdmin->has('email')) aria-invalid="true" aria-describedby="admin-{{ $admin->user_id }}-email-error" @endif required>
                                     @if ($editing && $errors->editAdmin->has('email'))
-                                        <div class="invalid-feedback">{{ $errors->editAdmin->first('email') }}</div>
+                                        <div id="admin-{{ $admin->user_id }}-email-error" class="invalid-feedback">{{ $errors->editAdmin->first('email') }}</div>
                                     @endif
                                 </div>
-                                <div class="col-12"><p class="small text-body-secondary mb-0">No email is sent. The updated address is used for the next sign in.</p></div>
+                                <div class="col-md-6">
+                                    <label for="admin-{{ $admin->user_id }}-email-confirmation" class="form-label">Confirm new email</label>
+                                    <input id="admin-{{ $admin->user_id }}-email-confirmation" name="email_confirmation" type="email" class="form-control" maxlength="254" autocomplete="off" aria-describedby="admin-{{ $admin->user_id }}-email-hint">
+                                </div>
+                                <div class="col-12"><p id="admin-{{ $admin->user_id }}-email-hint" class="small text-body-secondary mb-0">Only needed when you change the email. We send a notice to the old address, and the new address is used for the next sign in.</p></div>
                                 <div class="col-12"><button type="submit" class="btn btn-secondary btn-sm">Save details</button></div>
                             </form>
                         </details>
-                        @if ($admin->revoked_at)
-                            <form action="{{ route('member.admin.admins.restore', $admin) }}" method="post">
-                                @csrf
-                                <button type="submit" class="btn btn-primary btn-sm">Restore access</button>
-                            </form>
-                        @endif
-                        @unless ($admin->revoked_at)
-                            <form action="{{ route('member.admin.admins.revoke', $admin) }}" method="post" class="mt-3" onsubmit="return confirm('Revoke this facility admin account?')">
-                                @csrf
-                                <button type="submit" class="btn btn-outline-danger btn-sm">Revoke access</button>
-                            </form>
-                        @endunless
                         <details class="mt-3" @if ($errors->resetPassword->any() && (string) old('editing_admin') === (string) $admin->user_id) open @endif>
                             <summary class="small">Reset this admin's password</summary>
                             <p class="small text-body-secondary mt-2 mb-0">They must change the temporary password after signing in.</p>
@@ -114,19 +107,34 @@
                                 <input type="hidden" name="editing_admin" value="{{ $admin->user_id }}">
                                 <div class="col-md-6">
                                     <label for="admin-{{ $admin->user_id }}-password" class="form-label">New password</label>
-                                    <input id="admin-{{ $admin->user_id }}-password" name="password" type="password" class="form-control @if ($errors->resetPassword->any() && (string) old('editing_admin') === (string) $admin->user_id) is-invalid @endif" minlength="8" maxlength="25" pattern=".*[A-Z].*" autocomplete="new-password" aria-describedby="admin-{{ $admin->user_id }}-password-requirements" required>
-                                    @if ($errors->resetPassword->any() && (string) old('editing_admin') === (string) $admin->user_id)
-                                        <div class="invalid-feedback">{{ $errors->resetPassword->first('password') }}</div>
+                                    <input id="admin-{{ $admin->user_id }}-password" name="password" type="password" class="form-control @if ($editing && $errors->resetPassword->has('password')) is-invalid @endif" minlength="8" maxlength="64" pattern=".*[A-Z].*" autocomplete="new-password" aria-describedby="admin-{{ $admin->user_id }}-password-requirements @if ($editing && $errors->resetPassword->has('password')) admin-{{ $admin->user_id }}-password-error @endif" @if ($editing && $errors->resetPassword->has('password')) aria-invalid="true" @endif required>
+                                    @if ($editing && $errors->resetPassword->has('password'))
+                                        <div id="admin-{{ $admin->user_id }}-password-error" class="invalid-feedback">{{ $errors->resetPassword->first('password') }}</div>
                                     @endif
                                     <x-password-requirements :id="'admin-'.$admin->user_id.'-password-requirements'" :input="'admin-'.$admin->user_id.'-password'" />
                                 </div>
                                 <div class="col-md-6">
                                     <label for="admin-{{ $admin->user_id }}-password-confirmation" class="form-label">Confirm new password</label>
-                                    <input id="admin-{{ $admin->user_id }}-password-confirmation" name="password_confirmation" type="password" class="form-control" minlength="8" maxlength="25" autocomplete="new-password" required>
+                                    <input id="admin-{{ $admin->user_id }}-password-confirmation" name="password_confirmation" type="password" class="form-control @if ($editing && $errors->resetPassword->has('password_confirmation')) is-invalid @endif" minlength="8" maxlength="64" autocomplete="new-password" @if ($editing && $errors->resetPassword->has('password_confirmation')) aria-invalid="true" aria-describedby="admin-{{ $admin->user_id }}-password-confirmation-error" @endif required>
+                                    @if ($editing && $errors->resetPassword->has('password_confirmation'))
+                                        <div id="admin-{{ $admin->user_id }}-password-confirmation-error" class="invalid-feedback">{{ $errors->resetPassword->first('password_confirmation') }}</div>
+                                    @endif
                                 </div>
                                 <div class="col-12"><button type="submit" class="btn btn-secondary btn-sm">Save new password</button></div>
                             </form>
                         </details>
+                        @if ($admin->revoked_at)
+                            <form action="{{ route('member.admin.admins.restore', $admin) }}" method="post" class="mt-3">
+                                @csrf
+                                <button type="submit" class="btn btn-primary btn-sm">Restore access</button>
+                            </form>
+                        @endif
+                        @unless ($admin->revoked_at)
+                            <form action="{{ route('member.admin.admins.revoke', $admin) }}" method="post" class="mt-3" onsubmit="return confirm(@js('Revoke access for '.$admin->user->name."? They lose admin access right away and can't sign in until you restore it."))">
+                                @csrf
+                                <button type="submit" class="btn btn-outline-danger btn-sm">Revoke access</button>
+                            </form>
+                        @endunless
                     </div>
                 </section>
             @empty

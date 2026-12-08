@@ -9,13 +9,13 @@ document.querySelectorAll('[data-password-requirements]').forEach((list) => {
 
     const checks = {
         min: (value) => value.length >= 8,
-        max: (value) => value.length <= 25,
+        max: (value) => value.length <= 64,
         uppercase: (value) => /[A-Z]/.test(value),
     };
 
     function updateRequirements() {
         const value = input.value;
-        list.hidden = value.length === 0;
+        const typed = value.length > 0;
         let allMet = true;
         list.querySelectorAll('[data-password-rule]').forEach((item) => {
             const met = checks[item.dataset.passwordRule](value);
@@ -23,15 +23,16 @@ document.querySelectorAll('[data-password-requirements]').forEach((list) => {
 
             allMet &&= met;
 
-            item.dataset.met = String(met);
-            icon.classList.toggle('bi-check', met);
-            icon.classList.toggle('bi-x', !met);
-            item.querySelector('[data-password-rule-status]').textContent = met ? 'Met: ' : 'Not met: ';
+            item.dataset.met = typed ? String(met) : 'none';
+            icon.classList.toggle('bi-dot', !typed);
+            icon.classList.toggle('bi-check', typed && met);
+            icon.classList.toggle('bi-x', typed && !met);
+            item.querySelector('[data-password-rule-status]').textContent = typed ? (met ? 'Met: ' : 'Not met: ') : '';
         });
 
         const title = list.querySelector('[data-password-title]');
-        title.dataset.met = String(allMet);
-        const message = allMet
+        title.dataset.met = typed ? String(allMet) : 'none';
+        const message = typed && allMet
             ? 'Password meets all requirements.'
             : 'Please create a password that meets all requirements below.';
         if (title.textContent !== message) title.textContent = message;

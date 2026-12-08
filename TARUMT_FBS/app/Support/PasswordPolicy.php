@@ -9,7 +9,7 @@ final class PasswordPolicy
         return [
             'string',
             'min:8',
-            'max:25',
+            'max:64',
             'regex:/[A-Z]/',
         ];
     }
@@ -18,9 +18,9 @@ final class PasswordPolicy
     {
         return [
             'password.min' => 'Use at least 8 characters.',
-            'password.max' => 'Use no more than 25 characters.',
+            'password.max' => 'Use no more than 64 characters.',
             'password.regex' => 'Include at least one uppercase letter.',
-            'password.confirmed' => "Passwords don't match.",
+            'password_confirmation.same' => "Passwords don't match.",
             'password.different' => 'Choose a new password that differs from your current password.',
         ];
     }

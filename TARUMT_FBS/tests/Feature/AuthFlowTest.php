@@ -174,7 +174,7 @@ class AuthFlowTest extends TestCase
         $this->post(route('admin-login.submit'), ['email' => $adminUser->email, 'password' => 'Password1234'])
             ->assertRedirect(route('admin-home'));
         $this->get(route('admin-home'))->assertOk();
-        $this->post(route('logout'))->assertRedirect(route('login'));
+        $this->post(route('logout'))->assertRedirect(route('admin-login'));
         $this->get(route('admin-home'))->assertRedirect(route('admin-login'));
     }
 
