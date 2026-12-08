@@ -8,27 +8,42 @@ use Tests\TestCase;
 
 class TrustedProxyTest extends TestCase
 {
-    public function test_forwarded_https_host_and_client_ip_are_trusted(): void
+    protected function setUp(): void
     {
+        parent::setUp();
+
         Route::get('/__proxy-check', function (Request $request) {
             return [
                 'secure' => $request->isSecure(),
                 'host' => $request->getHost(),
                 'ip' => $request->ip(),
-                'url' => url('/payments'),
             ];
         });
+    }
 
-        $this->get('/__proxy-check', [
-            'X-Forwarded-Proto' => 'https',
-            'X-Forwarded-Host' => 'fbs.kaiminndev.com',
-            'X-Forwarded-Port' => '443',
-            'X-Forwarded-For' => '203.0.113.7',
-        ])->assertExactJson([
-            'secure' => true,
-            'host' => 'fbs.kaiminndev.com',
-            'ip' => '203.0.113.7',
-            'url' => 'https://fbs.kaiminndev.com/payments',
-        ]);
+    public function test_local_proxy_passes_https_and_the_visitor_ip(): void
+    {
+        $this->withServerVariables(['REMOTE_ADDR' => '127.0.0.1'])
+            ->get('/__proxy-check', [
+                'X-Forwarded-Proto' => 'https',
+                'X-Forwarded-Port' => '443',
+                'X-Forwarded-For' => '203.0.113.7',
+            ])
+            ->assertExactJson(['secure' => true, 'host' => 'localhost', 'ip' => '203.0.113.7']);
+    }
+
+    public function test_forwarded_host_is_never_trusted(): void
+    {
+        $this->withServerVariables(['REMOTE_ADDR' => '127.0.0.1'])
+            ->get('/__proxy-check', ['X-Forwarded-Host' => 'evil.test'])
+            ->assertJsonPath('host', 'localhost');
+    }
+
+    public function test_untrusted_machine_cannot_fake_its_ip(): void
+    {
+        $this->withServerVariables(['REMOTE_ADDR' => '198.51.100.9'])
+            ->get('/__proxy-check', ['X-Forwarded-For' => '203.0.113.7', 'X-Forwarded-Proto' => 'https'])
+            ->assertJsonPath('ip', '198.51.100.9')
+            ->assertJsonPath('secure', false);
     }
 }
