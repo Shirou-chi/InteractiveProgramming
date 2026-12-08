@@ -134,6 +134,10 @@
         @endauth
     </nav>
 
+    @if (request()->routeIs('home', 'member.profile') && auth()->user()?->can('access-member'))
+        <x-member-tour :auto="request()->routeIs('home')" />
+    @endif
+
     @stack('scripts')
 </body>
 </html>
