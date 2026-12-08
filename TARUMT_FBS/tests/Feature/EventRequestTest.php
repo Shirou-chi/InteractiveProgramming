@@ -494,6 +494,8 @@ class EventRequestTest extends TestCase
         $this->get('/admin/events/history?q=Student+Two')->assertOk()->assertSee('Other member day')->assertDontSee('Club tournament');
         $this->get('/admin/events/history?q=demo2%40student')->assertOk()->assertSee('Other member day')->assertDontSee('Rejected day');
         $this->get('/admin/events/history?q=nothing+like+this')->assertOk()->assertSee('No requests match this search or status.');
+        $this->get('/admin/events/history?q=%25')->assertOk()->assertSee('No requests match this search or status.');
+        $this->get('/admin/events/history?q=_')->assertOk()->assertSee('No requests match this search or status.');
     }
 
     public function test_history_shows_eight_per_page_without_lazy_loading(): void

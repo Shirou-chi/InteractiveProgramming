@@ -153,15 +153,15 @@ class EventRequestController extends Controller
         $search = trim($filters['q'] ?? '');
 
         if ($search !== '') {
-            $like = '%' . $search . '%';
+            $like = '%' . str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $search) . '%';
 
             $query->where(function ($query) use ($like) {
-                $query->where('purpose', 'like', $like)
+                $query->whereRaw("purpose like ? escape '!'", [$like])
                     ->orWhereHas('member.user', function ($user) use ($like) {
-                        $user->where('name', 'like', $like)->orWhere('email', 'like', $like);
+                        $user->whereRaw("name like ? escape '!'", [$like])->orWhereRaw("email like ? escape '!'", [$like]);
                     })
                     ->orWhereHas('unit.facility', function ($facility) use ($like) {
-                        $facility->where('name', 'like', $like);
+                        $facility->whereRaw("name like ? escape '!'", [$like]);
                     });
             });
         }
