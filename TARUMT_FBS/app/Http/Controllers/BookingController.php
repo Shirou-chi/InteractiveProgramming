@@ -162,6 +162,7 @@ class BookingController extends Controller
 
         $booking = DB::transaction(function () use ($unit, $member, $role, $startsAt, $endsAt, $free, &$holds, &$dayBooking) {
             Member::lockForUpdate()->find($member->user_id);
+            Unit::lockForUpdate()->find($unit->id);
 
             $dayBooking = BookingRules::bookingOnDay($member, $startsAt);
 
@@ -469,6 +470,7 @@ class BookingController extends Controller
                 }
 
                 $member = Member::lockForUpdate()->find($fresh->member_id);
+                Unit::lockForUpdate()->find($fresh->unit_id);
                 $dayBooking = BookingRules::bookingOnDay($member, $startsAt, $fresh->id);
 
                 if ($dayBooking) {
@@ -499,7 +501,7 @@ class BookingController extends Controller
             ->with('status', 'Moved to ' . $startsAt->format('D j M, H:i') . '.');
     }
 
-    private function refund(Booking $booking)
+    private function refund(Booking $booking, $reason = 'Booking cancelled before cut-off')
     {
         $paid = $booking->payments()
             ->where(function ($query) {
@@ -514,7 +516,7 @@ class BookingController extends Controller
         }
 
         try {
-            $refunded = RefundService::refundBooking($booking, 'Booking cancelled before cut-off');
+            $refunded = RefundService::refundBooking($booking, $reason);
         } catch (\Throwable $e) {
             report($e);
 
@@ -548,6 +550,15 @@ class BookingController extends Controller
                     return null;
                 }
 
+                $member = Member::lockForUpdate()->find($fresh->member_id);
+                Unit::lockForUpdate()->find($fresh->unit_id);
+
+                if (BookingRules::bookingOnDay($member, $fresh->starts_at, $fresh->id)) {
+                    (new BookingContext($fresh))->cancel();
+
+                    return 'day';
+                }
+
                 if (! BookingRules::hasRoom($fresh->unit, $fresh->starts_at, $fresh->ends_at, $fresh->id)) {
                     return false;
                 }
@@ -561,6 +572,10 @@ class BookingController extends Controller
         }
 
         $booking->refresh();
+
+        if ($confirmed === 'day') {
+            return 'You already have a booking that day, so this booking was cancelled.' . $this->refund($booking, 'Member already had a booking that day');
+        }
 
         if ($confirmed === false) {
             return 'Your payment went through, but this time is no longer free. Please request a refund.';

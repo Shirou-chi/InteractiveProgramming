@@ -405,6 +405,33 @@ class BookingRulesTest extends TestCase
         $this->assertSame('no_show', $tooSoon->fresh()->status);
     }
 
+    public function test_auto_no_show_skips_events_but_admin_marking_does_not(): void
+    {
+        $event = $this->eventFor($this->me(), $this->court(4), '2026-12-07 09:00:00', '2026-12-07 12:00:00', [
+            'approved_by' => User::where('email', 'admin@tarc.edu.my')->first()->id,
+            'status' => 'confirmed',
+        ]);
+
+        $this->artisan('bookings:mark-no-shows')->assertSuccessful();
+        $this->assertSame('confirmed', $event->fresh()->status);
+
+        $this->actingAs(User::where('email', 'admin@tarc.edu.my')->first());
+        $this->post('/admin/check-in/no-shows')->assertRedirect(route('booking.admin.check-in'));
+        $this->assertSame('no_show', $event->fresh()->status);
+    }
+
+    public function test_booking_transactions_lock_the_unit_before_any_plain_read(): void
+    {
+        $this->assertUnitLockedBeforeReads(fn () => $this->book($this->court(4), '2026-12-08 11:00'))->assertRedirectContains('/ticket');
+
+        $moving = $this->bookingFor($this->me(), $this->court(2), '2026-12-07 14:00:00');
+        $this->assertUnitLockedBeforeReads(fn () => $this->post('/bookings/' . $moving->id . '/reschedule', ['starts_at' => '2026-12-07 16:00']))->assertRedirectContains('/ticket');
+
+        $event = $this->eventFor($this->me(), $this->court(3), '2026-12-19 09:00:00', '2026-12-19 12:00:00');
+        $this->actingAs(User::where('email', 'admin@tarc.edu.my')->first());
+        $this->assertUnitLockedBeforeReads(fn () => $this->post('/admin/events/' . $event->id . '/approve'))->assertSessionHasNoErrors();
+    }
+
     public function test_no_show_frees_the_rest_of_the_slot(): void
     {
         $demo = User::where('email', 'demo@student.tarc.edu.my')->first();

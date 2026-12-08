@@ -247,6 +247,41 @@ class BookingServiceClientTest extends TestCase
         $this->assertSame('pending', $booking->fresh()->status);
     }
 
+    public function test_paid_hold_is_cancelled_and_refunded_when_the_member_already_has_a_booking_that_day(): void
+    {
+        Http::fake(['*' => $this->paymentStatus('paid')]);
+        $booking = $this->pendingBooking();
+        $other = Booking::create([
+            'member_id' => $booking->member_id,
+            'unit_id' => Facility::where('booking_mode', 'shared')->first()->units()->first()->id,
+            'booking_as' => 'alumni',
+            'starts_at' => $booking->starts_at->copy()->setTime(18, 0),
+            'ends_at' => $booking->starts_at->copy()->setTime(19, 0),
+            'status' => 'confirmed',
+            'qr_token' => Str::random(32),
+        ]);
+        $payment = Payment::create([
+            'booking_id' => $booking->id,
+            'type' => 'booking',
+            'status' => 'paid',
+            'subtotal' => 15.00,
+            'sst' => 0.90,
+            'fee' => 2.00,
+            'amount' => 17.90,
+            'receipt_no' => 'RCP-20261207-00002',
+            'paid_at' => now(),
+        ]);
+
+        $this->assertUnitLockedBeforeReads(fn () => $this->get('/bookings/' . $booking->id . '/ticket'))
+            ->assertOk()
+            ->assertSee('You already have a booking that day, so this booking was cancelled.')
+            ->assertDontSee('Payment received. Your booking is confirmed.');
+
+        $this->assertSame('cancelled', $booking->fresh()->status);
+        $this->assertSame('confirmed', $other->fresh()->status);
+        $this->assertSame(1, $payment->refunds()->count());
+    }
+
     public function test_booking_cancelled_during_the_payment_call_is_not_confirmed(): void
     {
         $booking = $this->pendingBooking();
