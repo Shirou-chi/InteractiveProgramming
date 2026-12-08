@@ -250,10 +250,11 @@ class EventRequestTest extends TestCase
     public function test_approved_event_blocks_the_court(): void
     {
         $event = $this->myRequest();
-        $event->update(['starts_at' => '2026-12-09 09:00:00', 'ends_at' => '2026-12-09 12:00:00', 'approved_by' => $this->demoAdmin()->user_id]);
+        $event->update(['starts_at' => '2026-12-07 14:00:00', 'ends_at' => '2026-12-07 17:00:00', 'status' => 'confirmed', 'approved_by' => $this->demoAdmin()->user_id]);
         $this->travel(20)->minutes();
+        $this->actingAs(User::where('email', 'demo2@student.tarc.edu.my')->first());
 
-        $this->post('/book', ['unit_id' => $this->court(2)->id, 'starts_at' => '2026-12-09 10:00', 'hours' => 1])->assertRedirectContains('/book/full');
+        $this->post('/book', ['unit_id' => $this->court(2)->id, 'starts_at' => '2026-12-07 15:00', 'hours' => 1])->assertRedirectContains('/book/full');
     }
 
     public function test_waiting_event_request_keeps_holding_its_slot(): void
@@ -261,6 +262,7 @@ class EventRequestTest extends TestCase
         $event = $this->myRequest();
         $event->update(['starts_at' => '2026-12-08 09:00:00', 'ends_at' => '2026-12-08 12:00:00']);
         $this->travel(20)->minutes();
+        $this->actingAs(User::where('email', 'demo2@student.tarc.edu.my')->first());
 
         $this->post('/book', ['unit_id' => $this->court(2)->id, 'starts_at' => '2026-12-08 10:00', 'hours' => 1])->assertRedirectContains('/book/full');
     }
@@ -393,6 +395,7 @@ class EventRequestTest extends TestCase
         $later = $this->myRequest('Later day');
         $later->update(['approved_by' => $this->demoAdmin()->user_id]);
         $this->travel(20)->minutes();
+        $this->actingAs(User::where('email', 'demo2@student.tarc.edu.my')->first());
 
         $this->post('/book', ['unit_id' => $this->court(2)->id, 'starts_at' => '2026-12-08 10:00', 'hours' => 1])->assertRedirectContains('/ticket');
 
@@ -423,8 +426,8 @@ class EventRequestTest extends TestCase
     public function test_form_errors_show_under_their_fields(): void
     {
         $this->from('/events/new')->followingRedirects()->send(['from' => '07:00'])
-            ->assertSee('Pick a time between 08:00 and 22:00.')
-            ->assertSee('aria-describedby="time-help"', false);
+            ->assertSee('Pick a start time between 8:00 AM and 9:00 PM.')
+            ->assertSee('aria-describedby="from-error time-help"', false);
 
         $this->from('/events/new')->followingRedirects()->send(['purpose' => ''])
             ->assertSee('Add the event name and what it is for.')

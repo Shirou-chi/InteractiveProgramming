@@ -4,6 +4,8 @@ namespace Tests\Feature;
 
 use App\Models\Booking;
 use App\Models\BookingParticipant;
+use App\Models\Category;
+use App\Models\Facility;
 use App\Models\Member;
 use App\Models\OpenMatch;
 use App\Models\Penalty;
@@ -77,7 +79,7 @@ class OpenMatchTest extends TestCase
         $this->post('/matches/' . $match->id . '/join')->assertRedirect(route('booking.open-match'));
         $this->assertTrue($match->booking->bookingParticipants()->where('member_id', $this->demoMember()->user_id)->exists());
 
-        $this->get('/matches')->assertSee('Joined')->assertSee('2 of 4 players');
+        $this->get('/matches')->assertSee('Leave')->assertSee('2 of 4 players');
 
         $this->post('/matches/' . $match->id . '/join')->assertSessionHasErrors(['match' => 'You are already playing in this match.']);
         $this->assertSame(1, $match->booking->bookingParticipants()->count());
@@ -135,8 +137,111 @@ class OpenMatchTest extends TestCase
         $this->post('/matches/' . $match->id . '/join')->assertRedirect(route('booking.open-match'));
 
         $this->assertSame('closed', $match->fresh()->status);
+        $this->get('/matches')->assertSee('Badminton Court 4')->assertSee('Leave');
+
+        $this->actingAs(User::where('email', 'demo.alumni@example.com')->first());
         $this->get('/matches')->assertDontSee('Badminton Court 4');
         $this->post('/matches/' . $match->id . '/join')->assertNotFound();
+    }
+
+    public function test_matches_page_has_no_post_button(): void
+    {
+        $this->get('/matches')->assertOk()->assertDontSee(route('booking.post-spare'), false)->assertDontSee('Post spare places');
+    }
+
+    public function test_player_leaves_and_the_place_opens_again(): void
+    {
+        $match = $this->seededMatch();
+        $match->update(['target_pax' => 2]);
+
+        $this->post('/matches/' . $match->id . '/join');
+        $this->assertSame('closed', $match->fresh()->status);
+
+        $this->post('/matches/' . $match->id . '/leave')->assertRedirect(route('booking.open-match'));
+
+        $this->assertSame(0, $match->booking->bookingParticipants()->count());
+        $this->assertSame('open', $match->fresh()->status);
+        $this->get('/matches')->assertSee('1 of 2 players')->assertSee('Join');
+
+        $this->post('/matches/' . $match->id . '/leave')->assertSessionHasErrors(['match' => 'You are not playing in this match.']);
+        $this->post('/matches/999999/leave')->assertNotFound();
+    }
+
+    public function test_leaving_keeps_the_other_players(): void
+    {
+        $match = $this->seededMatch();
+        $third = $this->thirdMember();
+        BookingParticipant::create(['booking_id' => $match->booking_id, 'member_id' => $third->user_id]);
+        $this->post('/matches/' . $match->id . '/join');
+
+        $this->post('/matches/' . $match->id . '/leave');
+
+        $this->assertSame([$third->user_id], $match->booking->bookingParticipants()->pluck('member_id')->all());
+        $this->assertSame('open', $match->fresh()->status);
+    }
+
+    public function test_past_match_cannot_be_left(): void
+    {
+        $match = $this->seededMatch();
+        $this->post('/matches/' . $match->id . '/join');
+        $match->booking->update(['starts_at' => '2026-12-06 20:00:00', 'ends_at' => '2026-12-06 21:00:00']);
+
+        $this->post('/matches/' . $match->id . '/leave')->assertNotFound();
+        $this->assertSame(1, $match->booking->bookingParticipants()->count());
+    }
+
+    public function test_matches_are_filtered_by_sport_and_shown_six_a_page(): void
+    {
+        $squash = Facility::create([
+            'category_id' => Category::first()->id,
+            'name' => 'Squash',
+            'building' => 'Club House',
+            'booking_mode' => 'unit',
+            'opens_at' => '09:00',
+            'closes_at' => '21:00',
+        ]);
+        $squashCourt = Unit::create(['facility_id' => $squash->id, 'name' => 'Court A', 'floor' => 'GF', 'min_pax' => 2, 'max_pax' => 4, 'is_active' => true]);
+        $host = $this->secondMember();
+
+        for ($i = 0; $i < 6; $i++) {
+            $booking = Booking::create([
+                'member_id' => $host->user_id,
+                'unit_id' => Unit::where('name', 'Court ' . ($i % 3 + 1))->first()->id,
+                'booking_as' => 'student',
+                'starts_at' => '2026-12-11 ' . (9 + $i) . ':00:00',
+                'ends_at' => '2026-12-11 ' . (10 + $i) . ':00:00',
+                'status' => 'confirmed',
+                'qr_token' => Str::random(32),
+            ]);
+            OpenMatch::create(['booking_id' => $booking->id, 'status' => 'open', 'target_pax' => 4]);
+        }
+
+        $squashBooking = Booking::create([
+            'member_id' => $host->user_id,
+            'unit_id' => $squashCourt->id,
+            'booking_as' => 'student',
+            'starts_at' => '2026-12-12 09:00:00',
+            'ends_at' => '2026-12-12 10:00:00',
+            'status' => 'confirmed',
+            'qr_token' => Str::random(32),
+        ]);
+        OpenMatch::create(['booking_id' => $squashBooking->id, 'status' => 'open', 'target_pax' => 4]);
+
+        $first = $this->get('/matches')->assertOk()->assertSee('1–6 of 8')->assertSee('All sports')->assertSee('Squash')->getContent();
+        $this->assertSame(6, substr_count($first, 'class="m3-match py-4'));
+        $this->assertStringContainsString('Badminton Court 4', $first);
+        $this->assertStringNotContainsString('Squash Court A', $first);
+
+        $second = $this->get('/matches?page=2')->assertOk()->assertSee('7–8 of 8')->getContent();
+        $this->assertSame(2, substr_count($second, 'class="m3-match py-4'));
+        $this->assertStringContainsString('Squash Court A', $second);
+
+        $filtered = $this->get('/matches?facility=' . $squash->id)->assertOk()->getContent();
+        $this->assertSame(1, substr_count($filtered, 'class="m3-match py-4'));
+        $this->assertStringContainsString('Squash Court A', $filtered);
+
+        $this->get('/matches?facility=' . ($squash->id + 99))->assertOk()->assertSee('No open matches for this sport right now.');
+        $this->get('/matches?facility=abc')->assertSessionHasErrors('facility');
     }
 
     public function test_past_or_cancelled_match_cannot_be_joined(): void

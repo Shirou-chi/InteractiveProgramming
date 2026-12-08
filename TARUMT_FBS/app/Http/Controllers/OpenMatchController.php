@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Booking;
 use App\Models\BookingParticipant;
+use App\Models\Facility;
 use App\Models\OpenMatch;
 use App\Observers\NotificationCenter;
 use App\Services\BookingRules;
@@ -12,16 +13,30 @@ use Illuminate\Support\Facades\DB;
 
 class OpenMatchController extends Controller
 {
-    public function index()
+    public function index(Request $request)
     {
+        $request->validate(['facility' => ['nullable', 'integer']]);
+
         $member = $this->member();
+        $picked = $request->integer('facility') ?: null;
 
-        $matches = $this->openMatches()
+        $facilities = Facility::whereHas('units.bookings', function ($query) use ($member) {
+            $query->whereIn('id', $this->listedMatches($member)->select('booking_id'));
+        })->orderBy('name')->get();
+
+        $matches = $this->listedMatches($member)
+            ->when($picked, function ($query) use ($picked) {
+                $query->whereHas('booking.unit', function ($query) use ($picked) {
+                    $query->where('facility_id', $picked);
+                });
+            })
             ->with('booking.unit.facility', 'booking.member.user', 'booking.bookingParticipants.member.user')
-            ->get()
-            ->sortBy(fn ($match) => $match->booking->starts_at);
+            ->orderBy(Booking::select('starts_at')->whereColumn('bookings.id', 'open_matches.booking_id'))
+            ->orderBy('id')
+            ->paginate(6)
+            ->withQueryString();
 
-        return view('booking.open-match', compact('member', 'matches'));
+        return view('booking.open-match', compact('member', 'matches', 'facilities', 'picked'));
     }
 
     public function join($match)
@@ -86,6 +101,40 @@ class OpenMatchController extends Controller
         return redirect()->route('booking.open-match')->with('status', 'You joined the match. It is in My bookings now.');
     }
 
+    public function leave($match)
+    {
+        $member = $this->member();
+
+        $left = DB::transaction(function () use ($match, $member) {
+            $match = OpenMatch::whereHas('booking', function ($query) {
+                $this->stillOn($query);
+            })->lockForUpdate()->find($match);
+
+            if (! $match) {
+                abort(404);
+            }
+
+            $removed = BookingParticipant::where('booking_id', $match->booking_id)->where('member_id', $member->user_id)->delete();
+
+            if (! $removed) {
+                return false;
+            }
+
+            if ($match->status === 'closed') {
+                $match->status = 'open';
+                $match->save();
+            }
+
+            return true;
+        });
+
+        if (! $left) {
+            return back()->withErrors(['match' => 'You are not playing in this match.']);
+        }
+
+        return redirect()->route('booking.open-match')->with('status', 'You left the match. Your place is open for others now.');
+    }
+
     public function create(Request $request)
     {
         $request->validate(['booking' => ['nullable', 'integer']]);
@@ -146,6 +195,18 @@ class OpenMatchController extends Controller
             ->whereHas('booking', function ($query) {
                 $this->stillOn($query);
             });
+    }
+
+    private function listedMatches($member)
+    {
+        return OpenMatch::where(function ($query) use ($member) {
+            $query->where('status', 'open')
+                ->orWhereHas('booking.bookingParticipants', function ($query) use ($member) {
+                    $query->where('member_id', $member->user_id);
+                });
+        })->whereHas('booking', function ($query) {
+            $this->stillOn($query);
+        });
     }
 
     private function shareableBookings()

@@ -10,7 +10,7 @@ use Illuminate\Support\Str;
 
 class NoShowProcessor
 {
-    public const CHECK_IN_GRACE_MINUTES = 15;
+    public const CHECK_IN_GRACE_MINUTES = NoShowMarker::LATE_MINUTES;
 
     public static function run(bool $includePast = false): array
     {
@@ -21,7 +21,7 @@ class NoShowProcessor
             ->where('status', 'confirmed')
             ->whereNull('checked_in_at')
             ->where('starts_at', '<', now()->subMinutes(self::CHECK_IN_GRACE_MINUTES))
-            ->when(! $includePast, fn ($query) => $query->where('ends_at', '>', now()))
+            ->when(! $includePast, fn ($query) => $query->whereNull('purpose')->where('ends_at', '>', now()))
             ->chunkById(100, function ($bookings) use (&$marked, $includePast): void {
                 foreach ($bookings as $candidate) {
                     $changed = DB::transaction(function () use ($candidate, $includePast): bool {
@@ -29,7 +29,7 @@ class NoShowProcessor
 
                         if (! $booking || $booking->status !== 'confirmed' || $booking->checked_in_at !== null
                             || $booking->starts_at->gte(now()->subMinutes(self::CHECK_IN_GRACE_MINUTES))
-                            || (! $includePast && $booking->ends_at->lte(now()))) {
+                            || (! $includePast && ($booking->purpose !== null || $booking->ends_at->lte(now())))) {
                             return false;
                         }
 
@@ -48,7 +48,7 @@ class NoShowProcessor
             ->with('member.user', 'unit.facility')
             ->where('status', 'no_show')
             ->whereDoesntHave('penalty')
-            ->when(! $includePast, fn ($query) => $query->where('ends_at', '>', now()))
+            ->when(! $includePast, fn ($query) => $query->whereNull('purpose')->where('ends_at', '>', now()))
             ->chunkById(100, function ($bookings) use (&$banned): void {
                 foreach ($bookings as $booking) {
                     $reason = 'No-show: '.$booking->unit->facility->name.' '.$booking->unit->name

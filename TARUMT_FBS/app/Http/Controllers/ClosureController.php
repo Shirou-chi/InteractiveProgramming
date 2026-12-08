@@ -95,7 +95,7 @@ class ClosureController extends Controller
 
         foreach ($bookings as $booking) {
             try {
-                $this->closeCheckout($booking);
+                self::closeCheckout($booking);
             } catch (\Throwable $e) {
                 report($e);
             }
@@ -136,10 +136,10 @@ class ClosureController extends Controller
         return redirect()->route('facility.admin.closures')->with('status', 'Closure removed.');
     }
 
-    private function closeCheckout(Booking $booking)
+    public static function closeCheckout(Booking $booking)
     {
         foreach ($booking->payments()->where('status', 'pending')->with('shares')->get() as $payment) {
-            $session = $this->closeSession($payment->reference);
+            $session = self::closeSession($payment->reference);
 
             if ($session?->status === 'complete' && $session->payment_status === 'paid') {
                 $payment->update(['status' => 'paid', 'reference' => $session->payment_intent, 'paid_at' => now()]);
@@ -148,7 +148,7 @@ class ClosureController extends Controller
             }
 
             foreach ($payment->shares->where('status', 'pending') as $share) {
-                $session = $this->closeSession($share->reference);
+                $session = self::closeSession($share->reference);
 
                 if ($session?->status === 'complete' && $session->payment_status === 'paid') {
                     $share->update(['status' => 'paid', 'reference' => $session->payment_intent]);
@@ -163,7 +163,7 @@ class ClosureController extends Controller
         }
     }
 
-    private function closeSession($reference)
+    private static function closeSession($reference)
     {
         if (! $reference || ! config('services.stripe.secret')) {
             return null;

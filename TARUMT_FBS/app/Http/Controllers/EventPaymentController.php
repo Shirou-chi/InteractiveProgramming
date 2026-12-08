@@ -74,13 +74,23 @@ class EventPaymentController extends CheckoutController
         return view('payment.event-deposit', compact('booking', 'deposit', 'balance', 'parts', 'total', 'paid'));
     }
 
+    public function dueDates(Booking $booking, $approvedAt)
+    {
+        $earliest = now()->addDay();
+        $weekBefore = $booking->starts_at->copy()->subDays(7);
+
+        return [
+            'deposit' => $approvedAt->copy()->addDays(14)->min($weekBefore)->max($earliest),
+            'balance' => $weekBefore->copy()->max($earliest),
+        ];
+    }
+
     public function createParts(Booking $booking)
     {
         $full = $this->breakdown($booking, null);
-        $earliest = now()->addDay();
-        $weekBefore = $booking->starts_at->copy()->subDays(7);
-        $deposit = ['type' => 'deposit', 'status' => 'pending', 'due_at' => now()->addDays(14)->min($weekBefore)->max($earliest)];
-        $balance = ['type' => 'balance', 'status' => 'pending', 'due_at' => $weekBefore->copy()->max($earliest)];
+        $due = $this->dueDates($booking, now());
+        $deposit = ['type' => 'deposit', 'status' => 'pending', 'due_at' => $due['deposit']];
+        $balance = ['type' => 'balance', 'status' => 'pending', 'due_at' => $due['balance']];
 
         foreach (['subtotal', 'discount', 'sst', 'fee'] as $field) {
             $deposit[$field] = round($full[$field] / 2, 2);
