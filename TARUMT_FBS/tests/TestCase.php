@@ -53,7 +53,7 @@ abstract class TestCase extends BaseTestCase
         $checked = 0;
 
         foreach ($groups as $queries) {
-            $isLock = fn ($sql) => (bool) preg_match($mysql ? '/for update|lock in share mode/' : '/^select (\* from [`"](bookings|members|units)[`"] where [`"]\2[`"]\.[`"](id|user_id)[`"] = \?( limit 1)?|[`"]id[`"], [`"]name[`"] from [`"]facilities[`"] where [`"]name[`"] in \(\?, \?\))$/', $sql);
+            $isLock = fn ($sql) => $mysql ? str_contains($sql, 'for update') : (bool) preg_match('/^select \* from [`"](bookings|members|units)[`"] where [`"]\1[`"]\.[`"](id|user_id)[`"] = \?( limit 1)?$/', $sql);
             $unitLock = collect($queries)->search(fn ($sql) => $isLock($sql) && preg_match('/^select \* from [`"]units[`"] where [`"]units[`"]\.[`"]id[`"] = \?/', $sql));
 
             if ($unitLock === false) {

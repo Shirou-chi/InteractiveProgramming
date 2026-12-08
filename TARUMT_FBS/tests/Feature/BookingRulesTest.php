@@ -381,6 +381,8 @@ class BookingRulesTest extends TestCase
         $cancelled = $this->bookingFor($this->me(), $this->court(3), '2026-12-07 09:00:00', 'cancelled');
         $pending = $this->bookingFor($this->me(), $this->court(4), '2026-12-07 08:00:00', 'pending');
         $tooSoon = $this->bookingFor($this->me(), $this->court(4), '2026-12-07 09:50:00');
+        $ended = $this->bookingFor($this->me(), $this->court(3), '2026-12-07 08:00:00');
+        $this->travelTo('2026-12-07 09:20:00');
 
         $this->artisan('bookings:process-no-shows')->expectsOutput('Marked 1 no-show(s) and created 1 booking ban(s).')->assertSuccessful();
         $this->artisan('bookings:process-no-shows')->expectsOutput('Marked 0 no-show(s) and created 0 booking ban(s).')->assertSuccessful();
@@ -390,6 +392,7 @@ class BookingRulesTest extends TestCase
         $this->assertSame('cancelled', $cancelled->fresh()->status);
         $this->assertSame('pending', $pending->fresh()->status);
         $this->assertSame('confirmed', $tooSoon->fresh()->status);
+        $this->assertSame('confirmed', $ended->fresh()->status);
         $this->assertSame(2, $demo->notifications()->where('type', 'ban')->count());
         $this->assertSame([$late->id], Penalty::pluck('booking_id')->all());
 

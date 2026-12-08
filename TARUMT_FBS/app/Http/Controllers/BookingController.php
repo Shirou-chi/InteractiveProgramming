@@ -191,6 +191,7 @@ class BookingController extends Controller
         $holds = collect();
         $dayBooking = null;
 
+        BookingRules::hallFacilities();
         $booking = DB::transaction(function () use ($unit, $member, $role, $startsAt, $endsAt, $free, $players, $openPlaces, &$holds, &$dayBooking) {
             Member::lockForUpdate()->find($member->user_id);
             BookingRules::lockUnits($unit);
@@ -606,6 +607,7 @@ class BookingController extends Controller
         $dayBooking = null;
 
         try {
+            BookingRules::hallFacilities();
             $error = DB::transaction(function () use ($booking, $startsAt, $endsAt, &$dayBooking) {
                 $fresh = Booking::lockForUpdate()->find($booking->id);
 
@@ -691,6 +693,7 @@ class BookingController extends Controller
         }
 
         try {
+            BookingRules::hallFacilities();
             $confirmed = DB::transaction(function () use ($booking) {
                 $fresh = Booking::lockForUpdate()->find($booking->id);
 

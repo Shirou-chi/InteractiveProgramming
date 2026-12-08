@@ -69,6 +69,11 @@ class BookingRules
         return [$facility->id];
     }
 
+    public static function hallFacilities()
+    {
+        return once(fn () => Facility::whereIn('name', [self::HALL_COVERS, self::HALL_FACILITY])->get(['id', 'name']));
+    }
+
     public static function lockUnits(Unit $unit)
     {
         $name = $unit->facility->name;
@@ -77,7 +82,7 @@ class BookingRules
             return Unit::whereKey($unit->id)->lockForUpdate()->get();
         }
 
-        $facilities = Facility::whereIn('name', [self::HALL_COVERS, self::HALL_FACILITY])->sharedLock()->get(['id', 'name']);
+        $facilities = self::hallFacilities();
         $lockUnitsOf = fn ($facility) => Unit::whereIn('facility_id', $facilities->where('name', $facility)->pluck('id'))->orderBy('id')->lockForUpdate()->get();
         $courts = $name === self::HALL_FACILITY ? $lockUnitsOf(self::HALL_COVERS) : Unit::whereKey($unit->id)->lockForUpdate()->get();
 

@@ -151,11 +151,16 @@ class CheckInTest extends TestCase
         $this->artisan('bookings:process-no-shows')->expectsOutput('Marked 1 no-show(s) and created 1 booking ban(s).')->assertSuccessful();
         $this->artisan('bookings:process-no-shows')->expectsOutput('Marked 0 no-show(s) and created 0 booking ban(s).')->assertSuccessful();
         $this->post('/admin/appeals/import-no-shows')->assertRedirect(route('member.admin.appeals'));
+        $this->assertSame([$late->id], Penalty::pluck('booking_id')->all());
+
+        $older = $this->demoMember()->bookings()->where('id', '!=', $late->id)->whereNull('purpose')->first();
+        $older->update(['status' => 'no_show']);
+        $this->post('/admin/check-in/no-shows');
         $this->post('/admin/check-in/no-shows');
 
         $this->assertSame('no_show', $late->fresh()->status);
-        $this->assertSame([$late->id], Penalty::pluck('booking_id')->all());
-        $this->assertSame(2, $late->member->user->notifications()->where('type', 'ban')->count());
+        $this->assertEqualsCanonicalizing([$late->id, $older->id], Penalty::pluck('booking_id')->all());
+        $this->assertSame(3, $late->member->user->notifications()->where('type', 'ban')->count());
     }
 
     public function test_checked_in_booking_is_not_marked_as_no_show(): void

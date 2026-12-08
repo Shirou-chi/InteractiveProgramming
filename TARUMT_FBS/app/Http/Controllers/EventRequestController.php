@@ -74,6 +74,7 @@ class EventRequestController extends Controller
             return back()->withInput()->withErrors($timeError);
         }
 
+        BookingRules::hallFacilities();
         $booking = DB::transaction(function () use ($unit, $member, $role, $startsAt, $endsAt, $data) {
             if (! BookingRules::hasRoom($unit, $startsAt, $endsAt)) {
                 return null;
@@ -168,6 +169,7 @@ class EventRequestController extends Controller
             return back()->withInput()->withErrors(['date' => 'That is the time you already have. Pick a different one.']);
         }
 
+        BookingRules::hallFacilities();
         $error = DB::transaction(function () use ($event, $startsAt, $endsAt) {
             $fresh = Booking::lockForUpdate()->find($event->id);
 
@@ -342,6 +344,7 @@ class EventRequestController extends Controller
         $admin = $this->admin();
         $booking = $this->pendingEvents()->findOrFail($booking);
 
+        BookingRules::hallFacilities();
         $error = DB::transaction(function () use ($booking, $admin) {
             $fresh = Booking::lockForUpdate()->find($booking->id);
 

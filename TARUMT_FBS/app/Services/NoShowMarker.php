@@ -4,8 +4,6 @@ namespace App\Services;
 
 use App\Models\Booking;
 use App\Observers\NotificationCenter;
-use App\States\BookingContext;
-use Illuminate\Support\Facades\DB;
 
 class NoShowMarker
 {
@@ -19,39 +17,7 @@ class NoShowMarker
             ->when(! $withEvents, fn ($query) => $query->whereNull('purpose'));
     }
 
-    public static function markAll($withEvents = true)
-    {
-        $marked = [];
-
-        foreach (self::lateBookings($withEvents)->with('member.user', 'unit.facility')->get() as $booking) {
-            if (self::mark($booking)) {
-                $marked[] = $booking;
-            }
-        }
-
-        foreach ($marked as $booking) {
-            self::tell($booking);
-        }
-
-        return $marked;
-    }
-
-    private static function mark(Booking $booking)
-    {
-        return DB::transaction(function () use ($booking) {
-            $fresh = Booking::lockForUpdate()->find($booking->id);
-
-            if (! $fresh || $fresh->status !== 'confirmed' || $fresh->checked_in_at || $fresh->starts_at->gte(now()->subMinutes(self::LATE_MINUTES))) {
-                return false;
-            }
-
-            (new BookingContext($fresh))->markNoShow();
-
-            return true;
-        });
-    }
-
-    private static function tell(Booking $booking)
+    public static function tell(Booking $booking)
     {
         NotificationCenter::send(
             $booking->member->user,
