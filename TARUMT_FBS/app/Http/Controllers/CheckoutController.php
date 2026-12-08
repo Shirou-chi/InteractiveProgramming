@@ -12,6 +12,7 @@ use App\Observers\NotificationCenter;
 use App\Services\BookingRules;
 use App\Services\BookingServiceClient;
 use App\Services\EligibilityClient;
+use App\Services\EmailService;
 use App\Services\RefundService;
 use App\States\BookingContext;
 use App\Strategies\PaymentContext;
@@ -504,7 +505,8 @@ class CheckoutController extends Controller
                 $booking->member->user,
                 'booking_reminder',
                 'Your booking at ' . $booking->unit->facility->name . ' ' . $booking->unit->name . ' on ' . $booking->starts_at->format('D j M, H:i') . ' is confirmed.',
-                route('booking.show-ticket', ['booking' => $booking->id])
+                route('booking.show-ticket', ['booking' => $booking->id]),
+                EmailService::bookingConfirmedOptions($booking)
             );
         }
     }

@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Mail\BasicMail;
+use App\Models\Booking;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 
@@ -20,5 +21,35 @@ class EmailService
 
             return false;
         }
+    }
+
+    public static function bookingDetails(Booking $booking)
+    {
+        return [
+            'Facility' => $booking->unit->facility->name,
+            'Court' => $booking->unit->name,
+            'Date' => $booking->starts_at->format('D j M Y'),
+            'Time' => $booking->starts_at->format('H:i') . '-' . $booking->ends_at->format('H:i'),
+            'Where' => $booking->unit->facility->building . ', ' . $booking->unit->floor,
+        ];
+    }
+
+    public static function bookingConfirmedOptions(Booking $booking)
+    {
+        $paid = (float) $booking->payments()->where('status', 'paid')->sum('amount');
+
+        return [
+            'heading' => 'Booking confirmed',
+            'badge' => 'Confirmed',
+            'badgeTone' => 'success',
+            'details' => self::bookingDetails($booking) + ['Amount paid' => $paid > 0 ? 'RM' . number_format($paid, 2) : 'Free'],
+            'reference' => self::bookingReference($booking),
+            'buttonText' => 'View ticket',
+        ];
+    }
+
+    public static function bookingReference(Booking $booking)
+    {
+        return 'BK-' . str_pad($booking->id, 5, '0', STR_PAD_LEFT);
     }
 }

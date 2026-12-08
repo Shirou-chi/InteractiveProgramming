@@ -11,13 +11,15 @@ class NotificationEvent implements Subject
     private $type;
     private $message;
     private $link;
+    private $emailOptions;
 
-    public function __construct(User $user, string $type, string $message, ?string $link = null)
+    public function __construct(User $user, string $type, string $message, ?string $link = null, array $emailOptions = [])
     {
         $this->user = $user;
         $this->type = $type;
         $this->message = $message;
         $this->link = $link;
+        $this->emailOptions = $emailOptions;
     }
 
     public function attach(Observer $observer)
@@ -59,5 +61,10 @@ class NotificationEvent implements Subject
     public function getLink()
     {
         return $this->link;
+    }
+
+    public function getEmailOptions()
+    {
+        return $this->emailOptions;
     }
 }
