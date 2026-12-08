@@ -24,15 +24,15 @@
         <input type="hidden" name="email" value="{{ $email }}">
         <div class="mb-3">
             <label for="new-password" class="form-label">New password</label>
-            <input type="password" id="new-password" name="password" class="form-control @error('password') is-invalid @enderror" minlength="10" aria-describedby="new-password-help" autocomplete="new-password" required>
-            <div id="new-password-help" class="form-text">At least 10 characters, including a letter and a number.</div>
+            <input type="password" id="new-password" name="password" class="form-control @error('password') is-invalid @enderror" minlength="8" maxlength="25" pattern=".*[A-Z].*" aria-describedby="reset-password-requirements @error('password') reset-password-error @enderror" @error('password') aria-invalid="true" @enderror autocomplete="new-password" required>
             @error('password')
-                <div class="invalid-feedback">{{ $message }}</div>
+                <div id="reset-password-error" class="invalid-feedback">{{ $message }}</div>
             @enderror
+            <x-password-requirements id="reset-password-requirements" input="new-password" />
         </div>
         <div class="mb-4">
             <label for="confirm-password" class="form-label">Confirm new password</label>
-            <input type="password" id="confirm-password" name="password_confirmation" class="form-control" minlength="10" autocomplete="new-password" required>
+            <input type="password" id="confirm-password" name="password_confirmation" class="form-control" minlength="8" maxlength="25" autocomplete="new-password" required>
         </div>
         <button type="submit" class="btn btn-primary w-100">Save new password</button>
     </form>

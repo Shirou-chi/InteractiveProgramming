@@ -2,7 +2,7 @@
 
 The screens for our BMIT3173 facility booking system, built from the Figma "Night Court v2" design.
 
-Right now this is **frontend only**. Every page is plain Blade + Bootstrap 5.3 with dummy data written as PHP arrays at the top of each view. There's no database, login, controllers or API yet, so buttons and forms only move you to the next screen.
+Most screens are still Blade + Bootstrap 5.3 previews with dummy data. Registration, email-code verification, member login, admin login and logout now use the database. Booking, facility and payment actions are still previews.
 
 ## Run it
 
@@ -13,16 +13,38 @@ cd TARUMT_FBS
 composer install
 cp .env.example .env
 php artisan key:generate
-npm install
+php artisan migrate    # after starting MySQL and creating tarumt_fbs
+npm ci
 npm run build        # or keep `npm run dev` running in a second terminal while you edit
 php artisan serve
 ```
 
 Then open http://localhost:8000.
 
-`.env.example` has the team MySQL settings (`DB_CONNECTION=mysql`, database `tarumt_fbs`, user `root`, empty password). The frontend pages don't need a running database yet: sessions and cache use files.
+`.env.example` has the team MySQL settings (`DB_CONNECTION=mysql`, database `tarumt_fbs`, user `root`, empty password). Start MySQL and create that database before running registration or login. The default `MAIL_MAILER=log` writes registration codes to `storage/logs/laravel.log` for local development. Public signup never creates admin accounts; an existing admin record is required for admin login.
+
+### Send verification codes with Resend
+
+The project includes Laravel's Resend mail transport. To receive real verification emails:
+
+1. Create a [Resend account](https://resend.com/) and a [sending API key](https://resend.com/api-keys). Keep the key out of Git and chat.
+2. For an initial test, use `onboarding@resend.dev` as the sender and register with the email address on your Resend account. Resend's test sender can deliver only to that address. To email other people, [add and verify a domain](https://resend.com/domains) in Resend, then use an address on that domain as the sender.
+3. Stop the running `php artisan serve` process. In a new PowerShell terminal in `TARUMT_FBS`, run the following. Replace the sender address with your verified-domain address when you have one. These settings apply only to this terminal and do not change `.env`.
+
+```powershell
+$env:MAIL_MAILER = 'resend'
+$env:RESEND_API_KEY = [System.Net.NetworkCredential]::new('', (Read-Host 'Resend API key' -AsSecureString)).Password
+$env:MAIL_FROM_ADDRESS = 'onboarding@resend.dev'
+$env:MAIL_FROM_NAME = 'TAR UMT Facility Booking'
+php artisan config:clear
+php artisan serve
+```
+
+Open http://localhost:8000/register and request a new code. For the first test, choose **Public** if your Resend account email is not a TAR UMT campus address. If sending fails, check the error shown by Laravel and the [Resend email logs](https://resend.com/emails). Each teammate needs their own local Resend settings if they want inbox delivery; the default log mailer remains available without a Resend account.
 
 ### No PHP on your laptop? Use Docker
+
+The commands below preview the public screens only. Registration and login also need a reachable MySQL database.
 
 Run these from the folder that contains `TARUMT_FBS/`:
 
@@ -100,9 +122,8 @@ The member layout shows the signed-in user's name and initials. Guests see no av
 
 ## Next: backend
 
-- Start MySQL and create the `tarumt_fbs` database (the `DB_*` values in `.env.example` already point at it), then write migrations.
-- Replace each `Route::view()` with a controller action that loads real data and passes it to the same view. The `@php` dummy arrays at the top of each view show what data the view needs.
-- Add Eloquent models (User, Facility, Unit, Booking, Payment, and so on) and real login.
+- Replace the remaining `Route::view()` previews with controller actions that load real data. The `@php` dummy arrays at the top of each view show what data the view needs.
+- Connect booking, facility, payment and profile screens to their Eloquent models.
 - Web services between modules: every request carries `requestID` and `timeStamp`, every response returns `status` and `timeStamp`.
 - Look for `TODO backend` comments in the views (QR images, CSV export, form posts with `@csrf`).
 

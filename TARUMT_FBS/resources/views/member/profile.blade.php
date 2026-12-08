@@ -170,6 +170,37 @@
                 </div>
             </section>
 
+            <section class="card" aria-labelledby="password-title">
+                <div class="card-body">
+                    <div class="d-flex align-items-center gap-2 mb-2">
+                        <i class="bi bi-key text-primary" aria-hidden="true"></i>
+                        <h2 id="password-title" class="h3 mb-0">Change password</h2>
+                    </div>
+                    <p class="small text-body-secondary mb-4">You will sign in again after changing your password.</p>
+                    <form action="{{ route('member.profile.password.update') }}" method="post" class="row g-3">
+                        @csrf
+                        @method('PATCH')
+                        <div class="col-12">
+                            <label for="current-password" class="form-label">Current password</label>
+                            <input type="password" id="current-password" name="current_password" class="form-control @error('current_password') is-invalid @enderror" autocomplete="current-password" @error('current_password') aria-invalid="true" aria-describedby="current-password-error" @enderror required>
+                            @error('current_password') <div id="current-password-error" class="invalid-feedback">{{ $message }}</div> @enderror
+                        </div>
+                        <div class="col-12">
+                            <label for="new-password" class="form-label">New password</label>
+                            <input type="password" id="new-password" name="password" class="form-control @error('password') is-invalid @enderror" autocomplete="new-password" aria-describedby="profile-password-requirements @error('password') new-password-error @enderror" @error('password') aria-invalid="true" @enderror minlength="8" maxlength="25" pattern=".*[A-Z].*" required>
+                            @error('password') <div id="new-password-error" class="invalid-feedback">{{ $message }}</div> @enderror
+                            <x-password-requirements id="profile-password-requirements" input="new-password" />
+                        </div>
+                        <div class="col-12">
+                            <label for="confirm-password" class="form-label">Confirm new password</label>
+                            <input type="password" id="confirm-password" name="password_confirmation" class="form-control @error('password_confirmation') is-invalid @enderror" autocomplete="new-password" @error('password_confirmation') aria-invalid="true" aria-describedby="confirm-password-error" @enderror minlength="8" maxlength="25" required>
+                            @error('password_confirmation') <div id="confirm-password-error" class="invalid-feedback">{{ $message }}</div> @enderror
+                        </div>
+                        <div class="col-12"><button type="submit" class="btn btn-primary">Change password</button></div>
+                    </form>
+                </div>
+            </section>
+
             <section class="card" aria-labelledby="appearance-title">
                 <div class="card-body">
                     <div class="d-flex align-items-center gap-2 mb-2">

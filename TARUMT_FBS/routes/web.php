@@ -53,6 +53,7 @@ Route::post('/logout', [LoginController::class, 'logout'])->middleware('auth')->
 
 Route::get('/profile', [MemberProfileController::class, 'show'])->middleware(['auth', 'can:access-member'])->name('member.profile');
 Route::patch('/profile', [MemberProfileController::class, 'update'])->middleware(['auth', 'can:access-member'])->name('member.profile.update');
+Route::patch('/profile/password', [MemberProfileController::class, 'updatePassword'])->middleware(['auth', 'can:access-member', 'throttle:6,1'])->name('member.profile.password.update');
 Route::post('/profile/alumni/resubmit', [MemberProfileController::class, 'resubmitAlumni'])->middleware(['auth', 'can:access-member'])->name('member.profile.alumni.resubmit');
 Route::middleware(['auth', 'can:access-member'])->group(function (): void {
     Route::get('/penalties', [PenaltyController::class, 'index'])->name('member.penalty');

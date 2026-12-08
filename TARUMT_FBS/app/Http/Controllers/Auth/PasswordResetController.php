@@ -6,10 +6,10 @@ use App\Http\Controllers\Controller;
 use App\Models\EmailOtp;
 use App\Models\User;
 use App\Services\EmailService;
+use App\Support\PasswordPolicy;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
-use Illuminate\Validation\Rules\Password;
 
 class PasswordResetController extends Controller
 {
@@ -68,8 +68,8 @@ class PasswordResetController extends Controller
         $data = $request->validate([
             'token' => ['required', 'string', 'size:64'],
             'email' => ['required', 'email'],
-            'password' => ['required', 'confirmed', Password::min(10)->letters()->numbers()],
-        ]);
+            'password' => ['required', 'confirmed', ...PasswordPolicy::rules()],
+        ], PasswordPolicy::messages());
 
         $user = User::where('email', $data['email'])->where('status', 'active')->first();
         $row = null;

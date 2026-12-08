@@ -3,6 +3,35 @@ import * as bootstrap from 'bootstrap';
 
 window.bootstrap = bootstrap;
 
+document.querySelectorAll('[data-password-requirements]').forEach((list) => {
+    const input = document.getElementById(list.dataset.passwordInput);
+    if (!input) return;
+
+    const checks = {
+        min: (value) => value.length >= 8,
+        max: (value) => value.length <= 25,
+        uppercase: (value) => /[A-Z]/.test(value),
+    };
+
+    function updateRequirements() {
+        const value = input.value;
+        list.hidden = value.length === 0;
+        list.querySelectorAll('[data-password-rule]').forEach((item) => {
+            const met = checks[item.dataset.passwordRule](value);
+            const icon = item.querySelector('.bi');
+
+            item.dataset.met = String(met);
+            icon.classList.toggle('bi-check', met);
+            icon.classList.toggle('bi-x', !met);
+            item.querySelector('[data-password-rule-status]').textContent = met ? 'Met: ' : 'Not met: ';
+        });
+    }
+
+    input.addEventListener('input', updateRequirements);
+    input.addEventListener('change', updateRequirements);
+    updateRequirements();
+});
+
 document.querySelector('.admin-nav [aria-current="page"]')?.scrollIntoView({ block: 'nearest' });
 
 document.querySelectorAll('[data-countdown]').forEach((chip) => {

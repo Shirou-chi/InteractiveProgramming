@@ -4,9 +4,13 @@ namespace App\Http\Controllers;
 
 use App\Models\AlumniProfile;
 use App\Models\AuditLog;
+use App\Models\EmailOtp;
+use App\Support\PasswordPolicy;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
@@ -66,6 +70,36 @@ class MemberProfileController extends Controller
         });
 
         return redirect()->route('member.profile')->with('success', 'Profile updated.');
+    }
+
+    public function updatePassword(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'current_password' => ['required', 'current_password'],
+            'password' => ['required', 'confirmed', 'different:current_password', ...PasswordPolicy::rules()],
+        ], PasswordPolicy::messages());
+
+        $user = $request->user();
+
+        DB::transaction(function () use ($user, $data): void {
+            $user->password = $data['password'];
+            $user->setRememberToken(Str::random(60));
+            $user->save();
+
+            EmailOtp::where('email', $user->email)->delete();
+
+            AuditLog::create([
+                'user_id' => $user->id,
+                'action' => 'Changed password',
+                'target' => 'Member #'.$user->id,
+            ]);
+        });
+
+        Auth::logout();
+        $request->session()->invalidate();
+        $request->session()->regenerateToken();
+
+        return redirect()->route('login')->with('status', 'Password changed. Sign in with your new password.');
     }
 
     public function resubmitAlumni(Request $request): RedirectResponse

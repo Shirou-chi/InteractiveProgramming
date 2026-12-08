@@ -37,15 +37,15 @@ class M1AuthPolishTest extends TestCase
         $this->from(route('register-details'))->post(route('register.complete'), $short)
             ->assertRedirect(route('register-details'))
             ->assertSessionHasErrors([
-                'password' => 'Use at least 10 characters with a letter and a number.',
+                'password' => 'Use at least 8 characters.',
                 'student_id' => 'The student ID field is required.',
             ]);
 
         $this->from(route('register-details'))->followingRedirects()->post(route('register.complete'), $short)
             ->assertOk()
             ->assertSee('Check the fields marked below.')
-            ->assertSee('<div id="password-error" class="invalid-feedback">Use at least 10 characters with a letter and a number.</div>', false)
-            ->assertSee('aria-describedby=" password-error  password-help"', false)
+            ->assertSee('<div id="password-error" class="invalid-feedback">Use at least 8 characters.</div>', false)
+            ->assertSee('aria-describedby="password-requirements', false)
             ->assertSee('<div id="student-id-error" class="invalid-feedback">The student ID field is required.</div>', false);
 
         $this->from(route('register-details'))->post(route('register.complete'), [

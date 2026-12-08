@@ -7,6 +7,7 @@ use App\Models\EmailOtp;
 use App\Models\User;
 use App\Observers\NotificationCenter;
 use App\Services\EmailService;
+use App\Support\PasswordPolicy;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -15,7 +16,6 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
-use Illuminate\Validation\Rules\Password;
 use Illuminate\Validation\ValidationException;
 
 class RegistrationController extends Controller
@@ -128,15 +128,11 @@ class RegistrationController extends Controller
 
         $data = $request->validate(array_merge([
             'name' => ['required', 'string', 'max:150'],
-            'password' => ['required', 'confirmed', Password::min(10)->letters()->numbers()],
-        ], $profileRules), [
-            'password.min' => 'Use at least 10 characters with a letter and a number.',
-            'password.letters' => 'Use at least 10 characters with a letter and a number.',
-            'password.numbers' => 'Use at least 10 characters with a letter and a number.',
-            'password.confirmed' => "Passwords don't match.",
+            'password' => ['required', 'confirmed', ...PasswordPolicy::rules()],
+        ], $profileRules), array_merge(PasswordPolicy::messages(), [
             'alumni_id.regex' => 'Use the format A19-04432.',
             'unique' => 'This :attribute is already registered.',
-        ], [
+        ]), [
             'name' => 'full name',
             'student_id' => 'student ID',
             'staff_id' => 'staff ID',
