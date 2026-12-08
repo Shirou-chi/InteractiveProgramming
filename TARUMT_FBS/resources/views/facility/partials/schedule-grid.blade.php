@@ -19,11 +19,11 @@
                         <th scope="row" class="m2-grid-unit fw-medium">{{ $row['unit'] }}</th>
                         @foreach ($row['cells'] as $cell)
                             @if ($cell['free'])
-                                <td class="m2-cell m2-cell-free">{{ $grid['shared'] ? $cell['spotsLeft'] . ' left' : 'Free' }}<span class="visually-hidden"> at {{ $cell['hour'] }}</span></td>
+                                <td data-unit="{{ $row['unitID'] }}" data-hour="{{ $cell['hour'] }}" class="m2-cell m2-cell-free">{{ $grid['shared'] ? $cell['spotsLeft'] . ' left' : 'Free' }}<span class="visually-hidden"> at {{ $cell['hour'] }}</span></td>
                             @elseif ($cell['reason'] === 'Full')
-                                <td class="m2-cell m2-cell-taken" title="Full">Full<span class="visually-hidden"> at {{ $cell['hour'] }}</span></td>
+                                <td data-unit="{{ $row['unitID'] }}" data-hour="{{ $cell['hour'] }}" class="m2-cell m2-cell-taken" title="Full">Full<span class="visually-hidden"> at {{ $cell['hour'] }}</span></td>
                             @else
-                                <td class="m2-cell m2-cell-taken" title="{{ $cell['reason'] }}">Taken<span class="visually-hidden"> at {{ $cell['hour'] }}: {{ $cell['reason'] }}</span></td>
+                                <td data-unit="{{ $row['unitID'] }}" data-hour="{{ $cell['hour'] }}" class="m2-cell m2-cell-taken" title="{{ $cell['reason'] }}">Taken<span class="visually-hidden"> at {{ $cell['hour'] }}: {{ $cell['reason'] }}</span></td>
                             @endif
                         @endforeach
                     </tr>

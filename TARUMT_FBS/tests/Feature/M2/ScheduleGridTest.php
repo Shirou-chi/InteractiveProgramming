@@ -6,7 +6,9 @@ use App\Models\Booking;
 use App\Models\Closure;
 use App\Models\DamageReport;
 use App\Models\Facility;
+use App\Models\Unit;
 use App\Models\User;
+use App\Services\BookingRules;
 use Database\Seeders\DemoSeeder;
 use Database\Seeders\FacilitySeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -143,6 +145,65 @@ class ScheduleGridTest extends TestCase
             ->assertOk()
             ->assertSee('title="Full">Full<span class="visually-hidden"> at 12:00</span>', false)
             ->assertSee(($spots - 1) . ' left<span class="visually-hidden"> at 13:00</span>', false);
+    }
+
+    private function wholeHall(): Facility
+    {
+        $badminton = Facility::where('name', BookingRules::HALL_COVERS)->firstOrFail();
+        $hall = Facility::create([
+            'category_id' => $badminton->category_id,
+            'name' => BookingRules::HALL_FACILITY,
+            'building' => 'Sports Complex',
+            'booking_mode' => 'unit',
+            'opens_at' => '09:00',
+            'closes_at' => '21:00',
+        ]);
+        Unit::create(['facility_id' => $hall->id, 'name' => 'Whole hall', 'floor' => 'Ground Floor', 'min_pax' => 1, 'max_pax' => 200, 'is_active' => true]);
+
+        return $hall;
+    }
+
+    private function cell($response, string $unit, string $hour): array
+    {
+        return collect(collect($response->json('rows'))->firstWhere('unit', $unit)['cells'])->firstWhere('hour', $hour);
+    }
+
+    public function test_a_whole_hall_booking_takes_every_badminton_court(): void
+    {
+        $badminton = Facility::where('name', BookingRules::HALL_COVERS)->firstOrFail();
+        $this->book($this->wholeHall(), 'Whole hall', '2027-01-05 12:00:00');
+
+        $grid = $this->schedule($badminton, '2027-01-05')->assertOk();
+        $this->assertSame($badminton->units()->count(), count($grid->json('rows')));
+
+        foreach ($badminton->units as $court) {
+            $this->assertSame(['hour' => '12:00', 'free' => false, 'spotsLeft' => null, 'reason' => 'Booked'], $this->cell($grid, $court->name, '12:00'));
+            $this->assertTrue($this->cell($grid, $court->name, '13:00')['free']);
+        }
+
+        $this->get('/facilities/' . $badminton->id . '?date=2027-01-05')
+            ->assertOk()
+            ->assertSee('data-hour="12:00" class="m2-cell m2-cell-taken" title="Booked">Taken', false);
+
+        $slot = collect($this->getJson('/api/facility/availability?' . http_build_query([
+            'requestID' => 'hall-1', 'timeStamp' => '2027-01-04 10:30:00', 'facilityID' => $badminton->id, 'date' => '2027-01-05', 'role' => 'student',
+        ]))->assertOk()->json('data.slots'))->where('unit', 'Court 1')->firstWhere('startsAt', '2027-01-05 12:00:00');
+        $this->assertFalse($slot['available']);
+        $this->assertSame('Booked', $slot['reason']);
+
+        $this->assertTrue($this->cell($this->schedule($this->tennis, '2027-01-05'), 'Court 1', '12:00')['free']);
+    }
+
+    public function test_a_badminton_court_booking_takes_the_whole_hall(): void
+    {
+        $hall = $this->wholeHall();
+        $this->book(Facility::where('name', BookingRules::HALL_COVERS)->firstOrFail(), 'Court 2', '2027-01-05 15:00:00');
+
+        $grid = $this->schedule($hall, '2027-01-05')->assertOk();
+
+        $this->assertCount(1, $grid->json('rows'));
+        $this->assertSame('Booked', $this->cell($grid, 'Whole hall', '15:00')['reason']);
+        $this->assertTrue($this->cell($grid, 'Whole hall', '16:00')['free']);
     }
 
     public function test_schedule_endpoint_returns_the_grid_as_json(): void

@@ -56,7 +56,7 @@
         </div>
     </div>
 
-    <section class="card mb-4 mb-md-5" aria-labelledby="today-title">
+    <section class="card mb-4 mb-md-5" aria-labelledby="today-title" data-live-schedule="{{ route('facility.schedule', ['facility' => $facility, 'date' => $date]) }}">
         <div class="card-body">
             <h2 id="today-title" class="h3 mb-2">{{ $isToday ? "Today's times" : 'Times on ' . date('D j M', strtotime($date)) }}</h2>
             <form method="get" action="{{ route('facility.detail', $facility) }}" class="d-flex flex-wrap align-items-end gap-2 mb-3">
