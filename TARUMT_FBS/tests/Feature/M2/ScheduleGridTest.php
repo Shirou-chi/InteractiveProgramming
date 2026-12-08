@@ -194,6 +194,20 @@ class ScheduleGridTest extends TestCase
         $this->assertTrue($this->cell($this->schedule($this->tennis, '2027-01-05'), 'Court 1', '12:00')['free']);
     }
 
+    public function test_a_pending_hall_event_request_keeps_the_courts_taken_after_the_hold(): void
+    {
+        $badminton = Facility::where('name', BookingRules::HALL_COVERS)->firstOrFail();
+        $event = $this->book($this->wholeHall(), 'Whole hall', '2027-01-05 12:00:00');
+        $event->update(['status' => 'pending', 'purpose' => 'Faculty sports day']);
+        $event->forceFill(['created_at' => now()->subHour()])->save();
+
+        $this->assertSame('Booked', $this->cell($this->schedule($badminton, '2027-01-05'), 'Court 1', '12:00')['reason']);
+
+        $event->update(['status' => 'cancelled']);
+
+        $this->assertTrue($this->cell($this->schedule($badminton, '2027-01-05'), 'Court 1', '12:00')['free']);
+    }
+
     public function test_a_badminton_court_booking_takes_the_whole_hall(): void
     {
         $hall = $this->wholeHall();

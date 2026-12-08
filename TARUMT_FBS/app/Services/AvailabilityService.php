@@ -113,6 +113,8 @@ class AvailabilityService
         return $query->whereNotIn('status', self::NOT_TAKEN_STATUSES)
             ->where(function ($query) {
                 $query->where('status', '!=', 'pending')
+                    ->orWhereNotNull('approved_by')
+                    ->orWhereNotNull('purpose')
                     ->orWhere('created_at', '>', now()->subMinutes(self::PENDING_HOLD_MINUTES));
             });
     }
