@@ -50,6 +50,22 @@ class DemoSeederTest extends TestCase
         $this->assertSame(2, PromoCode::count());
     }
 
+    public function test_demo_admin_is_a_super_admin_after_reseeding(): void
+    {
+        $this->seed(DemoSeeder::class);
+        $admin = User::where('email', 'admin@tarc.edu.my')->first()->admin;
+        $grantedAt = $admin->granted_at;
+        $admin->update(['role' => Admin::ROLE_FACILITY_ADMIN, 'must_change_password' => true]);
+
+        $this->seed(DemoSeeder::class);
+
+        $admin->refresh();
+        $this->assertSame(Admin::ROLE_SUPER_ADMIN, $admin->role);
+        $this->assertFalse($admin->must_change_password);
+        $this->assertEquals($grantedAt, $admin->granted_at);
+        $this->assertSame(1, Admin::where('user_id', $admin->user_id)->count());
+    }
+
     public function test_reseeding_keeps_a_confirmed_demo_alumni_booking(): void
     {
         $this->seed(DemoSeeder::class);

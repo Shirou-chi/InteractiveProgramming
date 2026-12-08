@@ -42,10 +42,12 @@ class DemoSeeder extends Seeder
             ['name' => 'Demo Admin', 'password' => Hash::make('password'), 'status' => 'active', 'email_verified_at' => now()]
         );
 
-        Admin::firstOrCreate(
-            ['user_id' => $adminUser->id],
-            ['granted_at' => now()]
-        );
+        $demoAdmin = Admin::firstOrNew(['user_id' => $adminUser->id]);
+        $demoAdmin->granted_at = $demoAdmin->granted_at ?? now();
+        $demoAdmin->role = Admin::ROLE_SUPER_ADMIN;
+        $demoAdmin->must_change_password = false;
+        $demoAdmin->revoked_at = null;
+        $demoAdmin->save();
 
         $category = Category::firstOrCreate(['name' => 'Sports']);
 
