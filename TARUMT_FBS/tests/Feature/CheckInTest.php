@@ -14,6 +14,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Str;
 use Tests\TestCase;
 
 class CheckInTest extends TestCase
@@ -205,5 +206,58 @@ class CheckInTest extends TestCase
         $this->followingRedirects()->checkIn('not-a-real-code')
             ->assertSee('value="not-a-real-code"', false)
             ->assertSee('aria-describedby="checkin-error"', false);
+    }
+
+    public function test_scanned_qr_token_checks_in_and_an_unknown_token_is_not_found(): void
+    {
+        $booking = $this->courtOneBooking();
+        $this->travelTo('2026-12-08 18:50:00');
+
+        $this->checkIn(Str::random(32))->assertSessionHasErrors(['qr_token' => 'No booking matches this code.']);
+        $this->checkIn('bad token!')->assertSessionHasErrors(['qr_token' => 'No booking matches this code.']);
+        $this->assertSame('confirmed', $booking->fresh()->status);
+
+        $this->checkIn($booking->qr_token)->assertRedirect(route('booking.admin.check-in'));
+        $this->assertSame('checked_in', $booking->fresh()->status);
+    }
+
+    public function test_page_has_the_scan_button_and_loads_jsqr_only_here(): void
+    {
+        $this->assertFileExists(public_path('js/jsQR.min.js'));
+
+        $this->get('/admin/check-in')
+            ->assertOk()
+            ->assertSee('id="scan-start"', false)
+            ->assertSee('Scan QR')
+            ->assertSee('/js/jsQR.min.js', false);
+
+        $this->get('/admin/events')->assertOk()->assertDontSee('jsQR.min.js', false);
+    }
+
+    public function test_today_list_shows_five_per_page_and_counts_all_of_today(): void
+    {
+        for ($i = 0; $i < 7; $i++) {
+            Booking::create([
+                'member_id' => $this->demoMember()->user_id,
+                'unit_id' => Unit::where('name', 'Court 1')->first()->id,
+                'booking_as' => 'student',
+                'starts_at' => today()->setTime(8 + $i, 0),
+                'ends_at' => today()->setTime(9 + $i, 0),
+                'status' => 'confirmed',
+                'qr_token' => Str::random(32),
+            ]);
+        }
+
+        $this->get('/admin/check-in')
+            ->assertOk()
+            ->assertViewHas('today', fn ($today) => $today->count() === 5 && $today->total() === 7)
+            ->assertSee('1–5 of 7')
+            ->assertSee('Mark 2 no-shows…');
+
+        $this->get('/admin/check-in?page=2')
+            ->assertOk()
+            ->assertViewHas('today', fn ($today) => $today->count() === 2)
+            ->assertSee('6–7 of 7')
+            ->assertSee('Mark 2 no-shows…');
     }
 }
