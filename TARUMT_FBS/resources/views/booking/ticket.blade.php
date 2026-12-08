@@ -21,10 +21,12 @@
         ['Paid', $paidText],
     ];
 
+    $canChange = $isOwner && ! $booking->purpose && in_array($booking->status, ['pending', 'confirmed']) && $booking->starts_at->copy()->subHours(2)->isFuture();
+
     $changes = [];
-    if ($isOwner) {
+    if ($canChange) {
         $changes[] = ['icon' => 'bi-arrow-left-right', 'title' => 'Reschedule', 'text' => 'Up to 2 hours before the start.', 'href' => route('booking.manage', ['booking' => $booking->id])];
-        $changes[] = ['icon' => 'bi-x-lg', 'title' => 'Cancel', 'text' => 'Releases the court to others.', 'href' => route('booking.manage', ['booking' => $booking->id])];
+        $changes[] = ['icon' => 'bi-x-lg', 'title' => 'Cancel', 'text' => 'Releases the court to others.', 'modal' => '#cancel-' . $booking->id];
     }
     $changes[] = ['icon' => 'bi-tools', 'title' => 'Report damage', 'text' => 'Broken net, light or floor on your court.', 'href' => route('facility.report-damage')];
 @endphp
@@ -37,6 +39,10 @@
 
     @if (session('status'))
         <div class="alert alert-success" role="status">{{ session('status') }}</div>
+    @endif
+
+    @if ($errors->any())
+        <div class="alert alert-danger" role="alert">{{ $errors->first() }}</div>
     @endif
 
     @if ($paymentNote)
@@ -72,17 +78,31 @@
                 <div class="card-body pb-2">
                     <h2 id="changes-title" class="h3 mb-2">Need to change something?</h2>
                     @foreach ($changes as $change)
-                        <a href="{{ $change['href'] }}" class="d-flex align-items-center gap-3 py-3 text-body text-decoration-none {{ $loop->last ? '' : 'border-bottom' }}">
+                        @if (isset($change['modal']))
+                            <button type="button" class="btn btn-link d-flex align-items-center gap-3 w-100 px-0 py-3 rounded-0 text-start text-body text-decoration-none fw-normal {{ $loop->last ? '' : 'border-bottom' }}" data-bs-toggle="modal" data-bs-target="{{ $change['modal'] }}">
+                        @else
+                            <a href="{{ $change['href'] }}" class="d-flex align-items-center gap-3 py-3 text-body text-decoration-none {{ $loop->last ? '' : 'border-bottom' }}">
+                        @endif
                             <i class="bi {{ $change['icon'] }} fs-5 text-body-secondary" aria-hidden="true"></i>
                             <span class="flex-grow-1">
                                 <span class="d-block fw-medium">{{ $change['title'] }}</span>
                                 <small class="text-body-secondary">{{ $change['text'] }}</small>
                             </span>
                             <i class="bi bi-chevron-right text-body-secondary" aria-hidden="true"></i>
-                        </a>
+                        @if (isset($change['modal']))
+                            </button>
+                        @else
+                            </a>
+                        @endif
                     @endforeach
                 </div>
             </section>
         </div>
     </div>
+
+    @if ($canChange)
+        <x-cancel-modal :id="'cancel-' . $booking->id" :action="route('booking.cancel', ['booking' => $booking->id])"
+                        :title="'Cancel ' . $facility->name . ' ' . $booking->unit->name . ', ' . $booking->starts_at->format('D j M H:i') . '?'"
+                        text="The court goes back to other members. If you paid, we refund you automatically." />
+    @endif
 @endsection

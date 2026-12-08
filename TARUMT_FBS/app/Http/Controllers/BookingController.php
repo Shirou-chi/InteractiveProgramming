@@ -475,6 +475,10 @@ class BookingController extends Controller
         $startsAt = Carbon::parse($data['starts_at']);
         $endsAt = $startsAt->copy()->addHours($length);
 
+        if ($startsAt->eq($booking->starts_at)) {
+            return back()->withErrors(['starts_at' => 'That is your current time. Pick a different one.']);
+        }
+
         if (! in_array($startsAt->hour, $this->startHours($booking->unit->facility, $length))) {
             return back()->withErrors(['starts_at' => 'That time is outside opening hours.']);
         }

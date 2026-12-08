@@ -649,11 +649,67 @@ class BookingTest extends TestCase
     {
         $booking = $this->demoMember()->bookings()->where('unit_id', $this->court(1)->id)->first();
 
+        $cancelForm = 'action="' . route('booking.cancel', ['booking' => $booking->id]) . '" method="post"';
+
+        foreach (['/bookings', '/bookings/' . $booking->id . '/ticket'] as $page) {
+            $this->get($page)
+                ->assertOk()
+                ->assertSee('data-bs-target="#cancel-' . $booking->id . '"', false)
+                ->assertSee($cancelForm, false)
+                ->assertSee('Cancel Badminton Court 1, Tue 8 Dec 19:00?')
+                ->assertSee('Keep booking')
+                ->assertSee('If you paid, we refund you automatically.');
+        }
+
         $this->get('/bookings/' . $booking->id . '/manage')
             ->assertOk()
-            ->assertSee('Cancel Badminton Court 1, Tue 8 Dec 19:00?')
-            ->assertSee('Keep booking')
-            ->assertSee('If you paid, we refund you automatically.');
+            ->assertDontSee('Cancel instead')
+            ->assertDontSee($cancelForm, false);
+
+        $this->from('/bookings/' . $booking->id . '/ticket')->post('/bookings/' . $booking->id . '/cancel')->assertRedirect(route('booking.my-bookings'));
+        $this->assertSame('cancelled', $booking->fresh()->status);
+    }
+
+    public function test_upcoming_cards_show_reschedule_cancel_and_qr(): void
+    {
+        $booking = $this->demoMember()->bookings()->where('unit_id', $this->court(1)->id)->first();
+
+        $html = $this->get('/bookings')->assertOk()->assertSee('Show this QR at the counter to check in.')->getContent();
+
+        $this->assertStringContainsString('href="' . route('booking.manage', ['booking' => $booking->id]) . '" class="btn btn-link text-body fw-semibold text-decoration-none">Reschedule</a>', $html);
+        $this->assertStringContainsString('href="' . route('booking.show-ticket', ['booking' => $booking->id]) . '" class="btn btn-secondary">Show QR</a>', $html);
+        $this->assertSame(3, substr_count($html, 'class="modal fade"'));
+
+        $booking->update(['starts_at' => '2026-12-07 11:00:00', 'ends_at' => '2026-12-07 12:00:00']);
+        $this->get('/bookings')->assertOk()->assertDontSee('data-bs-target="#cancel-' . $booking->id . '"', false);
+        $this->from('/bookings')->post('/bookings/' . $booking->id . '/cancel')->assertRedirect('/bookings');
+        $this->get('/bookings')->assertSee('Changes close 2 hours before the start time.');
+    }
+
+    public function test_event_ticket_has_no_court_changes(): void
+    {
+        $event = $this->demoMember()->bookings()->whereNotNull('purpose')->first();
+
+        $this->get('/bookings/' . $event->id . '/ticket')->assertOk()->assertDontSee('Reschedule')->assertDontSee('data-bs-target="#cancel-', false);
+    }
+
+    public function test_reschedule_shows_the_current_time_greyed_and_refuses_it(): void
+    {
+        $booking = $this->myBooking('2026-12-07 14:00:00');
+
+        $html = $this->get('/bookings/' . $booking->id . '/manage')->assertOk()->getContent();
+
+        $this->assertMatchesRegularExpression('/<button type="button" class="slot slot-booked" data-starts="2026-12-07 14:00"[^>]*disabled/', $html);
+        $this->assertStringContainsString('<span class="slot-label">Current</span>', $html);
+        $this->assertStringContainsString('class="col-12"', $html);
+
+        $this->post('/bookings/' . $booking->id . '/reschedule', ['starts_at' => '2026-12-07 14:00'])
+            ->assertSessionHasErrors(['starts_at' => 'That is your current time. Pick a different one.']);
+    }
+
+    public function test_too_late_reschedule_shows_one_message(): void
+    {
+        $booking = $this->demoMember()->bookings()->where('unit_id', $this->court(1)->id)->first();
 
         $this->travelTo('2026-12-08 17:30:00');
         $html = $this->from('/bookings/' . $booking->id . '/manage')->followingRedirects()

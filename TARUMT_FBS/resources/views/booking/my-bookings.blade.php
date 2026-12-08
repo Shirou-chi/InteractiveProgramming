@@ -27,7 +27,8 @@
             'code' => 'BK-' . str_pad($booking->id, 5, '0', STR_PAD_LEFT),
             'status' => str_replace('_', '-', $booking->status),
             'main' => $main,
-            'second' => $canChange ? ['Change', route('booking.manage', ['booking' => $booking->id])] : null,
+            'canChange' => $canChange,
+            'reschedule' => route('booking.manage', ['booking' => $booking->id]),
         ];
     }
 
@@ -45,6 +46,10 @@
 
     @if (session('status'))
         <div class="alert alert-success" role="status">{{ session('status') }}</div>
+    @endif
+
+    @if ($errors->any())
+        <div class="alert alert-danger" role="alert">{{ $errors->first() }}</div>
     @endif
 
     <nav class="d-flex flex-wrap gap-2 mb-4" aria-label="Filter bookings">
@@ -77,11 +82,15 @@
                             <span class="text-body-secondary"> · {{ $card['place'] }} · </span>
                             <span class="font-monospace small text-body-secondary">{{ $card['code'] }}</span>
                         </p>
+                        @if ($filter === 'upcoming' && $card['main'][0] === 'Show QR')
+                            <p class="small text-body-secondary mt-1 mb-0"><i class="bi bi-qr-code me-1" aria-hidden="true"></i>Show this QR at the counter to check in.</p>
+                        @endif
                     </div>
                     <div class="m3-actions">
                         <a href="{{ $card['main'][1] }}" class="btn btn-secondary">{{ $card['main'][0] }}</a>
-                        @if ($card['second'])
-                            <a href="{{ $card['second'][1] }}" class="btn btn-link text-body fw-semibold text-decoration-none">{{ $card['second'][0] }}</a>
+                        @if ($card['canChange'])
+                            <a href="{{ $card['reschedule'] }}" class="btn btn-link text-body fw-semibold text-decoration-none">Reschedule</a>
+                            <button type="button" class="btn btn-link link-danger fw-semibold text-decoration-none" data-bs-toggle="modal" data-bs-target="#cancel-{{ $card['booking']->id }}">Cancel</button>
                         @endif
                     </div>
                 </div>
@@ -94,27 +103,42 @@
             <x-ticket layout="vertical" :facility="$next->unit->facility->name" :venue="$next->unit->facility->building" :start="$next->starts_at->format('H:i')" :end="$next->ends_at->format('H:i')"
                       :court="Str::after($next->unit->name, 'Court ')" :date="$next->starts_at->format('D j M')" :check-in-by="$next->starts_at->copy()->addMinutes(15)->format('H:i')"
                       :code="$cards[0]['code']" :status="$cards[0]['status']" :qr="$next->status === 'confirmed' ? $next->qr_token : null" class="mb-2" />
+            @if ($cards[0]['main'][0] === 'Show QR')
+                <p class="small text-body-secondary mb-2"><i class="bi bi-qr-code me-1" aria-hidden="true"></i>Show this QR at the counter to check in.</p>
+            @endif
             <div class="d-flex flex-wrap gap-2 mb-3">
                 <a href="{{ $cards[0]['main'][1] }}" class="btn btn-secondary flex-grow-1">{{ $cards[0]['main'][0] === 'Show QR' ? 'Open ticket' : $cards[0]['main'][0] }}</a>
-                @if ($cards[0]['second'])
-                    <a href="{{ $cards[0]['second'][1] }}" class="btn btn-secondary flex-grow-1">{{ $cards[0]['second'][0] }}</a>
+                @if ($cards[0]['canChange'])
+                    <a href="{{ $cards[0]['reschedule'] }}" class="btn btn-secondary flex-grow-1">Reschedule</a>
+                    <button type="button" class="btn btn-outline-danger flex-grow-1" data-bs-toggle="modal" data-bs-target="#cancel-{{ $next->id }}">Cancel</button>
                 @endif
             </div>
         @endif
 
         @foreach ($cards as $card)
             @continue($filter === 'upcoming' && $loop->first)
-            <a href="{{ $card['main'][1] }}" class="d-flex align-items-center gap-3 py-3 border-bottom text-body text-decoration-none">
-                <span class="lh-sm">
-                    <span class="d-block small text-body-secondary">{{ $card['booking']->starts_at->format('D') }}</span>
-                    <span class="fs-4">{{ $card['booking']->starts_at->format('j') }}</span>
-                </span>
-                <span class="flex-grow-1 ms-2">
-                    <span class="d-block">{{ $card['name'] }}</span>
-                    <small class="text-body-secondary">{{ $card['booking']->starts_at->format('H:i') }} · {{ $card['place'] }}</small>
-                </span>
-                <x-status-badge :type="$card['status']" />
-            </a>
+            <div class="border-bottom {{ $filter === 'upcoming' ? 'pb-3' : '' }}">
+                <a href="{{ $card['main'][1] }}" class="d-flex align-items-center gap-3 py-3 text-body text-decoration-none">
+                    <span class="lh-sm">
+                        <span class="d-block small text-body-secondary">{{ $card['booking']->starts_at->format('D') }}</span>
+                        <span class="fs-4">{{ $card['booking']->starts_at->format('j') }}</span>
+                    </span>
+                    <span class="flex-grow-1 ms-2">
+                        <span class="d-block">{{ $card['name'] }}</span>
+                        <small class="text-body-secondary">{{ $card['booking']->starts_at->format('H:i') }} · {{ $card['place'] }}</small>
+                    </span>
+                    <x-status-badge :type="$card['status']" />
+                </a>
+                @if ($filter === 'upcoming')
+                    <div class="d-flex flex-wrap gap-2">
+                        <a href="{{ $card['main'][1] }}" class="btn btn-secondary btn-sm">{{ $card['main'][0] }}</a>
+                        @if ($card['canChange'])
+                            <a href="{{ $card['reschedule'] }}" class="btn btn-secondary btn-sm">Reschedule</a>
+                            <button type="button" class="btn btn-outline-danger btn-sm" data-bs-toggle="modal" data-bs-target="#cancel-{{ $card['booking']->id }}">Cancel</button>
+                        @endif
+                    </div>
+                @endif
+            </div>
         @endforeach
     </div>
 
@@ -150,4 +174,12 @@
         <i class="bi bi-info-circle" aria-hidden="true"></i>
         Cancel or reschedule up to 2 h before the start time.
     </p>
+
+    @foreach ($cards as $card)
+        @if ($card['canChange'])
+            <x-cancel-modal :id="'cancel-' . $card['booking']->id" :action="route('booking.cancel', ['booking' => $card['booking']->id])"
+                            :title="'Cancel ' . $card['name'] . ', ' . $card['booking']->starts_at->format('D j M H:i') . '?'"
+                            text="The court goes back to other members. If you paid, we refund you automatically." />
+        @endif
+    @endforeach
 @endsection
