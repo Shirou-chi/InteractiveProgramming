@@ -3,12 +3,9 @@
 @section('title', 'Open matches')
 
 @section('content')
-    <header class="d-flex flex-wrap align-items-end justify-content-between gap-3 mb-4 mb-md-5">
-        <div>
-            <h1 class="mb-2">Open matches</h1>
-            <p class="text-body-secondary mb-0">Join a court someone already booked.</p>
-        </div>
-        <a href="{{ route('booking.post-spare') }}" class="btn btn-primary">Post spare places</a>
+    <header class="mb-4 mb-md-5">
+        <h1 class="mb-2">Open matches</h1>
+        <p class="text-body-secondary mb-0">Join a court someone already booked. To share your own court, set the players when you book it.</p>
     </header>
 
     @if (session('status'))
@@ -18,6 +15,17 @@
     @if ($errors->any())
         <div class="alert alert-danger" role="alert">{{ $errors->first() }}</div>
     @endif
+
+    @php
+        $sameName = $facilities->countBy('name');
+    @endphp
+    <nav class="d-flex flex-wrap gap-2 mb-4" aria-label="Filter by sport">
+        <a href="{{ route('booking.open-match') }}" class="btn btn-sm chip {{ $picked ? '' : 'active' }}" @unless ($picked) aria-current="page" @endunless>All sports</a>
+        @foreach ($facilities as $facility)
+            <a href="{{ route('booking.open-match', ['facility' => $facility->id]) }}" class="btn btn-sm chip {{ $picked === $facility->id ? 'active' : '' }}"
+               @if ($picked === $facility->id) aria-current="page" @endif>{{ $facility->name }}{{ $sameName[$facility->name] > 1 ? ' · ' . $facility->building : '' }}</a>
+        @endforeach
+    </nav>
 
     <section class="card" aria-label="Matches this week">
         <div class="card-body py-0">
@@ -55,7 +63,10 @@
                     @if ($isMine)
                         <span class="btn btn-secondary btn-sm disabled" aria-disabled="true">Your match</span>
                     @elseif ($joined)
-                        <span class="btn btn-secondary btn-sm disabled" aria-disabled="true">Joined</span>
+                        <form action="{{ route('booking.open-match.leave', ['match' => $match->id]) }}" method="post">
+                            @csrf
+                            <button type="submit" class="btn btn-outline-danger btn-sm" data-busy-label="Leaving…" aria-label="Leave {{ $court }}, {{ $booking->starts_at->format('D j M H:i') }}">Leave</button>
+                        </form>
                     @else
                         <form action="{{ route('booking.open-match.join', ['match' => $match->id]) }}" method="post">
                             @csrf
@@ -64,14 +75,17 @@
                     @endif
                 </article>
             @empty
-                <p class="text-body-secondary py-4 mb-0">No open matches right now.</p>
+                <p class="text-body-secondary py-4 mb-0">{{ $picked ? 'No open matches for this sport right now.' : 'No open matches right now.' }}</p>
             @endforelse
         </div>
-        @if ($matches->isNotEmpty())
-            <div class="card-footer small text-body-secondary px-4 py-3">
-                <i class="bi bi-people me-1" aria-hidden="true"></i>
-                That's all for now. Post spare places on your own booking and others can join.
-            </div>
+        @if ($matches->hasPages())
+            <nav class="card-footer d-flex align-items-center gap-2 px-4 py-3" aria-label="Match pages">
+                <span class="small text-body-secondary me-auto">{{ $matches->firstItem() }}–{{ $matches->lastItem() }} of {{ $matches->total() }}</span>
+                @if ($matches->onFirstPage()) <span class="btn btn-secondary btn-sm disabled">Previous</span>
+                @else <a href="{{ $matches->previousPageUrl() }}" class="btn btn-secondary btn-sm">Previous</a> @endif
+                @if ($matches->hasMorePages()) <a href="{{ $matches->nextPageUrl() }}" class="btn btn-secondary btn-sm">Next</a>
+                @else <span class="btn btn-secondary btn-sm disabled">Next</span> @endif
+            </nav>
         @endif
     </section>
 @endsection

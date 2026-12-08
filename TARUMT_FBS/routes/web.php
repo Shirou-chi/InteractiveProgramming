@@ -149,6 +149,7 @@ Route::middleware(['auth', 'can:access-member'])->group(function (): void {
     Route::get('/matches/post', [OpenMatchController::class, 'create'])->name('booking.post-spare');
     Route::post('/matches', [OpenMatchController::class, 'store'])->name('booking.post-spare.store');
     Route::post('/matches/{match}/join', [OpenMatchController::class, 'join'])->whereNumber('match')->name('booking.open-match.join');
+    Route::post('/matches/{match}/leave', [OpenMatchController::class, 'leave'])->whereNumber('match')->name('booking.open-match.leave');
 });
 Route::middleware(['auth', 'can:access-admin'])->group(function (): void {
     Route::get('/admin/check-in', [CheckInController::class, 'index'])->name('booking.admin.check-in');
