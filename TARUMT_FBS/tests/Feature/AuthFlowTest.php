@@ -127,6 +127,13 @@ class AuthFlowTest extends TestCase
     public function test_resending_a_code_invalidates_the_previous_code(): void
     {
         $oldCode = $this->startRegistration('public', 'guest@example.com');
+
+        $this->from(route('register-otp'))
+            ->post(route('register.resend'))
+            ->assertRedirect(route('register-otp'))
+            ->assertSessionHasErrors('resend');
+
+        $this->travel(61)->seconds();
         $this->post(route('register.resend'))->assertRedirect(route('register-otp'));
 
         $newCode = null;
