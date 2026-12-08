@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Mail\BasicMail;
 use App\Models\Booking;
+use App\Models\Closure;
 use App\Models\Unit;
 use App\Models\User;
 use App\Services\BookingRules;
@@ -423,5 +424,86 @@ class BookingRulesTest extends TestCase
         $event = collect(app(Schedule::class)->events())
             ->first(fn ($event) => str_contains($event->command, 'bookings:mark-no-shows'));
         $this->assertSame('* * * * *', $event->expression);
+    }
+
+    private function alternativesUrl(Unit $unit, string $startsAt, int $hours = 1, array $extra = [])
+    {
+        return route('booking.alternatives', array_merge(['unit' => $unit->id, 'starts_at' => $startsAt, 'hours' => $hours], $extra));
+    }
+
+    public function test_full_and_closed_spots_link_to_the_alternatives_page(): void
+    {
+        $facilityId = $this->court(1)->facility_id;
+        $demo = User::where('email', 'demo@student.tarc.edu.my')->first();
+        $this->bookingFor($demo, $this->court(1), '2026-12-07 14:00:00');
+        Closure::create(['facility_id' => $facilityId, 'unit_id' => null, 'reason' => 'Floor polish', 'starts_at' => '2026-12-07 16:00:00', 'ends_at' => '2026-12-07 17:00:00']);
+
+        $this->get('/book/unit/' . $facilityId . '?date=2026-12-07&time=14:00')
+            ->assertOk()
+            ->assertSee('href="' . e($this->alternativesUrl($this->court(1), '2026-12-07 14:00')) . '"', false);
+
+        $this->get('/book?date=2026-12-07')
+            ->assertOk()
+            ->assertSee('href="' . e($this->alternativesUrl($this->court(1), '2026-12-07 16:00')) . '"', false)
+            ->assertDontSee(e($this->alternativesUrl($this->court(1), '2026-12-07 09:00')), false);
+
+        $floor = $this->gymFloor();
+        Closure::create(['facility_id' => $floor->facility_id, 'unit_id' => null, 'reason' => 'Deep clean', 'starts_at' => '2026-12-07 16:00:00', 'ends_at' => '2026-12-07 17:00:00']);
+        $this->get('/book/session/' . $floor->facility_id . '?date=2026-12-07')
+            ->assertOk()
+            ->assertSee('href="' . e($this->alternativesUrl($floor, '2026-12-07 16:00')) . '"', false);
+
+        $mine = $this->bookingFor($this->me(), $this->court(1), '2026-12-07 18:00:00');
+        $this->get('/bookings/' . $mine->id . '/manage')
+            ->assertOk()
+            ->assertSee('href="' . e($this->alternativesUrl($this->court(1), '2026-12-07 14:00', 1, ['booking' => $mine->id])) . '"', false);
+    }
+
+    public function test_alternatives_only_offer_open_days_free_days_and_times_before_closing(): void
+    {
+        $demo = User::where('email', 'demo@student.tarc.edu.my')->first();
+        $this->bookingFor($demo, $this->court(1), '2026-12-08 21:00:00');
+        $this->bookingFor($this->me(), $this->court(2), '2026-12-07 12:00:00');
+
+        $html = $this->get($this->alternativesUrl($this->court(1), '2026-12-08 21:00', 2))->assertOk()->getContent();
+
+        $this->assertStringNotContainsString('value="2026-12-07', $html);
+        $this->assertStringNotContainsString('value="2026-12-09', $html);
+        $this->assertStringNotContainsString('value="2026-12-08 21:00"', $html);
+        $this->assertStringNotContainsString('value="2026-12-08 20:00"', $html);
+        $this->assertStringContainsString('value="2026-12-08 17:00"', $html);
+        $this->assertStringNotContainsString('Same time', $html);
+
+        $html = $this->get($this->alternativesUrl($this->court(1), '2026-12-08 21:00'))->assertOk()->getContent();
+        $this->assertStringContainsString('Same time', $html);
+
+        $html = $this->get($this->alternativesUrl($this->court(1), '2026-12-07 12:00'))->assertOk()->getContent();
+        $this->assertStringNotContainsString('value="2026-12-07', $html);
+        $this->assertStringNotContainsString('Same time', $html);
+
+        $html = $this->get($this->alternativesUrl($this->court(1), '2026-12-09 09:00'))->assertOk()->getContent();
+        $this->assertStringNotContainsString('value="2026-12-09', $html);
+        $this->assertStringNotContainsString('Same time', $html);
+    }
+
+    public function test_alternatives_for_a_reschedule_move_the_booking(): void
+    {
+        $mine = $this->bookingFor($this->me(), $this->court(1), '2026-12-08 09:00:00');
+        $this->bookingFor(User::where('email', 'demo@student.tarc.edu.my')->first(), $this->court(1), '2026-12-08 10:00:00');
+
+        $html = $this->get($this->alternativesUrl($this->court(3), '2026-12-08 10:00', 1, ['booking' => $mine->id]))
+            ->assertOk()
+            ->assertSee('Move here')
+            ->assertSee(route('booking.reschedule', ['booking' => $mine->id]), false)
+            ->assertDontSee('Other courts at the same time')
+            ->getContent();
+        $this->assertStringNotContainsString('value="2026-12-08 09:00"', $html);
+        $this->assertStringContainsString('value="2026-12-08 11:00"', $html);
+        $this->assertStringContainsString('Court 1, nearest times', $html);
+
+        $this->post(route('booking.reschedule', ['booking' => $mine->id]), ['starts_at' => '2026-12-08 11:00'])->assertRedirectContains('/ticket');
+
+        $this->actingAs(User::where('email', 'demo@student.tarc.edu.my')->first());
+        $this->get($this->alternativesUrl($this->court(1), '2026-12-08 10:00', 1, ['booking' => $mine->id]))->assertNotFound();
     }
 }

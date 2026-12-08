@@ -171,9 +171,11 @@ class BookingTest extends TestCase
 
     public function test_alternatives_page_lists_other_courts_and_nearest_times(): void
     {
+        $this->actingAs($this->secondUser());
+
         $this->get('/book/full?unit=' . $this->court(1)->id . '&starts_at=2026-12-08%2019:00&hours=1')
             ->assertOk()
-            ->assertSee('19:00 was just taken')
+            ->assertSee('19:00 is not free')
             ->assertSee('Court 2')
             ->assertSee('Same day, 1 h earlier');
     }

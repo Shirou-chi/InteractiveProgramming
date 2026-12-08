@@ -68,9 +68,9 @@
                                     @elseif ($cell['state'] === 'unreleased')
                                         <span class="d-block small text-body-secondary mt-2">{{ $cell['label'] }}</span>
                                     @elseif ($isClosed)
-                                        <span class="d-block small text-warning mt-2">Closed: {{ $cell['label'] }}</span>
+                                        <span class="d-block small text-warning mt-2">Closed: {{ $cell['label'] }} · <a href="{{ route('booking.alternatives', ['unit' => $unit->id, 'starts_at' => $cell['startsAt'], 'hours' => 1]) }}">See other times</a></span>
                                     @elseif ($left === 0)
-                                        <span class="d-block small text-body-secondary mt-2">Full</span>
+                                        <span class="d-block small text-body-secondary mt-2">Full · <a href="{{ route('booking.alternatives', ['unit' => $unit->id, 'starts_at' => $cell['startsAt'], 'hours' => 1]) }}">See other times</a></span>
                                     @else
                                         <span class="progress m3-bar mt-2" role="progressbar" aria-label="{{ $sessionName }} booked" aria-valuenow="{{ $barWidth }}" aria-valuemin="0" aria-valuemax="100">
                                             <span class="progress-bar {{ $left <= 3 ? 'bg-warning' : 'bg-success' }}" style="width: {{ $barWidth }}%"></span>

@@ -240,37 +240,54 @@ class BookingController extends Controller
             'unit' => ['required', 'integer'],
             'starts_at' => ['required', 'date_format:Y-m-d H:i'],
             'hours' => ['required', 'integer', 'in:1,2'],
+            'booking' => ['nullable', 'integer'],
         ]);
 
-        $unit = Unit::with('facility')->find($data['unit']);
+        $moving = isset($data['booking']) ? $this->findBooking($data['booking']) : null;
+        $unit = $moving ? $moving->unit : Unit::with('facility')->find($data['unit']);
 
         if (! $unit) {
             abort(404);
         }
 
         $facility = $unit->facility;
-        $hours = (int) $data['hours'];
+        $hours = $moving ? (int) $moving->starts_at->diffInHours($moving->ends_at) : (int) $data['hours'];
         $wanted = Carbon::parse($data['starts_at']);
-        $wantedEnd = $wanted->copy()->addHours($hours);
+        $busyDays = BookingRules::dayBookings($this->member(), $moving?->id)->map(fn ($booking) => $booking->starts_at->toDateString())->all();
 
-        $sameUnit = collect($this->weekDays($facility, collect([$unit]), $hours))
+        $sameUnit = collect($this->weekDays($facility, collect([$unit]), $hours, $moving?->id))
             ->flatMap(fn ($day) => $day['cells'])
             ->where('state', 'free')
             ->map(fn ($cell) => Carbon::parse($cell['startsAt']))
+            ->reject(fn ($startsAt) => in_array($startsAt->toDateString(), $busyDays))
+            ->reject(fn ($startsAt) => $moving && ($startsAt->eq($moving->starts_at) || $startsAt->isWeekend() !== $moving->starts_at->isWeekend()))
             ->sortBy(fn ($startsAt) => abs($startsAt->diffInMinutes($wanted)))
             ->take(3);
 
-        $bookings = BookingRules::bookingsBetween($facility, $wanted, $wantedEnd);
-        $closures = BookingRules::closuresBetween($facility, $wanted, $wantedEnd);
+        $otherUnits = collect();
 
-        $otherUnits = $this->activeUnits($facility)
-            ->where('id', '!=', $unit->id)
-            ->filter(fn ($other) => BookingRules::slotState($other, $wanted, $wantedEnd, $bookings, $closures)['state'] === 'free')
-            ->take(3);
+        if (! $moving && BookingRules::isOpen($wanted) && ! in_array($wanted->toDateString(), $busyDays)) {
+            $otherUnits = $this->freeOtherUnits($unit, $wanted, $wanted->copy()->addHours($hours));
+        }
 
         $rate = BookingRules::priceFor($facility, BookingRules::roleOf($this->member()), $wanted);
 
-        return view('booking.alternatives', compact('unit', 'facility', 'hours', 'wanted', 'sameUnit', 'otherUnits', 'rate'));
+        return view('booking.alternatives', compact('unit', 'facility', 'hours', 'wanted', 'sameUnit', 'otherUnits', 'rate', 'moving'));
+    }
+
+    private function freeOtherUnits(Unit $unit, Carbon $startsAt, Carbon $endsAt)
+    {
+        if (! in_array($startsAt->hour, $this->startHours($unit->facility, (int) $startsAt->diffInHours($endsAt)))) {
+            return collect();
+        }
+
+        $bookings = BookingRules::bookingsBetween($unit->facility, $startsAt, $endsAt);
+        $closures = BookingRules::closuresBetween($unit->facility, $startsAt, $endsAt);
+
+        return $this->activeUnits($unit->facility)
+            ->where('id', '!=', $unit->id)
+            ->filter(fn ($other) => BookingRules::slotState($other, $startsAt, $endsAt, $bookings, $closures)['state'] === 'free')
+            ->take(3);
     }
 
     public function banned(Request $request)

@@ -40,8 +40,10 @@
                             @foreach ($courts as $court)
                                 @php
                                     $isPicked = $picked && $court['unit']->id === $picked['unit']->id;
+                                    $isTaken = in_array($court['state'], ['booked', 'closed']) && $court['label'] !== 'Past';
+                                    $otherTimes = $isTaken ? route('booking.alternatives', ['unit' => $court['unit']->id, 'starts_at' => $startsAt->format('Y-m-d H:i'), 'hours' => 1]) : null;
                                 @endphp
-                                <x-slot-cell :state="$isPicked ? 'selected' : $court['state']" :time="$court['unit']->name" :label="$court['label']" data-text="{{ $pickedDate }} · {{ $timeText }}" data-unit-id="{{ $court['unit']->id }}" />
+                                <x-slot-cell :state="$isPicked ? 'selected' : $court['state']" :time="$court['unit']->name" :label="$court['label']" :href="$otherTimes" data-text="{{ $pickedDate }} · {{ $timeText }}" data-unit-id="{{ $court['unit']->id }}" />
                             @endforeach
                         </div>
                     </div>

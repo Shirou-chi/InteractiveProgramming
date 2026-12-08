@@ -53,7 +53,11 @@
                         @foreach ($days as $i => $day)
                             <div class="m3-slots mb-4" data-day-panel="{{ $i }}" @if ($i !== $pickedDay) hidden @endif>
                                 @foreach ($day['cells'] as $cell)
-                                    <x-slot-cell :state="$cell['state']" :time="$cell['time']" :label="$cell['state'] === 'free' ? 'Open' : $cell['label']"
+                                    @php
+                                        $isTaken = in_array($cell['state'], ['booked', 'closed']) && $cell['label'] !== 'Past';
+                                        $otherTimes = $isTaken ? route('booking.alternatives', ['unit' => $booking->unit_id, 'starts_at' => $cell['startsAt'], 'hours' => $length, 'booking' => $booking->id]) : null;
+                                    @endphp
+                                    <x-slot-cell :state="$cell['state']" :time="$cell['time']" :label="$cell['state'] === 'free' ? 'Open' : $cell['label']" :href="$otherTimes"
                                                  data-starts="{{ $cell['startsAt'] }}" data-text="{{ $day['label'] }} · {{ $cell['time'] }}" />
                                 @endforeach
                             </div>

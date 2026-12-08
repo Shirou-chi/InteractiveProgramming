@@ -35,8 +35,10 @@
                             if ($i === $pickedDay && $cell['time'] === $pickedTime) {
                                 $state = 'selected';
                             }
+                            $isTaken = in_array($state, ['booked', 'closed']) && $cell['label'] !== 'Past' && $units->isNotEmpty();
+                            $otherTimes = $isTaken ? route('booking.alternatives', ['unit' => $units->first()->id, 'starts_at' => $cell['startsAt'], 'hours' => 1]) : null;
                         @endphp
-                        <x-slot-cell :state="$state" :time="$cell['time']" :label="$cell['label']" data-text="{{ $day['date'] }}" data-label="{{ $day['label'] }}" data-time="{{ $cell['time'] }}" />
+                        <x-slot-cell :state="$state" :time="$cell['time']" :label="$cell['label']" :href="$otherTimes" data-text="{{ $day['date'] }}" data-label="{{ $day['label'] }}" data-time="{{ $cell['time'] }}" />
                     @endforeach
                 </div>
             </section>
