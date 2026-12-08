@@ -275,6 +275,21 @@ class DamageReportTest extends TestCase
             ->assertDontSee('<select', false);
     }
 
+    public function test_ticket_report_link_opens_the_form_on_that_booking(): void
+    {
+        $squashCourt = Facility::where('name', 'Squash')->firstOrFail()->units()->firstOrFail();
+        $mine = $this->bookingFor($this->student->id, $squashCourt, today()->addDays(2)->setTime(10, 0));
+        $link = route('facility.report-damage', ['booking' => $mine->id]);
+
+        $this->actingAs($this->student)->get('/bookings/' . $mine->id . '/ticket')
+            ->assertOk()
+            ->assertSee('href="' . $link . '"', false);
+
+        $this->get($link)
+            ->assertSee('<input type="hidden" name="booking_id" value="' . $mine->id . '">', false)
+            ->assertSee('id="mode-booking-tab" class="btn btn-sm chip active"', false);
+    }
+
     public function test_booking_mode_takes_the_unit_from_my_booking(): void
     {
         $squashCourt = Facility::where('name', 'Squash')->firstOrFail()->units()->firstOrFail();
