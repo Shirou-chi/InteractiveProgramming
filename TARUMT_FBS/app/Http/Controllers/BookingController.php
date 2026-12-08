@@ -28,13 +28,19 @@ class BookingController extends Controller
 
     const DAYS_AHEAD = 7;
 
+    const SHOW_STEP = 3;
+
     public function grid(Request $request, ?Facility $facility = null)
     {
         $request->validate(['date' => ['nullable', 'date_format:Y-m-d']]);
 
         BookingRules::expireOverdueEvents();
 
-        $facility = $facility ?? Facility::where('booking_mode', '!=', 'shared')->firstOrFail();
+        $facility = $facility ?? Facility::where('booking_mode', '!=', 'shared')->whereHas('prices')->firstOrFail();
+
+        if ($this->eventsOnly($facility)) {
+            return redirect()->route('booking.event-request');
+        }
 
         if ($this->isShared($facility)) {
             return redirect()->route('booking.book-shared', ['facility' => $facility->id]);
@@ -61,7 +67,11 @@ class BookingController extends Controller
             'time' => ['required', 'date_format:H:i'],
         ]);
 
-        $facility = $facility ?? Facility::where('booking_mode', '!=', 'shared')->firstOrFail();
+        $facility = $facility ?? Facility::where('booking_mode', '!=', 'shared')->whereHas('prices')->firstOrFail();
+
+        if ($this->eventsOnly($facility)) {
+            return redirect()->route('booking.event-request');
+        }
 
         if ($this->isShared($facility)) {
             return redirect()->route('booking.book-shared', ['facility' => $facility->id]);
@@ -95,7 +105,11 @@ class BookingController extends Controller
     {
         $request->validate(['date' => ['nullable', 'date_format:Y-m-d']]);
 
-        $facility = $facility ?? Facility::where('booking_mode', 'shared')->firstOrFail();
+        $facility = $facility ?? Facility::where('booking_mode', 'shared')->whereHas('prices')->firstOrFail();
+
+        if ($this->eventsOnly($facility)) {
+            return redirect()->route('booking.event-request');
+        }
 
         if (! $this->isShared($facility)) {
             return redirect()->route('booking.grid', ['facility' => $facility->id]);
@@ -125,7 +139,7 @@ class BookingController extends Controller
             'starts_at' => ['required', 'date_format:Y-m-d H:i', 'regex:/:00$/', 'after:now'],
             'hours' => ['nullable', 'integer', 'in:1,2'],
             'players' => ['nullable', 'integer', 'min:1'],
-            'fill' => ['nullable', 'in:ids,match'],
+            'open_places' => ['nullable', 'integer', 'min:0'],
             'player_ids' => ['nullable', 'array', 'max:20'],
             'player_ids.*' => ['nullable', 'string', 'max:32'],
         ], $this->timeMessages());
@@ -141,6 +155,10 @@ class BookingController extends Controller
 
         $facility = $unit->facility;
         $role = BookingRules::roleOf($member);
+
+        if ($this->eventsOnly($facility)) {
+            return back()->withErrors(['unit_id' => $facility->name . ' is for events only. Send an event request instead.']);
+        }
 
         if (! BookingRules::canBook($facility, $role)) {
             return back()->withErrors(['unit_id' => ucfirst($role) . ' members cannot book ' . $facility->name . '.']);
@@ -173,9 +191,10 @@ class BookingController extends Controller
         $holds = collect();
         $dayBooking = null;
 
+        BookingRules::hallFacilities();
         $booking = DB::transaction(function () use ($unit, $member, $role, $startsAt, $endsAt, $free, $players, $openPlaces, &$holds, &$dayBooking) {
             Member::lockForUpdate()->find($member->user_id);
-            Unit::lockForUpdate()->find($unit->id);
+            BookingRules::lockUnits($unit);
 
             $dayBooking = BookingRules::bookingOnDay($member, $startsAt);
 
@@ -343,7 +362,7 @@ class BookingController extends Controller
             return redirect()->route('booking.my-bookings');
         }
 
-        $facility = Facility::find($request->integer('facility')) ?? Facility::where('booking_mode', '!=', 'shared')->first();
+        $facility = Facility::find($request->integer('facility')) ?? Facility::where('booking_mode', '!=', 'shared')->whereHas('prices')->first();
         $nextHour = now()->addHour()->startOfHour();
         $courts = [];
 
@@ -371,22 +390,18 @@ class BookingController extends Controller
 
     public function index(Request $request)
     {
-        $request->validate(['filter' => ['nullable', 'in:upcoming,past,cancelled']]);
+        $request->validate([
+            'filter' => ['nullable', 'in:upcoming,past,cancelled'],
+            'show' => ['nullable', 'integer', 'min:1', 'max:1000'],
+            'events' => ['nullable', 'integer', 'min:1', 'max:1000'],
+        ]);
 
         $filter = $request->input('filter', 'upcoming');
+        $show = (int) $request->input('show', self::SHOW_STEP);
+        $showEvents = (int) $request->input('events', self::SHOW_STEP);
         $member = $this->member();
 
-        $all = Booking::with('unit.facility')
-            ->where(function ($query) use ($member) {
-                $query->where('member_id', $member->user_id)
-                    ->orWhere(function ($query) use ($member) {
-                        $query->where('status', '!=', 'pending')->whereHas('bookingParticipants', function ($query) use ($member) {
-                            $query->where('member_id', $member->user_id);
-                        });
-                    });
-            })
-            ->orderBy('starts_at')
-            ->get();
+        $all = $this->myBookings($member)->with('unit.facility')->orderBy('starts_at')->get();
 
         $events = $all->filter(fn ($booking) => $booking->purpose);
         $bookings = $all->reject(fn ($booking) => $booking->purpose);
@@ -397,9 +412,66 @@ class BookingController extends Controller
             'cancelled' => $bookings->where('status', 'cancelled')->reverse(),
         ];
 
-        $shown = $groups[$filter];
+        $shown = $groups[$filter]->take($show);
+        $moreBookings = $groups[$filter]->count() > $show ? route('booking.my-bookings', ['filter' => $filter, 'show' => $show + self::SHOW_STEP, 'events' => $showEvents]) . '#bookings-list' : null;
+        $moreEvents = $events->count() > $showEvents ? route('booking.my-bookings', ['filter' => $filter, 'show' => $show, 'events' => $showEvents + self::SHOW_STEP]) . '#events-title' : null;
+        $events = $events->take($showEvents);
 
-        return view('booking.my-bookings', compact('member', 'filter', 'groups', 'shown', 'events'));
+        return view('booking.my-bookings', compact('member', 'filter', 'groups', 'shown', 'events', 'moreBookings', 'moreEvents'));
+    }
+
+    public function statuses()
+    {
+        $bookings = $this->myBookings($this->member())->whereNull('purpose')->get(['id', 'status']);
+
+        return response()->json([
+            'bookings' => $bookings->map(fn ($booking) => [
+                'id' => $booking->id,
+                'status' => str_replace('_', '-', $booking->status),
+                'label' => ucfirst(str_replace('_', '-', $booking->status)),
+            ])->values(),
+        ]);
+    }
+
+    public function slots(Request $request, Facility $facility)
+    {
+        $data = $request->validate(['date' => ['required', 'date_format:Y-m-d']]);
+
+        if ($this->isShared($facility) || $this->eventsOnly($facility)) {
+            abort(404);
+        }
+
+        $units = $this->activeUnits($facility);
+        $day = collect($this->weekDays($facility, $units))->firstWhere('date', $data['date']);
+
+        if (! $day || $units->isEmpty()) {
+            abort(404);
+        }
+
+        $cells = collect($day['cells'])->map(function ($cell) use ($units) {
+            $isTaken = in_array($cell['state'], ['booked', 'closed']) && $cell['label'] !== 'Past';
+
+            return [
+                'time' => $cell['time'],
+                'state' => $cell['state'],
+                'label' => $cell['label'],
+                'href' => $isTaken ? route('booking.alternatives', ['unit' => $units->first()->id, 'starts_at' => $cell['startsAt'], 'hours' => 1]) : null,
+            ];
+        });
+
+        return response()->json(['date' => $day['date'], 'status' => $day['status'], 'cells' => $cells]);
+    }
+
+    private function myBookings(Member $member)
+    {
+        return Booking::where(function ($query) use ($member) {
+            $query->where('member_id', $member->user_id)
+                ->orWhere(function ($query) use ($member) {
+                    $query->where('status', '!=', 'pending')->whereHas('bookingParticipants', function ($query) use ($member) {
+                        $query->where('member_id', $member->user_id);
+                    });
+                });
+        });
     }
 
     public function nextTicket()
@@ -535,6 +607,7 @@ class BookingController extends Controller
         $dayBooking = null;
 
         try {
+            BookingRules::hallFacilities();
             $error = DB::transaction(function () use ($booking, $startsAt, $endsAt, &$dayBooking) {
                 $fresh = Booking::lockForUpdate()->find($booking->id);
 
@@ -547,7 +620,7 @@ class BookingController extends Controller
                 }
 
                 $member = Member::lockForUpdate()->find($fresh->member_id);
-                Unit::lockForUpdate()->find($fresh->unit_id);
+                BookingRules::lockUnits($booking->unit);
                 $dayBooking = BookingRules::bookingOnDay($member, $startsAt, $fresh->id);
 
                 if ($dayBooking) {
@@ -620,6 +693,7 @@ class BookingController extends Controller
         }
 
         try {
+            BookingRules::hallFacilities();
             $confirmed = DB::transaction(function () use ($booking) {
                 $fresh = Booking::lockForUpdate()->find($booking->id);
 
@@ -628,7 +702,7 @@ class BookingController extends Controller
                 }
 
                 $member = Member::lockForUpdate()->find($fresh->member_id);
-                Unit::lockForUpdate()->find($fresh->unit_id);
+                BookingRules::lockUnits($booking->unit);
 
                 if (BookingRules::bookingOnDay($member, $fresh->starts_at, $fresh->id)) {
                     (new BookingContext($fresh))->cancel();
@@ -887,5 +961,10 @@ class BookingController extends Controller
     private function isShared(Facility $facility)
     {
         return $facility->booking_mode === 'shared';
+    }
+
+    private function eventsOnly(Facility $facility)
+    {
+        return ! $facility->prices()->exists();
     }
 }

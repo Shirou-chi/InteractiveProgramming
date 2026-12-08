@@ -8,6 +8,7 @@ use App\Models\Category;
 use App\Models\Closure;
 use App\Models\Facility;
 use App\Models\Penalty;
+use App\Models\Price;
 use App\Models\Unit;
 use App\Models\User;
 use Database\Seeders\DemoSeeder;
@@ -310,6 +311,7 @@ class BookingTest extends TestCase
             'closes_at' => '22:00',
         ]);
         $floor = Unit::create(['facility_id' => $gym->id, 'name' => 'Gym Floor', 'floor' => '1F', 'min_pax' => 1, 'max_pax' => 2]);
+        Price::create(['facility_id' => $gym->id, 'role' => 'student', 'day_type' => 'weekday', 'amount' => 3]);
 
         $this->get('/book/session/' . $gym->id)->assertOk()->assertSee('2 of 2 left');
 
@@ -337,6 +339,100 @@ class BookingTest extends TestCase
 
         $this->actingAs(User::where('email', 'demo.alumni@example.com')->first());
         $this->get('/bookings')->assertOk()->assertSee('Pay now');
+    }
+
+    public function test_my_bookings_shows_three_then_a_show_more_link(): void
+    {
+        $this->myBooking('2026-12-12 09:00:00');
+
+        $this->get('/bookings')
+            ->assertOk()
+            ->assertSee('Upcoming · 4')
+            ->assertSee('Badminton Court 3')
+            ->assertDontSee('12 Dec')
+            ->assertSee('Show more')
+            ->assertSee(e(route('booking.my-bookings', ['filter' => 'upcoming', 'show' => 6, 'events' => 3])) . '#bookings-list', false);
+
+        $this->get('/bookings?show=6')->assertOk()->assertSee('Sat 12 Dec')->assertDontSee(e(route('booking.my-bookings', ['filter' => 'upcoming', 'show' => 9, 'events' => 3])), false);
+        $this->get('/bookings?show=0')->assertSessionHasErrors('show');
+    }
+
+    public function test_booking_pay_event_and_match_actions_ask_first(): void
+    {
+        $modal = 'data-confirm-modal';
+
+        $this->get('/book/unit/' . $this->court(1)->facility_id . '?date=2026-12-07&time=12:00')
+            ->assertSee('id="court-pick" class="card h-100" aria-labelledby="pick-title"', false)
+            ->assertSee('data-confirm-title="Book Court 1?"', false)
+            ->assertSee($modal, false);
+        $this->get('/events/new')->assertSee('data-confirm-title="Send this request?"', false)->assertSee($modal, false);
+        $this->get('/matches')->assertSee('data-confirm-title="Join Badminton', false)->assertSee($modal, false);
+
+        $this->actingAs(User::where('email', 'demo.alumni@example.com')->first());
+        $this->book($this->court(1), '2026-12-07 12:00');
+        $this->get('/bookings')->assertSee('data-confirm-title="Pay for Badminton Court 1, Mon 7 Dec 12:00?"', false)->assertSee($modal, false);
+    }
+
+    public function test_slot_states_json_follows_new_bookings(): void
+    {
+        $url = '/book/' . $this->court(1)->facility_id . '/slots?date=2026-12-07';
+
+        $this->getJson($url)->assertOk()
+            ->assertJsonStructure(['date', 'status', 'cells' => [['time', 'state', 'label', 'href']]])
+            ->assertJsonPath('date', '2026-12-07')
+            ->assertJsonFragment(['time' => '12:00', 'state' => 'free', 'label' => '4 open', 'href' => null]);
+
+        foreach ([1, 2, 3, 4] as $number) {
+            Booking::create([
+                'member_id' => $this->secondUser()->id,
+                'unit_id' => $this->court($number)->id,
+                'booking_as' => 'student',
+                'starts_at' => '2026-12-07 12:00:00',
+                'ends_at' => '2026-12-07 13:00:00',
+                'status' => 'confirmed',
+                'qr_token' => Str::random(32),
+            ]);
+        }
+
+        $this->getJson($url)->assertOk()->assertJsonFragment([
+            'time' => '12:00',
+            'state' => 'booked',
+            'label' => 'Full',
+            'href' => route('booking.alternatives', ['unit' => $this->court(1)->id, 'starts_at' => '2026-12-07 12:00', 'hours' => 1]),
+        ]);
+
+        $this->getJson('/book/' . $this->court(1)->facility_id . '/slots?date=2026-12-30')->assertNotFound();
+        $this->getJson('/book/' . $this->court(1)->facility_id . '/slots?date=nope')->assertStatus(422);
+        $this->getJson('/book/' . Facility::where('name', 'Gymnasium')->first()->id . '/slots?date=2026-12-07')->assertNotFound();
+        $this->getJson('/book/999999/slots?date=2026-12-07')->assertNotFound();
+
+        Auth::logout();
+        $this->getJson($url)->assertUnauthorized();
+    }
+
+    public function test_booking_status_json_only_lists_my_bookings(): void
+    {
+        $mine = $this->myBooking('2026-12-12 09:00:00');
+        $other = $this->secondMemberBooking();
+
+        $bookings = $this->getJson('/bookings/statuses')->assertOk()->json('bookings');
+        $ids = collect($bookings)->pluck('id');
+
+        $this->assertSame(['id', 'status', 'label'], array_keys($bookings[0]));
+        $this->assertTrue($ids->contains($mine->id));
+        $this->assertFalse($ids->contains($other->id));
+        $this->getJson('/bookings/statuses')->assertJsonFragment(['id' => $mine->id, 'status' => 'confirmed', 'label' => 'Confirmed']);
+
+        $mine->update(['status' => 'checked_in']);
+        $this->getJson('/bookings/statuses')->assertJsonFragment(['id' => $mine->id, 'status' => 'checked-in', 'label' => 'Checked-in']);
+
+        BookingParticipant::create(['booking_id' => $other->id, 'member_id' => $this->demoMember()->user_id]);
+        $this->getJson('/bookings/statuses')->assertJsonFragment(['id' => $other->id, 'status' => 'confirmed']);
+
+        $this->get('/bookings?show=9')->assertSee('data-booking-status="' . $mine->id . '"', false)->assertSee('data-live-bookings="/bookings/statuses"', false);
+
+        Auth::logout();
+        $this->getJson('/bookings/statuses')->assertUnauthorized();
     }
 
     public function test_old_ticket_link_opens_the_next_booking(): void
@@ -678,7 +774,7 @@ class BookingTest extends TestCase
 
         $this->assertStringContainsString('href="' . route('booking.manage', ['booking' => $booking->id]) . '" class="btn btn-link text-body fw-semibold text-decoration-none">Reschedule</a>', $html);
         $this->assertStringContainsString('href="' . route('booking.show-ticket', ['booking' => $booking->id]) . '" class="btn btn-secondary">Show QR</a>', $html);
-        $this->assertSame(3, substr_count($html, 'class="modal fade"'));
+        $this->assertSame(3, substr_count($html, 'class="modal fade" id="cancel-'));
 
         $booking->update(['starts_at' => '2026-12-07 11:00:00', 'ends_at' => '2026-12-07 12:00:00']);
         $this->get('/bookings')->assertOk()->assertDontSee('data-bs-target="#cancel-' . $booking->id . '"', false);

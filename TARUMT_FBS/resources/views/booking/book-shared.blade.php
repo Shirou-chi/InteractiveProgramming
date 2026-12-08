@@ -21,7 +21,7 @@
                 <a href="{{ session('day_booking') }}">Open that booking</a>
             @endif
             @foreach (session('unpaid_holds', []) as $hold)
-                <div>{{ $hold['label'] }} (<a href="{{ $hold['pay'] }}">Pay now</a> / <a href="{{ $hold['cancel'] }}">Cancel</a>)</div>
+                <div>{{ $hold['label'] }} (<a href="{{ $hold['pay'] }}" data-confirm-title="Pay for {{ $hold['label'] }}?" data-confirm="You check the total and pay on the next page." data-confirm-ok="Go to payment">Pay now</a> / <a href="{{ $hold['cancel'] }}">Cancel</a>)</div>
             @endforeach
         </div>
     @endif
@@ -89,7 +89,8 @@
         </div>
 
         <div class="col-lg-5">
-            <form action="{{ route('booking.store') }}" method="post" id="spot-form" class="card" aria-labelledby="spot-title" data-spot-card>
+            <form action="{{ route('booking.store') }}" method="post" id="spot-form" class="card" aria-labelledby="spot-title" data-spot-card
+                  data-confirm-title="Book {{ $picked ? $days[$pickedDay]['label'] . ' · ' . $picked['time'] : 'this session' }}?" data-confirm="{{ $facility->name }}, one spot for 1 hour. {{ $free ? 'It is confirmed straight away.' : 'You pay at checkout next.' }}" data-confirm-ok="{{ $free ? 'Confirm booking' : 'Book my spot' }}">
                 @csrf
                 <input type="hidden" name="unit_id" value="{{ $unit->id }}">
                 <input type="hidden" name="starts_at" id="starts-at" value="{{ $picked['startsAt'] ?? '' }}">
@@ -128,6 +129,8 @@
             </form>
         </div>
     </div>
+
+    <x-confirm-modal />
 @endsection
 
 @push('scripts')

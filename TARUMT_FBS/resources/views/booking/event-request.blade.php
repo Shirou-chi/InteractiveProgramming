@@ -24,6 +24,21 @@
     $from = old('from', $event ? $event->starts_at->format('H:i') : '09:00');
     $to = old('to', $event ? $event->ends_at->format('H:i') : '12:00');
     $date = old('date', $event ? $event->starts_at->toDateString() : '');
+
+    if ($venueHours && ($from < $venueHours['opens'] || $from > $venueHours['lastStart'])) {
+        $from = $venueHours['opens'];
+    }
+    if ($venueHours && ($to < $venueHours['firstEnd'] || $to > $venueHours['closes'])) {
+        $to = $venueHours['closes'];
+    }
+
+    $venueData = [];
+    foreach ($hours as $unitId => $venue) {
+        $venueData[$unitId] = ['opens' => $venue['opens'], 'closes' => $venue['closes'], 'hours-text' => $venue['text']];
+    }
+    $firstHour = $hours ? min(array_map(fn ($venue) => (int) substr($venue['opens'], 0, 2), $hours)) : 9;
+    $lastHour = $hours ? max(array_map(fn ($venue) => (int) substr($venue['closes'], 0, 2), $hours)) : 21;
+    $hourText = fn ($hour) => \Illuminate\Support\Carbon::createFromTime($hour)->format('g:i A');
 @endphp
 
 @section('content')
@@ -40,7 +55,8 @@
 
     <div class="row g-4 g-xl-5">
         <div class="col-lg-7">
-            <form action="{{ $event ? route('booking.event-reschedule.store', ['booking' => $event->id]) : route('booking.event-request.store') }}" method="post" class="card h-100" aria-labelledby="form-title" data-focus-error>
+            <form action="{{ $event ? route('booking.event-reschedule.store', ['booking' => $event->id]) : route('booking.event-request.store') }}" method="post" class="card h-100" aria-labelledby="form-title" data-focus-error
+                  data-confirm-title="{{ $event ? 'Move this event?' : 'Send this request?' }}" data-confirm="{{ $event ? 'The new date and time replace the current one.' . ($event->approved_by ? ' Your payment due dates move with it.' : ' The Sports Office reviews it with your request.') : 'The Sports Office reviews it, usually within 3 working days. If it is approved, you pay a 50% deposit.' }}" data-confirm-ok="{{ $event ? 'Move event' : 'Send request' }}">
                 @csrf
                 <div class="card-body">
                     <h2 id="form-title" class="h3 mb-3">{{ $event ? 'New date and time' : 'Your event' }}</h2>
@@ -64,7 +80,7 @@
                         @if (empty($venues))
                             <p class="text-body-secondary">No venues are open for events right now.</p>
                         @else
-                            <x-dropdown label="Venue" name="unit_id" :options="$venues" :selected="old('unit_id')" class="mb-3" />
+                            <x-dropdown label="Venue" name="unit_id" :options="$venues" :selected="old('unit_id')" :option-data="$venueData" class="mb-3" />
                             @error('unit_id')
                                 <p class="text-danger small mt-n2 mb-3">{{ $message }}</p>
                             @enderror
@@ -81,16 +97,24 @@
                         </div>
                         <div class="col-6 col-sm-4">
                             <label for="time-from" class="form-label">From</label>
-                            <input type="time" id="time-from" name="from" class="form-control @error('from') is-invalid @enderror" value="{{ $from }}" step="3600"
-                                   @if ($venueHours) min="{{ $venueHours['opens'] }}" max="{{ $venueHours['lastStart'] }}" @endif required aria-describedby="{{ $errors->has('from') ? 'from-error ' : '' }}time-help">
+                            <select id="time-from" name="from" class="form-select @error('from') is-invalid @enderror" required aria-describedby="{{ $errors->has('from') ? 'from-error ' : '' }}time-help" data-hour-from>
+                                @for ($hour = $firstHour; $hour < $lastHour; $hour++)
+                                    @php $value = sprintf('%02d:00', $hour); @endphp
+                                    <option value="{{ $value }}" @selected($value === $from) @disabled($venueHours && ($value < $venueHours['opens'] || $value > $venueHours['lastStart']))>{{ $hourText($hour) }}</option>
+                                @endfor
+                            </select>
                             @error('from')
                                 <div id="from-error" class="invalid-feedback">{{ $message }}</div>
                             @enderror
                         </div>
                         <div class="col-6 col-sm-4">
                             <label for="time-to" class="form-label">To</label>
-                            <input type="time" id="time-to" name="to" class="form-control @error('to') is-invalid @enderror" value="{{ $to }}" step="3600"
-                                   @if ($venueHours) min="{{ $venueHours['firstEnd'] }}" max="{{ $venueHours['closes'] }}" @endif required aria-describedby="{{ $errors->has('to') ? 'to-error ' : '' }}time-help">
+                            <select id="time-to" name="to" class="form-select @error('to') is-invalid @enderror" required aria-describedby="{{ $errors->has('to') ? 'to-error ' : '' }}time-help" data-hour-to>
+                                @for ($hour = $firstHour + 1; $hour <= $lastHour; $hour++)
+                                    @php $value = sprintf('%02d:00', $hour); @endphp
+                                    <option value="{{ $value }}" @selected($value === $to) @disabled($venueHours && ($value < $venueHours['firstEnd'] || $value > $venueHours['closes']))>{{ $hourText($hour) }}</option>
+                                @endfor
+                            </select>
                             @error('to')
                                 <div id="to-error" class="invalid-feedback">{{ $message }}</div>
                             @enderror
@@ -142,32 +166,46 @@
             </div>
         @endunless
     </div>
+
+    <x-confirm-modal />
 @endsection
 
 @push('scripts')
     <script>
         document.addEventListener('DOMContentLoaded', function () {
-            const hours = @json($hours);
             const venue = document.querySelector('input[name="unit_id"]');
 
             if (!venue) {
                 return;
             }
 
-            function showHours() {
-                const picked = hours[venue.value];
+            function limitHours(select, isOpen) {
+                select.querySelectorAll('option').forEach(function (option) {
+                    option.disabled = !isOpen(option.value);
+                });
 
-                if (!picked) {
+                if (select.selectedOptions[0] && select.selectedOptions[0].disabled) {
+                    const first = select.querySelector('option:not(:disabled)');
+                    select.value = first ? first.value : '';
+                }
+            }
+
+            function showHours() {
+                const picked = venue.closest('.form-dropdown').querySelector('.dropdown-item[data-value="' + venue.value + '"]');
+
+                if (!picked || !picked.dataset.opens) {
                     return;
                 }
 
-                const from = document.getElementById('time-from');
-                const to = document.getElementById('time-to');
-                from.min = picked.opens;
-                from.max = picked.lastStart;
-                to.min = picked.firstEnd;
-                to.max = picked.closes;
-                document.querySelector('[data-hours-text]').textContent = picked.text;
+                const opens = picked.dataset.opens;
+                const closes = picked.dataset.closes;
+                limitHours(document.querySelector('[data-hour-from]'), function (hour) {
+                    return hour >= opens && hour < closes;
+                });
+                limitHours(document.querySelector('[data-hour-to]'), function (hour) {
+                    return hour > opens && hour <= closes;
+                });
+                document.querySelector('[data-hours-text]').textContent = picked.dataset.hoursText;
             }
 
             venue.closest('.form-dropdown').querySelector('.dropdown-menu').addEventListener('click', showHours);
