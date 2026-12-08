@@ -21,6 +21,10 @@ class BookingRules
 
     const RELEASE_TIME = '21:30';
 
+    const HALL_FACILITY = 'Sports Complex (Whole Hall)';
+
+    const HALL_COVERS = 'Badminton';
+
     public static function opensAt(Carbon $date)
     {
         return Carbon::parse($date->copy()->subDays(2)->toDateString() . ' ' . self::RELEASE_TIME);
@@ -52,9 +56,36 @@ class BookingRules
         return $release->isFuture() ? $release : $release->addDay();
     }
 
+    public static function linkedFacilityIds(Facility $facility)
+    {
+        if ($facility->name === self::HALL_FACILITY) {
+            return Facility::where('name', self::HALL_COVERS)->pluck('id')->push($facility->id)->all();
+        }
+
+        if ($facility->name === self::HALL_COVERS) {
+            return Facility::where('name', self::HALL_FACILITY)->pluck('id')->push($facility->id)->all();
+        }
+
+        return [$facility->id];
+    }
+
+    public static function lockUnits(Unit $unit)
+    {
+        $facility = $unit->facility;
+
+        if ($facility->name === self::HALL_FACILITY) {
+            $ids = Unit::whereIn('facility_id', self::linkedFacilityIds($facility))->pluck('id');
+        } else {
+            $others = array_diff(self::linkedFacilityIds($facility), [$facility->id]);
+            $ids = Unit::whereIn('facility_id', $others)->pluck('id')->push($unit->id);
+        }
+
+        return Unit::whereIn('id', $ids)->orderBy('id')->lockForUpdate()->get();
+    }
+
     public static function hasRoom(Unit $unit, Carbon $startsAt, Carbon $endsAt, $ignoreId = null)
     {
-        Unit::lockForUpdate()->find($unit->id);
+        self::lockUnits($unit);
 
         $bookings = self::bookingsBetween($unit->facility, $startsAt, $endsAt)->where('id', '!=', $ignoreId);
         $closures = self::closuresBetween($unit->facility, $startsAt, $endsAt);
@@ -76,6 +107,14 @@ class BookingRules
             }
         }
 
+        $hallClash = $bookings->contains(function ($booking) use ($unit, $startsAt, $endsAt) {
+            return $booking->unit->facility_id != $unit->facility_id && $booking->starts_at < $endsAt && $booking->ends_at > $startsAt;
+        });
+
+        if ($hallClash) {
+            return ['state' => 'booked', 'label' => 'Booked', 'left' => 0];
+        }
+
         $taken = $bookings->filter(function ($booking) use ($unit, $startsAt, $endsAt) {
             return $booking->unit_id == $unit->id && $booking->starts_at < $endsAt && $booking->ends_at > $startsAt;
         })->count();
@@ -92,7 +131,8 @@ class BookingRules
     public static function bookingsBetween(Facility $facility, Carbon $from, Carbon $to)
     {
         return self::activeBookings()
-            ->whereIn('unit_id', $facility->units()->pluck('id'))
+            ->with('unit')
+            ->whereIn('unit_id', Unit::whereIn('facility_id', self::linkedFacilityIds($facility))->pluck('id'))
             ->where('starts_at', '<', $to)
             ->where('ends_at', '>', $from)
             ->get();

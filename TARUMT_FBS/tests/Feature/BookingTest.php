@@ -8,6 +8,7 @@ use App\Models\Category;
 use App\Models\Closure;
 use App\Models\Facility;
 use App\Models\Penalty;
+use App\Models\Price;
 use App\Models\Unit;
 use App\Models\User;
 use Database\Seeders\DemoSeeder;
@@ -310,6 +311,7 @@ class BookingTest extends TestCase
             'closes_at' => '22:00',
         ]);
         $floor = Unit::create(['facility_id' => $gym->id, 'name' => 'Gym Floor', 'floor' => '1F', 'min_pax' => 1, 'max_pax' => 2]);
+        Price::create(['facility_id' => $gym->id, 'role' => 'student', 'day_type' => 'weekday', 'amount' => 3]);
 
         $this->get('/book/session/' . $gym->id)->assertOk()->assertSee('2 of 2 left');
 

@@ -4,7 +4,6 @@ namespace App\Http\Controllers;
 
 use App\Models\Booking;
 use App\Models\Member;
-use App\Models\Unit;
 use App\Models\Payment;
 use App\Models\PaymentShare;
 use App\Models\Price;
@@ -458,7 +457,7 @@ class CheckoutController extends Controller
 
             if (! $fresh->purpose) {
                 $member = Member::lockForUpdate()->find($fresh->member_id);
-                Unit::lockForUpdate()->find($fresh->unit_id);
+                BookingRules::lockUnits($fresh->unit);
 
                 if ($member && BookingRules::bookingOnDay($member, $fresh->starts_at, $fresh->id)) {
                     (new BookingContext($fresh))->cancel();
