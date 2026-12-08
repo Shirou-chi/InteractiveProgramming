@@ -64,24 +64,26 @@ class RefundController extends Controller
     {
         abort_unless(Admin::current(), 403);
 
-        $pending = Refund::with('payment.booking.unit.facility', 'payment.booking.member.user')
-            ->where('status', 'pending')
-            ->orderBy('requested_at')
-            ->get();
-
-        $others = Refund::with('payment.booking.unit.facility', 'payment.booking.member.user')
-            ->where('status', '!=', 'pending')
+        $refunds = Refund::with('payment.booking.unit.facility', 'payment.booking.member.user')
+            ->orderByRaw("case when status = 'pending' then 0 else 1 end")
+            ->orderByRaw("case when status = 'pending' then requested_at end")
             ->orderByDesc('requested_at')
-            ->get();
+            ->orderByDesc('id')
+            ->paginate(10)
+            ->withQueryString();
 
-        $refunds = $pending->concat($others);
-        $selected = $refunds->firstWhere('id', $request->integer('refund')) ?? $refunds->first();
+        if ($refunds->currentPage() > $refunds->lastPage() && $refunds->total() > 0) {
+            return redirect()->route('payment.admin.refunds', array_merge($request->query(), ['page' => $refunds->lastPage()]));
+        }
+
+        $selected = Refund::with('payment.booking.unit.facility', 'payment.booking.member.user')->find($request->integer('refund')) ?? $refunds->first();
+        $pendingCount = Refund::where('status', 'pending')->count();
         $approvedTotal = Refund::where('status', 'approved')->sum('amount');
 
-        return view('payment.admin.refunds', compact('refunds', 'pending', 'selected', 'approvedTotal'));
+        return view('payment.admin.refunds', compact('refunds', 'pendingCount', 'selected', 'approvedTotal'));
     }
 
-    public function approve(Refund $refund)
+    public function approve(Request $request, Refund $refund)
     {
         abort_unless(Admin::current(), 403);
 
@@ -99,14 +101,14 @@ class RefundController extends Controller
             && $refund->payment->shares()->where('status', 'paid')->exists();
 
         if ($refund->payment->status !== 'paid' && ! $unfinishedSplit) {
-            return redirect()->route('payment.admin.refunds', ['refund' => $refund->id])
+            return redirect()->route('payment.admin.refunds', ['page' => max(1, $request->integer('page')), 'refund' => $refund->id])
                 ->withErrors(['refund' => 'This payment is no longer paid, so it cannot be refunded.']);
         }
 
         $result = RefundService::refundPayment($refund->payment);
 
         if (! $result['ok']) {
-            return redirect()->route('payment.admin.refunds', ['refund' => $refund->id])
+            return redirect()->route('payment.admin.refunds', ['page' => max(1, $request->integer('page')), 'refund' => $refund->id])
                 ->withErrors(['stripe' => $result['message']]);
         }
 
@@ -128,11 +130,11 @@ class RefundController extends Controller
             RefundService::refundBooking($cancelled, 'Booking cancelled after an approved refund');
         }
 
-        return redirect()->route('payment.admin.refunds', ['refund' => $refund->id])
+        return redirect()->route('payment.admin.refunds', ['page' => max(1, $request->integer('page')), 'refund' => $refund->id])
             ->with('status', 'Refund of RM' . number_format($refund->amount, 2) . ' approved.');
     }
 
-    public function reject(Refund $refund)
+    public function reject(Request $request, Refund $refund)
     {
         abort_unless(Admin::current(), 403);
 
@@ -148,7 +150,7 @@ class RefundController extends Controller
 
         $refund->update(['status' => 'rejected', 'reviewed_by' => $admin->user_id]);
 
-        return redirect()->route('payment.admin.refunds', ['refund' => $refund->id])
+        return redirect()->route('payment.admin.refunds', ['page' => max(1, $request->integer('page')), 'refund' => $refund->id])
             ->with('status', 'Refund request rejected.');
     }
 

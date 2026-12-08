@@ -97,7 +97,7 @@ class PromoCodeTest extends TestCase
         $promo = PromoCode::where('code', 'WELCOME10')->first();
 
         $this->put('/admin/promo-codes/' . $promo->id, $this->validData(['code' => 'WELCOME10', 'discount_value' => 25]))
-            ->assertRedirect('/admin/promo-codes')
+            ->assertRedirect('/admin/promo-codes?page=1')
             ->assertSessionHasNoErrors();
 
         $this->assertSame('25.00', $promo->fresh()->discount_value);
@@ -108,7 +108,7 @@ class PromoCodeTest extends TestCase
         $promo = PromoCode::where('code', 'WELCOME10')->first();
 
         $this->post('/admin/promo-codes/' . $promo->id . '/deactivate')
-            ->assertRedirect('/admin/promo-codes');
+            ->assertRedirect('/admin/promo-codes?page=1');
 
         $this->assertTrue($promo->fresh()->ends_at->lte(now()));
     }
@@ -162,5 +162,47 @@ class PromoCodeTest extends TestCase
     public function test_edit_with_a_bad_id_still_loads_the_page(): void
     {
         $this->get('/admin/promo-codes?edit[]=1')->assertOk();
+    }
+
+    public function test_list_shows_ten_per_page_and_counts_every_live_code(): void
+    {
+        for ($i = 1; $i <= 9; $i++) {
+            PromoCode::create([
+                'code' => 'PAGE' . $i,
+                'discount_type' => 'percent',
+                'discount_value' => 5,
+                'starts_at' => now()->subWeek(),
+                'ends_at' => $i <= 4 ? now()->subDay() : now()->addWeek(),
+            ]);
+        }
+
+        $this->get('/admin/promo-codes')
+            ->assertOk()
+            ->assertViewHas('codes', fn ($codes) => $codes->count() === 10 && $codes->total() === 11)
+            ->assertSee('7 codes live.')
+            ->assertSee('1–10 of 11')
+            ->assertSee('PAGE9')
+            ->assertDontSee('WELCOME10');
+
+        $this->get('/admin/promo-codes?page=2')
+            ->assertOk()
+            ->assertViewHas('codes', fn ($codes) => $codes->count() === 1)
+            ->assertSee('7 codes live.')
+            ->assertSee('11–11 of 11')
+            ->assertSee('WELCOME10');
+    }
+
+    public function test_update_and_deactivate_keep_the_page(): void
+    {
+        $code = PromoCode::where('code', 'WELCOME10')->firstOrFail();
+
+        $this->put('/admin/promo-codes/' . $code->id, $this->validData(['code' => 'WELCOME10', 'page' => 2]))
+            ->assertRedirect('/admin/promo-codes?page=2');
+
+        $this->post('/admin/promo-codes/' . $code->id . '/deactivate', ['page' => 2])
+            ->assertRedirect('/admin/promo-codes?page=2');
+
+        $this->post('/admin/promo-codes/' . $code->id . '/deactivate', ['page' => '-5'])
+            ->assertRedirect('/admin/promo-codes?page=1');
     }
 }

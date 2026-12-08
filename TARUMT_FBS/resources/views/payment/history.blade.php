@@ -20,7 +20,7 @@
         <div class="alert alert-danger" role="alert">{{ session('error') }}</div>
     @endif
 
-    @if ($months->isEmpty())
+    @if ($payments->total() === 0)
         <p class="text-body-secondary mb-3">No payments yet. Book a court to get started.</p>
         <a href="{{ route('facility.browse') }}" class="btn btn-primary">Find a court</a>
     @endif
@@ -60,4 +60,14 @@
             </section>
         @endforeach
     </div>
+
+    @if ($payments->hasPages())
+        <nav class="d-flex align-items-center gap-2 mt-3" aria-label="Payment pages">
+            <span class="small text-body-secondary me-auto">{{ $payments->firstItem() }}–{{ $payments->lastItem() }} of {{ $payments->total() }}</span>
+            @if ($payments->onFirstPage()) <span class="btn btn-secondary btn-sm disabled">Previous</span>
+            @else <a href="{{ $payments->previousPageUrl() }}" class="btn btn-secondary btn-sm">Previous</a> @endif
+            @if ($payments->hasMorePages()) <a href="{{ $payments->nextPageUrl() }}" class="btn btn-secondary btn-sm">Next</a>
+            @else <span class="btn btn-secondary btn-sm disabled">Next</span> @endif
+        </nav>
+    @endif
 @endsection

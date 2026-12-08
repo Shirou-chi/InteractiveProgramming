@@ -54,11 +54,12 @@
                                             <span class="d-block font-monospace fw-medium {{ in_array($status, ['Expired', 'Deactivated']) ? 'text-body-secondary' : '' }}">{{ $code->code }}</span>
                                             <small class="d-block text-body-secondary text-nowrap">Used <span class="font-monospace">{{ $code->payments_count }} / {{ $code->max_uses ?? '∞' }}</span></small>
                                             <div class="d-flex flex-wrap gap-2 mt-2">
-                                                <a href="{{ route('payment.admin.promo-codes', ['edit' => $code->id]) }}#new-title" class="btn btn-sm btn-secondary">Edit</a>
+                                                <a href="{{ route('payment.admin.promo-codes', ['page' => $codes->currentPage(), 'edit' => $code->id]) }}#new-title" class="btn btn-sm btn-secondary">Edit</a>
                                                 @if (in_array($status, ['Active', 'Scheduled']))
                                                     <form action="{{ route('payment.admin.promo-codes.deactivate', $code) }}" method="post"
                                                           onsubmit="return confirm(@js('Deactivate ' . $code->code . "? Members can't use it from now."))">
                                                         @csrf
+                                                        <input type="hidden" name="page" value="{{ $codes->currentPage() }}">
                                                         <button type="submit" class="btn btn-sm btn-secondary">Deactivate</button>
                                                     </form>
                                                 @endif
@@ -88,6 +89,16 @@
                             </tbody>
                         </table>
                     </div>
+
+                    @if ($codes->hasPages())
+                        <nav class="d-flex align-items-center gap-2 mt-3" aria-label="Promo code pages">
+                            <span class="small text-body-secondary me-auto">{{ $codes->firstItem() }}–{{ $codes->lastItem() }} of {{ $codes->total() }}</span>
+                            @if ($codes->onFirstPage()) <span class="btn btn-secondary btn-sm disabled">Previous</span>
+                            @else <a href="{{ $codes->previousPageUrl() }}" class="btn btn-secondary btn-sm">Previous</a> @endif
+                            @if ($codes->hasMorePages()) <a href="{{ $codes->nextPageUrl() }}" class="btn btn-secondary btn-sm">Next</a>
+                            @else <span class="btn btn-secondary btn-sm disabled">Next</span> @endif
+                        </nav>
+                    @endif
                 </div>
             </section>
         </div>
@@ -97,6 +108,7 @@
                 <form action="{{ route('payment.admin.promo-codes.update', $editing) }}" method="post" class="card h-100" aria-labelledby="new-title">
                     @csrf
                     @method('PUT')
+                    <input type="hidden" name="page" value="{{ $codes->currentPage() }}">
             @else
                 <form action="{{ route('payment.admin.promo-codes.store') }}" method="post" class="card h-100" aria-labelledby="new-title">
                     @csrf
@@ -155,7 +167,7 @@
                 <div class="card-footer d-grid gap-2 d-sm-flex flex-sm-row-reverse px-4 py-3">
                     <button type="submit" class="btn btn-primary">{{ $editing ? 'Save changes' : 'Create code' }}</button>
                     @if ($editing)
-                        <a href="{{ route('payment.admin.promo-codes') }}" class="btn btn-secondary">Cancel</a>
+                        <a href="{{ route('payment.admin.promo-codes', ['page' => $codes->currentPage()]) }}" class="btn btn-secondary">Cancel</a>
                     @endif
                 </div>
             </form>

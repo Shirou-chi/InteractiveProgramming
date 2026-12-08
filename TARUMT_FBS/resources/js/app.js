@@ -350,6 +350,30 @@ if (liveBookings) {
     });
 }
 
+const liveToday = document.querySelector('[data-live-today]');
+if (liveToday) {
+    const scanPanel = document.getElementById('scan-panel');
+    const codeInput = document.getElementById('booking-code');
+
+    live(liveToday.dataset.liveToday + location.search, 30000, (data) => {
+        const typing = document.activeElement === codeInput && codeInput.value !== '';
+        if (!scanPanel.hidden || typing || document.querySelector('.modal.show')) {
+            return;
+        }
+        liveToday.innerHTML = data.html;
+    });
+}
+
+const livePending = document.querySelector('[data-live-pending]');
+if (livePending) {
+    live(livePending.dataset.livePending, 30000, (data) => {
+        livePending.innerHTML = data.html;
+        document.querySelectorAll('[data-pending-count]').forEach((count) => {
+            count.textContent = data.count;
+        });
+    });
+}
+
 document.querySelectorAll('input[name="session"]').forEach((radio) => {
     radio.addEventListener('change', () => {
         const spotCard = document.querySelector('[data-spot-card]');

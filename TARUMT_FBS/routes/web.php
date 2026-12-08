@@ -162,8 +162,10 @@ Route::middleware(['auth', 'can:access-member'])->group(function (): void {
 Route::middleware(['auth', 'can:access-admin'])->group(function (): void {
     Route::get('/admin/check-in', [CheckInController::class, 'index'])->name('booking.admin.check-in');
     Route::post('/admin/check-in', [CheckInController::class, 'store'])->name('booking.admin.check-in.store');
+    Route::get('/admin/check-in/today', [CheckInController::class, 'todayList'])->middleware('throttle:60,1')->name('booking.admin.check-in.today');
     Route::post('/admin/check-in/no-shows', [CheckInController::class, 'noShows'])->name('booking.admin.no-shows');
     Route::get('/admin/events', [EventRequestController::class, 'pending'])->name('booking.admin.event-approval');
+    Route::get('/admin/events/pending', [EventRequestController::class, 'pendingList'])->middleware('throttle:60,1')->name('booking.admin.event-pending');
     Route::get('/admin/events/history', [EventRequestController::class, 'history'])->name('booking.admin.event-history');
     Route::get('/admin/events/history/{booking}', [EventRequestController::class, 'historyShow'])->whereNumber('booking')->name('booking.admin.event-history.show');
     Route::post('/admin/events/{booking}/approve', [EventRequestController::class, 'approve'])->whereNumber('booking')->name('booking.admin.event-approve');

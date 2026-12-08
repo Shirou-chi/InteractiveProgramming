@@ -19,13 +19,7 @@ class CheckInController extends Controller
     {
         $this->admin();
 
-        $today = Booking::with('member.user', 'unit.facility')
-            ->whereDate('starts_at', today())
-            ->where('status', '!=', 'cancelled')
-            ->orderBy('starts_at')
-            ->orderBy('id')
-            ->paginate(5)
-            ->withQueryString();
+        $today = $this->todayBookings();
 
         $checkedIn = Booking::with('member.user', 'unit.facility', 'bookingParticipants')->find(session('checked_in'));
         $lateCount = NoShowMarker::lateBookings()->count();
@@ -37,6 +31,20 @@ class CheckInController extends Controller
             ->withQueryString();
 
         return view('booking.admin.check-in', compact('today', 'checkedIn', 'lateCount', 'noShows'));
+    }
+
+    public function todayList()
+    {
+        $this->admin();
+
+        $today = $this->todayBookings();
+        $lateCount = NoShowMarker::lateBookings()->count();
+
+        return response()->json([
+            'html' => view('booking.admin.partials.check-in-today', compact('today', 'lateCount'))->render(),
+            'total' => $today->total(),
+            'late' => $lateCount,
+        ]);
     }
 
     public function store(Request $request)
@@ -89,6 +97,18 @@ class CheckInController extends Controller
         return redirect()->route('booking.admin.check-in')->with('status',
             'Marked '.$result['marked'].' '.Str::plural('booking', $result['marked']).' as no-show and created '
             .$result['banned'].' '.Str::plural('booking ban', $result['banned']).'.');
+    }
+
+    private function todayBookings()
+    {
+        return Booking::with('member.user', 'unit.facility')
+            ->whereDate('starts_at', today())
+            ->where('status', '!=', 'cancelled')
+            ->orderBy('starts_at')
+            ->orderBy('id')
+            ->paginate(5)
+            ->withPath(route('booking.admin.check-in'))
+            ->withQueryString();
     }
 
     private function code(Booking $booking)
