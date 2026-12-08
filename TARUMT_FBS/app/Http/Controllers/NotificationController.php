@@ -32,6 +32,9 @@ class NotificationController extends Controller
         $unreadCount = Notification::where('user_id', Auth::id())->whereNull('read_at')->count();
 
         $emailOn = NotificationPreference::where('user_id', Auth::id())->orderBy('id')->get()->unique('type')->pluck('send_email', 'type');
+        if (! $emailOn->has('split_request')) {
+            $emailOn->put('split_request', true);
+        }
         $types = NotificationCenter::TYPES;
         $emailTypes = Arr::except($types, 'ban');
 

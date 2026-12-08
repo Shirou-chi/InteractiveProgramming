@@ -5,7 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Member;
 use App\Models\Payment;
 use App\Models\PaymentShare;
-use App\Services\EmailService;
+use App\Observers\NotificationCenter;
 use App\Strategies\PaymentContext;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -133,11 +133,15 @@ class SplitPaymentController extends CheckoutController
         $payment->refresh();
 
         foreach ($players as $player) {
-            $this->emailShareRequest($payment, $player, $eachSen / 100);
+            try {
+                $this->notifyShareRequest($payment, $player, $eachSen / 100);
+            } catch (\Throwable $e) {
+                report($e);
+            }
         }
 
         return redirect()->route('payment.split-status', ['payment' => $payment->id])
-            ->with('status', 'Bill split. Ask your friends to open Split status to pay.');
+            ->with('status', 'Bill split. Your friends can find their requests in Notifications and on Home.');
     }
 
     public function status(Request $request)
@@ -326,7 +330,7 @@ class SplitPaymentController extends CheckoutController
         return $session;
     }
 
-    private function emailShareRequest(Payment $payment, Member $player, $amount)
+    private function notifyShareRequest(Payment $payment, Member $player, $amount)
     {
         $booking = $payment->booking;
 
@@ -335,7 +339,13 @@ class SplitPaymentController extends CheckoutController
             . 'Your share: RM' . number_format($amount, 2) . "\n"
             . 'Pay by: ' . $payment->due_at->format('D j M, H:i');
 
-        EmailService::send($player->user->email, 'Split payment request', $message, 'Pay my share', url('/split/status?payment=' . $payment->id));
+        NotificationCenter::send(
+            $player->user,
+            'split_request',
+            $message,
+            route('payment.split-status', ['payment' => $payment->id]),
+            ['heading' => 'Split payment request', 'buttonText' => 'Pay my share', 'badge' => 'Action needed', 'badgeTone' => 'warning'],
+        );
     }
 
     private function deadline(Payment $payment)

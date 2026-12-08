@@ -61,7 +61,26 @@ class AdminAccountController extends Controller
                 ->withErrors(['email' => 'This email already has an account.'], 'createAdmin');
         }
 
-        return redirect()->route('member.admin.admins')->with('status', 'Created facility admin '.trim($data['name']).'. Share the temporary password securely. They must change it after signing in.');
+        $sent = EmailService::send(
+            $data['email'],
+            'Your TAR UMT Facility Admin account is ready',
+            "Hello {$data['name']},\n\nYour Facility Admin account has been created.\n\nSign-in email: {$data['email']}\nTemporary password: {$data['password']}\n\nSign in and change this password before using the admin dashboard.",
+            'Sign in as admin',
+            route('admin-login'),
+            ['preheader' => 'Your Facility Admin account is ready. Sign in and change your temporary password.'],
+        );
+
+        $status = 'Created facility admin '.trim($data['name']).'. ';
+
+        if (! $sent) {
+            $status .= 'The temporary password email could not be sent. Share the password securely or reset it after mail is fixed.';
+        } elseif (in_array(config('mail.default'), ['log', 'array'], true)) {
+            $status .= 'The temporary password email was recorded locally, not delivered to an inbox.';
+        } else {
+            $status .= 'The temporary password was emailed to '.$data['email'].'.';
+        }
+
+        return redirect()->route('member.admin.admins')->with('status', $status.' They must change it after signing in.');
     }
 
     public function update(Request $request, Admin $admin): RedirectResponse

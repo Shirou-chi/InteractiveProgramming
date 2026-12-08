@@ -12,6 +12,7 @@ class Notification extends Model
         'message',
         'read_at',
         'type',
+        'action_url',
     ];
 
     protected function casts(): array
@@ -23,6 +24,10 @@ class Notification extends Model
 
     public function link()
     {
+        if ($this->action_url) {
+            return $this->action_url;
+        }
+
         $pages = [
             'booking_reminder' => 'booking.my-bookings',
             'event_decision' => 'booking.event-status',

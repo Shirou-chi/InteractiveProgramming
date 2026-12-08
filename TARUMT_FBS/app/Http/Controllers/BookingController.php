@@ -307,8 +307,8 @@ class BookingController extends Controller
         $bookings = $all->reject(fn ($booking) => $booking->purpose);
 
         $groups = [
-            'upcoming' => $bookings->filter(fn ($booking) => $booking->status !== 'cancelled' && $booking->ends_at->isFuture()),
-            'past' => $bookings->filter(fn ($booking) => $booking->status !== 'cancelled' && $booking->ends_at->isPast())->reverse(),
+            'upcoming' => $bookings->filter(fn ($booking) => ! in_array($booking->status, ['cancelled', 'no_show']) && $booking->ends_at->isFuture()),
+            'past' => $bookings->filter(fn ($booking) => $booking->status === 'no_show' || ($booking->status !== 'cancelled' && $booking->ends_at->isPast()))->reverse(),
             'cancelled' => $bookings->where('status', 'cancelled')->reverse(),
         ];
 
