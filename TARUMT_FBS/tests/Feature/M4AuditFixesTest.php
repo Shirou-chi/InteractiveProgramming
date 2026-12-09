@@ -271,6 +271,25 @@ class M4AuditFixesTest extends TestCase
             ->assertSee('Paid in full by promo code');
     }
 
+    public function test_promo_leaving_a_small_balance_still_clears_the_card_minimum(): void
+    {
+        $this->asMember();
+        $booking = $this->pendingBooking();
+        PromoCode::create([
+            'code' => 'ALMOST',
+            'discount_type' => 'fixed',
+            'discount_value' => 13.50,
+            'starts_at' => now()->subDay(),
+            'ends_at' => now()->addMonth(),
+        ]);
+
+        $this->post('/checkout', ['booking_id' => $booking->id, 'promo_code' => 'ALMOST'])->assertRedirect();
+
+        $payment = Payment::where('booking_id', $booking->id)->firstOrFail();
+        $this->assertSame('pending', $payment->status);
+        $this->assertSame('3.59', $payment->amount);
+    }
+
     public function test_student_booking_with_no_price_stays_free_and_records_nothing(): void
     {
         $this->asMember();

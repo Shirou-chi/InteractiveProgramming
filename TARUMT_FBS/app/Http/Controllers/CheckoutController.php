@@ -37,6 +37,8 @@ class CheckoutController extends Controller
 
     const PAYMENT_START_FAILED_MESSAGE = "We couldn't start the payment. Please try again in a few minutes.";
 
+    const PROMO_TOO_SMALL = "This promo would make the total below RM2.00, which we can't charge online.";
+
     public function show(Request $request)
     {
         $request->validate(['promo' => ['nullable', 'string', 'max:32']]);
@@ -88,6 +90,12 @@ class CheckoutController extends Controller
 
         $breakdown = $this->breakdown($booking, $promo);
 
+        if ($promo && $this->belowStripeMinimum($breakdown)) {
+            $promo = null;
+            $promoError = self::PROMO_TOO_SMALL;
+            $breakdown = $this->breakdown($booking, null);
+        }
+
         return view('payment.checkout', compact('booking', 'breakdown', 'promo', 'code', 'promoError', 'service'));
     }
 
@@ -132,6 +140,10 @@ class CheckoutController extends Controller
 
         if ($breakdown['subtotal'] <= 0) {
             return $this->freeBooking($booking->id);
+        }
+
+        if ($promo && $this->belowStripeMinimum($breakdown)) {
+            return redirect()->route('payment.checkout', ['booking' => $booking->id])->with('error', self::PROMO_TOO_SMALL);
         }
 
         $old = $booking->payments()->where('type', 'booking')->where('status', 'pending')->first();
@@ -626,6 +638,11 @@ class CheckoutController extends Controller
         }
 
         return null;
+    }
+
+    private function belowStripeMinimum($breakdown)
+    {
+        return $breakdown['amount'] > 0 && $breakdown['amount'] < 2;
     }
 
     protected function freeBooking($bookingId)
