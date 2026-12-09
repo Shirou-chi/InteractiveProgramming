@@ -110,13 +110,49 @@ class OpenMatchTest extends TestCase
         $this->assertSame(0, $match->booking->bookingParticipants()->count());
     }
 
-    public function test_member_with_a_booking_that_day_cannot_join(): void
+    public function test_member_with_an_overlapping_booking_cannot_join(): void
     {
         $match = $this->seededMatch();
-        $this->myBooking($match->booking->starts_at->copy()->setTime(20, 0)->toDateTimeString());
+        $clash = $this->myBooking($match->booking->starts_at->toDateTimeString());
 
-        $this->post('/matches/' . $match->id . '/join')->assertSessionHasErrors('match');
+        $this->post('/matches/' . $match->id . '/join')
+            ->assertSessionHasErrors(['match' => 'You already have a booking at ' . $clash->starts_at->format('H:i') . '-' . $clash->ends_at->format('H:i') . ' (Badminton Court 3).']);
         $this->assertSame(0, $match->booking->bookingParticipants()->count());
+    }
+
+    public function test_member_with_a_booking_on_another_hour_can_join(): void
+    {
+        $match = $this->seededMatch();
+        $this->myBooking($match->booking->starts_at->copy()->setTime(12, 0)->toDateTimeString());
+
+        $this->post('/matches/' . $match->id . '/join')->assertRedirect(route('booking.open-match'));
+        $this->assertSame(1, $match->booking->bookingParticipants()->count());
+    }
+
+    public function test_member_with_three_bookings_that_day_cannot_join(): void
+    {
+        $match = $this->seededMatch();
+        $day = $match->booking->starts_at->copy();
+
+        foreach ([9, 12, 15] as $hour) {
+            $this->myBooking($day->copy()->setTime($hour, 0)->toDateTimeString());
+        }
+
+        $this->post('/matches/' . $match->id . '/join')
+            ->assertSessionHasErrors(['match' => "You've reached 3 bookings on " . $day->format('D j M') . '.']);
+        $this->assertSame(0, $match->booking->bookingParticipants()->count());
+    }
+
+    public function test_my_bookings_shows_leave_match_and_disables_it_inside_two_hours(): void
+    {
+        $match = $this->seededMatch();
+        $this->post('/matches/' . $match->id . '/join');
+        $action = 'action="' . route('booking.open-match.leave', ['match' => $match->id]) . '"';
+
+        $this->get('/bookings?show=20')->assertOk()->assertSee($action, false)->assertSee('Leave match')->assertDontSee("You can't leave within 2 hours of the start.");
+
+        $match->booking->update(['starts_at' => '2026-12-07 11:30:00', 'ends_at' => '2026-12-07 12:30:00']);
+        $this->get('/bookings?show=20')->assertOk()->assertSee($action, false)->assertSee("You can't leave within 2 hours of the start.");
     }
 
     public function test_owner_cannot_join_their_own_match(): void

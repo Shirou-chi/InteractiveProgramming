@@ -19,6 +19,8 @@ class BookingRules
 
     const MAX_UNPAID_HOLDS = 2;
 
+    const MAX_PER_DAY = 3;
+
     const RELEASE_TIME = '21:30';
 
     const HALL_FACILITY = 'Sports Complex (Whole Hall)';
@@ -169,14 +171,24 @@ class BookingRules
             ->get();
     }
 
-    public static function bookingOnDay(Member $member, Carbon $day, $ignoreId = null)
+    public static function clashFor(Member $member, Carbon $startsAt, Carbon $endsAt, $ignoreId = null)
     {
-        return self::dayBookings($member, $ignoreId)->first(fn ($booking) => $booking->starts_at->isSameDay($day));
+        return self::dayBookings($member, $ignoreId)->first(fn ($booking) => $booking->starts_at < $endsAt && $booking->ends_at > $startsAt);
     }
 
-    public static function oneADayMessage(Booking $booking)
+    public static function dayLimitReached(Member $member, Carbon $day, $ignoreId = null)
     {
-        return 'You already have a booking on ' . $booking->starts_at->format('D j M') . ' (' . $booking->unit->facility->name . ' ' . $booking->unit->name . ' at ' . $booking->starts_at->format('H:i') . '). You can book one facility a day.';
+        return self::dayBookings($member, $ignoreId)->filter(fn ($booking) => $booking->starts_at->isSameDay($day))->count() >= self::MAX_PER_DAY;
+    }
+
+    public static function clashMessage(Booking $booking)
+    {
+        return 'You already have a booking at ' . $booking->starts_at->format('H:i') . '-' . $booking->ends_at->format('H:i') . ' (' . $booking->unit->facility->name . ' ' . $booking->unit->name . ').';
+    }
+
+    public static function dayLimitMessage(Carbon $day)
+    {
+        return "You've reached " . self::MAX_PER_DAY . ' bookings on ' . $day->format('D j M') . '.';
     }
 
     public static function unpaidHolds(Member $member)

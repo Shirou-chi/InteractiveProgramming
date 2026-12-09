@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Booking;
 use App\Models\BookingParticipant;
 use App\Models\Facility;
+use App\Models\Member;
 use App\Models\OpenMatch;
 use App\Observers\NotificationCenter;
 use App\Services\BookingRules;
@@ -54,6 +55,7 @@ class OpenMatchController extends Controller
         }
 
         $result = DB::transaction(function () use ($match, $member) {
+            Member::lockForUpdate()->find($member->user_id);
             $match = $this->openMatches()->lockForUpdate()->find($match);
 
             if (! $match) {
@@ -71,10 +73,14 @@ class OpenMatchController extends Controller
                 return 'This match is full.';
             }
 
-            $dayBooking = BookingRules::bookingOnDay($member, $booking->starts_at);
+            $dayBooking = BookingRules::clashFor($member, $booking->starts_at, $booking->ends_at);
 
             if ($dayBooking) {
-                return BookingRules::oneADayMessage($dayBooking);
+                return BookingRules::clashMessage($dayBooking);
+            }
+
+            if (BookingRules::dayLimitReached($member, $booking->starts_at)) {
+                return BookingRules::dayLimitMessage($booking->starts_at);
             }
 
             BookingParticipant::create(['booking_id' => $booking->id, 'member_id' => $member->user_id]);

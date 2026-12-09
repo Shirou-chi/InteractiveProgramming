@@ -31,7 +31,7 @@ class BookingPlayers
             ->first();
     }
 
-    public static function problem($player, Member $booker, Facility $facility, ?Carbon $day = null)
+    public static function problem($player, Member $booker, Facility $facility, ?Carbon $startsAt = null, ?Carbon $endsAt = null)
     {
         if (! $player) {
             return 'No member has this student or staff ID.';
@@ -49,14 +49,18 @@ class BookingPlayers
             return $player->user->name . ' cannot book ' . $facility->name . '.';
         }
 
-        if ($day && BookingRules::bookingOnDay($player, $day)) {
-            return $player->user->name . ' already has a booking on ' . $day->format('D j M') . '.';
+        if ($startsAt && BookingRules::clashFor($player, $startsAt, $endsAt)) {
+            return $player->user->name . ' already has a booking at that time.';
+        }
+
+        if ($startsAt && BookingRules::dayLimitReached($player, $startsAt)) {
+            return $player->user->name . ' already has ' . BookingRules::MAX_PER_DAY . ' bookings on ' . $startsAt->format('D j M') . '.';
         }
 
         return null;
     }
 
-    public static function check(array $data, Unit $unit, Member $booker, ?Carbon $day = null)
+    public static function check(array $data, Unit $unit, Member $booker, ?Carbon $startsAt = null, ?Carbon $endsAt = null)
     {
         if (! isset($data['players'])) {
             return [[], [], 0];
@@ -82,7 +86,7 @@ class BookingPlayers
             }
 
             $player = self::find($id);
-            $problem = self::problem($player, $booker, $unit->facility, $day);
+            $problem = self::problem($player, $booker, $unit->facility, $startsAt, $endsAt);
 
             if (! $problem && isset($members[$player->user_id])) {
                 $problem = 'You already added this player.';
