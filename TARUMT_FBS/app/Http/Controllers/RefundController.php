@@ -56,6 +56,13 @@ class RefundController extends Controller
             'reason' => 'what happened',
         ]);
 
+        // "Automatic:" marks system refunds, so a member's reason can't start with it.
+        $reason = trim(preg_replace('/^\s*Automatic:/i', '', $data['reason']));
+
+        if ($reason === '') {
+            return back()->withInput()->withErrors(['reason' => 'Please tell us why.']);
+        }
+
         $payment = $this->findPaidPayment($data['payment_id']);
 
         if (RefundService::hasOpenRefund($payment)) {
@@ -69,7 +76,7 @@ class RefundController extends Controller
         Refund::create([
             'payment_id' => $payment->id,
             'amount' => $payment->amount,
-            'reason' => $data['reason'],
+            'reason' => $reason,
             'status' => 'pending',
             'requested_at' => now(),
         ]);

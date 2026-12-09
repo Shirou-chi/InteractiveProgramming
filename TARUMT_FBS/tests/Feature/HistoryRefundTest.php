@@ -314,6 +314,46 @@ class HistoryRefundTest extends TestCase
         $this->assertSame(1, Refund::count());
     }
 
+    public function test_member_cannot_fake_an_automatic_reason_to_dodge_a_rejection(): void
+    {
+        $payment = $this->paidPayment();
+        $this->pendingRefund($payment)->update(['status' => 'rejected']);
+
+        $this->post('/payments/refund', ['payment_id' => $payment->id, 'reason' => 'Court was flooded', 'confirm' => '1'])
+            ->assertRedirect(route('payment.history'))
+            ->assertSessionHas('warning', 'Your refund for this payment was rejected. Please contact the sports office.');
+
+        $this->assertSame(1, Refund::count());
+    }
+
+    public function test_member_reason_loses_a_leading_automatic_prefix(): void
+    {
+        $payment = $this->paidPayment();
+
+        $this->post('/payments/refund', ['payment_id' => $payment->id, 'reason' => '  automatic:  Court was flooded', 'confirm' => '1'])
+            ->assertRedirect(route('payment.history'));
+
+        $this->assertSame('Court was flooded', Refund::first()->reason);
+
+        Refund::query()->delete();
+
+        $this->post('/payments/refund', ['payment_id' => $payment->id, 'reason' => 'Automatic:', 'confirm' => '1'])
+            ->assertSessionHasErrors(['reason' => 'Please tell us why.']);
+
+        $this->assertSame(0, Refund::count());
+    }
+
+    public function test_history_links_a_cancelled_booking_to_its_ticket(): void
+    {
+        $payment = $this->paidPayment();
+        $payment->booking->update(['status' => 'cancelled']);
+
+        $this->get('/payments')
+            ->assertOk()
+            ->assertSee(route('booking.show-ticket', ['booking' => $payment->booking_id]))
+            ->assertDontSee(route('booking.manage', ['booking' => $payment->booking_id]));
+    }
+
     public function test_a_rejected_automatic_refund_does_not_block_a_member_request(): void
     {
         $payment = $this->paidPayment();

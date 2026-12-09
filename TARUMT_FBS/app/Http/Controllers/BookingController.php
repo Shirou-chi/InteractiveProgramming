@@ -417,10 +417,13 @@ class BookingController extends Controller
                     continue;
                 }
 
-                if ($payment->status === 'paid') {
+                if ($payment->shares->isNotEmpty()) {
+                    // Each share is refunded to its own payer, so the booker only gets their own share back.
+                    if (in_array($payment->status, ['paid', 'pending'])) {
+                        $amount += $payment->shares->where('status', 'paid')->where('member_id', $booking->member_id)->sum('amount');
+                    }
+                } elseif ($payment->status === 'paid') {
                     $amount += $payment->amount;
-                } elseif ($payment->status === 'pending') {
-                    $amount += $payment->shares->where('status', 'paid')->sum('amount');
                 }
             }
 
