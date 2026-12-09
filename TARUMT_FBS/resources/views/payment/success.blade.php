@@ -50,10 +50,12 @@
             ['label' => 'Billed to', 'value' => $member->user->name . ' · ' . $member->member_no],
             ['label' => 'Booking', 'value' => $bookingCode],
             ['label' => 'Payment', 'value' => ucfirst($payment->type)],
+            ['label' => 'Payment for', 'value' => $place],
         ],
         'lines' => $lines,
         'total' => 'RM' . number_format($payment->amount, 2),
-        'paidWith' => $paidWith . ($payment->reference && $payment->method !== 'split' ? ' · ' . $payment->reference : ''),
+        'paidWith' => $paidWith,
+        'reference' => $payment->method !== 'split' ? $payment->reference : null,
     ];
 @endphp
 
@@ -109,9 +111,11 @@
                         @endforeach
                     </dl>
                 </div>
-                <div class="card-footer d-flex flex-wrap gap-2 px-4 py-3">
-                    <a href="{{ route('booking.post-spare') }}" class="btn btn-secondary"><i class="bi bi-people me-2" aria-hidden="true"></i>Post spare places</a>
-                </div>
+                @unless ($paidBooking->purpose)
+                    <div class="card-footer d-flex flex-wrap gap-2 px-4 py-3">
+                        <a href="{{ route('booking.post-spare') }}" class="btn btn-secondary"><i class="bi bi-people me-2" aria-hidden="true"></i>Post spare places</a>
+                    </div>
+                @endunless
             </section>
         </div>
 

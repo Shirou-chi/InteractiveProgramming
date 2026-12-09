@@ -15,6 +15,7 @@
             ['label' => 'Billed to', 'value' => $friend->user->name . ' · ' . $friend->member_no],
             ['label' => 'Booking', 'value' => 'BK-' . str_pad($booking->id, 5, '0', STR_PAD_LEFT)],
             ['label' => 'Payment', 'value' => 'Split share'],
+            ['label' => 'Payment for', 'value' => $place],
         ],
         'lines' => [
             ['label' => 'Your share of ' . $place . ' · ' . $booking->starts_at->format('j M H:i'), 'amount' => $amount],

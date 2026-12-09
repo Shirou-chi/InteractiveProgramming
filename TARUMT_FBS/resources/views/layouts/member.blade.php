@@ -11,6 +11,7 @@
         ['route' => 'home', 'icon' => 'bi-house', 'label' => 'Home', 'patterns' => ['home']],
         ['route' => 'booking.my-bookings', 'icon' => 'bi-ticket-perforated', 'label' => 'Bookings', 'patterns' => ['bookings*', 'events*']],
         ['route' => 'booking.open-match', 'icon' => 'bi-people', 'label' => 'Matches', 'patterns' => ['matches*']],
+        ['route' => 'payment.history', 'icon' => 'bi-credit-card', 'label' => 'Payments', 'patterns' => ['payments*', 'checkout*', 'split*']],
         ['route' => 'member.profile', 'icon' => 'bi-person', 'label' => 'Profile', 'patterns' => ['profile', 'penalties']],
     ];
 
@@ -132,7 +133,10 @@
     </nav>
 
     @if (request()->routeIs('home', 'member.profile') && auth()->user()?->can('access-member'))
-        <x-member-tour :auto="request()->routeIs('home')" />
+        @php
+            $tourAuto = request()->routeIs('home') && ($shares ?? collect())->isEmpty() && empty($unpaid);
+        @endphp
+        <x-member-tour :auto="$tourAuto" />
     @endif
 
     @stack('scripts')

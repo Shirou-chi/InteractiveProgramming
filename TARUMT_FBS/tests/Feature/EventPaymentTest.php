@@ -77,6 +77,18 @@ class EventPaymentTest extends TestCase
         $this->assertSame(2, $booking->payments()->count());
     }
 
+    public function test_one_due_line_when_deposit_and_balance_are_due_together(): void
+    {
+        $booking = $this->event('2026-12-10 09:00:00', '2026-12-10 10:00:00');
+
+        $response = $this->get('/events/payment?booking=' . $booking->id)->assertOk();
+        [$deposit, $balance] = $this->parts($booking);
+
+        $this->assertSame($deposit->due_at->format('Y-m-d H:i'), $balance->due_at->format('Y-m-d H:i'));
+        $this->assertSame(1, substr_count($response->getContent(), 'Due ' . $deposit->due_at->format('D j M, H:i')));
+        $response->assertSee('both due then');
+    }
+
     public function test_student_event_pays_the_highest_rate(): void
     {
         $booking = $this->event();

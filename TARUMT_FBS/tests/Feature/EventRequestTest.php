@@ -92,6 +92,15 @@ class EventRequestTest extends TestCase
         $this->asMember()->get('/events')->assertOk()->assertSee('FOCS Badminton Club day')->assertSee('Pending');
     }
 
+    public function test_request_form_carries_the_hall_rates_for_the_estimate(): void
+    {
+        $this->get('/events/new')
+            ->assertOk()
+            ->assertSee('data-event-estimate', false)
+            ->assertSee('data-rate-weekday="15"', false)
+            ->assertSee('data-rate-weekend=', false);
+    }
+
     public function test_bad_event_input_is_rejected(): void
     {
         $count = Booking::count();

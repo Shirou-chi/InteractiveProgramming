@@ -11,6 +11,8 @@
         'partly-paid' => ['warning', 'Partly paid', true],
         'unpaid'      => ['neutral', 'Unpaid', true],
         'refunded'    => ['info', 'Refunded', true],
+        'approved'    => ['success', 'Approved', true],
+        'rejected'    => ['danger', 'Rejected', true],
         'failed'      => ['danger', 'Failed', true],
         'student'     => ['student', 'Student', false],
         'staff'       => ['staff', 'Staff', false],

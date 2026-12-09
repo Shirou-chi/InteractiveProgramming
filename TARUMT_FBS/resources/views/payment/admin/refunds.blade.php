@@ -23,6 +23,8 @@
             $selectedPayment = $selected->payment;
             $selectedBooking = $selectedPayment->booking;
             $amount = 'RM' . number_format($selected->amount, 2);
+            $headingPrefix = ['approved' => 'Approved: ', 'rejected' => 'Rejected: '][$selected->status] ?? 'Refund request: ';
+            $paidShares = $selectedPayment->shares->whereIn('status', ['paid', 'refunded']);
             $details = [
                 ['label' => 'Receipt', 'value' => $selectedPayment->receipt_no],
                 ['label' => 'Booking', 'value' => $selectedBooking->unit->facility->name . ' ' . $selectedBooking->unit->name . ' · ' . $selectedBooking->starts_at->format('j M H:i')],
@@ -75,7 +77,7 @@
             <div class="col-xl-7">
                 <section class="card h-100" aria-labelledby="request-title">
                     <div class="card-body">
-                        <h2 id="request-title" class="h3 mb-3">{{ $amount }} to {{ $selectedBooking->member->user->name }}</h2>
+                        <h2 id="request-title" class="h3 mb-3">{{ $headingPrefix }}{{ $amount }} to {{ $selectedBooking->member->user->name }}</h2>
                         <dl class="row g-0 mb-4">
                             @foreach ($details as $detail)
                                 <dt class="col-5 col-sm-4 fw-normal text-body-secondary py-2 border-bottom">{{ $detail['label'] }}</dt>
@@ -85,6 +87,18 @@
                             <dd class="col-7 col-sm-8 mb-0 py-2 border-bottom"><x-status-badge :type="$selected->status" /></dd>
                         </dl>
 
+                        @if ($paidShares->isNotEmpty())
+                            <p class="fw-medium mb-1">Who paid</p>
+                            <dl class="small mb-4">
+                                @foreach ($paidShares as $share)
+                                    <div class="money-row py-2">
+                                        <dt class="fw-normal text-body-secondary">{{ $share->member->user->name }}</dt>
+                                        <dd class="money-row-amount mb-0">RM{{ number_format($share->amount, 2) }}</dd>
+                                    </div>
+                                @endforeach
+                            </dl>
+                        @endif
+
                         <p class="fw-medium mb-1">Member says</p>
                         <blockquote class="border-start border-2 ps-3 mb-0">
                             <p class="mb-0">{{ $selected->reason }}</p>
@@ -92,7 +106,7 @@
                     </div>
                     @if ($selected->status === 'pending')
                         <div class="card-footer d-grid gap-2 d-sm-flex flex-sm-row-reverse px-4 py-3">
-                            <form action="{{ route('payment.admin.refunds.approve', $selected) }}" method="post" onsubmit="return confirm(@js('Send ' . $amount . ' back to ' . $selectedBooking->member->user->name . ' through Stripe?'))">
+                            <form action="{{ route('payment.admin.refunds.approve', $selected) }}" method="post" onsubmit="return confirm(@js('Approve refund of ' . $amount . ' and cancel this booking?'))">
                                 @csrf
                                 <input type="hidden" name="page" value="{{ $refunds->currentPage() }}">
                                 <button type="submit" class="btn btn-primary w-100">Approve {{ $amount }}</button>

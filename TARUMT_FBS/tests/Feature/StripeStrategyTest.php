@@ -548,7 +548,9 @@ class StripeStrategyTest extends TestCase
 
         $this->view('payment.success', ['payment' => $payment->fresh()])
             ->assertSee('RCP-20261207-')
-            ->assertSee('Card ending 4242 · pi_test_123')
+            ->assertSee('Card ending 4242')
+            ->assertSee('Reference: pi_test_123')
+            ->assertSee('Payment for')
             ->assertSee('RM17.90');
     }
 

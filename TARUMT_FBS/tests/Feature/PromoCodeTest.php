@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Payment;
 use App\Models\PromoCode;
 use App\Models\User;
 use Database\Seeders\DemoSeeder;
@@ -103,14 +104,62 @@ class PromoCodeTest extends TestCase
         $this->assertSame('25.00', $promo->fresh()->discount_value);
     }
 
-    public function test_deactivate_sets_the_end_date_to_now(): void
+    public function test_deactivate_closes_the_window_so_the_code_stops_working(): void
     {
         $promo = PromoCode::where('code', 'WELCOME10')->first();
 
         $this->post('/admin/promo-codes/' . $promo->id . '/deactivate')
             ->assertRedirect('/admin/promo-codes?page=1');
 
-        $this->assertTrue($promo->fresh()->ends_at->lte(now()));
+        $this->assertSame('Deactivated', $promo->fresh()->status());
+        $this->assertTrue($promo->fresh()->starts_at->gte($promo->fresh()->ends_at));
+    }
+
+    public function test_reactivate_brings_a_deactivated_code_back_with_its_end_date(): void
+    {
+        $promo = PromoCode::where('code', 'WELCOME10')->first();
+        $endsAt = $promo->ends_at;
+
+        $this->post('/admin/promo-codes/' . $promo->id . '/deactivate');
+        $this->get('/admin/promo-codes')->assertSee('Reactivate');
+
+        $this->post('/admin/promo-codes/' . $promo->id . '/reactivate', ['page' => 2])
+            ->assertRedirect('/admin/promo-codes?page=2')
+            ->assertSessionHas('status');
+
+        $this->assertSame('Active', $promo->fresh()->status());
+        $this->assertTrue($endsAt->equalTo($promo->fresh()->ends_at));
+    }
+
+    public function test_reactivate_sends_an_ended_code_to_the_edit_form(): void
+    {
+        $promo = PromoCode::where('code', 'WELCOME10')->first();
+        $this->post('/admin/promo-codes/' . $promo->id . '/deactivate');
+        $this->travelTo($promo->ends_at->copy()->addDay());
+
+        $this->post('/admin/promo-codes/' . $promo->id . '/reactivate')
+            ->assertRedirect('/admin/promo-codes?page=1&edit=' . $promo->id)
+            ->assertSessionHasErrors('code');
+    }
+
+    public function test_status_comes_from_the_dates_and_uses(): void
+    {
+        $promo = PromoCode::where('code', 'WELCOME10')->first();
+        $promo->update(['starts_at' => now()->subDay(), 'ends_at' => now()->addDay(), 'max_uses' => 1]);
+        $this->assertSame('Active', $promo->status());
+
+        $promo->update(['starts_at' => now()->addDay(), 'ends_at' => now()->addDays(2)]);
+        $this->assertSame('Scheduled', $promo->status());
+
+        $promo->update(['starts_at' => now()->subWeek(), 'ends_at' => now()->subDay()]);
+        $this->assertSame('Expired', $promo->status());
+
+        $promo->update(['starts_at' => now()->subDay(), 'ends_at' => now()->addDay()]);
+        $booking = $this->demoMember()->bookings()->first();
+        Payment::create(['booking_id' => $booking->id, 'promo_code_id' => $promo->id, 'type' => 'booking', 'status' => 'paid', 'subtotal' => 10, 'discount' => 1, 'sst' => 0.54, 'fee' => 2, 'amount' => 11.54, 'paid_at' => now()]);
+        $this->assertSame('Used up', $promo->fresh()->status());
+
+        $this->get('/admin/promo-codes')->assertSee('Used up');
     }
 
     public function test_deactivate_a_scheduled_code_keeps_start_before_end(): void

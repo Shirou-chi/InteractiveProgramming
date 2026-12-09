@@ -70,7 +70,7 @@
                                         · <a href="{{ route('payment.receipt', $payment) }}" class="fw-medium text-body">Receipt</a>
                                         @if ($openRefund)
                                             · Refund requested
-                                        @else
+                                        @elseif ($payment->amount > 0)
                                             · <a href="{{ route('payment.refund-request', ['payment' => $payment->id]) }}" class="fw-medium text-body">Ask for a refund</a>
                                         @endif
                                     @elseif ($payment->status === 'pending')

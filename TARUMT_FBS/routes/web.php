@@ -204,6 +204,7 @@ Route::middleware(['auth', 'can:access-admin'])->group(function (): void {
     Route::post('/admin/promo-codes', [PromoCodeController::class, 'store'])->name('payment.admin.promo-codes.store');
     Route::put('/admin/promo-codes/{promoCode}', [PromoCodeController::class, 'update'])->name('payment.admin.promo-codes.update');
     Route::post('/admin/promo-codes/{promoCode}/deactivate', [PromoCodeController::class, 'deactivate'])->name('payment.admin.promo-codes.deactivate');
+    Route::post('/admin/promo-codes/{promoCode}/reactivate', [PromoCodeController::class, 'reactivate'])->name('payment.admin.promo-codes.reactivate');
     Route::get('/admin/refunds', [RefundController::class, 'index'])->name('payment.admin.refunds');
     Route::post('/admin/refunds/{refund}/approve', [RefundController::class, 'approve'])->name('payment.admin.refunds.approve');
     Route::post('/admin/refunds/{refund}/reject', [RefundController::class, 'reject'])->name('payment.admin.refunds.reject');

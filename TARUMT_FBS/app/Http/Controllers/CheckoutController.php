@@ -102,8 +102,9 @@ class CheckoutController extends Controller
 
         $splitPlayers = max(1, $booking->unit->max_pax);
         $splitEach = intdiv((int) round($breakdown['amount'] * 100), $splitPlayers) / 100;
+        $players = max($service['players'] ?? 1, $booking->openMatch?->target_pax ?? 0);
 
-        return view('payment.checkout', compact('booking', 'breakdown', 'promo', 'code', 'promoError', 'service', 'splitPlayers', 'splitEach'));
+        return view('payment.checkout', compact('booking', 'breakdown', 'promo', 'code', 'promoError', 'service', 'players', 'splitPlayers', 'splitEach'));
     }
 
     private function showPart($id)
@@ -938,15 +939,7 @@ class CheckoutController extends Controller
             return false;
         }
 
-        $used = $promo->payments()
-            ->where('booking_id', '!=', $bookingId)
-            ->where(function ($query) {
-                $query->where('status', 'paid')
-                    ->orWhere(function ($query) {
-                        $query->where('status', 'pending')->where('due_at', '>', now());
-                    });
-            })
-            ->count();
+        $used = $promo->usesCount($bookingId);
 
         return $used >= $promo->max_uses;
     }

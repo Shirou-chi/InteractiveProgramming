@@ -41,7 +41,10 @@
                     <dd class="money-row-amount fs-3 mb-0">{{ $receipt['total'] }}</dd>
                 </div>
             </dl>
-            <p class="font-monospace small mt-3 mb-0">{{ $receipt['paidWith'] }}</p>
+            <p class="small mt-3 mb-0">{{ $receipt['paidWith'] }}</p>
+            @if (! empty($receipt['reference']))
+                <p class="font-monospace small opacity-75 mb-0">Reference: {{ $receipt['reference'] }}</p>
+            @endif
         </div>
         <div class="card-footer bg-transparent border-dark border-opacity-10 px-4 py-3">
             <button type="button" class="btn btn-outline-dark w-100" onclick="window.print()"><i class="bi bi-printer me-2" aria-hidden="true"></i>Print or save PDF</button>

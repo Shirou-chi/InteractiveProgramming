@@ -38,6 +38,8 @@ class ReportController extends Controller
         $week = $this->week($bookings);
 
         $total = array_sum(array_column($categories, 'revenue'));
+        $sstTotal = round(array_sum(array_column($categories, 'sst')), 2);
+        $feeTotal = round(array_sum(array_column($categories, 'fee')), 2);
         $refundedTotal = array_sum(array_column($categories, 'refunded'));
         $hoursTotal = array_sum(array_column($facilities, 'hours'));
         $pastTotal = array_sum(array_column($facilities, 'past'));
@@ -53,7 +55,7 @@ class ReportController extends Controller
 
         return view('payment.admin.reports', compact(
             'range', 'from', 'to', 'categories', 'bookings', 'facilities', 'peak', 'week',
-            'total', 'refundedTotal', 'hoursTotal', 'noShowCount', 'noShowRate', 'busiestHour', 'empty'
+            'total', 'sstTotal', 'feeTotal', 'refundedTotal', 'hoursTotal', 'noShowCount', 'noShowRate', 'busiestHour', 'empty'
         ));
     }
 
@@ -74,10 +76,10 @@ class ReportController extends Controller
 
         if ($type === 'revenue') {
             $categories = $this->revenue($from, $to);
-            $rows[] = ['Category', 'Paid (RM)', 'Refunded (RM)', 'Revenue (RM)'];
+            $rows[] = ['Category', 'Paid (RM)', 'Refunded (RM)', 'Gross (RM)', 'SST (RM)', 'Fee (RM)', 'Net (RM)'];
 
             foreach ($categories as $row) {
-                $rows[] = [$row['name'], $this->money($row['paid']), $this->money($row['refunded']), $this->money($row['revenue'])];
+                $rows[] = [$row['name'], $this->money($row['paid']), $this->money($row['refunded']), $this->money($row['revenue']), $this->money($row['sst']), $this->money($row['fee']), $this->money($row['net'])];
             }
 
             $rows[] = [
@@ -85,6 +87,9 @@ class ReportController extends Controller
                 $this->money(array_sum(array_column($categories, 'paid'))),
                 $this->money(array_sum(array_column($categories, 'refunded'))),
                 $this->money(array_sum(array_column($categories, 'revenue'))),
+                $this->money(array_sum(array_column($categories, 'sst'))),
+                $this->money(array_sum(array_column($categories, 'fee'))),
+                $this->money(array_sum(array_column($categories, 'net'))),
             ];
         } elseif ($type === 'usage') {
             $rows[] = ['Facility', 'Bookings', 'Booked hours'];
@@ -154,7 +159,7 @@ class ReportController extends Controller
         $rows = [];
 
         foreach (Category::orderBy('name')->get() as $category) {
-            $rows[$category->id] = ['name' => $category->name, 'paid' => 0, 'refunded' => 0, 'revenue' => 0];
+            $rows[$category->id] = ['name' => $category->name, 'paid' => 0, 'refunded' => 0, 'revenue' => 0, 'sst' => 0, 'fee' => 0, 'net' => 0];
         }
 
         $payments = Payment::with('booking.unit.facility', 'refunds')
@@ -165,13 +170,23 @@ class ReportController extends Controller
         foreach ($payments as $payment) {
             $id = $payment->booking->unit->facility->category_id;
             $rows[$id]['paid'] += (float) $payment->amount;
-            $rows[$id]['refunded'] += (float) $payment->refunds->where('status', 'approved')->sum('amount');
+            $refunded = (float) $payment->refunds->where('status', 'approved')->sum('amount');
+            $rows[$id]['refunded'] += $refunded;
+
+            if ($payment->amount > 0) {
+                $kept = ((float) $payment->amount - $refunded) / (float) $payment->amount;
+                $rows[$id]['sst'] += (float) $payment->sst * $kept;
+                $rows[$id]['fee'] += (float) $payment->fee * $kept;
+            }
         }
 
         foreach ($rows as $id => $row) {
             $rows[$id]['paid'] = round($row['paid'], 2);
             $rows[$id]['refunded'] = round($row['refunded'], 2);
             $rows[$id]['revenue'] = round($row['paid'] - $row['refunded'], 2);
+            $rows[$id]['sst'] = round($row['sst'], 2);
+            $rows[$id]['fee'] = round($row['fee'], 2);
+            $rows[$id]['net'] = round($rows[$id]['revenue'] - $rows[$id]['sst'] - $rows[$id]['fee'], 2);
         }
 
         return $rows;
@@ -189,12 +204,15 @@ class ReportController extends Controller
     {
         $rows = [];
 
+        $names = [];
+
         foreach (Facility::orderBy('name')->get() as $facility) {
-            $rows[$facility->id] = ['name' => $facility->name, 'bookings' => 0, 'hours' => 0, 'past' => 0, 'noShows' => 0, 'rate' => 0];
+            $names[$facility->id] = $facility->name;
+            $rows[$facility->name] = ['name' => $facility->name, 'bookings' => 0, 'hours' => 0, 'past' => 0, 'noShows' => 0, 'rate' => 0];
         }
 
         foreach ($bookings as $booking) {
-            $id = $booking->unit->facility_id;
+            $id = $names[$booking->unit->facility_id];
             $rows[$id]['bookings']++;
             $rows[$id]['hours'] += $booking->starts_at->diffInMinutes($booking->ends_at) / 60;
 

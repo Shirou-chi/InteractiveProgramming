@@ -64,7 +64,7 @@
                 <p class="text-body-secondary mb-0">{{ $partName }} for {{ $booking->purpose }}, due {{ $part->due_at->format('D j M, H:i') }}.</p>
             @else
             @if ($service)
-                <p class="text-body-secondary mb-3">Players: {{ $service['players'] ?? '-' }} · Status: {{ $statusWords[$serviceStatus] ?? $serviceStatus }}</p>
+                <p class="text-body-secondary mb-3">Players: {{ $players }} · Status: {{ $statusWords[$serviceStatus] ?? $serviceStatus }}</p>
             @else
                 <p class="small text-body-secondary mb-3">Booking service unavailable, so players and status aren't shown.</p>
             @endif
@@ -154,11 +154,11 @@
                                 </div>
                             @endif
                             <div class="money-row py-2">
-                                <dt class="fw-normal text-body-secondary">SST 6% on RM{{ number_format($breakdown['subtotal'] - $breakdown['discount'], 2) }}</dt>
+                                <dt class="fw-normal text-body-secondary">SST 6% on RM{{ number_format($breakdown['subtotal'] - $breakdown['discount'], 2) }} <button type="button" class="btn btn-link p-0 align-baseline text-body-secondary" data-bs-toggle="popover" data-bs-trigger="focus" data-bs-placement="top" data-bs-content="Sales and Service Tax. The government charges it at 6% of the price after any discount." aria-label="What is SST?"><i class="bi bi-question-circle" aria-hidden="true"></i></button></dt>
                                 <dd class="money-row-amount mb-0">RM{{ number_format($breakdown['sst'], 2) }}</dd>
                             </div>
                             <div class="money-row py-2">
-                                <dt class="fw-normal text-body-secondary">Platform fee</dt>
+                                <dt class="fw-normal text-body-secondary">Platform fee <button type="button" class="btn btn-link p-0 align-baseline text-body-secondary" data-bs-toggle="popover" data-bs-trigger="focus" data-bs-placement="top" data-bs-content="A small fixed charge that covers online payment processing." aria-label="What is the platform fee?"><i class="bi bi-question-circle" aria-hidden="true"></i></button></dt>
                                 <dd class="money-row-amount mb-0">RM{{ number_format($breakdown['fee'], 2) }}</dd>
                             </div>
                             <div class="money-row pt-3 mt-auto border-top">
@@ -175,7 +175,7 @@
                             <p class="small text-body-secondary mt-3 mb-2">Playing with friends? Split it: {{ $splitPlayers }} players pay RM{{ number_format($splitEach, 2) }} each.</p>
                             <button type="submit" name="split" value="1" formaction="{{ route('payment.checkout.store') }}" class="btn btn-secondary w-100 mb-2">Split the bill</button>
                         @endif
-                        <p class="small text-body-secondary mb-0">No other charges. Stripe test mode, no real money moves.</p>
+                        <p class="small text-body-secondary mb-0">No other charges. This is a test payment, no real money is charged.</p>
                     </div>
                 </section>
             </div>

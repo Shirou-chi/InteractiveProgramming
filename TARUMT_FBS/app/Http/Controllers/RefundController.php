@@ -78,7 +78,7 @@ class RefundController extends Controller
             return redirect()->route('payment.admin.refunds', array_merge($request->query(), ['page' => $refunds->lastPage()]));
         }
 
-        $selected = Refund::with('payment.booking.unit.facility', 'payment.booking.member.user')->find($request->integer('refund')) ?? $refunds->first();
+        $selected = Refund::with('payment.booking.unit.facility', 'payment.booking.member.user', 'payment.shares.member.user')->find($request->integer('refund')) ?? $refunds->first();
         $pendingCount = Refund::where('status', 'pending')->count();
         $approvedTotal = Refund::where('status', 'approved')->sum('amount');
 

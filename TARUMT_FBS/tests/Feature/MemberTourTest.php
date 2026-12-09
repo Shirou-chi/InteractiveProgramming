@@ -2,9 +2,13 @@
 
 namespace Tests\Feature;
 
+use App\Models\Booking;
+use App\Models\Member;
+use App\Models\Payment;
 use App\Models\User;
 use Database\Seeders\DemoSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Str;
 use Tests\TestCase;
 
 class MemberTourTest extends TestCase
@@ -34,6 +38,38 @@ class MemberTourTest extends TestCase
             ->assertSee('up to 2 hours before the start time')
             ->assertSee('>Skip</button>', false)
             ->assertSee('>Next</button>', false);
+    }
+
+    public function test_home_does_not_pop_the_tour_over_a_payment_the_member_owes(): void
+    {
+        $friend = User::where('email', 'demo@student.tarc.edu.my')->firstOrFail();
+        $owner = User::create(['name' => 'Court Owner', 'email' => 'owner@student.tarc.edu.my', 'password' => 'password', 'status' => 'active']);
+        $ownerMember = Member::create(['user_id' => $owner->id, 'member_no' => 'M9001', 'joined_at' => now(), 'email' => $owner->email]);
+        $booking = Booking::create([
+            'member_id' => $ownerMember->user_id,
+            'unit_id' => Booking::first()->unit_id,
+            'booking_as' => 'alumni',
+            'starts_at' => today()->addDay()->setTime(9, 0),
+            'ends_at' => today()->addDay()->setTime(10, 0),
+            'status' => 'pending',
+            'qr_token' => Str::random(32),
+        ]);
+        $payment = Payment::create(['booking_id' => $booking->id, 'type' => 'booking', 'status' => 'pending', 'subtotal' => 10, 'discount' => 0, 'sst' => 0.6, 'fee' => 2, 'amount' => 12.6, 'due_at' => now()->addMinutes(10)]);
+        $payment->shares()->create(['member_id' => $friend->id, 'amount' => 6.3, 'status' => 'pending']);
+
+        $this->actingAs($friend)->get(route('home'))
+            ->assertOk()
+            ->assertSee('Pay your share')
+            ->assertDontSee('data-tour-auto', false);
+    }
+
+    public function test_member_bottom_nav_has_a_payments_tab(): void
+    {
+        $member = User::where('email', 'demo@student.tarc.edu.my')->firstOrFail();
+
+        $html = $this->actingAs($member)->get(route('booking.my-bookings'))->assertOk()->getContent();
+
+        $this->assertMatchesRegularExpression('/bottom-nav d-md-none.*?' . preg_quote(route('payment.history'), '/') . '/s', $html);
     }
 
     public function test_other_member_pages_do_not_load_the_tour(): void
