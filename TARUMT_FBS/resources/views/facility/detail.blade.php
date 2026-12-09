@@ -7,6 +7,17 @@
     $activeUnits = $facility->units->where('is_active', true);
     $isToday = $date === today()->toDateString();
     $banned = $eligibility && ! empty($eligibility['banned']);
+    $galleryPhotos = collect();
+
+    if ($coverPhoto = $facility->photoUrl()) {
+        $galleryPhotos->push(['src' => $coverPhoto, 'alt' => $facility->name . ' cover photo']);
+    }
+
+    $galleryPhotoNumber = 0;
+    foreach ($facility->galleryPhotoUrls() as $url) {
+        $galleryPhotoNumber++;
+        $galleryPhotos->push(['src' => $url, 'alt' => $facility->name . ' gallery photo ' . $galleryPhotoNumber]);
+    }
 
     if ($yourPrice === null) {
         $yourPriceLabel = 'Not open to your role';
@@ -45,15 +56,19 @@
         </div>
     @endif
 
-    @if ($facility->photoUrl() || $facility->galleryPhotoUrls())
+    @if ($galleryPhotos->isNotEmpty())
         <section class="mb-4 mb-md-5" aria-labelledby="facility-gallery-title">
-            <h2 id="facility-gallery-title" class="h3 mb-3">Photo gallery</h2>
-            <div class="d-flex flex-wrap gap-3">
-                @if ($facility->photoUrl())
-                    <x-facility-photo-thumbnail :src="$facility->photoUrl()" :alt="$facility->name . ' cover photo'" />
-                @endif
-                @foreach ($facility->galleryPhotoUrls() as $url)
-                    <x-facility-photo-thumbnail :src="$url" :alt="$facility->name . ' gallery photo ' . $loop->iteration" />
+            <div class="d-flex align-items-end justify-content-between gap-3 mb-3">
+                <div>
+                    <h2 id="facility-gallery-title" class="h3 mb-1">Photos</h2>
+                    <p class="small text-body-secondary mb-0">{{ $galleryPhotos->count() }} {{ $galleryPhotos->count() === 1 ? 'photo' : 'photos' }} · Select a photo to view it larger</p>
+                </div>
+            </div>
+            <div class="public-facility-gallery-grid">
+                @foreach ($galleryPhotos as $photo)
+                    <div class="public-facility-gallery-item">
+                        <x-facility-photo-thumbnail class="public-gallery-photo" :src="$photo['src']" :alt="$photo['alt']" image-class="public-gallery-image" />
+                    </div>
                 @endforeach
             </div>
             <x-facility-photo-viewer />

@@ -721,6 +721,30 @@ a:focus-visible,
 
 .m2-dashed { border: 1px dashed var(--fbs-border-strong) !important; }
 .m2-thumb { flex-shrink: 0; width: 5.5rem; height: 3.75rem; object-fit: cover; }
+.public-facility-gallery-grid {
+    display: flex;
+    flex-wrap: nowrap;
+    max-width: 100%;
+    overflow-x: auto;
+    gap: .875rem;
+    padding: .25rem .125rem .75rem;
+    scrollbar-width: thin;
+    scrollbar-color: var(--fbs-border-strong) transparent;
+}
+.public-facility-gallery-item { position: relative; flex: 0 0 clamp(9rem, 22vw, 12rem); aspect-ratio: 1.45; }
+.public-gallery-photo {
+    display: block;
+    width: 100%;
+    height: 100%;
+    border: 1px solid var(--fbs-border) !important;
+    border-radius: 1rem !important;
+    background: var(--bs-card-bg);
+    box-shadow: 0 .5rem 1.5rem rgba(0, 0, 0, .16);
+}
+.public-gallery-photo:focus-visible { outline: 3px solid var(--fbs-accent) !important; outline-offset: 3px; }
+.public-gallery-image { display: block; width: 100%; height: 100%; object-fit: cover; transition: transform .25s ease; }
+.public-gallery-photo:hover .public-gallery-image { transform: scale(1.035); }
+@media (prefers-reduced-motion: reduce) { .public-gallery-image { transition: none; } }
 .m2-photo-lg { width: 100%; height: 12rem; object-fit: cover; }
 .m2-photo-sm { width: 100%; height: 9rem; object-fit: cover; }
 @include media-breakpoint-up(md) { .m2-photo-lg { height: 18.75rem; } .m2-photo-sm { height: calc((18.75rem - 1rem) / 2); } }

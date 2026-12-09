@@ -11,7 +11,8 @@
         <script>
             document.addEventListener('click', (event) => {
                 const thumbnail = event.target.closest('[data-facility-photo]');
-                const dialog = document.querySelector('[data-facility-photo-viewer]');
+                const dialog = thumbnail?.closest('[data-facility-photo-scope]')?.querySelector('[data-facility-photo-viewer]')
+                    || document.querySelector('[data-facility-photo-viewer]');
                 if (thumbnail && dialog) {
                     const source = thumbnail.querySelector('img');
                     const preview = dialog.querySelector('img');
@@ -21,10 +22,14 @@
                     dialog.showModal();
                     return;
                 }
-                if (event.target.closest('[data-facility-photo-close]')) dialog?.close();
+                if (event.target.closest('[data-facility-photo-close]')) {
+                    event.target.closest('[data-facility-photo-viewer]')?.close();
+                }
             });
-            document.querySelector('[data-facility-photo-viewer]')?.addEventListener('click', (event) => {
-                if (event.target === event.currentTarget) event.currentTarget.close();
+            document.querySelectorAll('[data-facility-photo-viewer]').forEach((dialog) => {
+                dialog.addEventListener('click', (event) => {
+                    if (event.target === event.currentTarget) event.currentTarget.close();
+                });
             });
         </script>
     @endpush

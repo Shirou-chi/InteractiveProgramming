@@ -16,6 +16,14 @@ class EquipmentController extends Controller
 {
     public function index(Request $request)
     {
+        $view = in_array($request->query('view'), ['inventory', 'current', 'past'], true)
+            ? $request->query('view')
+            : 'inventory';
+        $search = trim((string) $request->query('search', ''));
+        $buildingOptions = Facility::whereNotNull('building')->distinct()->orderBy('building')->pluck('building', 'building')->all();
+        $requestedBuilding = (string) $request->query('building', '');
+        $selectedBuilding = array_key_exists($requestedBuilding, $buildingOptions) ? $requestedBuilding : null;
+
         $query = Equipment::with('facility')
             ->withSum(['rentals as out_now' => function ($query) {
                 $query->whereNull('return_status')->whereHas('booking', function ($query) {
@@ -24,25 +32,48 @@ class EquipmentController extends Controller
             }], 'quantity')
             ->orderBy('facility_id')
             ->orderBy('name');
-        $allEquipment = $query->get();
-        $equipment = $query->paginate(10)->withQueryString();
+        if ($selectedBuilding) {
+            $query->whereHas('facility', fn ($facility) => $facility->where('building', $selectedBuilding));
+        }
+        if ($search !== '') {
+            $query->where(function ($query) use ($search) {
+                $query->where('name', 'like', '%' . $search . '%')
+                    ->orWhereHas('facility', fn ($facility) => $facility->where('name', 'like', '%' . $search . '%')->orWhere('building', 'like', '%' . $search . '%'));
+            });
+        }
+
+        $equipment = (clone $query)->paginate(10)->withQueryString();
+        $allEquipment = (clone $query)->get();
         $freeNow = $allEquipment->mapWithKeys(fn ($item) => [$item->id => max(0, $item->stock - (int) $item->out_now)]);
 
-        $rentals = Rental::with('booking.member.user', 'booking.unit', 'equipment')
-            ->whereHas('booking', function ($query) {
-                $query->whereNotIn('status', AvailabilityService::NOT_TAKEN_STATUSES)
-                    ->where('starts_at', '<', today()->addDay());
-            })
-            ->where(function ($query) {
-                $query->whereNull('return_status')->orWhere('updated_at', '>=', today());
-            })
-            ->get()
-            ->sortBy('booking.starts_at');
+        $rentalsQuery = Rental::with('booking.member.user', 'booking.unit.facility', 'equipment', 'penalty')
+            ->whereHas('booking', fn ($query) => $query->whereNotIn('status', AvailabilityService::NOT_TAKEN_STATUSES));
+        if ($view === 'current') {
+            $rentalsQuery->whereNull('return_status')->whereHas('booking', fn ($booking) => $booking->where('starts_at', '<=', now()));
+        } elseif ($view === 'past') {
+            $rentalsQuery->whereNotNull('return_status');
+        }
+        if ($selectedBuilding) {
+            $rentalsQuery->whereHas('booking.unit.facility', fn ($facility) => $facility->where('building', $selectedBuilding));
+        }
+        if ($search !== '') {
+            $rentalsQuery->where(function ($query) use ($search) {
+                $query->whereHas('equipment', fn ($equipment) => $equipment->where('name', 'like', '%' . $search . '%'))
+                    ->orWhereHas('booking.member.user', fn ($user) => $user->where('name', 'like', '%' . $search . '%'))
+                    ->orWhereHas('booking.unit', fn ($unit) => $unit->where('name', 'like', '%' . $search . '%'))
+                    ->orWhereHas('booking.unit.facility', fn ($facility) => $facility->where('name', 'like', '%' . $search . '%')->orWhere('building', 'like', '%' . $search . '%'));
+            });
+        }
+        $rentals = $rentalsQuery->latest('updated_at')->paginate(10)->withQueryString();
 
         return view('facility.admin.equipment', [
             'equipment' => $equipment,
             'editing' => $allEquipment->firstWhere('id', $request->integer('equipment')),
             'rentals' => $rentals,
+            'view' => $view,
+            'search' => $search,
+            'selectedBuilding' => $selectedBuilding,
+            'venueOptions' => ['' => 'All venues'] + $buildingOptions,
             'facilityOptions' => Facility::orderBy('building')->orderBy('id')->get()
                 ->mapWithKeys(fn ($facility) => [$facility->id => $facility->name . ' · ' . $facility->building])
                 ->all(),
@@ -50,6 +81,8 @@ class EquipmentController extends Controller
             'outNow' => $allEquipment->sum(fn ($item) => $item->stock - $freeNow[$item->id]),
             'lateToday' => Rental::where('return_status', 'late')->where('updated_at', '>=', today())->count(),
             'damagedThisMonth' => Rental::where('return_status', 'damaged')->where('updated_at', '>=', now()->startOfMonth())->count(),
+            'currentRentalCount' => Rental::whereNull('return_status')->whereHas('booking', fn ($booking) => $booking->whereNotIn('status', AvailabilityService::NOT_TAKEN_STATUSES)->where('starts_at', '<=', now()))->count(),
+            'pastRentalCount' => Rental::whereNotNull('return_status')->whereHas('booking', fn ($booking) => $booking->whereNotIn('status', AvailabilityService::NOT_TAKEN_STATUSES))->count(),
         ]);
     }
 
@@ -122,7 +155,7 @@ class EquipmentController extends Controller
         }
 
         $name = $rental->booking->member->user->name;
-        $redirect = redirect()->route('facility.admin.equipment')
+        $redirect = redirect()->route('facility.admin.equipment', ['view' => 'current'])
             ->with('status', $name . ': ' . $rental->equipment->name . ' marked ' . $rental->return_status . '.');
 
         if ($penalty) {

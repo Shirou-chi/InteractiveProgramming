@@ -66,9 +66,10 @@
 
                         @if ($selected->photo)
                             <div class="d-flex flex-wrap gap-3 mb-4">
-                                <a href="{{ route('facility.admin.damage-reports.photo', $selected) }}" target="_blank" rel="noopener" class="d-inline-block rounded-2">
-                                    <img src="{{ route('facility.admin.damage-reports.photo', $selected) }}" alt="Photo of the damage, opens full size in a new tab" class="m2-file object-fit-cover rounded-2 bg-body-secondary">
-                                </a>
+                                <x-facility-photo-thumbnail
+                                    :src="route('facility.admin.damage-reports.photo', $selected)"
+                                    :alt="'Damage photo for ' . $selected->unit->name"
+                                    image-class="m2-file object-fit-cover rounded-2 bg-body-secondary" />
                             </div>
                         @endif
 
@@ -117,4 +118,5 @@
             @endif
         </div>
     </div>
+    <x-facility-photo-viewer />
 @endsection

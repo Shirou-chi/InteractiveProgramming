@@ -92,6 +92,139 @@ document.querySelectorAll('.form-dropdown').forEach((dropdown) => {
     });
 });
 
+document.querySelectorAll('form[data-auto-filter]').forEach((form) => {
+    const search = form.querySelector('input[name="search"]');
+    let timer;
+
+    search?.addEventListener('input', () => {
+        clearTimeout(timer);
+        timer = setTimeout(() => form.requestSubmit(), 300);
+    });
+
+    form.querySelectorAll('.form-dropdown .dropdown-menu').forEach((menu) => {
+        menu.addEventListener('click', (event) => {
+            if (event.target.closest('.dropdown-item')) {
+                setTimeout(() => form.requestSubmit(), 0);
+            }
+        });
+    });
+});
+
+document.querySelectorAll('[data-facility-photo-input]').forEach((input) => {
+    const scope = input.closest('[data-facility-photo-scope]');
+    const previews = scope?.querySelector('[data-facility-photo-previews]');
+    const template = scope?.querySelector('template[data-facility-photo-template]');
+    const message = scope?.querySelector('[data-facility-photo-error]');
+    if (!scope || !previews || !template || !message) return;
+
+    const maxPhotos = Number(input.dataset.facilityPhotoInput);
+    const maxBytes = Number(input.dataset.maxBytes);
+    const selectedFiles = [];
+    const validTypes = ['image/jpeg', 'image/png', 'image/webp'];
+    const validExtensions = /\.(jpe?g|png|webp)$/i;
+
+    function syncInput() {
+        const transfer = new DataTransfer();
+        selectedFiles.forEach((file) => transfer.items.add(file));
+        input.files = transfer.files;
+    }
+
+    function renderPreviews() {
+        previews.querySelectorAll('img').forEach((image) => {
+            if (image.src.startsWith('blob:')) URL.revokeObjectURL(image.src);
+        });
+        previews.replaceChildren();
+
+        selectedFiles.forEach((file, index) => {
+            const card = template.content.firstElementChild.cloneNode(true);
+            const button = card.querySelector('[data-facility-photo]');
+            const image = card.querySelector('img');
+            const coverLabel = card.querySelector('[data-facility-cover-label]');
+            const removeButton = card.querySelector('[data-remove-facility-photo]');
+            const alt = `Selected photo ${index + 1}: ${file.name}`;
+
+            image.src = URL.createObjectURL(file);
+            image.alt = alt;
+            button.setAttribute('aria-label', `Enlarge ${alt}`);
+            coverLabel.hidden = !(input.hasAttribute('data-first-photo-cover') && index === 0);
+            coverLabel.textContent = 'Cover photo';
+            removeButton.setAttribute('aria-label', `Remove selected photo ${index + 1}`);
+            removeButton.addEventListener('click', () => {
+                selectedFiles.splice(index, 1);
+                syncInput();
+                renderPreviews();
+                message.textContent = '';
+            });
+
+            previews.append(card);
+        });
+    }
+
+    input.addEventListener('change', () => {
+        const issues = [];
+
+        Array.from(input.files).forEach((file) => {
+            if (file.size > maxBytes) {
+                issues.push(`${file.name} is larger than 2 MB.`);
+                return;
+            }
+            if ((file.type && !validTypes.includes(file.type)) || !validExtensions.test(file.name)) {
+                issues.push(`${file.name} is not a JPG, PNG or WebP image.`);
+                return;
+            }
+            if (selectedFiles.length >= maxPhotos) {
+                issues.push(`You can add up to ${maxPhotos} photos in this upload.`);
+                return;
+            }
+
+            const duplicate = selectedFiles.some((selected) => selected.name === file.name && selected.size === file.size && selected.lastModified === file.lastModified);
+            if (!duplicate) selectedFiles.push(file);
+        });
+
+        syncInput();
+        renderPreviews();
+        message.textContent = issues.join(' ');
+        input.classList.toggle('is-invalid', issues.length > 0);
+        if (issues.length === 0) input.removeAttribute('aria-invalid');
+    });
+});
+
+document.querySelectorAll('[data-facility-cover-input]').forEach((input) => {
+    const scope = input.closest('[data-facility-photo-scope]');
+    const preview = scope?.querySelector('[data-facility-cover-preview]');
+    const thumbnail = preview?.querySelector('[data-facility-photo]');
+    const image = preview?.querySelector('img');
+    const remove = preview?.querySelector('[data-remove-facility-cover]');
+    if (!preview || !thumbnail || !image || !remove) return;
+
+    let previewUrl = null;
+    input.addEventListener('change', () => {
+        if (previewUrl) URL.revokeObjectURL(previewUrl);
+        const file = input.files?.[0];
+        if (!file) {
+            preview.classList.add('d-none');
+            image.removeAttribute('src');
+            previewUrl = null;
+            return;
+        }
+
+        previewUrl = URL.createObjectURL(file);
+        image.src = previewUrl;
+        image.alt = `Selected replacement cover photo: ${file.name}`;
+        thumbnail.setAttribute('aria-label', `Enlarge selected replacement cover photo: ${file.name}`);
+        preview.classList.remove('d-none');
+    });
+
+    remove.addEventListener('click', () => {
+        input.value = '';
+        preview.classList.add('d-none');
+        image.removeAttribute('src');
+        if (previewUrl) URL.revokeObjectURL(previewUrl);
+        previewUrl = null;
+        input.focus();
+    });
+});
+
 document.querySelectorAll('.form-dropdown[data-filter-by]').forEach((dropdown) => {
     const source = document.getElementById(dropdown.dataset.filterBy).closest('.form-dropdown');
     const sourceInput = source.querySelector('input[type="hidden"]');

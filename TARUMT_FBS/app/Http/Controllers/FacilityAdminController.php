@@ -17,17 +17,18 @@ class FacilityAdminController extends Controller
     {
         $facilities = Facility::with(['units' => fn ($query) => $query->orderBy('id')])
             ->withCount('units')->orderBy('building')->orderBy('id')->get();
+        $facilitiesPerPage = 50;
         $facilityPage = max(1, $request->integer('page', 1));
         if ($request->filled('facility') && ! $request->filled('page')) {
             $index = $facilities->search(fn ($facility) => $facility->id === $request->integer('facility'));
             if ($index !== false) {
-                $facilityPage = intdiv($index, 12) + 1;
+                $facilityPage = intdiv($index, $facilitiesPerPage) + 1;
             }
         }
         $facilityPages = new LengthAwarePaginator(
-            $facilities->forPage($facilityPage, 12)->values(),
+            $facilities->forPage($facilityPage, $facilitiesPerPage)->values(),
             $facilities->count(),
-            12,
+            $facilitiesPerPage,
             $facilityPage,
             ['path' => $request->url(), 'query' => $request->query()]
         );
@@ -91,12 +92,32 @@ class FacilityAdminController extends Controller
 
     public function update(Request $request, Facility $facility)
     {
+        $gallery = $facility->gallery_photos ?? [];
         $rules = $this->rules() + [
             'photos' => ['nullable', 'array', 'max:' . max(0, Facility::MAX_PHOTOS - count($facility->gallery_photos ?? []))],
             'photos.*' => PhotoUpload::rules(),
+            'remove_gallery_photos' => ['nullable', 'array'],
+            'remove_gallery_photos.*' => ['required', 'integer', Rule::in(array_keys($gallery))],
         ];
         $data = $request->validate($rules, $this->messages(), $this->attributes());
+        $removeIndices = array_unique(array_map('intval', $data['remove_gallery_photos'] ?? []));
+        unset($data['remove_gallery_photos']);
+
+        $removedPaths = [];
+        foreach ($removeIndices as $index) {
+            if (array_key_exists($index, $gallery)) {
+                $removedPaths[] = $gallery[$index];
+                unset($gallery[$index]);
+            }
+        }
+
         $facility->update($this->facilityData($request, $data, $facility->photo));
+        if ($removeIndices !== []) {
+            $facility->update(['gallery_photos' => array_values($gallery)]);
+            foreach ($removedPaths as $path) {
+                PhotoUpload::delete($path, 'facility-photos');
+            }
+        }
         $this->appendPhotos($facility, $request->file('photos', []));
 
         return redirect()->route('facility.admin.facilities', ['facility' => $facility->id])

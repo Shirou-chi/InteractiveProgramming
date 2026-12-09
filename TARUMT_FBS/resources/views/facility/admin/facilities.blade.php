@@ -129,16 +129,32 @@
                                 @error('photo')
                                     <div id="photo-error" class="invalid-feedback">{{ $message }}</div>
                                 @enderror
+                                <div class="d-flex flex-column align-items-start gap-1 mt-2 d-none" data-facility-cover-preview>
+                                    <x-facility-photo-thumbnail :alt="'Selected replacement cover photo for ' . $selected->name" image-class="m2-thumb rounded-2 object-fit-cover bg-body-secondary" />
+                                    <span class="small text-body-secondary">New cover photo</span>
+                                    <button type="button" class="btn btn-sm btn-secondary" data-remove-facility-cover>Remove selection</button>
+                                </div>
                                 @if ($cover = $selected->photoUrl())
-                                    <div class="mt-2">
+                                    <div class="mt-3">
+                                        <span class="d-block small text-body-secondary mb-1">Current cover photo</span>
                                         <x-facility-photo-thumbnail :src="$cover" :alt="$selected->name . ' cover photo'" />
                                     </div>
                                 @endif
                                 <div class="mt-3">
-                                    <x-facility-photo-upload id="edit-photos" label="Add photos (optional)" :error="$editPhotoError" :first-photo-cover="$cover === null">
+                                    <x-facility-photo-upload id="edit-photos" label="Add photos (optional)" :error="$editPhotoError" :first-photo-cover="$cover === null"
+                                                             :max-photos="max(0, \App\Models\Facility::MAX_PHOTOS - count($selected->gallery_photos ?? []))">
                                         <x-slot:savedPhotos>
-                                            @foreach ($selected->galleryPhotoUrls() as $url)
-                                                <x-facility-photo-thumbnail :src="$url" :alt="$selected->name . ' gallery photo ' . $loop->iteration" />
+                                            @if (count($selected->gallery_photos ?? []))
+                                                <p class="small text-body-secondary w-100 mb-0">To remove a saved photo, select Remove under it, then save the facility.</p>
+                                            @endif
+                                            @foreach ($selected->galleryPhotoUrls() as $index => $url)
+                                                <div class="d-flex flex-column align-items-center gap-1">
+                                                    <x-facility-photo-thumbnail :src="$url" :alt="$selected->name . ' gallery photo ' . $loop->iteration" />
+                                                    <label class="form-check small mb-0">
+                                                        <input class="form-check-input" type="checkbox" name="remove_gallery_photos[]" value="{{ $index }}">
+                                                        <span class="form-check-label">Remove</span>
+                                                    </label>
+                                                </div>
                                             @endforeach
                                         </x-slot:savedPhotos>
                                         @if ($cover === null)
