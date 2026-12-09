@@ -444,6 +444,7 @@ class CheckoutController extends Controller
 
     protected function confirmBooking(Booking $booking)
     {
+        BookingRules::hallFacilities();
         $result = DB::transaction(function () use ($booking) {
             $fresh = Booking::lockForUpdate()->find($booking->id);
 
@@ -453,6 +454,17 @@ class CheckoutController extends Controller
 
             if ($fresh->purpose && ! $fresh->approved_by) {
                 return null;
+            }
+
+            if (! $fresh->purpose) {
+                $member = Member::lockForUpdate()->find($fresh->member_id);
+                BookingRules::lockUnits($booking->unit);
+
+                if ($member && BookingRules::bookingOnDay($member, $fresh->starts_at, $fresh->id)) {
+                    (new BookingContext($fresh))->cancel();
+
+                    return 'day';
+                }
             }
 
             if (! $fresh->purpose && $fresh->starts_at->isPast()) {
@@ -471,6 +483,12 @@ class CheckoutController extends Controller
 
             return 'confirmed';
         });
+
+        if ($result === 'day') {
+            RefundService::refundBooking($booking, 'Member already had a booking that day');
+
+            return 'You already have a booking that day, so this booking is not confirmed. Your payment is being refunded.';
+        }
 
         if ($result === 'late') {
             RefundService::refundBooking($booking, 'The booking time passed before the payment finished');

@@ -3,7 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Models\Booking;
-use App\Observers\NotificationCenter;
+use App\Services\NoShowMarker;
+use App\Services\NoShowProcessor;
 use App\States\BookingContext;
 use App\States\BookingStateException;
 use Illuminate\Http\Request;
@@ -12,24 +13,38 @@ use Illuminate\Support\Str;
 
 class CheckInController extends Controller
 {
-    const WINDOW_MINUTES = 15;
+    const WINDOW_MINUTES = NoShowProcessor::CHECK_IN_GRACE_MINUTES;
 
     public function index()
     {
         $this->admin();
 
-        $today = Booking::with('member.user', 'unit.facility')
-            ->whereDate('starts_at', today())
-            ->where('status', '!=', 'cancelled')
-            ->orderBy('starts_at')
-            ->orderBy('id')
-            ->paginate(5)
-            ->withQueryString();
+        $today = $this->todayBookings();
 
         $checkedIn = Booking::with('member.user', 'unit.facility', 'bookingParticipants')->find(session('checked_in'));
-        $lateCount = $this->lateBookings()->count();
+        $lateCount = NoShowMarker::lateBookings()->count();
+        $noShows = Booking::with('member.user', 'unit.facility', 'penalty')
+            ->where('status', 'no_show')
+            ->orderByDesc('starts_at')
+            ->orderByDesc('id')
+            ->paginate(10, ['*'], 'no_show_page')
+            ->withQueryString();
 
-        return view('booking.admin.check-in', compact('today', 'checkedIn', 'lateCount'));
+        return view('booking.admin.check-in', compact('today', 'checkedIn', 'lateCount', 'noShows'));
+    }
+
+    public function todayList()
+    {
+        $this->admin();
+
+        $today = $this->todayBookings();
+        $lateCount = NoShowMarker::lateBookings()->count();
+
+        return response()->json([
+            'html' => view('booking.admin.partials.check-in-today', compact('today', 'lateCount'))->render(),
+            'total' => $today->total(),
+            'late' => $lateCount,
+        ]);
     }
 
     public function store(Request $request)
@@ -77,40 +92,23 @@ class CheckInController extends Controller
     {
         $this->admin();
 
-        $late = $this->lateBookings()->with('member.user', 'unit.facility')->get();
+        $result = NoShowProcessor::run(includePast: true);
 
-        $marked = [];
-
-        foreach ($late as $booking) {
-            try {
-                DB::transaction(function () use ($booking) {
-                    $fresh = Booking::lockForUpdate()->find($booking->id);
-                    (new BookingContext($fresh))->markNoShow();
-                });
-            } catch (BookingStateException $e) {
-                continue;
-            }
-
-            $marked[] = $booking;
-        }
-
-        foreach ($marked as $booking) {
-            NotificationCenter::send(
-                $booking->member->user,
-                'ban',
-                'You missed your booking at ' . $booking->unit->facility->name . ' ' . $booking->unit->name . ' on ' . $booking->starts_at->format('D j M, H:i') . '. A no-show can lead to a booking ban.',
-                route('booking.my-bookings', ['filter' => 'past'])
-            );
-        }
-
-        return redirect()->route('booking.admin.check-in')->with('status', 'Marked ' . count($marked) . ' ' . Str::plural('booking', count($marked)) . ' as no-show.');
+        return redirect()->route('booking.admin.check-in')->with('status',
+            'Marked '.$result['marked'].' '.Str::plural('booking', $result['marked']).' as no-show and created '
+            .$result['banned'].' '.Str::plural('booking ban', $result['banned']).'.');
     }
 
-    private function lateBookings()
+    private function todayBookings()
     {
-        return Booking::where('status', 'confirmed')
-            ->whereNull('checked_in_at')
-            ->where('starts_at', '<', now()->subMinutes(self::WINDOW_MINUTES));
+        return Booking::with('member.user', 'unit.facility')
+            ->whereDate('starts_at', today())
+            ->where('status', '!=', 'cancelled')
+            ->orderBy('starts_at')
+            ->orderBy('id')
+            ->paginate(5)
+            ->withPath(route('booking.admin.check-in'))
+            ->withQueryString();
     }
 
     private function code(Booking $booking)

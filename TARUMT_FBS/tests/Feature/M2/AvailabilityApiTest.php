@@ -346,7 +346,7 @@ class AvailabilityApiTest extends TestCase
         $this->get('/facilities/' . $this->tennis->id . '?date=' . $day->toDateString())
             ->assertOk()
             ->assertSee('Times on ' . $day->format('D j M'))
-            ->assertSee('08:00-09:00 · Inter-faculty tournament');
+            ->assertSee('title="Inter-faculty tournament">Taken<span class="visually-hidden"> at 08:00: Inter-faculty tournament</span>', false);
 
     }
 

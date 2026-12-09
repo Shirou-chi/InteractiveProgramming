@@ -63,6 +63,7 @@ Route::middleware(['auth', 'can:access-member'])->group(function (): void {
     Route::get('/penalties', [PenaltyController::class, 'index'])->name('member.penalty');
     Route::post('/penalties/{id}/appeal', [PenaltyController::class, 'appeal'])->whereNumber('id')->name('member.penalty.appeal');
     Route::get('/notifications', [NotificationController::class, 'index'])->name('member.notifications');
+    Route::get('/notifications/unread-count', [NotificationController::class, 'unreadCount'])->name('member.notifications.unread');
     Route::post('/notifications/read-all', [NotificationController::class, 'markAllRead'])->name('member.notifications.read-all');
     Route::post('/notifications/preferences', [NotificationController::class, 'savePreferences'])->name('member.notifications.preferences');
     Route::post('/notifications/{id}/read', [NotificationController::class, 'markRead'])->whereNumber('id')->name('member.notifications.read');
@@ -98,6 +99,7 @@ Route::middleware(['auth', 'can:access-member'])->group(function () {
     Route::get('/facilities/equipment', [\App\Http\Controllers\RentalController::class, 'index'])->name('facility.equipment');
     Route::post('/facilities/equipment', [\App\Http\Controllers\RentalController::class, 'store'])->name('facility.equipment.store');
 });
+Route::get('/facilities/{facility}/schedule', [\App\Http\Controllers\FacilityController::class, 'schedule'])->whereNumber('facility')->middleware('throttle:60,1')->name('facility.schedule');
 Route::get('/facilities/{facility?}', [\App\Http\Controllers\FacilityController::class, 'show'])->whereNumber('facility')->name('facility.detail');
 Route::get('/facility-photos/{facility}/{photoIndex?}', [\App\Http\Controllers\FacilityController::class, 'photo'])
     ->whereNumber('photoIndex')->name('facility.photo');
@@ -135,28 +137,38 @@ Route::middleware(['auth', 'can:access-member'])->group(function (): void {
     Route::get('/book/banned', [BookingController::class, 'banned'])->name('booking.banned');
     Route::get('/book/session/{facility?}', [BookingController::class, 'shared'])->whereNumber('facility')->name('booking.book-shared');
     Route::get('/book/unit/{facility?}', [BookingController::class, 'unit'])->whereNumber('facility')->name('booking.book-unit');
+    Route::get('/book/player', [BookingController::class, 'player'])->middleware('throttle:30,1')->name('booking.player');
     Route::post('/book', [BookingController::class, 'store'])->middleware('throttle:20,1')->name('booking.store');
     Route::get('/book/{facility?}', [BookingController::class, 'grid'])->whereNumber('facility')->name('booking.grid');
+    Route::get('/book/{facility}/slots', [BookingController::class, 'slots'])->whereNumber('facility')->middleware('throttle:60,1')->name('booking.slots');
     Route::get('/bookings', [BookingController::class, 'index'])->name('booking.my-bookings');
+    Route::get('/bookings/statuses', [BookingController::class, 'statuses'])->middleware('throttle:60,1')->name('booking.statuses');
     Route::get('/bookings/ticket', [BookingController::class, 'nextTicket'])->name('booking.ticket');
     Route::get('/bookings/manage', [BookingController::class, 'nextManage'])->name('booking.cancel-reschedule');
     Route::get('/bookings/{booking}/ticket', [BookingController::class, 'ticket'])->whereNumber('booking')->name('booking.show-ticket');
     Route::get('/bookings/{booking}/manage', [BookingController::class, 'manage'])->whereNumber('booking')->name('booking.manage');
     Route::post('/bookings/{booking}/cancel', [BookingController::class, 'cancel'])->whereNumber('booking')->name('booking.cancel');
     Route::post('/bookings/{booking}/reschedule', [BookingController::class, 'reschedule'])->whereNumber('booking')->name('booking.reschedule');
+    Route::post('/bookings/{booking}/leave', [BookingController::class, 'leave'])->whereNumber('booking')->name('booking.leave');
     Route::get('/events/new', [EventRequestController::class, 'create'])->name('booking.event-request');
     Route::post('/events', [EventRequestController::class, 'store'])->name('booking.event-request.store');
     Route::get('/events', [EventRequestController::class, 'index'])->name('booking.event-status');
+    Route::get('/events/{booking}/reschedule', [EventRequestController::class, 'rescheduleForm'])->whereNumber('booking')->name('booking.event-reschedule');
+    Route::post('/events/{booking}/reschedule', [EventRequestController::class, 'reschedule'])->whereNumber('booking')->name('booking.event-reschedule.store');
+    Route::post('/events/{booking}/cancel', [EventRequestController::class, 'cancel'])->whereNumber('booking')->name('booking.event-cancel');
     Route::get('/matches', [OpenMatchController::class, 'index'])->name('booking.open-match');
     Route::get('/matches/post', [OpenMatchController::class, 'create'])->name('booking.post-spare');
     Route::post('/matches', [OpenMatchController::class, 'store'])->name('booking.post-spare.store');
     Route::post('/matches/{match}/join', [OpenMatchController::class, 'join'])->whereNumber('match')->name('booking.open-match.join');
+    Route::post('/matches/{match}/leave', [OpenMatchController::class, 'leave'])->whereNumber('match')->name('booking.open-match.leave');
 });
 Route::middleware(['auth', 'can:access-admin'])->group(function (): void {
     Route::get('/admin/check-in', [CheckInController::class, 'index'])->name('booking.admin.check-in');
     Route::post('/admin/check-in', [CheckInController::class, 'store'])->name('booking.admin.check-in.store');
+    Route::get('/admin/check-in/today', [CheckInController::class, 'todayList'])->middleware('throttle:60,1')->name('booking.admin.check-in.today');
     Route::post('/admin/check-in/no-shows', [CheckInController::class, 'noShows'])->name('booking.admin.no-shows');
     Route::get('/admin/events', [EventRequestController::class, 'pending'])->name('booking.admin.event-approval');
+    Route::get('/admin/events/pending', [EventRequestController::class, 'pendingList'])->middleware('throttle:60,1')->name('booking.admin.event-pending');
     Route::get('/admin/events/history', [EventRequestController::class, 'history'])->name('booking.admin.event-history');
     Route::get('/admin/events/history/{booking}', [EventRequestController::class, 'historyShow'])->whereNumber('booking')->name('booking.admin.event-history.show');
     Route::post('/admin/events/{booking}/approve', [EventRequestController::class, 'approve'])->whereNumber('booking')->name('booking.admin.event-approve');

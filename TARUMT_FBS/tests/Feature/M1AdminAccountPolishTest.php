@@ -133,13 +133,14 @@ class M1AdminAccountPolishTest extends TestCase
 
     public function test_password_up_to_64_characters_is_accepted(): void
     {
+        config(['mail.default' => 'array']);
         $super = $this->admin('super@tarc.edu.my', Admin::ROLE_SUPER_ADMIN);
         $thirty = 'A'.str_repeat('b', 29);
         $tooLong = 'A'.str_repeat('b', 64);
 
         $this->actingAs($super->user)->post(route('member.admin.admins.store'), ['name' => 'Thirty', 'email' => 'thirty@tarc.edu.my', 'password' => $thirty, 'password_confirmation' => $thirty])
             ->assertSessionHasNoErrors()
-            ->assertSessionHas('status', 'Created facility admin Thirty. Share the temporary password securely. They must change it after signing in.');
+            ->assertSessionHas('status', 'Created facility admin Thirty. The temporary password email was recorded locally, not delivered to an inbox. They must change it after signing in.');
         $this->assertTrue(Hash::check($thirty, User::where('email', 'thirty@tarc.edu.my')->firstOrFail()->password));
 
         $this->post(route('member.admin.admins.store'), ['name' => 'Too Long', 'email' => 'long@tarc.edu.my', 'password' => $tooLong, 'password_confirmation' => $tooLong])

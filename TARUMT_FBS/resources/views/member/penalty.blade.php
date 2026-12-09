@@ -60,12 +60,21 @@
                                 <x-status-badge :type="$badgeType" :label="$badgeLabel" />
                             </div>
                             @if ($appealable->contains('id', $penalty->id) && $selected && $selected->id !== $penalty->id)
-                                <a href="{{ route('member.penalty', ['appeal' => $penalty->id]) }}" class="small">Appeal this one</a>
+                                <a href="{{ route('member.penalty', array_filter(['appeal' => $penalty->id, 'page' => request('page')])) }}" class="small">Appeal this one</a>
                             @endif
                         </div>
                     @empty
                         <p class="text-body-secondary mb-0">No penalties on your account.</p>
                     @endforelse
+                    @if ($penalties->hasPages())
+                        <nav class="d-flex align-items-center gap-2 mt-3" aria-label="Penalty pages">
+                            <span class="small text-body-secondary me-auto">{{ $penalties->firstItem() }}–{{ $penalties->lastItem() }} of {{ $penalties->total() }}</span>
+                            @if ($penalties->onFirstPage()) <span class="btn btn-secondary btn-sm disabled">Previous</span>
+                            @else <a href="{{ $penalties->previousPageUrl() }}" class="btn btn-secondary btn-sm">Previous</a> @endif
+                            @if ($penalties->hasMorePages()) <a href="{{ $penalties->nextPageUrl() }}" class="btn btn-secondary btn-sm">Next</a>
+                            @else <span class="btn btn-secondary btn-sm disabled">Next</span> @endif
+                        </nav>
+                    @endif
                 </div>
             </section>
         </div>
@@ -99,7 +108,7 @@
                 <section class="card" aria-labelledby="appeal-title">
                     <div class="card-body">
                         <h2 id="appeal-title" class="h3 mb-1">Appeal once</h2>
-                        @if ($penalties->contains('status', 'appealed'))
+                        @if ($waitingAppeal)
                             <p class="text-body-secondary mb-0">Your appeal is waiting for an admin. You'll get a notification when it is decided.</p>
                         @else
                             <p class="text-body-secondary mb-0">Nothing to appeal right now. Each active penalty gets one appeal.</p>

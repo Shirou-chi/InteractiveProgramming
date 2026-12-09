@@ -27,9 +27,11 @@ class DamageReportAdminController extends Controller
                 $query->where('status', $status);
             })
             ->latest()
-            ->get();
+            ->latest('id')
+            ->paginate(10)
+            ->withQueryString();
 
-        $selected = $reports->firstWhere('id', $request->integer('report')) ?? $reports->first();
+        $selected = DamageReport::with('unit.facility', 'reporter.user', 'assignee.user')->find($request->integer('report')) ?? $reports->first();
         $admins = Admin::with('user')->whereNull('revoked_at')->get();
         $affectedBookings = $selected && $selected->status === DamageReport::OPEN
             ? $this->upcomingBookings($selected)->get()

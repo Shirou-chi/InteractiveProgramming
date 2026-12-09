@@ -4,7 +4,6 @@
 
 @php
     $activeUnits = $facility->units->where('is_active', true);
-    $slotsByUnit = collect($slots)->groupBy('unit');
     $isToday = $date === today()->toDateString();
     $banned = $eligibility && ! empty($eligibility['banned']);
 
@@ -59,38 +58,27 @@
         <x-facility-photo-viewer />
     </div>
 
+    <section class="card mb-4 mb-md-5" aria-labelledby="today-title" data-live-schedule="{{ route('facility.schedule', ['facility' => $facility, 'date' => $date]) }}">
+        <div class="card-body">
+            <h2 id="today-title" class="h3 mb-2">{{ $isToday ? "Today's times" : 'Times on ' . date('D j M', strtotime($date)) }}</h2>
+            <form method="get" action="{{ route('facility.detail', $facility) }}" class="d-flex flex-wrap align-items-end gap-2 mb-3">
+                <div>
+                    <label for="date" class="form-label">Date</label>
+                    <input type="date" id="date" name="date" class="form-control" value="{{ $date }}" min="{{ today()->toDateString() }}" max="{{ today()->addDays(7)->toDateString() }}" required>
+                </div>
+                <button type="submit" class="btn btn-secondary">Show</button>
+            </form>
+            @include('facility.partials.schedule-grid', ['grid' => $grid])
+        </div>
+        @if (! $banned && $facility->prices->isNotEmpty())
+            <div class="card-footer small px-4 py-3">
+                <a href="{{ route('booking.grid', ['facility' => $facility, 'date' => $date]) }}" class="text-body">Book a time on {{ date('D j M', strtotime($date)) }}</a>
+            </div>
+        @endif
+    </section>
+
     <div class="row g-4 g-xl-5">
         <div class="col-lg-5 card-stack order-lg-last">
-            <section class="card" aria-labelledby="today-title">
-                <div class="card-body">
-                    <h2 id="today-title" class="h3 mb-2">{{ $isToday ? "Today's times" : 'Times on ' . date('D j M', strtotime($date)) }}</h2>
-                    <form method="get" action="{{ route('facility.detail', $facility) }}" class="d-flex flex-wrap align-items-end gap-2 mb-3">
-                        <div>
-                            <label for="date" class="form-label">Date</label>
-                            <input type="date" id="date" name="date" class="form-control" value="{{ $date }}" min="{{ today()->toDateString() }}" max="{{ today()->addDays(7)->toDateString() }}" required>
-                        </div>
-                        <button type="submit" class="btn btn-secondary">Show</button>
-                    </form>
-                    @forelse ($slotsByUnit as $unit => $unitSlots)
-                        <div class="py-2 {{ $loop->last ? '' : 'border-bottom' }}">
-                            <p class="fw-semibold mb-2">{{ $unit }}</p>
-                            <ul class="list-unstyled d-flex flex-wrap column-gap-3 row-gap-1 small font-monospace mb-0">
-                                @foreach ($unitSlots as $slot)
-                                    <li class="{{ $slot['available'] ? 'text-body' : 'text-warning' }}">{{ substr($slot['startsAt'], 11, 5) }}-{{ substr($slot['endsAt'], 11, 5) }}{{ $slot['available'] && $slot['spotsLeft'] !== null ? ' · ' . $slot['spotsLeft'] . ' spots' : '' }}{{ $slot['reason'] ? ' · ' . $slot['reason'] : '' }}</li>
-                                @endforeach
-                            </ul>
-                        </div>
-                    @empty
-                        <p class="text-body-secondary mb-0">No times on this day.</p>
-                    @endforelse
-                </div>
-                @if (! $banned && $facility->prices->isNotEmpty())
-                    <div class="card-footer small px-4 py-3">
-                        <a href="{{ route('booking.grid', ['facility' => $facility, 'date' => $date]) }}" class="text-body">Book a time on {{ date('D j M', strtotime($date)) }}</a>
-                    </div>
-                @endif
-            </section>
-
             <section class="card" aria-labelledby="rules-title">
                 <div class="card-body">
                     <h2 id="rules-title" class="h3 mb-2">Rules</h2>

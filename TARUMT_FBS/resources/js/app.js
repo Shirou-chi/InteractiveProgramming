@@ -1,5 +1,6 @@
 import 'bootstrap-icons/font/bootstrap-icons.css';
 import * as bootstrap from 'bootstrap';
+import { live } from './live';
 
 window.bootstrap = bootstrap;
 
@@ -243,10 +244,23 @@ function unpickSlot(grid) {
     }
 }
 
+function clearPick(grid) {
+    unpickSlot(grid);
+    const summary = document.querySelector(grid.dataset.slotGrid);
+    summary.querySelector('[data-summary-time]').textContent = '--:--';
+    summary.querySelector('[data-summary-text]').textContent = 'Pick a time';
+
+    const link = summary.querySelector('[data-summary-link]');
+    link.classList.add('disabled');
+    link.setAttribute('aria-disabled', 'true');
+    link.setAttribute('tabindex', '-1');
+    link.removeAttribute('href');
+}
+
 document.querySelectorAll('[data-slot-grid]').forEach((grid) => {
     grid.addEventListener('click', (event) => {
         const slot = event.target.closest('.slot');
-        if (!slot || slot.disabled || slot.classList.contains('slot-selected')) {
+        if (!slot || slot.disabled || slot.tagName === 'A' || slot.classList.contains('slot-selected')) {
             return;
         }
 
@@ -295,16 +309,7 @@ document.querySelectorAll('[data-day-target]').forEach((button) => {
 
         const grid = document.querySelector('[data-slot-grid]');
         if (grid && grid.dataset.slotGrid) {
-            unpickSlot(grid);
-            const summary = document.querySelector(grid.dataset.slotGrid);
-            summary.querySelector('[data-summary-time]').textContent = '--:--';
-            summary.querySelector('[data-summary-text]').textContent = 'Pick a time';
-
-            const link = summary.querySelector('[data-summary-link]');
-            link.classList.add('disabled');
-            link.setAttribute('aria-disabled', 'true');
-            link.setAttribute('tabindex', '-1');
-            link.removeAttribute('href');
+            clearPick(grid);
         }
 
         if (button.dataset.pickTime) {
@@ -323,6 +328,154 @@ document.querySelectorAll('[data-day-target]').forEach((button) => {
     });
 });
 
+function slotElement(old, cell) {
+    const isLink = cell.href && cell.state !== 'free';
+    const slot = document.createElement(isLink ? 'a' : 'button');
+    ['text', 'label', 'time'].forEach((key) => {
+        if (old.dataset[key] !== undefined) {
+            slot.dataset[key] = old.dataset[key];
+        }
+    });
+    slot.dataset.state = cell.state;
+    slot.className = 'slot slot-' + cell.state + (isLink ? ' text-decoration-none' : '');
+    if (isLink) {
+        slot.href = cell.href;
+        slot.setAttribute('aria-label', cell.time + ', ' + cell.label + '. See other times');
+    } else {
+        slot.type = 'button';
+        slot.disabled = cell.state !== 'free';
+    }
+
+    const time = document.createElement('span');
+    time.className = 'slot-time';
+    time.textContent = cell.time + ' ';
+    if (isLink) {
+        time.insertAdjacentHTML('beforeend', '<i class="bi bi-arrow-right" aria-hidden="true"></i>');
+    } else if (cell.state === 'unreleased') {
+        time.insertAdjacentHTML('beforeend', '<i class="bi bi-lock" aria-hidden="true"></i>');
+    }
+    const label = document.createElement('span');
+    label.className = 'slot-label';
+    label.textContent = cell.label;
+    slot.append(time, label);
+
+    return slot;
+}
+
+function showSlots(grid, panel, data) {
+    data.cells.forEach((cell) => {
+        const old = panel.querySelector('[data-time="' + cell.time + '"]');
+        if (!old) {
+            return;
+        }
+        if (old.dataset.state === cell.state) {
+            old.querySelector('.slot-label').textContent = cell.label;
+            return;
+        }
+        if (old.classList.contains('slot-selected')) {
+            clearPick(grid);
+        }
+        old.replaceWith(slotElement(old, cell));
+    });
+
+    const day = document.querySelector('[data-day-target="' + panel.dataset.dayPanel + '"] [data-day-status]');
+    if (day) {
+        day.textContent = data.status;
+    }
+}
+
+const liveGrid = document.querySelector('[data-live-slots]');
+if (liveGrid) {
+    let stopSlots = null;
+
+    function watchDay() {
+        if (stopSlots) {
+            stopSlots();
+        }
+        const panel = liveGrid.querySelector('[data-day-panel]:not([hidden])');
+        if (panel) {
+            stopSlots = live(liveGrid.dataset.liveSlots + '?date=' + panel.dataset.date, 30000, (data) => showSlots(liveGrid, panel, data));
+        }
+    }
+
+    document.querySelectorAll('[data-day-target]').forEach((button) => button.addEventListener('click', watchDay));
+    watchDay();
+}
+
+const liveSchedule = document.querySelector('[data-live-schedule]');
+if (liveSchedule) {
+    live(liveSchedule.dataset.liveSchedule, 30000, (data) => {
+        data.rows.forEach((row) => {
+            row.cells.forEach((cell) => {
+                const td = liveSchedule.querySelector('[data-unit="' + row.unitID + '"][data-hour="' + cell.hour + '"]');
+                if (!td) {
+                    return;
+                }
+
+                let text = 'Taken';
+                let hidden = ' at ' + cell.hour + ': ' + cell.reason;
+                if (cell.free) {
+                    text = data.shared ? cell.spotsLeft + ' left' : 'Free';
+                    hidden = ' at ' + cell.hour;
+                } else if (cell.reason === 'Full') {
+                    text = 'Full';
+                    hidden = ' at ' + cell.hour;
+                }
+
+                td.className = 'm2-cell ' + (cell.free ? 'm2-cell-free' : 'm2-cell-taken');
+                if (cell.free) {
+                    td.removeAttribute('title');
+                } else {
+                    td.title = cell.reason;
+                }
+
+                const span = document.createElement('span');
+                span.className = 'visually-hidden';
+                span.textContent = hidden;
+                td.replaceChildren(text, span);
+            });
+        });
+    });
+}
+
+const liveBookings = document.querySelector('[data-live-bookings]');
+if (liveBookings) {
+    const tones = { confirmed: 'success', pending: 'warning', 'checked-in': 'primary', 'no-show': 'danger', cancelled: 'neutral' };
+
+    live(liveBookings.dataset.liveBookings, 30000, (data) => {
+        data.bookings.forEach((booking) => {
+            document.querySelectorAll('[data-booking-status="' + booking.id + '"]').forEach((badge) => {
+                badge.className = 'pill pill-' + (tones[booking.status] || 'neutral') + ' pill-dot';
+                badge.textContent = booking.label;
+            });
+        });
+    });
+}
+
+const liveToday = document.querySelector('[data-live-today]');
+if (liveToday) {
+    const scanPanel = document.getElementById('scan-panel');
+    const codeInput = document.getElementById('booking-code');
+
+    live(liveToday.dataset.liveToday + location.search, 30000, (data) => {
+        const typing = document.activeElement === codeInput && codeInput.value !== '';
+        if (!scanPanel.hidden || typing || document.querySelector('.modal.show')) {
+            return;
+        }
+        liveToday.innerHTML = data.html;
+    });
+}
+
+const livePending = document.querySelector('[data-live-pending]');
+if (livePending) {
+    live(livePending.dataset.livePending, 30000, (data) => {
+        livePending.innerHTML = data.html;
+        document.querySelectorAll('[data-pending-count]').forEach((count) => {
+            count.textContent = data.count;
+        });
+    });
+}
+
 document.querySelectorAll('input[name="session"]').forEach((radio) => {
     radio.addEventListener('change', () => {
         const spotCard = document.querySelector('[data-spot-card]');
@@ -330,6 +483,7 @@ document.querySelectorAll('input[name="session"]').forEach((radio) => {
         const leftLine = spotCard.querySelector('[data-spot-left]');
 
         spotCard.querySelector('[data-spot-text]').textContent = radio.dataset.name + ' · ' + radio.dataset.date + ' · ' + radio.dataset.time;
+        spotCard.dataset.confirmTitle = 'Book ' + radio.dataset.date + ' · ' + radio.dataset.time + '?';
         leftLine.textContent = left + ' of ' + radio.dataset.max + ' spots left';
         leftLine.classList.toggle('text-warning', left <= 3);
         leftLine.hidden = false;
@@ -473,6 +627,61 @@ document.querySelectorAll('[data-theme-choice]').forEach((radio) => {
 lightQuery.addEventListener('change', showTheme);
 showTheme();
 
+const confirmBox = document.querySelector('[data-confirm-modal]');
+if (confirmBox) {
+    const confirmModal = bootstrap.Modal.getOrCreateInstance(confirmBox);
+    const okButton = confirmBox.querySelector('[data-confirm-ok]');
+    let goAhead = null;
+
+    function askFirst(trigger, go) {
+        confirmBox.querySelector('[data-confirm-title]').textContent = trigger.dataset.confirmTitle || 'Are you sure?';
+        confirmBox.querySelector('[data-confirm-text]').textContent = trigger.dataset.confirm;
+        okButton.textContent = trigger.dataset.confirmOk || 'Continue';
+        goAhead = go;
+        confirmModal.show();
+    }
+
+    okButton.addEventListener('click', () => {
+        const go = goAhead;
+        goAhead = null;
+        confirmModal.hide();
+        if (go) {
+            go();
+        }
+    });
+
+    document.addEventListener('submit', (event) => {
+        const form = event.target;
+        if (!form.dataset.confirm || form.dataset.submitting) {
+            return;
+        }
+        if (form.dataset.confirmed) {
+            delete form.dataset.confirmed;
+            return;
+        }
+        if (!form.checkValidity()) {
+            return;
+        }
+        event.preventDefault();
+        const submitter = event.submitter;
+        askFirst(form, () => {
+            form.dataset.confirmed = 'true';
+            form.requestSubmit(submitter);
+        });
+    }, true);
+
+    document.addEventListener('click', (event) => {
+        const link = event.target.closest('a[data-confirm]');
+        if (!link || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) {
+            return;
+        }
+        event.preventDefault();
+        askFirst(link, () => {
+            window.location.href = link.href;
+        });
+    });
+}
+
 function submitButtons(form) {
     return Array.from(form.elements).filter((element) => element.type === 'submit' || element.type === 'image');
 }
@@ -545,3 +754,74 @@ window.addEventListener('pageshow', (event) => {
         form.removeAttribute('aria-busy');
     });
 });
+
+const tour = document.querySelector('[data-member-tour]');
+if (tour) {
+    const tourModal = bootstrap.Modal.getOrCreateInstance(tour);
+    const steps = tour.querySelectorAll('[data-tour-step]');
+    const dots = tour.querySelectorAll('[data-tour-dot]');
+    const backButton = tour.querySelector('[data-tour-back]');
+    const nextButton = tour.querySelector('[data-tour-next]');
+    const lastStep = steps.length - 1;
+    let currentStep = 0;
+
+    function showStep(index) {
+        currentStep = index;
+        steps.forEach((step, i) => {
+            step.hidden = i !== index;
+        });
+        dots.forEach((dot, i) => {
+            dot.classList.toggle('text-primary', i === index);
+            dot.classList.toggle('text-body-tertiary', i !== index);
+        });
+        tour.querySelector('[data-tour-count]').textContent = 'Step ' + (index + 1) + ' of ' + steps.length;
+        tour.setAttribute('aria-labelledby', 'member-tour-title-' + (index + 1));
+        if (index === 0 && document.activeElement === backButton) {
+            nextButton.focus();
+        }
+        backButton.hidden = index === 0;
+        nextButton.textContent = index === lastStep ? 'Done' : 'Next';
+    }
+
+    function rememberTourDone() {
+        try {
+            localStorage.setItem('fbs-tour-done', '1');
+        } catch (error) {
+        }
+    }
+
+    backButton.addEventListener('click', () => showStep(currentStep - 1));
+    nextButton.addEventListener('click', () => {
+        if (currentStep === lastStep) {
+            tourModal.hide();
+        } else {
+            showStep(currentStep + 1);
+        }
+    });
+    tour.querySelectorAll('[data-tour-link]').forEach((link) => link.addEventListener('click', rememberTourDone));
+    tour.addEventListener('show.bs.modal', () => showStep(0));
+    tour.addEventListener('hide.bs.modal', rememberTourDone);
+
+    let tourDone = true;
+    try {
+        tourDone = localStorage.getItem('fbs-tour-done') !== null;
+    } catch (error) {
+    }
+    if (tour.hasAttribute('data-tour-auto') && !tourDone) {
+        tourModal.show();
+    }
+}
+
+const bells = document.querySelectorAll('[data-live-bell]');
+if (bells.length > 0) {
+    live(bells[0].dataset.liveBell, 30000, (data) => {
+        const unread = Number(data.unread) || 0;
+        bells.forEach((bell) => {
+            bell.setAttribute('aria-label', unread > 0 ? 'Notifications, ' + unread + ' unread' : 'Notifications');
+            const dot = bell.querySelector('[data-bell-dot]');
+            if (dot) {
+                dot.hidden = unread === 0;
+            }
+        });
+    });
+}

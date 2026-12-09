@@ -14,6 +14,23 @@
         }
     }
 
+    $bookingOptions = [];
+    $bookingPlaces = [];
+    foreach ($bookings as $booking) {
+        $bookingOptions[$booking->id] = $booking->unit->facility->name . ' · ' . $booking->unit->name . ' · ' . $booking->starts_at->format('D j M H:i');
+        $bookingPlaces[$booking->id] = [
+            'facility' => $booking->unit->facility->name . ' · ' . $booking->unit->facility->building,
+            'unit' => $booking->unit->name,
+        ];
+    }
+
+    if (in_array(old('mode'), ['booking', 'spotted'], true)) {
+        $mode = old('mode');
+    }
+
+    $pickedBooking = is_numeric(old('booking_id')) ? (int) old('booking_id') : $bookingId;
+    $pickedPlace = $bookingPlaces[$pickedBooking] ?? ['facility' => 'Pick a booking first', 'unit' => 'Pick a booking first'];
+
     $nextSteps = [
         ['when' => 'After submitting', 'title' => 'Pending review', 'text' => 'An admin checks the report. The unit remains bookable for now.'],
         ['when' => 'If confirmed', 'title' => 'Under repair', 'text' => 'The unit is closed to new bookings until the repair is resolved.'],
@@ -33,47 +50,80 @@
 
     <div class="row g-4 g-xl-5">
         <div class="col-lg-7">
-            <form class="card h-100" method="post" action="{{ route('facility.report-damage.store') }}" enctype="multipart/form-data" aria-labelledby="form-title" data-focus-error>
-                @csrf
-                <div class="card-body">
+            <section class="card h-100" aria-labelledby="form-title">
+                <div class="card-body pb-0">
                     <h2 id="form-title" class="h3 mb-3">What's broken?</h2>
-                    <div class="row g-3 mb-3">
-                        <div class="col-sm-6">
-                            <x-dropdown label="Facility" name="facility_id" id="facility" :options="$facilityOptions" :selected="old('facility_id', $facilityId)"
-                                        placeholder="Pick a facility" :error="$errors->first('facility_id')" />
-                        </div>
-                        <div class="col-sm-6">
-                            <x-dropdown label="Unit" name="unit_id" id="unit" :options="$unitOptions" :selected="old('unit_id')"
-                                        placeholder="Pick a unit" :error="$errors->first('unit_id')" :filters="$unitFacilities" filter-by="facility" />
-                        </div>
-                    </div>
-
-                    <div class="mb-3">
-                        <label for="description" class="form-label">Describe it</label>
-                        <textarea id="description" name="description" class="form-control @error('description') is-invalid @enderror" rows="4" maxlength="255" placeholder="e.g. Net is torn near the left post, about 30 cm."
-                                  @error('description') aria-invalid="true" aria-describedby="description-error" @enderror>{{ old('description') }}</textarea>
-                        @error('description')
-                            <div id="description-error" class="invalid-feedback">{{ $message }}</div>
-                        @enderror
-                    </div>
-
-                    <p class="form-label">Photo (optional, JPG, PNG or WebP, up to 2 MB)</p>
-                    <div class="d-flex flex-wrap gap-3 mb-2">
-                        <label class="dropzone m2-file d-flex flex-column align-items-center justify-content-center gap-1 small text-body-secondary">
-                            <input type="file" name="photo" accept=".jpg,.jpeg,.png,.webp" class="visually-hidden" data-damage-photo
-                                   @error('photo') aria-invalid="true" aria-describedby="photo-error" @enderror>
-                            <i class="bi bi-upload fs-5 text-body" aria-hidden="true"></i><span class="text-truncate mw-100 px-2" data-photo-name>Add photo</span>
-                        </label>
-                    </div>
-                    @error('photo')
-                        <div id="photo-error" class="text-danger small">{{ $message }}</div>
+                    @error('mode')
+                        <div class="alert alert-danger" role="alert">{{ $message }}</div>
                     @enderror
+                    <div class="d-flex flex-wrap gap-2" role="tablist" aria-label="How do you want to report?">
+                        <button type="button" id="mode-booking-tab" @class(['btn btn-sm chip', 'active' => $mode === 'booking']) data-bs-toggle="tab" data-bs-target="#mode-booking"
+                                role="tab" aria-controls="mode-booking" aria-selected="{{ $mode === 'booking' ? 'true' : 'false' }}" @if ($mode !== 'booking') tabindex="-1" @endif>Report for my booking</button>
+                        <button type="button" id="mode-spotted-tab" @class(['btn btn-sm chip', 'active' => $mode === 'spotted']) data-bs-toggle="tab" data-bs-target="#mode-spotted"
+                                role="tab" aria-controls="mode-spotted" aria-selected="{{ $mode === 'spotted' ? 'true' : 'false' }}" @if ($mode !== 'spotted') tabindex="-1" @endif>Spotted damage</button>
+                    </div>
                 </div>
-                <div class="card-footer d-flex flex-wrap gap-2 px-4 py-3">
-                    <button type="submit" class="btn btn-primary">Send report</button>
-                    <a href="{{ route('facility.browse') }}" class="btn btn-secondary">Cancel</a>
+
+                <div class="tab-content">
+                    <div id="mode-booking" @class(['tab-pane', 'active' => $mode === 'booking']) role="tabpanel" aria-labelledby="mode-booking-tab" tabindex="0">
+                        @if ($bookings->isEmpty())
+                            <div class="card-body">
+                                <p class="text-body-secondary mb-0">You have no bookings from the last 7 days or coming up. Use Spotted damage instead.</p>
+                            </div>
+                        @else
+                            <form method="post" action="{{ route('facility.report-damage.store') }}" enctype="multipart/form-data" @if ($mode === 'booking') data-focus-error @endif>
+                                @csrf
+                                <input type="hidden" name="mode" value="booking">
+                                <div class="card-body">
+                                    <div class="mb-3">
+                                        <x-dropdown label="Booking" name="booking_id" id="booking" :options="$bookingOptions" :selected="$pickedBooking"
+                                                    placeholder="Pick a booking" :error="$mode === 'booking' ? $errors->first('booking_id') : null" />
+                                    </div>
+                                    <div class="row g-3 mb-3">
+                                        <div class="col-sm-6">
+                                            <label for="booking-facility" class="form-label">Facility <i class="bi bi-lock small text-body-secondary" aria-hidden="true"></i></label>
+                                            <input type="text" id="booking-facility" class="form-control bg-body-secondary" value="{{ $pickedPlace['facility'] }}" readonly data-booking-facility>
+                                        </div>
+                                        <div class="col-sm-6">
+                                            <label for="booking-unit" class="form-label">Unit <i class="bi bi-lock small text-body-secondary" aria-hidden="true"></i></label>
+                                            <input type="text" id="booking-unit" class="form-control bg-body-secondary" value="{{ $pickedPlace['unit'] }}" readonly data-booking-unit>
+                                        </div>
+                                    </div>
+                                    @include('facility.partials.damage-fields', ['prefix' => 'booking-', 'showErrors' => $mode === 'booking'])
+                                </div>
+                                <div class="card-footer d-flex flex-wrap gap-2 px-4 py-3">
+                                    <button type="submit" class="btn btn-primary">Send report</button>
+                                    <a href="{{ route('facility.browse') }}" class="btn btn-secondary">Cancel</a>
+                                </div>
+                            </form>
+                        @endif
+                    </div>
+
+                    <div id="mode-spotted" @class(['tab-pane', 'active' => $mode === 'spotted']) role="tabpanel" aria-labelledby="mode-spotted-tab" tabindex="0">
+                        <form method="post" action="{{ route('facility.report-damage.store') }}" enctype="multipart/form-data" @if ($mode === 'spotted') data-focus-error @endif>
+                            @csrf
+                            <input type="hidden" name="mode" value="spotted">
+                            <div class="card-body">
+                                <div class="row g-3 mb-3">
+                                    <div class="col-sm-6">
+                                        <x-dropdown label="Facility" name="facility_id" id="facility" :options="$facilityOptions" :selected="old('facility_id', $facilityId)"
+                                                    placeholder="Pick a facility" :error="$mode === 'spotted' ? $errors->first('facility_id') : null" />
+                                    </div>
+                                    <div class="col-sm-6">
+                                        <x-dropdown label="Unit" name="unit_id" id="unit" :options="$unitOptions" :selected="old('unit_id')"
+                                                    placeholder="Pick a unit" :error="$mode === 'spotted' ? $errors->first('unit_id') : null" :filters="$unitFacilities" filter-by="facility" />
+                                    </div>
+                                </div>
+                                @include('facility.partials.damage-fields', ['prefix' => '', 'showErrors' => $mode === 'spotted'])
+                            </div>
+                            <div class="card-footer d-flex flex-wrap gap-2 px-4 py-3">
+                                <button type="submit" class="btn btn-primary">Send report</button>
+                                <a href="{{ route('facility.browse') }}" class="btn btn-secondary">Cancel</a>
+                            </div>
+                        </form>
+                    </div>
                 </div>
-            </form>
+            </section>
         </div>
 
         <div class="col-lg-5">
@@ -116,10 +166,25 @@
 @push('scripts')
     <script>
         document.addEventListener('DOMContentLoaded', function () {
-            var input = document.querySelector('[data-damage-photo]');
-            input.addEventListener('change', function () {
-                document.querySelector('[data-photo-name]').textContent = input.files.length ? input.files[0].name : 'Add photo';
+            document.querySelectorAll('[data-damage-photo]').forEach(function (input) {
+                input.addEventListener('change', function () {
+                    input.closest('label').querySelector('[data-photo-name]').textContent = input.files.length ? input.files[0].name : 'Add photo';
+                });
             });
+
+            var places = @json($bookingPlaces);
+            var picker = document.getElementById('booking');
+
+            if (picker) {
+                var dropdown = picker.closest('.form-dropdown');
+                dropdown.querySelector('.dropdown-menu').addEventListener('click', function () {
+                    var place = places[dropdown.querySelector('input[type="hidden"]').value];
+                    if (place) {
+                        document.querySelector('[data-booking-facility]').value = place.facility;
+                        document.querySelector('[data-booking-unit]').value = place.unit;
+                    }
+                });
+            }
         });
     </script>
 @endpush

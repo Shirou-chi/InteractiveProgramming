@@ -5,7 +5,7 @@
 @section('content')
     <header class="mb-4 mb-md-5">
         <h1 class="mb-2">Refunds</h1>
-        <p class="text-body-secondary mb-0">{{ $pending->count() }} {{ Str::plural('request', $pending->count()) }} waiting.</p>
+        <p class="text-body-secondary mb-0">{{ $pendingCount }} {{ Str::plural('request', $pendingCount) }} waiting.</p>
     </header>
 
     @if (session('status'))
@@ -16,7 +16,7 @@
         <div class="alert alert-danger" role="alert">{{ $errors->first() }}</div>
     @endif
 
-    @if (! $selected)
+    @if ($refunds->total() === 0)
         <p class="text-body-secondary">No refund requests yet. Members can ask for a refund from their payment history.</p>
     @else
         @php
@@ -38,7 +38,7 @@
                         <h2 id="waiting-title" class="h3 mb-3">Requests</h2>
                         <div class="list-group list-group-flush">
                             @foreach ($refunds as $refund)
-                                <a href="{{ route('payment.admin.refunds', ['refund' => $refund->id]) }}" class="list-group-item list-group-item-action money-row text-body py-3 {{ $refund->id === $selected->id ? 'border border-primary rounded-3 bg-body-secondary' : 'bg-transparent' }}"
+                                <a href="{{ route('payment.admin.refunds', ['page' => $refunds->currentPage(), 'refund' => $refund->id]) }}" class="list-group-item list-group-item-action money-row text-body py-3 {{ $refund->id === $selected->id ? 'border border-primary rounded-3 bg-body-secondary' : 'bg-transparent' }}"
                                    @if ($refund->id === $selected->id) aria-current="true" @endif>
                                     <span>
                                         <span class="d-block fw-medium">{{ $refund->payment->booking->member->user->name }}</span>
@@ -51,6 +51,16 @@
                                 </a>
                             @endforeach
                         </div>
+
+                        @if ($refunds->hasPages())
+                            <nav class="d-flex align-items-center gap-2 mt-3" aria-label="Refund pages">
+                                <span class="small text-body-secondary me-auto">{{ $refunds->firstItem() }}–{{ $refunds->lastItem() }} of {{ $refunds->total() }}</span>
+                                @if ($refunds->onFirstPage()) <span class="btn btn-secondary btn-sm disabled">Previous</span>
+                                @else <a href="{{ $refunds->previousPageUrl() }}" class="btn btn-secondary btn-sm">Previous</a> @endif
+                                @if ($refunds->hasMorePages()) <a href="{{ $refunds->nextPageUrl() }}" class="btn btn-secondary btn-sm">Next</a>
+                                @else <span class="btn btn-secondary btn-sm disabled">Next</span> @endif
+                            </nav>
+                        @endif
 
                         <dl class="small mt-3 mb-0">
                             <div class="money-row py-2">
@@ -84,10 +94,12 @@
                         <div class="card-footer d-grid gap-2 d-sm-flex flex-sm-row-reverse px-4 py-3">
                             <form action="{{ route('payment.admin.refunds.approve', $selected) }}" method="post" onsubmit="return confirm(@js('Send ' . $amount . ' back to ' . $selectedBooking->member->user->name . ' through Stripe?'))">
                                 @csrf
+                                <input type="hidden" name="page" value="{{ $refunds->currentPage() }}">
                                 <button type="submit" class="btn btn-primary w-100">Approve {{ $amount }}</button>
                             </form>
                             <form action="{{ route('payment.admin.refunds.reject', $selected) }}" method="post" onsubmit="return confirm(@js('Reject this ' . $amount . ' refund for ' . $selectedBooking->member->user->name . '?'))">
                                 @csrf
+                                <input type="hidden" name="page" value="{{ $refunds->currentPage() }}">
                                 <button type="submit" class="btn btn-secondary w-100">Reject</button>
                             </form>
                         </div>

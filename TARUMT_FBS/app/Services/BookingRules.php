@@ -19,21 +19,82 @@ class BookingRules
 
     const MAX_UNPAID_HOLDS = 2;
 
+    const RELEASE_TIME = '21:30';
+
+    const HALL_FACILITY = 'Sports Complex (Whole Hall)';
+
+    const HALL_COVERS = 'Badminton';
+
+    public static function opensAt(Carbon $date)
+    {
+        return Carbon::parse($date->copy()->subDays(2)->toDateString() . ' ' . self::RELEASE_TIME);
+    }
+
+    public static function isOpen(Carbon $date)
+    {
+        return self::opensAt($date)->lte(now());
+    }
+
+    public static function opensLabel(Carbon $date)
+    {
+        return 'Opens ' . self::opensAt($date)->format('D H:i');
+    }
+
+    public static function lockedState(Carbon $startsAt)
+    {
+        if (self::isOpen($startsAt)) {
+            return null;
+        }
+
+        return ['state' => 'unreleased', 'label' => self::opensLabel($startsAt), 'left' => 0];
+    }
+
+    public static function nextRelease()
+    {
+        $release = Carbon::parse(today()->toDateString() . ' ' . self::RELEASE_TIME);
+
+        return $release->isFuture() ? $release : $release->addDay();
+    }
+
+    public static function linkedFacilityIds(Facility $facility)
+    {
+        if ($facility->name === self::HALL_FACILITY) {
+            return Facility::where('name', self::HALL_COVERS)->pluck('id')->push($facility->id)->all();
+        }
+
+        if ($facility->name === self::HALL_COVERS) {
+            return Facility::where('name', self::HALL_FACILITY)->pluck('id')->push($facility->id)->all();
+        }
+
+        return [$facility->id];
+    }
+
+    public static function hallFacilities()
+    {
+        return once(fn () => Facility::whereIn('name', [self::HALL_COVERS, self::HALL_FACILITY])->get(['id', 'name']));
+    }
+
+    public static function lockUnits(Unit $unit)
+    {
+        $name = $unit->facility->name;
+
+        if (! in_array($name, [self::HALL_FACILITY, self::HALL_COVERS])) {
+            return Unit::whereKey($unit->id)->lockForUpdate()->get();
+        }
+
+        $facilities = self::hallFacilities();
+        $lockUnitsOf = fn ($facility) => Unit::whereIn('facility_id', $facilities->where('name', $facility)->pluck('id'))->orderBy('id')->lockForUpdate()->get();
+        $courts = $name === self::HALL_FACILITY ? $lockUnitsOf(self::HALL_COVERS) : Unit::whereKey($unit->id)->lockForUpdate()->get();
+
+        return $courts->merge($lockUnitsOf(self::HALL_FACILITY))->sortBy('id')->values();
+    }
+
     public static function hasRoom(Unit $unit, Carbon $startsAt, Carbon $endsAt, $ignoreId = null)
     {
-        $facility = Facility::sharedLock()->find($unit->facility_id);
-        if (! $facility?->is_active) {
-            return false;
-        }
+        self::lockUnits($unit);
 
-        $unit = Unit::lockForUpdate()->find($unit->id);
-        if (! $unit?->is_active) {
-            return false;
-        }
-
-        $unit->setRelation('facility', $facility);
-        $bookings = self::bookingsBetween($facility, $startsAt, $endsAt)->where('id', '!=', $ignoreId);
-        $closures = self::closuresBetween($facility, $startsAt, $endsAt);
+        $bookings = self::bookingsBetween($unit->facility, $startsAt, $endsAt)->where('id', '!=', $ignoreId);
+        $closures = self::closuresBetween($unit->facility, $startsAt, $endsAt);
 
         return self::slotState($unit, $startsAt, $endsAt, $bookings, $closures)['state'] === 'free';
     }
@@ -52,6 +113,14 @@ class BookingRules
             }
         }
 
+        $hallClash = $bookings->contains(function ($booking) use ($unit, $startsAt, $endsAt) {
+            return $booking->unit->facility_id != $unit->facility_id && $booking->starts_at < $endsAt && $booking->ends_at > $startsAt;
+        });
+
+        if ($hallClash) {
+            return ['state' => 'booked', 'label' => 'Booked', 'left' => 0];
+        }
+
         $taken = $bookings->filter(function ($booking) use ($unit, $startsAt, $endsAt) {
             return $booking->unit_id == $unit->id && $booking->starts_at < $endsAt && $booking->ends_at > $startsAt;
         })->count();
@@ -68,7 +137,8 @@ class BookingRules
     public static function bookingsBetween(Facility $facility, Carbon $from, Carbon $to)
     {
         return self::activeBookings()
-            ->whereIn('unit_id', $facility->units()->pluck('id'))
+            ->with('unit')
+            ->whereIn('unit_id', Unit::whereIn('facility_id', self::linkedFacilityIds($facility))->pluck('id'))
             ->where('starts_at', '<', $to)
             ->where('ends_at', '>', $from)
             ->get();
@@ -85,11 +155,25 @@ class BookingRules
             });
     }
 
-    public static function bookingsBlockingDeactivation()
+    public static function dayBookings(Member $member, $ignoreId = null)
     {
         return self::activeBookings()
-            ->where('status', '!=', 'rejected')
-            ->where('ends_at', '>', now());
+            ->with('unit.facility')
+            ->where('member_id', $member->user_id)
+            ->whereNull('purpose')
+            ->where('starts_at', '>=', today())
+            ->when($ignoreId, fn ($query) => $query->where('id', '!=', $ignoreId))
+            ->get();
+    }
+
+    public static function bookingOnDay(Member $member, Carbon $day, $ignoreId = null)
+    {
+        return self::dayBookings($member, $ignoreId)->first(fn ($booking) => $booking->starts_at->isSameDay($day));
+    }
+
+    public static function oneADayMessage(Booking $booking)
+    {
+        return 'You already have a booking on ' . $booking->starts_at->format('D j M') . ' (' . $booking->unit->facility->name . ' ' . $booking->unit->name . ' at ' . $booking->starts_at->format('H:i') . '). You can book one facility a day.';
     }
 
     public static function unpaidHolds(Member $member)
@@ -173,10 +257,6 @@ class BookingRules
 
     public static function canBook(Facility $facility, $role)
     {
-        if (! $facility->is_active) {
-            return false;
-        }
-
         if ($role === 'alumni') {
             return $facility->allow_alumni;
         } elseif ($role === 'public') {
@@ -193,10 +273,6 @@ class BookingRules
 
     public static function priceFor(Facility $facility, $role, Carbon $date)
     {
-        if (in_array($role, ['student', 'staff'], true)) {
-            return '0.00';
-        }
-
         return Price::where('facility_id', $facility->id)
             ->where('role', $role)
             ->where('day_type', $date->isWeekend() ? 'weekend' : 'weekday')

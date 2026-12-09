@@ -5,6 +5,7 @@ use App\Models\AuditLog;
 use App\Models\Payment;
 use App\Models\User;
 use App\Services\EmailService;
+use App\Services\NoShowProcessor;
 use App\Support\PasswordPolicy;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
@@ -170,3 +171,11 @@ Artisan::command('payments:remind', function () {
 })->purpose('Email members about payments that are due soon');
 
 Schedule::command('payments:remind')->hourly();
+
+Artisan::command('bookings:process-no-shows', function (): void {
+    $result = NoShowProcessor::run();
+
+    $this->info('Marked '.$result['marked'].' no-show(s) and created '.$result['banned'].' booking ban(s).');
+})->purpose('Mark missed check-ins and create three-day booking bans');
+
+Schedule::command('bookings:process-no-shows')->everyMinute();

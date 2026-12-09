@@ -22,6 +22,7 @@ class AdminHomeController extends Controller
             'items' => $items,
             'total' => $items->sum('count'),
             'toReview' => $items->sum('count'),
+            'pendingAppeals' => (int) ($items->firstWhere('module', 'Appeals')['count'] ?? 0),
         ]);
     }
 

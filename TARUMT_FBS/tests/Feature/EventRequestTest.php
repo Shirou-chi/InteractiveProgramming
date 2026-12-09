@@ -227,6 +227,7 @@ class EventRequestTest extends TestCase
         $event->payments()->create($parts + ['type' => 'balance', 'status' => 'pending', 'due_at' => now()->addDays(10)]);
 
         $this->get('/events')->assertOk()->assertSee('Pay deposit')->assertSee('Deposit due Sat 12 Dec 2026, 10:00');
+        $this->get('/bookings')->assertSee('class="btn btn-primary btn-sm mt-2" data-confirm-title="Pay the deposit for', false);
         $this->assertSame('pending', $event->fresh()->status);
 
         $deposit->update(['status' => 'paid', 'receipt_no' => 'RCP-20261207-00009', 'paid_at' => now()]);
@@ -250,10 +251,11 @@ class EventRequestTest extends TestCase
     public function test_approved_event_blocks_the_court(): void
     {
         $event = $this->myRequest();
-        $event->update(['starts_at' => '2026-12-09 09:00:00', 'ends_at' => '2026-12-09 12:00:00', 'approved_by' => $this->demoAdmin()->user_id]);
+        $event->update(['starts_at' => '2026-12-07 14:00:00', 'ends_at' => '2026-12-07 17:00:00', 'status' => 'confirmed', 'approved_by' => $this->demoAdmin()->user_id]);
         $this->travel(20)->minutes();
+        $this->actingAs(User::where('email', 'demo2@student.tarc.edu.my')->first());
 
-        $this->post('/book', ['unit_id' => $this->court(2)->id, 'starts_at' => '2026-12-09 10:00', 'hours' => 1])->assertRedirectContains('/book/full');
+        $this->post('/book', ['unit_id' => $this->court(2)->id, 'starts_at' => '2026-12-07 15:00', 'hours' => 1])->assertRedirectContains('/book/full');
     }
 
     public function test_waiting_event_request_keeps_holding_its_slot(): void
@@ -261,6 +263,7 @@ class EventRequestTest extends TestCase
         $event = $this->myRequest();
         $event->update(['starts_at' => '2026-12-08 09:00:00', 'ends_at' => '2026-12-08 12:00:00']);
         $this->travel(20)->minutes();
+        $this->actingAs(User::where('email', 'demo2@student.tarc.edu.my')->first());
 
         $this->post('/book', ['unit_id' => $this->court(2)->id, 'starts_at' => '2026-12-08 10:00', 'hours' => 1])->assertRedirectContains('/book/full');
     }
@@ -301,7 +304,7 @@ class EventRequestTest extends TestCase
         });
         $this->assertDatabaseHas('notifications', ['user_id' => $event->member_id, 'type' => 'event_decision']);
 
-        $this->asMember()->get('/events')
+        $this->asMember()->get('/events?filter=cancelled')
             ->assertSee('Rejected')
             ->assertSee('&lt;b&gt;Hall is closed&lt;/b&gt;', false)
             ->assertDontSee('<b>Hall is closed</b>', false);
@@ -393,6 +396,7 @@ class EventRequestTest extends TestCase
         $later = $this->myRequest('Later day');
         $later->update(['approved_by' => $this->demoAdmin()->user_id]);
         $this->travel(20)->minutes();
+        $this->actingAs(User::where('email', 'demo2@student.tarc.edu.my')->first());
 
         $this->post('/book', ['unit_id' => $this->court(2)->id, 'starts_at' => '2026-12-08 10:00', 'hours' => 1])->assertRedirectContains('/ticket');
 
@@ -423,8 +427,8 @@ class EventRequestTest extends TestCase
     public function test_form_errors_show_under_their_fields(): void
     {
         $this->from('/events/new')->followingRedirects()->send(['from' => '07:00'])
-            ->assertSee('Pick a time between 08:00 and 22:00.')
-            ->assertSee('aria-describedby="time-help"', false);
+            ->assertSee('Pick a start time between 8:00 AM and 9:00 PM.')
+            ->assertSee('aria-describedby="from-error time-help"', false);
 
         $this->from('/events/new')->followingRedirects()->send(['purpose' => ''])
             ->assertSee('Add the event name and what it is for.')
@@ -441,6 +445,28 @@ class EventRequestTest extends TestCase
             ->assertSee('aria-describedby="reason-error"', false);
     }
 
+    public function test_event_list_follows_the_filter_and_shows_six_a_page(): void
+    {
+        $this->myRequest('Old club night')->update(['starts_at' => '2026-12-01 09:00:00', 'ends_at' => '2026-12-01 12:00:00', 'status' => 'confirmed']);
+        $this->myRequest('Dropped quiz night')->update(['status' => 'cancelled']);
+
+        for ($i = 1; $i <= 7; $i++) {
+            $this->myRequest('Future meet ' . $i)->update(['starts_at' => '2026-12-' . (19 + $i) . ' 09:00:00', 'ends_at' => '2026-12-' . (19 + $i) . ' 10:00:00']);
+        }
+
+        $this->get('/events')->assertOk()
+            ->assertSee('Future meet 1')
+            ->assertDontSee('Future meet 7')
+            ->assertDontSee('Old club night')
+            ->assertDontSee('Dropped quiz night')
+            ->assertSee('1–6 of', false)
+            ->assertSee(route('booking.event-status', ['page' => 2]), false);
+        $this->get('/events?page=2')->assertSee('Future meet 7');
+        $this->get('/events?filter=past')->assertSee('Old club night')->assertDontSee('Dropped quiz night')->assertDontSee('Future meet 1');
+        $this->get('/events?filter=cancelled')->assertSee('Dropped quiz night')->assertDontSee('Old club night')->assertDontSee('Future meet 1');
+        $this->get('/events?filter=nope')->assertRedirect();
+    }
+
     public function test_cancelled_event_is_not_called_rejected_and_has_no_deposit_link(): void
     {
         $event = $this->myRequest();
@@ -448,7 +474,7 @@ class EventRequestTest extends TestCase
         $deposit = route('payment.event-deposit', ['booking' => $event->id]);
 
         $this->get('/bookings')->assertOk()->assertSee('Club welcome day')->assertDontSee('Rejected')->assertDontSee($deposit, false);
-        $this->get('/events')->assertOk()->assertSee('Club welcome day')->assertDontSee('Rejected')->assertDontSee($deposit, false);
+        $this->get('/events?filter=cancelled')->assertOk()->assertSee('Club welcome day')->assertDontSee('Rejected')->assertDontSee($deposit, false);
     }
 
     private function decided(string $purpose, array $changes): Booking

@@ -4,12 +4,15 @@ namespace Tests\Feature;
 
 use App\Http\Controllers\CheckoutController;
 use App\Models\Booking;
+use App\Models\Facility;
 use App\Models\Member;
 use App\Models\Notification;
 use App\Models\Payment;
 use App\Models\PromoCode;
 use App\Models\Refund;
+use App\Models\Unit;
 use App\Models\User;
+use App\Services\BookingRules;
 use App\Strategies\PaymentContext;
 use App\Strategies\PaymentStrategy;
 use App\Strategies\StripeCardPayment;
@@ -642,6 +645,86 @@ class StripeStrategyTest extends TestCase
         $this->assertSame('refunded', $payment->fresh()->status);
         $this->assertSame(1, Refund::where('payment_id', $payment->id)->count());
         $this->assertSame('Automatic: Slot was taken while you were paying', Refund::where('payment_id', $payment->id)->first()->reason);
+        $this->assertSame(0, Notification::where('message', 'like', '%is confirmed.')->count());
+    }
+
+    public function test_court_paid_while_the_whole_hall_is_booked_is_refunded(): void
+    {
+        $payment = $this->pendingPayment();
+        $booking = $payment->booking;
+        $booking->update(['status' => 'pending']);
+        $badminton = $booking->unit->facility;
+        $this->assertSame(BookingRules::HALL_COVERS, $badminton->name);
+
+        $hallFacility = Facility::create([
+            'category_id' => $badminton->category_id,
+            'name' => BookingRules::HALL_FACILITY,
+            'building' => 'Sports Complex',
+            'booking_mode' => 'unit',
+            'opens_at' => '09:00',
+            'closes_at' => '21:00',
+        ]);
+        $hall = Unit::create(['facility_id' => $hallFacility->id, 'name' => 'Whole hall', 'floor' => 'Ground Floor', 'min_pax' => 1, 'max_pax' => 200, 'is_active' => true]);
+        Booking::create([
+            'member_id' => User::where('email', 'demo2@student.tarc.edu.my')->firstOrFail()->id,
+            'unit_id' => $hall->id,
+            'booking_as' => 'student',
+            'starts_at' => $booking->starts_at,
+            'ends_at' => $booking->ends_at,
+            'status' => 'confirmed',
+            'qr_token' => Str::random(32),
+        ]);
+
+        $client = $this->fakePaidSession($payment);
+
+        try {
+            $this->get('/checkout/success?session_id=cs_test_paid')
+                ->assertOk()
+                ->assertSee('this time slot was taken while you were paying')
+                ->assertSee('Payment refunded');
+        } finally {
+            ApiRequestor::setHttpClient(null);
+        }
+
+        $this->assertSame(1, $client->refundCalls);
+        $this->assertSame('cancelled', $booking->fresh()->status);
+        $this->assertSame('refunded', $payment->fresh()->status);
+        $this->assertSame('Automatic: Slot was taken while you were paying', Refund::where('payment_id', $payment->id)->value('reason'));
+    }
+
+    public function test_second_booking_on_the_same_day_is_refunded_not_confirmed(): void
+    {
+        $payment = $this->pendingPayment();
+        $booking = $payment->booking;
+        $booking->update(['status' => 'pending']);
+        $otherCourt = Unit::where('facility_id', $booking->unit->facility_id)->where('id', '!=', $booking->unit_id)->firstOrFail();
+
+        Booking::create([
+            'member_id' => $booking->member_id,
+            'unit_id' => $otherCourt->id,
+            'booking_as' => $booking->booking_as,
+            'starts_at' => $booking->starts_at->copy()->addHours(2),
+            'ends_at' => $booking->ends_at->copy()->addHours(2),
+            'status' => 'confirmed',
+            'qr_token' => Str::random(32),
+        ]);
+
+        $client = $this->fakePaidSession($payment);
+
+        try {
+            $this->get('/checkout/success?session_id=cs_test_paid')
+                ->assertOk()
+                ->assertSee('You already have a booking that day')
+                ->assertSee('Payment refunded')
+                ->assertDontSee('is yours');
+        } finally {
+            ApiRequestor::setHttpClient(null);
+        }
+
+        $this->assertSame(1, $client->refundCalls);
+        $this->assertSame('cancelled', $booking->fresh()->status);
+        $this->assertSame('refunded', $payment->fresh()->status);
+        $this->assertSame('Automatic: Member already had a booking that day', Refund::where('payment_id', $payment->id)->first()->reason);
         $this->assertSame(0, Notification::where('message', 'like', '%is confirmed.')->count());
     }
 

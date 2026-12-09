@@ -50,11 +50,9 @@
             <i class="bi bi-sun" aria-hidden="true"></i>
             <i class="bi bi-moon" aria-hidden="true"></i>
         </button>
-        <a href="{{ route('member.notifications') }}" class="rail-link position-relative" aria-label="Notifications{{ $bellUnread > 0 ? ', ' . $bellUnread . ' unread' : '' }}">
+        <a href="{{ route('member.notifications') }}" class="rail-link position-relative" aria-label="Notifications{{ $bellUnread > 0 ? ', ' . $bellUnread . ' unread' : '' }}" @can('access-member') data-live-bell="{{ route('member.notifications.unread') }}" @endcan>
             <i class="bi bi-bell" aria-hidden="true"></i>
-            @if ($bellUnread > 0)
-                <span class="dot text-primary position-absolute top-0 end-0 me-3 mt-3"></span>
-            @endif
+            <span class="dot text-primary position-absolute top-0 end-0 me-3 mt-3" data-bell-dot @if ($bellUnread === 0) hidden @endif></span>
         </a>
         @auth
             <a href="{{ route('member.profile') }}" class="avatar mt-2" aria-label="Profile: @yield('user-name', $displayName)" data-user-avatar="@yield('user-initials', $displayInitials)">
@@ -80,8 +78,8 @@
             <span class="d-none d-xl-inline" aria-hidden="true">·</span>
             <span class="text-body d-none d-xl-inline">KL Setapak</span>
 
-            <span class="ms-auto d-none d-lg-inline">Next release · {{ $now->copy()->addDays(7)->format('D j M') }}</span>
-            <span class="countdown-chip ms-auto ms-lg-0" data-countdown="21:30" aria-label="Time until next slot release">--:--:--</span>
+            <span class="ms-auto d-none d-lg-inline">Next release · {{ \App\Services\BookingRules::nextRelease()->format('D j M, H:i') }}</span>
+            <span class="countdown-chip ms-auto ms-lg-0" data-countdown="{{ \App\Services\BookingRules::RELEASE_TIME }}" aria-label="Time until next slot release">--:--:--</span>
 
             <form class="strip-search position-relative d-none d-lg-block" role="search" action="{{ route('facility.browse') }}">
                 <label for="strip-search" class="visually-hidden">Search a sport or court</label>
@@ -97,15 +95,14 @@
                 <i class="bi bi-sun" aria-hidden="true"></i>
                 <i class="bi bi-moon" aria-hidden="true"></i>
             </button>
-            <a href="{{ route('member.notifications') }}" class="btn btn-secondary rounded-circle icon-btn position-relative px-2 py-1" aria-label="Notifications{{ $bellUnread > 0 ? ', ' . $bellUnread . ' unread' : '' }}">
+            <a href="{{ route('member.notifications') }}" class="btn btn-secondary rounded-circle icon-btn position-relative px-2 py-1" aria-label="Notifications{{ $bellUnread > 0 ? ', ' . $bellUnread . ' unread' : '' }}" @can('access-member') data-live-bell="{{ route('member.notifications.unread') }}" @endcan>
                 <i class="bi bi-bell" aria-hidden="true"></i>
-                @if ($bellUnread > 0)
-                    <span class="dot text-primary position-absolute top-0 end-0"></span>
-                @endif
+                <span class="dot text-primary position-absolute top-0 end-0" data-bell-dot @if ($bellUnread === 0) hidden @endif></span>
             </a>
         </header>
 
         <main id="main" class="px-3 px-md-5 py-4 py-md-5">
+            <x-breadcrumbs />
             @yield('content')
         </main>
     </div>
@@ -133,6 +130,10 @@
             </form>
         @endauth
     </nav>
+
+    @if (request()->routeIs('home', 'member.profile') && auth()->user()?->can('access-member'))
+        <x-member-tour :auto="request()->routeIs('home')" />
+    @endif
 
     @stack('scripts')
 </body>

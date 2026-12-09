@@ -26,7 +26,6 @@
             <h1 class="mb-2">Event request details</h1>
             <p class="text-body-secondary mb-0">Read only. This request was already decided.</p>
         </div>
-        <a href="{{ route('booking.admin.event-history') }}" class="btn btn-secondary">Back to history</a>
     </header>
 
     <section class="card" aria-labelledby="request-title">

@@ -103,6 +103,7 @@ class TarumtFacilitySeeder extends Seeder
             ['name' => 'Karaoke Room', 'category' => 'Recreation', 'building' => 'Club House', 'floor' => '1st Floor', 'mode' => 'unit', 'opens' => '09:00', 'closes' => '21:00', 'photo' => null, 'units' => [['Karaoke Room'], 1, 10], 'prices' => $members],
             ['name' => 'Basketball 3x3', 'category' => 'Sports', 'building' => 'Outdoor Facilities', 'floor' => 'Ground Floor', 'mode' => 'unit', 'opens' => '09:00', 'closes' => '21:00', 'photo' => 'basketball3x31.jpg', 'units' => [$courts(1), 6, 10], 'prices' => $members + ['alumni' => 50, 'public' => 100]],
             ['name' => 'Basketball', 'category' => 'Sports', 'building' => 'Outdoor Facilities', 'floor' => 'Ground Floor', 'mode' => 'unit', 'opens' => '09:00', 'closes' => '21:00', 'photo' => 'basketballfull1.jpg', 'units' => [$courts(2), 1, 15], 'prices' => []],
+            ['name' => 'Sports Complex (Whole Hall)', 'category' => 'Sports', 'building' => 'Sports Complex', 'floor' => 'Ground Floor', 'mode' => 'unit', 'opens' => '09:00', 'closes' => '21:00', 'photo' => null, 'units' => [['Whole hall'], 1, 200], 'prices' => []],
         ];
     }
 }

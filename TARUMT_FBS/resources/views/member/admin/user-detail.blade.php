@@ -5,7 +5,6 @@
 @section('content')
     @php $alumni = $user->member->alumniProfile; @endphp
     <header class="mb-4 mb-md-5">
-        <a href="{{ route('member.admin.users') }}" class="d-inline-block small text-body-secondary mb-2"><i class="bi bi-arrow-left me-1" aria-hidden="true"></i>Users</a>
         <h1 class="mb-2">{{ $user->name }}</h1>
         <p class="text-body-secondary mb-0">{{ $user->email }} · {{ $user->member->member_no }} · joined {{ $user->member->joined_at?->format('d M Y') ?? 'unknown' }}</p>
     </header>
@@ -26,6 +25,7 @@
                         <div class="money-row py-3 border-bottom"><dt class="fw-normal text-body-secondary">Member number</dt><dd class="mb-0 font-monospace">{{ $user->member->member_no }}</dd></div>
                         <div class="money-row py-3 border-bottom"><dt class="fw-normal text-body-secondary">Phone</dt><dd class="mb-0">{{ $user->member->phone_number ?: '—' }}</dd></div>
                         <div class="money-row py-3 border-bottom"><dt class="fw-normal text-body-secondary">Bookings</dt><dd class="mb-0">{{ $user->member->bookings_count }}</dd></div>
+                        <div class="money-row py-3 border-bottom"><dt class="fw-normal text-body-secondary">No-shows</dt><dd class="mb-0">{{ $user->member->no_shows_count }}</dd></div>
                         @if ($user->member->studentProfile)
                             <div class="money-row py-3 border-bottom"><dt class="fw-normal text-body-secondary">Student ID</dt><dd class="mb-0">{{ $user->member->studentProfile->student_id }}</dd></div>
                             <div class="money-row py-3"><dt class="fw-normal text-body-secondary">Programme</dt><dd class="mb-0">{{ $user->member->studentProfile->programme }}</dd></div>

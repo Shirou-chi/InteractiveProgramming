@@ -17,8 +17,11 @@
     @if ($errors->any())
         <div class="alert alert-danger" role="alert">
             {{ $errors->first() }}
+            @if (session('day_booking'))
+                <a href="{{ session('day_booking') }}">Open that booking</a>
+            @endif
             @foreach (session('unpaid_holds', []) as $hold)
-                <div>{{ $hold['label'] }} (<a href="{{ $hold['pay'] }}">Pay now</a> / <a href="{{ $hold['cancel'] }}">Cancel</a>)</div>
+                <div>{{ $hold['label'] }} (<a href="{{ $hold['pay'] }}" data-confirm-title="Pay for {{ $hold['label'] }}?" data-confirm="You check the total and pay on the next page." data-confirm-ok="Go to payment">Pay now</a> / <a href="{{ $hold['cancel'] }}">Cancel</a>)</div>
             @endforeach
         </div>
     @endif
@@ -30,7 +33,7 @@
                     <h2 id="sessions-title" class="h3 mb-3">Sessions</h2>
                     <div class="d-flex flex-md-wrap gap-2 overflow-x-auto pb-2 mb-3" role="group" aria-label="Date">
                         @foreach ($days as $i => $day)
-                            <button type="button" class="btn chip m3-day" data-day-target="{{ $i }}" aria-pressed="{{ $i === $pickedDay ? 'true' : 'false' }}">
+                            <button type="button" class="btn chip m3-day" data-day-target="{{ $i }}" aria-pressed="{{ $i === $pickedDay ? 'true' : 'false' }}" @disabled($day['locked'])>
                                 <span class="d-block small">{{ $day['name'] }}</span>
                                 <span class="d-block fw-semibold">{{ $day['short'] }}</span>
                                 <span class="d-block small">{{ $day['status'] }}</span>
@@ -62,10 +65,12 @@
                                     </span>
                                     @if ($isPast)
                                         <span class="d-block small text-body-secondary mt-2">Past</span>
+                                    @elseif ($cell['state'] === 'unreleased')
+                                        <span class="d-block small text-body-secondary mt-2">{{ $cell['label'] }}</span>
                                     @elseif ($isClosed)
-                                        <span class="d-block small text-warning mt-2">Closed: {{ $cell['label'] }}</span>
+                                        <span class="d-block small text-warning mt-2">Closed: {{ $cell['label'] }} · <a href="{{ route('booking.alternatives', ['unit' => $unit->id, 'starts_at' => $cell['startsAt'], 'hours' => 1]) }}">See other times</a></span>
                                     @elseif ($left === 0)
-                                        <span class="d-block small text-body-secondary mt-2">Full</span>
+                                        <span class="d-block small text-body-secondary mt-2">Full · <a href="{{ route('booking.alternatives', ['unit' => $unit->id, 'starts_at' => $cell['startsAt'], 'hours' => 1]) }}">See other times</a></span>
                                     @else
                                         <span class="progress m3-bar mt-2" role="progressbar" aria-label="{{ $sessionName }} booked" aria-valuenow="{{ $barWidth }}" aria-valuemin="0" aria-valuemax="100">
                                             <span class="progress-bar {{ $left <= 3 ? 'bg-warning' : 'bg-success' }}" style="width: {{ $barWidth }}%"></span>
@@ -84,7 +89,8 @@
         </div>
 
         <div class="col-lg-5">
-            <form action="{{ route('booking.store') }}" method="post" id="spot-form" class="card" aria-labelledby="spot-title" data-spot-card>
+            <form action="{{ route('booking.store') }}" method="post" id="spot-form" class="card" aria-labelledby="spot-title" data-spot-card
+                  data-confirm-title="Book {{ $picked ? $days[$pickedDay]['label'] . ' · ' . $picked['time'] : 'this session' }}?" data-confirm="{{ $facility->name }}, one spot for 1 hour. {{ $free ? 'It is confirmed straight away.' : 'You pay at checkout next.' }}" data-confirm-ok="{{ $free ? 'Confirm booking' : 'Book my spot' }}">
                 @csrf
                 <input type="hidden" name="unit_id" value="{{ $unit->id }}">
                 <input type="hidden" name="starts_at" id="starts-at" value="{{ $picked['startsAt'] ?? '' }}">
@@ -123,6 +129,8 @@
             </form>
         </div>
     </div>
+
+    <x-confirm-modal />
 @endsection
 
 @push('scripts')

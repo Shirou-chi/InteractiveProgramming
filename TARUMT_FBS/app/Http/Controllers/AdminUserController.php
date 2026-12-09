@@ -75,7 +75,10 @@ class AdminUserController extends Controller
         abort_unless($user->member()->exists(), 404);
 
         $user->load(['member.studentProfile', 'member.staffProfile', 'member.alumniProfile.verifier.user', 'member.alumniProfile.rejecter.user', 'member.publicProfile', 'admin']);
-        $user->member->loadCount('bookings');
+        $user->member->loadCount([
+            'bookings',
+            'bookings as no_shows_count' => fn ($query) => $query->where('status', 'no_show'),
+        ]);
 
         return view('member.admin.user-detail', compact('user'));
     }

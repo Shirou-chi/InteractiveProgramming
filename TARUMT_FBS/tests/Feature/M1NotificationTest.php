@@ -221,6 +221,24 @@ class M1NotificationTest extends TestCase
         $this->actingAs($user)->get('/notifications')->assertSee('Notifications, 1 unread');
     }
 
+    public function test_unread_count_endpoint_returns_only_own_unread(): void
+    {
+        $user = $this->member();
+        $other = User::factory()->create(['status' => 'active', 'email_verified_at' => now()]);
+        NotificationCenter::send($user, 'account', 'One');
+        NotificationCenter::send($user, 'account', 'Two');
+        NotificationCenter::send($other, 'account', 'Not yours');
+        Notification::where('user_id', $user->id)->first()->update(['read_at' => now()]);
+
+        $this->actingAs($user)->getJson(route('member.notifications.unread'))->assertOk()->assertExactJson(['unread' => 1]);
+        $this->actingAs($user)->get('/notifications')->assertSee('data-live-bell="' . route('member.notifications.unread') . '"', false);
+    }
+
+    public function test_unread_count_endpoint_needs_a_member(): void
+    {
+        $this->get(route('member.notifications.unread'))->assertRedirect('/login');
+    }
+
     public function test_guest_is_sent_to_login(): void
     {
         $this->get('/notifications')->assertRedirect('/login');

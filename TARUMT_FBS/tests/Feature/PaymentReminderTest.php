@@ -88,7 +88,7 @@ class PaymentReminderTest extends TestCase
         $this->assertCount(0, $this->sentTo('demo@student.tarc.edu.my'));
 
         $mail = $this->sentTo('aisyah@student.tarc.edu.my')->first();
-        $this->assertSame('Split payment request', $mail->subjectLine);
+        $this->assertSame('TAR UMT FBS: Split-payment requests', $mail->subjectLine);
         $this->assertSame('Pay my share', $mail->buttonText);
         $this->assertSame(url('/split/status?payment=' . $payment->id), $mail->buttonUrl);
         $this->assertStringContainsString('RM5.96', $mail->messageText);

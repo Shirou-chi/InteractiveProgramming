@@ -26,8 +26,9 @@
                 @csrf
                 <div class="card-body">
                     <h2 id="no-show-title" class="h3 mb-1">No-shows</h2>
-                    <p class="small text-body-secondary mb-3">Get no-shows from the Booking module. Each new one becomes a 3-day booking ban.</p>
+                    <p class="small text-body-secondary mb-3">No-shows are normally processed automatically. Use this to retry any records still missing a 3-day booking ban.</p>
                     <button type="submit" class="btn btn-secondary w-100">Import no-shows</button>
+                    <a href="{{ route('booking.admin.check-in') }}#no-show-records" class="d-block small mt-3">View no-show records</a>
                 </div>
             </form>
 
@@ -44,7 +45,7 @@
                                         $isOpen = $selected && $selected->id === $item->id;
                                         $itemName = $item->penalty->member->user->name;
                                     @endphp
-                                    <a href="{{ route('member.admin.appeals', array_filter(['appeal' => $item->id, 'page' => request('page')])) }}"
+                                    <a href="{{ route('member.admin.appeals', array_filter(['appeal' => $item->id, 'page' => request('page'), 'decided_page' => request('decided_page')])) }}"
                                        class="d-flex align-items-center gap-3 p-3 text-body text-decoration-none rounded-4 {{ $isOpen ? 'border border-primary bg-body-secondary' : '' }}"
                                        @if ($isOpen) aria-current="true" @endif>
                                         <span class="avatar" aria-hidden="true">{{ strtoupper(mb_substr($itemName, 0, 2)) }}</span>
@@ -61,13 +62,13 @@
                                 @endforeach
                             </nav>
                         @endif
-                        @if ($group === 'Waiting' && $pending->hasPages())
+                        @if ($items->hasPages())
                             <div class="d-flex gap-2 mt-3">
-                                @if ($pending->previousPageUrl())
-                                    <a href="{{ $pending->previousPageUrl() }}" class="btn btn-secondary btn-sm">Newer</a>
+                                @if ($items->previousPageUrl())
+                                    <a href="{{ $items->previousPageUrl() }}" class="btn btn-secondary btn-sm">Newer</a>
                                 @endif
-                                @if ($pending->nextPageUrl())
-                                    <a href="{{ $pending->nextPageUrl() }}" class="btn btn-secondary btn-sm">Show older</a>
+                                @if ($items->nextPageUrl())
+                                    <a href="{{ $items->nextPageUrl() }}" class="btn btn-secondary btn-sm">Show older</a>
                                 @endif
                             </div>
                         @endif
