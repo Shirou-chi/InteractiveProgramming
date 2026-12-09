@@ -613,7 +613,7 @@ class BookingTest extends TestCase
         $count = Booking::count();
 
         $this->book($this->court(1), '2026-12-07 14:00')
-            ->assertSessionHasErrors(['starts_at' => 'You already have a booking on Mon 7 Dec (Badminton Court 2 at 14:00). You can book one facility a day.']);
+            ->assertSessionHasErrors(['starts_at' => 'You already have a booking at 14:00-15:00 (Badminton Court 2).']);
 
         $this->assertSame($count, Booking::count());
     }
@@ -772,7 +772,7 @@ class BookingTest extends TestCase
 
         $html = $this->get('/bookings')->assertOk()->assertSee('Show this QR at the counter to check in.')->getContent();
 
-        $this->assertStringContainsString('href="' . route('booking.manage', ['booking' => $booking->id]) . '" class="btn btn-link text-body fw-semibold text-decoration-none">Reschedule</a>', $html);
+        $this->assertStringContainsString('href="' . route('booking.manage', ['booking' => $booking->id]) . '" class="btn btn-secondary">Reschedule</a>', $html);
         $this->assertStringContainsString('href="' . route('booking.show-ticket', ['booking' => $booking->id]) . '" class="btn btn-secondary">Show QR</a>', $html);
         $this->assertSame(3, substr_count($html, 'class="modal fade" id="cancel-'));
 

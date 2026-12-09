@@ -247,7 +247,7 @@ class BookingServiceClientTest extends TestCase
         $this->assertSame('pending', $booking->fresh()->status);
     }
 
-    public function test_paid_hold_is_cancelled_and_refunded_when_the_member_already_has_a_booking_that_day(): void
+    public function test_paid_hold_is_cancelled_and_refunded_when_the_member_has_an_overlapping_booking(): void
     {
         Http::fake(['*' => $this->paymentStatus('paid')]);
         $booking = $this->pendingBooking();
@@ -255,8 +255,8 @@ class BookingServiceClientTest extends TestCase
             'member_id' => $booking->member_id,
             'unit_id' => Facility::where('booking_mode', 'shared')->first()->units()->first()->id,
             'booking_as' => 'alumni',
-            'starts_at' => $booking->starts_at->copy()->setTime(18, 0),
-            'ends_at' => $booking->starts_at->copy()->setTime(19, 0),
+            'starts_at' => $booking->starts_at,
+            'ends_at' => $booking->ends_at,
             'status' => 'confirmed',
             'qr_token' => Str::random(32),
         ]);
@@ -274,7 +274,7 @@ class BookingServiceClientTest extends TestCase
 
         $this->assertUnitLockedBeforeReads(fn () => $this->get('/bookings/' . $booking->id . '/ticket'))
             ->assertOk()
-            ->assertSee('You already have a booking that day, so this booking was cancelled.')
+            ->assertSee('You already have a booking at that time or 3 bookings that day, so this booking was cancelled.')
             ->assertDontSee('Payment received. Your booking is confirmed.');
 
         $this->assertSame('cancelled', $booking->fresh()->status);
