@@ -106,12 +106,12 @@
                     </div>
                     @if ($selected->status === 'pending')
                         <div class="card-footer d-grid gap-2 d-sm-flex flex-sm-row-reverse px-4 py-3">
-                            <form action="{{ route('payment.admin.refunds.approve', $selected) }}" method="post" onsubmit="return confirm(@js('Approve refund of ' . $amount . ' and cancel this booking?'))">
+                            <form action="{{ route('payment.admin.refunds.approve', $selected) }}" method="post" data-confirm-title="Approve this refund?" data-confirm="Refund {{ $amount }} to {{ $selectedBooking->member->user->name }}? {{ $selectedPayment->type === 'equipment' ? 'The equipment rental' : 'The booking' }} will be cancelled." data-confirm-ok="Approve refund">
                                 @csrf
                                 <input type="hidden" name="page" value="{{ $refunds->currentPage() }}">
                                 <button type="submit" class="btn btn-primary w-100">Approve {{ $amount }}</button>
                             </form>
-                            <form action="{{ route('payment.admin.refunds.reject', $selected) }}" method="post" onsubmit="return confirm(@js('Reject this ' . $amount . ' refund for ' . $selectedBooking->member->user->name . '?'))">
+                            <form action="{{ route('payment.admin.refunds.reject', $selected) }}" method="post" data-confirm-title="Reject this refund?" data-confirm="Reject this {{ $amount }} refund? The member can't ask again for this payment." data-confirm-ok="Reject refund">
                                 @csrf
                                 <input type="hidden" name="page" value="{{ $refunds->currentPage() }}">
                                 <button type="submit" class="btn btn-secondary w-100">Reject</button>
@@ -122,4 +122,6 @@
             </div>
         </div>
     @endif
+
+    <x-confirm-modal />
 @endsection

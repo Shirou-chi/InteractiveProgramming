@@ -98,6 +98,24 @@ class BookingRefundTest extends TestCase
         ]);
     }
 
+    public function test_my_bookings_says_cancel_and_refund_only_for_a_paid_booking(): void
+    {
+        $booking = $this->booking();
+
+        $this->get('/bookings')
+            ->assertOk()
+            ->assertSee('>Cancel</button>', false)
+            ->assertDontSee('Cancel and refund')
+            ->assertDontSee('goes back to your card');
+
+        $this->payment($booking);
+
+        $this->get('/bookings')
+            ->assertOk()
+            ->assertSee('Cancel and refund')
+            ->assertSee('RM17.90 goes back to your card.');
+    }
+
     public function test_cancelling_a_paid_booking_refunds_it(): void
     {
         $booking = $this->booking();

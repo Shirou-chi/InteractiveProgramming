@@ -14,6 +14,8 @@ use Illuminate\Support\Facades\DB;
 
 class RefundController extends Controller
 {
+    const REJECTED_MESSAGE = 'Your refund for this payment was rejected. Please contact the sports office.';
+
     public function create(Request $request)
     {
         if (! $request->filled('payment')) {
@@ -24,6 +26,10 @@ class RefundController extends Controller
 
         if (RefundService::hasOpenRefund($payment)) {
             return redirect()->route('payment.history')->with('warning', 'A refund is already requested for that payment.');
+        }
+
+        if ($payment->hasRejectedRequest()) {
+            return redirect()->route('payment.history')->with('warning', self::REJECTED_MESSAGE);
         }
 
         $shares = $payment->shares()->with('member.user')->where('status', 'paid')->get();
@@ -49,6 +55,10 @@ class RefundController extends Controller
 
         if (RefundService::hasOpenRefund($payment)) {
             return redirect()->route('payment.history')->with('warning', 'A refund is already requested for that payment.');
+        }
+
+        if ($payment->hasRejectedRequest()) {
+            return redirect()->route('payment.history')->with('warning', self::REJECTED_MESSAGE);
         }
 
         Refund::create([

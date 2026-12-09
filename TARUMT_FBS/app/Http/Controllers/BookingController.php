@@ -407,7 +407,25 @@ class BookingController extends Controller
         $showEvents = (int) $request->input('events', self::SHOW_STEP);
         $member = $this->member();
 
-        $all = $this->myBookings($member)->with('unit.facility.equipment', 'openMatch')->orderBy('starts_at')->get();
+        $all = $this->myBookings($member)->with('unit.facility.equipment', 'openMatch', 'payments.refunds', 'payments.shares')->orderBy('starts_at')->get();
+
+        $refundAmounts = $all->mapWithKeys(function ($booking) {
+            $amount = 0;
+
+            foreach ($booking->payments as $payment) {
+                if ($payment->amount <= 0 || $payment->refunds->whereIn('status', ['pending', 'approved'])->isNotEmpty()) {
+                    continue;
+                }
+
+                if ($payment->status === 'paid') {
+                    $amount += $payment->amount;
+                } elseif ($payment->status === 'pending') {
+                    $amount += $payment->shares->where('status', 'paid')->sum('amount');
+                }
+            }
+
+            return [$booking->id => $amount];
+        });
 
         $events = $all->filter(fn ($booking) => $booking->purpose);
         $bookings = $all->reject(fn ($booking) => $booking->purpose);
@@ -423,7 +441,7 @@ class BookingController extends Controller
         $moreEvents = $events->count() > $showEvents ? route('booking.my-bookings', ['filter' => $filter, 'show' => $show, 'events' => $showEvents + self::SHOW_STEP]) . '#events-title' : null;
         $events = $events->take($showEvents);
 
-        return view('booking.my-bookings', compact('member', 'filter', 'groups', 'shown', 'events', 'moreBookings', 'moreEvents'));
+        return view('booking.my-bookings', compact('member', 'filter', 'groups', 'shown', 'events', 'moreBookings', 'moreEvents', 'refundAmounts'));
     }
 
     public function statuses()
