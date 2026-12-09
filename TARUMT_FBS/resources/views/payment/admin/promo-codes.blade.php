@@ -8,9 +8,18 @@
 @endphp
 
 @section('content')
-    <header class="mb-4 mb-md-5">
-        <h1 class="mb-2">Promo codes</h1>
-        <p class="text-body-secondary mb-0">{{ $activeCount }} codes live. Codes take money off the base price before SST; members see a discount line at checkout.</p>
+    <header class="d-flex flex-wrap align-items-end justify-content-between gap-3 mb-4 mb-md-5">
+        <div>
+            <p class="section-mark mb-2"><span class="section-mark-num">01</span>Promo codes</p>
+            <h1 class="mb-2">Promo codes</h1>
+            <p class="text-body-secondary mb-0">{{ $activeCount }} codes live. Codes take money off the base price before SST; members see a discount line at checkout.</p>
+        </div>
+        @include('payment.admin.partials.export-menu', [
+            'csv' => route('payment.admin.promo-codes.export', array_filter($filters)),
+            'pdf' => route('payment.admin.promo-codes.print', array_filter($filters)),
+            'csvBase' => route('payment.admin.promo-codes.export'),
+            'pdfBase' => route('payment.admin.promo-codes.print'),
+        ])
     </header>
 
     @if (session('status'))
@@ -21,25 +30,18 @@
         <div class="col-xl-7">
             <section class="card h-100" aria-labelledby="codes-title">
                 <div class="card-body">
-                    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
-                        <h2 id="codes-title" class="h3 mb-0">All codes</h2>
-                        <div class="d-flex gap-2">
-                            <a href="{{ route('payment.admin.promo-codes.export', array_filter($filters)) }}" data-export="{{ route('payment.admin.promo-codes.export') }}" class="btn btn-sm btn-secondary">Export CSV</a>
-                            <a href="{{ route('payment.admin.promo-codes.print', array_filter($filters)) }}" data-export="{{ route('payment.admin.promo-codes.print') }}" target="_blank" rel="noopener" class="btn btn-sm btn-secondary">Export PDF</a>
-                        </div>
-                    </div>
+                    <h2 id="codes-title" class="section-mark mb-3"><span class="section-mark-num">02</span>All codes</h2>
 
-                    <form method="get" action="{{ route('payment.admin.promo-codes') }}" class="row g-3 align-items-end mb-3" data-live-list="#promo-results">
-                        <div class="col-12 col-md-6">
-                            <label for="promo-search" class="form-label">Search</label>
+                    <form method="get" action="{{ route('payment.admin.promo-codes') }}" class="filter-bar mb-3" data-live-list="#promo-results">
+                        <div class="search-field">
+                            <label for="promo-search" class="visually-hidden">Search by code</label>
+                            <i class="bi bi-search" aria-hidden="true"></i>
                             <input type="search" id="promo-search" name="q" value="{{ $filters['q'] }}" class="form-control" placeholder="Search by code" maxlength="100" autocomplete="off">
                         </div>
-                        <x-dropdown label="Status" name="status" id="promo-status" :options="\App\Http\Controllers\PromoCodeController::STATUSES" :selected="$filters['status']" class="col-6 col-md-3" />
-                        <x-dropdown label="Sort by" name="sort" id="promo-sort" :options="\App\Http\Controllers\PromoCodeController::SORTS" :selected="$filters['sort']" class="col-6 col-md-3" />
-                        <div class="col-12 d-flex align-items-center gap-2">
-                            <noscript><button type="submit" class="btn btn-primary btn-sm">Apply</button></noscript>
-                            <a href="{{ route('payment.admin.promo-codes') }}" class="btn btn-secondary btn-sm">Reset</a>
-                        </div>
+                        <x-dropdown inline label="Status" name="status" id="promo-status" :options="array_merge(\App\Http\Controllers\PromoCodeController::STATUSES, ['' => 'All'])" :selected="$filters['status']" class="filter-sort" />
+                        <x-dropdown inline label="Sort" name="sort" id="promo-sort" :options="\App\Http\Controllers\PromoCodeController::SORTS" :selected="$filters['sort']" class="filter-sort" />
+                        <noscript><button type="submit" class="btn btn-primary btn-sm">Apply</button></noscript>
+                        <a href="{{ route('payment.admin.promo-codes') }}" class="small fw-semibold ms-1" data-clear-filters @unless ($filters['q'] !== '' || $filters['status'] !== '') hidden @endunless>Clear filters</a>
                     </form>
 
                     <div id="promo-results">

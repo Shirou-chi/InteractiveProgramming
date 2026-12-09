@@ -1,110 +1,194 @@
 @if ($refunds->total() === 0)
+    @php
+        $nothing = [];
+        if ($filters['q'] !== '') {
+            $nothing[] = 'for "' . $filters['q'] . '"';
+        }
+        if ($filters['status'] !== '') {
+            $nothing[] = 'with status ' . \App\Http\Controllers\RefundController::STATUSES[$filters['status']];
+        }
+        if ($filters['venue'] !== '') {
+            $nothing[] = 'at ' . $filters['venue'];
+        }
+        if ($filters['facility'] !== '') {
+            $nothing[] = 'in ' . \App\Models\Facility::find($filters['facility'])?->name;
+        }
+        if ($filters['from'] !== '' && $filters['to'] !== '') {
+            $nothing[] = 'between ' . \Illuminate\Support\Carbon::parse($filters['from'])->format('j M') . ' and ' . \Illuminate\Support\Carbon::parse($filters['to'])->format('j M Y');
+        } elseif ($filters['from'] !== '') {
+            $nothing[] = 'from ' . \Illuminate\Support\Carbon::parse($filters['from'])->format('j M Y');
+        } elseif ($filters['to'] !== '') {
+            $nothing[] = 'until ' . \Illuminate\Support\Carbon::parse($filters['to'])->format('j M Y');
+        }
+        $nothingText = $nothing ? 'Nothing ' . implode(' ', $nothing) . '.' : 'Nothing here.';
+        $hint = $filters['q'] !== '' ? 'Check the spelling or widen the dates.' : 'Try wider dates or fewer filters.';
+    @endphp
     <div class="card">
         <div class="card-body text-center py-5">
-            <p class="fw-medium mb-1">No refunds match these filters</p>
-            <p class="text-body-secondary mb-3">Try a different search or clear the filters.</p>
-            <a href="{{ route('payment.admin.refunds') }}" class="btn btn-secondary">Clear filters</a>
+            <h2 class="h4 mb-2">No refunds match these filters</h2>
+            <p class="text-body-secondary mx-auto mb-3 empty-text">{{ $nothingText }} {{ $hint }}</p>
+            <a href="{{ route('payment.admin.refunds') }}" class="btn btn-secondary btn-sm">Clear all filters</a>
         </div>
     </div>
 @else
     @php
         $selectedPayment = $selected->payment;
         $selectedBooking = $selectedPayment->booking;
+        $memberName = $selectedBooking->member->user->name;
+        $firstName = explode(' ', $memberName)[0];
+        $place = $selectedBooking->unit->facility->name . ' ' . $selectedBooking->unit->name;
         $amount = 'RM' . number_format($selected->amount, 2);
         $headingPrefix = ['approved' => 'Approved: ', 'rejected' => 'Rejected: '][$selected->status] ?? 'Refund request: ';
         $paidShares = $selectedPayment->shares->whereIn('status', ['paid', 'refunded']);
+        $isEquipment = $selectedPayment->type === 'equipment';
+        $paidWith = $selectedPayment->methodLabel();
         $details = [
-            ['label' => 'Receipt', 'value' => $selectedPayment->receipt_no],
-            ['label' => 'Booking', 'value' => $selectedBooking->unit->facility->name . ' ' . $selectedBooking->unit->name . ' · ' . $selectedBooking->starts_at->format('j M H:i')],
-            ['label' => 'Paid with', 'value' => $selectedPayment->methodLabel()],
-            ['label' => 'Requested', 'value' => $selected->requested_at->format('j M Y H:i')],
+            ['label' => 'Receipt', 'value' => $selectedPayment->receipt_no, 'mono' => true],
+            ['label' => 'Booking', 'value' => $place . ' · ' . $selectedBooking->starts_at->format('D j M Y, H:i'), 'mono' => false],
+            ['label' => 'Venue', 'value' => $selectedBooking->unit->facility->building, 'mono' => false],
+            ['label' => 'Paid with', 'value' => $paidWith, 'mono' => true],
+            ['label' => 'Requested', 'value' => $selected->requested_at->format('j M Y, H:i'), 'mono' => false],
         ];
+
+        $cancelsBooking = in_array($selectedBooking->status, ['pending', 'confirmed']) && $selectedBooking->starts_at->isFuture();
+        if ($isEquipment) {
+            $cancelLine = 'Cancels the equipment rental.';
+        } elseif ($cancelsBooking) {
+            $cancelLine = 'Cancels the booking.';
+        } else {
+            $cancelLine = '';
+        }
+        $moneyLine = $paidShares->count() > 1 ? 'Money goes back to each person who paid.' : 'Money goes back to ' . $paidWith . '.';
+
+        if ($paidShares->count() > 2) {
+            $approveText = 'All ' . $paidShares->count() . ' people who paid get their shares back to the card they paid with.';
+        } elseif ($paidShares->count() === 2) {
+            $payerNames = $paidShares->map(fn ($share) => explode(' ', $share->member->user->name)[0])->values();
+            $approveText = $payerNames[0] . ' and ' . $payerNames[1] . ' get their shares back to the card they paid with.';
+        } else {
+            $approveText = $firstName . ' gets the money back to the card they paid with.';
+        }
+        $approveText .= " You can't undo this.";
+
+        $approveRows = [['Refund to ' . ($paidShares->count() > 1 ? 'each payer' : $paidWith), $amount]];
+        if ($isEquipment) {
+            $approveRows[] = ['Equipment rental', 'Cancelled'];
+        } else {
+            $approveRows[] = ['Booking', $cancelsBooking ? 'Cancelled' : 'Stays as it is'];
+        }
+
+        $rejectText = ($isEquipment ? 'The equipment rental' : 'The booking') . " stays as it is and no money moves. " . $firstName . " can't ask again for this payment.";
     @endphp
 
-    <div class="row g-4 g-xl-5">
-        <div class="col-xl-5 {{ $showDetail ? 'd-none d-xl-block' : '' }}">
+    <div class="row g-4">
+        <div class="col-xl-6 {{ $showDetail ? 'd-none d-xl-block' : '' }}">
             <section class="card h-100" aria-labelledby="waiting-title">
-                <div class="card-body">
-                    <h2 id="waiting-title" class="h3 mb-3">Requests</h2>
-                    <div class="list-group list-group-flush">
+                <div class="card-body d-flex flex-column">
+                    <div class="d-flex align-items-center justify-content-between gap-3 mb-3">
+                        <h2 id="waiting-title" class="section-mark"><span class="section-mark-num">02</span>Requests</h2>
+                        <span class="small text-body-secondary">{{ $refunds->total() }} total</span>
+                    </div>
+                    <div class="refund-row refund-row-head d-none d-md-grid" aria-hidden="true">
+                        <span>Member</span>
+                        <span>Status</span>
+                        <span class="text-end">Amount</span>
+                    </div>
+                    <div class="refund-list">
                         @foreach ($refunds as $refund)
                             <a href="{{ route('payment.admin.refunds', array_merge(request()->query(), ['page' => $refunds->currentPage(), 'refund' => $refund->id])) }}" data-live-link
-                               class="list-group-item list-group-item-action money-row money-row-3 text-body py-3 {{ $refund->id === $selected->id ? 'border border-primary rounded-3 bg-body-secondary' : 'bg-transparent' }}"
-                               @if ($refund->id === $selected->id) aria-current="true" @endif>
-                                <span class="d-flex gap-2">
-                                    <span class="index-row-id">{{ $refunds->firstItem() + $loop->index }}</span>
-                                    <span>
-                                        <span class="d-block fw-medium">{{ $refund->payment->booking->member->user->name }}</span>
-                                        <small class="text-body-secondary">{{ $refund->payment->booking->unit->facility->name }} {{ $refund->payment->booking->unit->name }} · {{ $refund->payment->booking->starts_at->format('j M') }}</small>
-                                    </span>
-                                </span>
+                               class="refund-row {{ $refund->id === $selected->id ? 'is-selected' : '' }}" @if ($refund->id === $selected->id) aria-current="true" @endif>
+                                <span class="refund-row-name">{{ $refund->payment->booking->member->user->name }}</span>
+                                <small class="refund-row-place">{{ $refund->payment->booking->unit->facility->name }} {{ $refund->payment->booking->unit->name }} · {{ $refund->payment->booking->starts_at->format('j M') }}</small>
+                                <x-status-badge :type="$refund->status" class="refund-row-status" />
                                 <span class="money-row-amount">RM{{ number_format($refund->amount, 2) }}</span>
-                                <x-status-badge :type="$refund->status" />
                             </a>
                         @endforeach
                     </div>
 
-                    @if ($refunds->hasPages())
-                        @include('facility.partials.pager', ['items' => $refunds, 'label' => 'Refund pages'])
-                    @else
-                        <p class="small text-body-secondary mt-3 mb-0">{{ $refunds->firstItem() }}–{{ $refunds->lastItem() }} of {{ $refunds->total() }}</p>
-                    @endif
-
-                    <dl class="small mt-3 mb-0">
-                        <div class="money-row py-2">
-                            <dt class="fw-normal text-body-secondary">Approved requests</dt>
-                            <dd class="money-row-amount mb-0">RM{{ number_format($approvedTotal, 2) }}</dd>
-                        </div>
-                    </dl>
+                    <nav class="d-flex align-items-center gap-2 mt-auto pt-3" aria-label="Refund pages">
+                        <span class="small text-body-secondary me-auto">{{ $refunds->firstItem() }}–{{ $refunds->lastItem() }} of {{ $refunds->total() }}</span>
+                        @if ($refunds->hasPages())
+                            @if ($refunds->onFirstPage())
+                                <span class="btn btn-secondary btn-sm disabled" aria-disabled="true">Previous</span>
+                            @else
+                                <a href="{{ $refunds->previousPageUrl() }}" class="btn btn-secondary btn-sm" rel="prev">Previous</a>
+                            @endif
+                            @foreach ($refunds->getUrlRange(max(1, $refunds->currentPage() - 2), min($refunds->lastPage(), $refunds->currentPage() + 2)) as $number => $url)
+                                <a href="{{ $url }}" class="btn btn-sm page-number d-none d-md-inline-block {{ $number === $refunds->currentPage() ? 'active' : '' }}" @if ($number === $refunds->currentPage()) aria-current="page" @endif aria-label="Page {{ $number }}">{{ $number }}</a>
+                            @endforeach
+                            @if ($refunds->hasMorePages())
+                                <a href="{{ $refunds->nextPageUrl() }}" class="btn btn-secondary btn-sm" rel="next">Next</a>
+                            @else
+                                <span class="btn btn-secondary btn-sm disabled" aria-disabled="true">Next</span>
+                            @endif
+                        @endif
+                    </nav>
                 </div>
             </section>
         </div>
 
-        <div class="col-xl-7 {{ $showDetail ? '' : 'd-none d-xl-block' }}">
-            <a href="{{ route('payment.admin.refunds', request()->except('refund')) }}" data-live-link class="d-inline-flex d-xl-none align-items-center small mb-3">
-                <i class="bi bi-arrow-left me-1" aria-hidden="true"></i>Back to refunds
+        <div class="col-xl-6 {{ $showDetail ? 'refund-detail-only' : 'd-none d-xl-block' }}">
+            <a href="{{ route('payment.admin.refunds', request()->except('refund')) }}" data-live-link class="d-inline-flex d-xl-none align-items-center gap-2 text-body mb-3">
+                <i class="bi bi-chevron-left" aria-hidden="true"></i>All requests
             </a>
             <section class="card h-100" aria-labelledby="request-title">
                 <div class="card-body">
-                    <h2 id="request-title" class="h3 mb-3">{{ $headingPrefix }}{{ $amount }} to {{ $selectedBooking->member->user->name }}</h2>
-                    <dl class="row g-0 mb-4">
+                    <div class="d-flex align-items-center justify-content-between gap-3 mb-3">
+                        <p class="section-mark mb-0"><span class="section-mark-num">03</span>Request detail</p>
+                        <x-status-badge :type="$selected->status" />
+                    </div>
+                    <h2 id="request-title" class="detail-amount mb-4">
+                        <span class="visually-hidden">{{ $headingPrefix }}</span>{{ $amount }}
+                        <span class="detail-amount-to">to {{ $memberName }}</span>
+                    </h2>
+
+                    <dl class="detail-list mb-4">
                         @foreach ($details as $detail)
-                            <dt class="col-5 col-sm-4 fw-normal text-body-secondary py-2 border-bottom">{{ $detail['label'] }}</dt>
-                            <dd class="col-7 col-sm-8 mb-0 py-2 border-bottom">{{ $detail['value'] }}</dd>
+                            <div>
+                                <dt>{{ $detail['label'] }}</dt>
+                                <dd @class(['font-monospace' => $detail['mono']])>{{ $detail['value'] }}</dd>
+                            </div>
                         @endforeach
-                        <dt class="col-5 col-sm-4 fw-normal text-body-secondary py-2 border-bottom">Status</dt>
-                        <dd class="col-7 col-sm-8 mb-0 py-2 border-bottom"><x-status-badge :type="$selected->status" /></dd>
                     </dl>
 
                     @if ($paidShares->isNotEmpty())
-                        <p class="fw-medium mb-1">Who paid</p>
-                        <dl class="small mb-4">
+                        <h3 class="section-mark mb-2">Who paid</h3>
+                        <dl class="mb-4">
                             @foreach ($paidShares as $share)
                                 <div class="money-row py-2">
-                                    <dt class="fw-normal text-body-secondary">{{ $share->member->user->name }}</dt>
+                                    <dt class="fw-normal">{{ $share->member->user->name }}</dt>
                                     <dd class="money-row-amount mb-0">RM{{ number_format($share->amount, 2) }}</dd>
                                 </div>
                             @endforeach
                         </dl>
                     @endif
 
-                    <p class="fw-medium mb-1">Member says</p>
-                    <blockquote class="border-start border-2 ps-3 mb-0">
-                        <p class="mb-0">{{ $selected->reason }}</p>
-                    </blockquote>
+                    <figure class="member-says mb-0">
+                        <figcaption class="member-says-label">Member says</figcaption>
+                        <blockquote class="mb-0">
+                            <p class="mb-0">{{ $selected->reason }}</p>
+                        </blockquote>
+                    </figure>
                 </div>
                 @if ($selected->status === 'pending')
-                    <div class="card-footer d-grid gap-2 d-sm-flex flex-sm-row-reverse px-4 py-3">
-                        <form action="{{ route('payment.admin.refunds.approve', $selected) }}" method="post" data-confirm-title="Approve this refund?" data-confirm="Refund {{ $amount }} to {{ $selectedBooking->member->user->name }}? {{ $selectedPayment->type === 'equipment' ? 'The equipment rental' : 'The booking' }} will be cancelled." data-confirm-ok="Approve refund">
-                            @csrf
-                            <input type="hidden" name="page" value="{{ $refunds->currentPage() }}">
-                            <button type="submit" class="btn btn-primary w-100">Approve {{ $amount }}</button>
-                        </form>
-                        <form action="{{ route('payment.admin.refunds.reject', $selected) }}" method="post" data-confirm-title="Reject this refund?" data-confirm="Reject this {{ $amount }} refund? The member can't ask again for this payment." data-confirm-ok="Reject refund">
-                            @csrf
-                            <input type="hidden" name="page" value="{{ $refunds->currentPage() }}">
-                            <button type="submit" class="btn btn-secondary w-100">Reject</button>
-                        </form>
+                    <div class="card-footer refund-actions">
+                        <p class="small text-body-secondary mb-0">{{ trim($cancelLine . ' ' . $moneyLine) }}</p>
+                        <div class="d-flex gap-2">
+                            <form action="{{ route('payment.admin.refunds.reject', $selected) }}" method="post" class="flex-fill"
+                                  data-confirm-title="Reject this refund?" data-confirm-meta="{{ $selectedPayment->receipt_no }} · {{ $memberName }} · {{ $amount }}"
+                                  data-confirm="{{ $rejectText }}" data-confirm-cancel="Keep pending" data-confirm-ok="Reject refund" data-confirm-ok-class="btn-outline-danger">
+                                @csrf
+                                <input type="hidden" name="page" value="{{ $refunds->currentPage() }}">
+                                <button type="submit" class="btn btn-secondary w-100">Reject</button>
+                            </form>
+                            <form action="{{ route('payment.admin.refunds.approve', $selected) }}" method="post" class="flex-fill"
+                                  data-confirm-title="Approve {{ $amount }} refund?" data-confirm-meta="{{ $selectedPayment->receipt_no }} · {{ $memberName }} · {{ $place }} · {{ $selectedBooking->starts_at->format('j M H:i') }}"
+                                  data-confirm="{{ $approveText }}" data-confirm-rows="{{ json_encode($approveRows) }}" data-confirm-cancel="Keep pending" data-confirm-ok="Approve {{ $amount }}">
+                                @csrf
+                                <input type="hidden" name="page" value="{{ $refunds->currentPage() }}">
+                                <button type="submit" class="btn btn-primary w-100 text-nowrap">Approve {{ $amount }}</button>
+                            </form>
+                        </div>
                     </div>
                 @endif
             </section>

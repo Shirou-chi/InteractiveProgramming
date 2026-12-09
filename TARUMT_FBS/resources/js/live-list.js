@@ -71,8 +71,25 @@ document.querySelectorAll('form[data-live-list]').forEach((form) => {
         });
     });
 
+    function markFilters() {
+        const params = new URLSearchParams(filters());
+        params.delete('sort');
+        form.querySelectorAll('[data-clear-filters]').forEach((link) => {
+            link.hidden = params.toString() === '';
+        });
+
+        form.querySelectorAll('[data-filter-count]').forEach((counter) => {
+            const panel = form.querySelector(counter.dataset.filterCount);
+            const names = Array.from(panel.querySelectorAll('input[name]'))
+                .filter((input) => input.value !== '')
+                .map((input) => (input.name === 'to' ? 'from' : input.name));
+            counter.textContent = new Set(names).size + ' on';
+        });
+    }
+
     function reload() {
         markChips();
+        markFilters();
         const query = filters();
         load(form.getAttribute('action') + (query ? '?' + query : ''));
     }

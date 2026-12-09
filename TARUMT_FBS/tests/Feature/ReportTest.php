@@ -244,7 +244,7 @@ class ReportTest extends TestCase
             ->assertSee('The end date must be on or after the start date.')
             ->assertSee('value="2026-12-07"', false)
             ->assertSee('value="2026-11-01"', false)
-            ->assertSee('aria-invalid="true" aria-describedby="to-error"', false)
+            ->assertSee('aria-invalid="true" aria-describedby="report-dates-error"', false)
             ->assertDontSee('Revenue per category')
             ->assertDontSee('category-chart');
     }

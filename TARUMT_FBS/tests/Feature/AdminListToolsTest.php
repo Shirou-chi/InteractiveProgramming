@@ -165,8 +165,8 @@ class AdminListToolsTest extends TestCase
             ->assertOk()
             ->assertDontSee('<html', false)
             ->assertDontSee('Refunds</h1>', false)
-            ->assertSee('Approved: RM90.00 to Other Student')
-            ->assertSee('Back to refunds');
+            ->assertSeeInOrder(['Approved: </span>RM90.00', 'to Other Student'], false)
+            ->assertSee('All requests');
     }
 
     public function test_refund_page_beyond_the_last_page_redirects_with_the_filters(): void
@@ -236,8 +236,9 @@ class AdminListToolsTest extends TestCase
             ->assertSee('Busiest hours')
             ->assertDontSee('Peak hours')
             ->assertSee('Apply')
-            ->assertSee('Export CSV')
-            ->assertSee('Export PDF')
+            ->assertSee('Export CSV / PDF')
+            ->assertSee('Download CSV')
+            ->assertSee('Download PDF')
             ->assertSee('RM100.00');
 
         $this->get('/admin/reports?from=2026-11-01&to=2026-12-07&venue=Library')

@@ -87,4 +87,30 @@ export function initTimePickers(root = document) {
         picker.dataset.ready = '';
         setupTimePicker(picker);
     });
+
+    root.querySelectorAll('[data-hour-range]:not([data-ready])').forEach((picker) => {
+        picker.dataset.ready = '';
+        const text = picker.querySelector('.form-dropdown-text');
+        const fromInput = picker.querySelector('[data-hour-input="from"]');
+        const toInput = picker.querySelector('[data-hour-input="to"]');
+
+        picker.querySelector('.picker-menu').addEventListener('click', (event) => {
+            const item = event.target.closest('[data-hour]');
+            if (!item) {
+                return;
+            }
+            const column = item.closest('[data-hour-column]');
+            column.querySelectorAll('[data-hour]').forEach((other) => {
+                other.classList.toggle('active', other === item);
+                other.setAttribute('aria-current', other === item ? 'true' : 'false');
+            });
+            picker.querySelector('[data-hour-input="' + column.dataset.hourColumn + '"]').value = item.dataset.hour;
+
+            if (fromInput.value === '' && toInput.value === '') {
+                text.textContent = 'Any time';
+            } else {
+                text.textContent = (fromInput.value === '' ? '00' : pad(fromInput.value)) + ':00 – ' + (toInput.value === '' ? '24' : pad(toInput.value)) + ':00';
+            }
+        });
+    });
 }

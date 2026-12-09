@@ -8,37 +8,38 @@
 @endphp
 
 @section('content')
-    <header class="mb-4 mb-md-5">
-        <div class="d-flex flex-wrap align-items-end justify-content-between gap-3 mb-3">
-            <div>
-                <h1 class="mb-2">Reports</h1>
-                @if ($from)
-                    <p class="text-body-secondary mb-0">Bookings, revenue and usage from {{ $from->format('j M Y') }} to {{ $to->format('j M Y') }}.</p>
-                @else
-                    <p class="text-body-secondary mb-0">Pick a date range to see bookings, revenue and usage.</p>
-                @endif
-            </div>
+    <header class="d-flex flex-wrap align-items-end justify-content-between gap-3 mb-4">
+        <div>
+            <p class="section-mark mb-2">
+                <span class="section-mark-num">01</span>
+                <span>Reports{{ $from ? ' · ' . $from->format('j M Y') . ' – ' . $to->format('j M Y') : '' }} · {{ $filters['venue'] ?: 'All venues' }}</span>
+            </p>
+            <h1 class="mb-2">Reports</h1>
             @if ($from)
-                <div class="d-flex gap-2">
-                    <a href="{{ route('payment.admin.reports.export', $query + ['type' => 'all']) }}" class="btn btn-secondary"><i class="bi bi-filetype-csv me-1" aria-hidden="true"></i>Export CSV</a>
-                    <a href="{{ route('payment.admin.reports.print', $query + ['type' => 'all']) }}" target="_blank" rel="noopener" class="btn btn-secondary"><i class="bi bi-printer me-1" aria-hidden="true"></i>Export PDF</a>
-                </div>
+                <p class="text-body-secondary mb-0">Bookings, revenue and usage from {{ $from->format('j M Y') }} to {{ $to->format('j M Y') }}.</p>
+            @else
+                <p class="text-body-secondary mb-0">Pick a date range to see bookings, revenue and usage.</p>
             @endif
         </div>
-        <form method="get" action="{{ route('payment.admin.reports') }}" class="row g-3 align-items-end">
-            <x-date-picker name="from" label="From" :value="$range['from']" :error="$errors->first('from')" required class="col-6 col-lg-2" />
-            <x-date-picker name="to" label="To" :value="$range['to']" :error="$errors->first('to')" required class="col-6 col-lg-2" />
-            <x-dropdown label="Time from" name="hour_from" id="report-hour-from" :options="\App\Http\Controllers\ReportController::hourOptions(false)" :selected="$filters['hour_from']" :error="$errors->first('hour_from')" class="col-6 col-lg-2" />
-            <x-dropdown label="Time to" name="hour_to" id="report-hour-to" :options="\App\Http\Controllers\ReportController::hourOptions(true)" :selected="$filters['hour_to']" :error="$errors->first('hour_to')" class="col-6 col-lg-2" />
-            <x-dropdown label="Venue" name="venue" id="report-venue" :options="\App\Support\ListTools::venueOptions()" :selected="$filters['venue']" class="col-6 col-lg-2" />
-            <x-dropdown label="Facility" name="facility" id="report-facility" :options="\App\Support\ListTools::facilityOptions()" :selected="$filters['facility']" :filters="$facilityVenues" filter-by="report-venue" class="col-6 col-lg-2" />
-            <x-dropdown label="Category" name="category" id="report-category" :options="\App\Http\Controllers\ReportController::categoryOptions()" :selected="$filters['category']" class="col-6 col-lg-2" />
-            <div class="col-auto d-flex align-items-center gap-2">
-                <button type="submit" class="btn btn-primary">Apply</button>
-                <a href="{{ route('payment.admin.reports') }}" class="btn btn-secondary">Reset</a>
-            </div>
-        </form>
+        @if ($from)
+            @include('payment.admin.partials.export-menu', [
+                'csv' => route('payment.admin.reports.export', $query + ['type' => 'all']),
+                'pdf' => route('payment.admin.reports.print', $query + ['type' => 'all']),
+            ])
+        @endif
     </header>
+
+    <form method="get" action="{{ route('payment.admin.reports') }}" class="filter-bar report-filters mb-4 mb-md-5">
+        <x-date-range id="report-dates" :from="$range['from']" :to="$range['to']" :error="$errors->first('from') ?: $errors->first('to')" />
+        <x-hour-range id="report-time" :from="$filters['hour_from']" :to="$filters['hour_to']" :error="$errors->first('hour_from') ?: $errors->first('hour_to')" note="Counts bookings that start in this window." />
+        <x-dropdown inline label="Venue" name="venue" id="report-venue" :options="\App\Support\ListTools::venueOptions()" :selected="$filters['venue']" />
+        <x-dropdown inline label="Facility" name="facility" id="report-facility" :options="\App\Support\ListTools::facilityOptions()" :selected="$filters['facility']" :filters="$facilityVenues" filter-by="report-venue" />
+        <x-dropdown inline label="Category" name="category" id="report-category" :options="['' => 'All'] + \App\Http\Controllers\ReportController::categoryOptions()" :selected="$filters['category']" />
+        <div class="d-flex align-items-center gap-3 ms-auto">
+            <a href="{{ route('payment.admin.reports') }}" class="fw-semibold">Reset</a>
+            <button type="submit" class="btn btn-primary">Apply</button>
+        </div>
+    </form>
 
     @error('type')
         <div class="alert alert-danger" role="alert">{{ $message }}</div>
@@ -98,8 +99,8 @@
                 <section class="card h-100" aria-labelledby="category-title">
                     <div class="card-body">
                         <div class="d-flex flex-wrap justify-content-between align-items-center column-gap-3 mb-3">
-                            <h2 id="category-title" class="h3 mb-0">Revenue per category</h2>
-                            <a href="{{ route('payment.admin.reports.export', $query + ['type' => 'revenue']) }}" class="btn btn-sm btn-link p-0 text-body text-decoration-underline">Download revenue CSV</a>
+                            <h2 id="category-title" class="section-mark"><span class="section-mark-num">02</span>Revenue per category</h2>
+                            <a href="{{ route('payment.admin.reports.export', $query + ['type' => 'revenue']) }}" class="csv-link" aria-label="Download revenue CSV">CSV <i class="bi bi-arrow-down" aria-hidden="true"></i></a>
                         </div>
                         <div class="row g-4 align-items-center">
                             <div class="col-md-6">
@@ -144,18 +145,18 @@
                 <section class="card h-100" aria-labelledby="peak-title">
                     <div class="card-body">
                         <div class="d-flex flex-wrap justify-content-between align-items-center column-gap-3 mb-3">
-                            <h2 id="peak-title" class="h3 mb-0">Busiest hours</h2>
-                            <a href="{{ route('payment.admin.reports.export', $query + ['type' => 'peak']) }}" class="btn btn-sm btn-link p-0 text-body text-decoration-underline">Download busiest hours CSV</a>
+                            <h2 id="peak-title" class="section-mark"><span class="section-mark-num">03</span>Busiest hours</h2>
+                            <a href="{{ route('payment.admin.reports.export', $query + ['type' => 'peak']) }}" class="csv-link" aria-label="Download busiest hours CSV">CSV <i class="bi bi-arrow-down" aria-hidden="true"></i></a>
                         </div>
-                        <div class="m4-heatmap font-monospace small" style="grid-template-columns: 2.5rem repeat({{ count($peak) }}, minmax(0, 1fr)); min-width: 0;" aria-hidden="true">
+                        <div class="m4-heatmap" style="grid-template-columns: 2.5rem repeat({{ count($peak) }}, minmax(0, 1fr)); min-width: 0;" aria-hidden="true">
                             <span></span>
                             @foreach ($peak as $hour => $count)
-                                <span class="text-center text-body-secondary text-nowrap"><span class="{{ $hour % 2 ? 'd-none d-sm-inline' : '' }}">{{ $hour }}</span></span>
+                                <span class="m4-heatmap-label text-center text-nowrap"><span class="{{ $hour % 2 ? 'd-none d-sm-inline' : '' }}">{{ sprintf('%02d', $hour) }}</span></span>
                             @endforeach
                             @foreach ($week as $day => $counts)
-                                <span class="text-body-secondary">{{ $day }}</span>
+                                <span class="m4-heatmap-label">{{ $day }}</span>
                                 @foreach ($counts as $hour => $count)
-                                    <span class="m4-heatmap-cell bg-primary {{ $shades[(int) ceil($count / $weekMax * 4)] }}" title="{{ $day }} {{ sprintf('%02d:00', $hour) }}: {{ $count }} {{ Str::plural('booking', $count) }}"></span>
+                                    <span class="m4-heatmap-cell {{ $count === 0 ? 'm4-heatmap-cell-empty' : 'bg-primary ' . $shades[(int) ceil($count / $weekMax * 4)] }}" title="{{ $day }} {{ sprintf('%02d:00', $hour) }}: {{ $count }} {{ Str::plural('booking', $count) }}"></span>
                                 @endforeach
                             @endforeach
                         </div>
@@ -183,7 +184,7 @@
                             </table>
                         </div>
                     </div>
-                    <div class="card-footer small text-body-secondary px-4 py-3">Stronger colour = more bookings starting at that hour.</div>
+                    <div class="card-footer small text-body-secondary px-4 py-3">Stronger colour = more bookings starting at that hour. Grey = no bookings.</div>
                 </section>
             </div>
 
@@ -191,8 +192,8 @@
                 <section class="card h-100" aria-labelledby="usage-title">
                     <div class="card-body">
                         <div class="d-flex flex-wrap justify-content-between align-items-center column-gap-3 mb-2">
-                            <h2 id="usage-title" class="h3 mb-0">Booked hours per facility</h2>
-                            <a href="{{ route('payment.admin.reports.export', $query + ['type' => 'usage']) }}" class="btn btn-sm btn-link p-0 text-body text-decoration-underline">Download usage CSV</a>
+                            <h2 id="usage-title" class="section-mark"><span class="section-mark-num">04</span>Booked hours per facility</h2>
+                            <a href="{{ route('payment.admin.reports.export', $query + ['type' => 'usage']) }}" class="csv-link" aria-label="Download usage CSV">CSV <i class="bi bi-arrow-down" aria-hidden="true"></i></a>
                         </div>
                         @foreach ($usage as $row)
                             <div class="d-flex align-items-center gap-3 py-2 {{ $loop->last ? '' : 'border-bottom' }}">
@@ -213,8 +214,8 @@
                 <section class="card h-100" aria-labelledby="noshow-title">
                     <div class="card-body">
                         <div class="d-flex flex-wrap justify-content-between align-items-center column-gap-3 mb-2">
-                            <h2 id="noshow-title" class="h3 mb-0">No-show rate</h2>
-                            <a href="{{ route('payment.admin.reports.export', $query + ['type' => 'noshow']) }}" class="btn btn-sm btn-link p-0 text-body text-decoration-underline">Download no-shows CSV</a>
+                            <h2 id="noshow-title" class="section-mark"><span class="section-mark-num">05</span>No-show rate</h2>
+                            <a href="{{ route('payment.admin.reports.export', $query + ['type' => 'noshow']) }}" class="csv-link" aria-label="Download no-shows CSV">CSV <i class="bi bi-arrow-down" aria-hidden="true"></i></a>
                         </div>
                         <dl class="mb-0">
                             @foreach ($noShow as $row)

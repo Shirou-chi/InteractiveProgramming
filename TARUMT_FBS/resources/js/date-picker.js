@@ -158,3 +158,171 @@ export function initDatePickers(root = document) {
         setupDatePicker(picker);
     });
 }
+
+function shortDate(text, withYear) {
+    const date = parseIso(text);
+    return date.getDate() + ' ' + monthNames[date.getMonth()].slice(0, 3) + (withYear ? ' ' + date.getFullYear() : '');
+}
+
+function rangeText(start, end) {
+    if (start && end) {
+        return shortDate(start, start.slice(0, 4) !== end.slice(0, 4)) + ' – ' + shortDate(end, true);
+    }
+    if (start) {
+        return 'From ' + shortDate(start, true);
+    }
+    if (end) {
+        return 'Until ' + shortDate(end, true);
+    }
+    return 'Any date';
+}
+
+function presetDates(preset) {
+    const now = new Date();
+    const year = now.getFullYear();
+    const month = now.getMonth();
+    const today = toIso(now);
+
+    if (preset === 'today') {
+        return [today, today];
+    }
+    if (preset === 'last-7') {
+        return [toIso(new Date(year, month, now.getDate() - 6)), today];
+    }
+    if (preset === 'this-month') {
+        return [toIso(new Date(year, month, 1)), toIso(new Date(year, month + 1, 0))];
+    }
+    if (preset === 'last-month') {
+        return [toIso(new Date(year, month - 1, 1)), toIso(new Date(year, month, 0))];
+    }
+    return null;
+}
+
+function setupDateRange(picker) {
+    const toggle = picker.querySelector('.form-dropdown-toggle');
+    const menu = picker.querySelector('.picker-menu');
+    const fromInput = picker.querySelector('[data-range-from]');
+    const toInput = picker.querySelector('[data-range-to]');
+    const title = menu.querySelector('.picker-title');
+    const grid = menu.querySelector('.picker-grid');
+    const summary = menu.querySelector('[data-range-text]');
+    const today = toIso(new Date());
+    let start = '';
+    let end = '';
+    let shownMonth = new Date();
+
+    function markPreset() {
+        let picked = 'custom';
+        ['today', 'last-7', 'this-month', 'last-month'].forEach((preset) => {
+            const [presetStart, presetEnd] = presetDates(preset);
+            if (presetStart === start && presetEnd === end) {
+                picked = preset;
+            }
+        });
+        menu.querySelectorAll('[data-preset]').forEach((item) => {
+            item.classList.toggle('active', item.dataset.preset === picked);
+            item.setAttribute('aria-current', item.dataset.preset === picked ? 'true' : 'false');
+        });
+    }
+
+    function render() {
+        const year = shownMonth.getFullYear();
+        const month = shownMonth.getMonth();
+        const dayCount = new Date(year, month + 1, 0).getDate();
+        const blanks = (new Date(year, month, 1).getDay() + 6) % 7;
+
+        title.textContent = monthNames[month] + ' ' + year;
+        grid.setAttribute('aria-label', monthNames[month] + ' ' + year);
+
+        const cells = dayNames.map((name) => '<span role="columnheader" class="picker-weekday" aria-label="' + name + '">' + name.slice(0, 2) + '</span>');
+        for (let i = 0; i < blanks; i++) {
+            cells.push('<span role="gridcell"></span>');
+        }
+        for (let day = 1; day <= dayCount; day++) {
+            const date = year + '-' + pad(month + 1) + '-' + pad(day);
+            const isEnd = date === start || date === end;
+            const between = start && end && date > start && date < end;
+            cells.push(
+                '<button type="button" role="gridcell" class="picker-day' + (date === today ? ' picker-today' : '') + (between ? ' picker-between' : '') + '" data-date="' + date + '"' +
+                ' aria-selected="' + (isEnd || between ? 'true' : 'false') + '"' + (date === today ? ' aria-current="date"' : '') + '>' + day + '</button>'
+            );
+        }
+
+        let rows = '';
+        for (let i = 0; i < cells.length; i += 7) {
+            rows += '<div role="row" class="picker-row">' + cells.slice(i, i + 7).join('') + '</div>';
+        }
+        grid.innerHTML = rows;
+
+        if (start && end) {
+            const days = Math.round((parseIso(end) - parseIso(start)) / 86400000) + 1;
+            summary.textContent = rangeText(start, end).replace(/ \d{4}$/, '') + ' · ' + days + (days === 1 ? ' day' : ' days');
+        } else if (start) {
+            summary.textContent = 'Pick an end date';
+        } else {
+            summary.textContent = 'Pick a start date';
+        }
+        markPreset();
+    }
+
+    function apply() {
+        if (start && !end) {
+            end = start;
+        }
+        fromInput.value = start;
+        toInput.value = end;
+        toggle.querySelector('.form-dropdown-text').textContent = rangeText(start, end);
+        toInput.dispatchEvent(new Event('change', { bubbles: true }));
+        Dropdown.getOrCreateInstance(toggle).hide();
+        toggle.focus();
+    }
+
+    toggle.addEventListener('show.bs.dropdown', () => {
+        start = fromInput.value;
+        end = toInput.value;
+        shownMonth = parseIso(start || end || today);
+        shownMonth.setDate(1);
+        render();
+    });
+
+    menu.addEventListener('click', (event) => {
+        const day = event.target.closest('.picker-day');
+        const step = event.target.closest('[data-step]');
+        const preset = event.target.closest('[data-preset]');
+
+        if (day) {
+            const date = day.dataset.date;
+            if (!start || end || date < start) {
+                start = date;
+                end = '';
+            } else {
+                end = date;
+            }
+            render();
+        } else if (step) {
+            shownMonth = new Date(shownMonth.getFullYear(), shownMonth.getMonth() + Number(step.dataset.step), 1);
+            render();
+        } else if (preset) {
+            const dates = presetDates(preset.dataset.preset);
+            if (dates) {
+                [start, end] = dates;
+                apply();
+            } else {
+                grid.querySelector('.picker-day').focus();
+            }
+        } else if (event.target.closest('[data-range-clear]')) {
+            start = '';
+            end = '';
+            render();
+        } else if (event.target.closest('[data-range-apply]')) {
+            apply();
+        }
+    });
+}
+
+export function initDateRanges(root = document) {
+    root.querySelectorAll('[data-date-range]:not([data-ready])').forEach((picker) => {
+        picker.dataset.ready = '';
+        setupDateRange(picker);
+    });
+}

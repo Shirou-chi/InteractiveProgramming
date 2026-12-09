@@ -260,11 +260,11 @@ class HistoryRefundTest extends TestCase
 
         $response = $this->get('/admin/refunds')
             ->assertOk()
-            ->assertSee('1 request waiting.')
+            ->assertSee('1 request waiting')
             ->assertSee('Court was flooded')
             ->assertSee('RM17.90')
             ->assertSee($this->demoMember()->user->name)
-            ->assertSee('Approved requests')
+            ->assertSee('data-chip-value="approved"', false)
             ->assertDontSee('More details');
 
         $this->assertSame(2, substr_count($response->getContent(), '>Pending</span>'));
@@ -278,13 +278,16 @@ class HistoryRefundTest extends TestCase
 
         $this->get('/admin/refunds')
             ->assertOk()
-            ->assertSee("Reject this RM17.90 refund? The member can't ask again for this payment.", false)
-            ->assertSee('Refund RM17.90 to ' . $name . '? The booking will be cancelled.', false)
-            ->assertSee('data-confirm-ok="Approve refund"', false)
+            ->assertSee('data-confirm-title="Reject this refund?"', false)
+            ->assertSee("stays as it is and no money moves. " . explode(' ', $name)[0] . " can't ask again for this payment.")
+            ->assertSee('data-confirm-title="Approve RM17.90 refund?"', false)
+            ->assertSee(explode(' ', $name)[0] . " gets the money back to the card they paid with. You can't undo this.")
+            ->assertSee('data-confirm-ok="Approve RM17.90"', false)
             ->assertSee('data-confirm-ok="Reject refund"', false)
+            ->assertSee('data-confirm-cancel="Keep pending"', false)
             ->assertSee('data-confirm-modal', false)
             ->assertDontSee('onsubmit', false)
-            ->assertSee('Refund request: RM17.90 to ' . $name);
+            ->assertSeeInOrder(['Refund request: </span>RM17.90', 'to ' . e($name)], false);
     }
 
     public function test_admin_approve_text_says_equipment_rental_for_equipment_payments(): void
@@ -294,7 +297,7 @@ class HistoryRefundTest extends TestCase
         $payment->update(['type' => 'equipment']);
         $this->pendingRefund($payment);
 
-        $this->get('/admin/refunds')->assertSee('The equipment rental will be cancelled.', false);
+        $this->get('/admin/refunds')->assertSee('Cancels the equipment rental.')->assertSee('Equipment rental');
     }
 
     public function test_rejected_refund_blocks_a_new_request(): void
@@ -398,13 +401,13 @@ class HistoryRefundTest extends TestCase
         $refund->update(['status' => 'rejected']);
 
         $this->get('/admin/refunds')
-            ->assertSee('Rejected: RM17.90 to')
+            ->assertSee('Rejected: </span>RM17.90', false)
             ->assertSee('pill-danger', false);
 
         $refund->update(['status' => 'approved']);
 
         $this->get('/admin/refunds')
-            ->assertSee('Approved: RM17.90 to')
+            ->assertSee('Approved: </span>RM17.90', false)
             ->assertSee('pill-success', false);
     }
 
@@ -429,8 +432,8 @@ class HistoryRefundTest extends TestCase
 
         $this->get('/admin/refunds')
             ->assertOk()
-            ->assertSee('0 requests waiting.')
-            ->assertSee('No refund requests yet. Members can ask for a refund from their payment history.');
+            ->assertSee('No requests waiting')
+            ->assertSee('No refund requests yet')->assertSee('Members ask for a refund from their payment history.');
     }
 
     public function test_reject_marks_refund_rejected(): void
@@ -820,7 +823,7 @@ class HistoryRefundTest extends TestCase
                 && $refunds->total() === 11
                 && $refunds->take(3)->every(fn ($refund) => $refund->status === 'pending')
                 && $refunds->first()->id === $first->id)
-            ->assertSee('3 requests waiting.')
+            ->assertSee('3 requests waiting')
             ->assertSee('1–10 of 11')
             ->assertSee('RM80.00');
 
@@ -828,7 +831,7 @@ class HistoryRefundTest extends TestCase
             ->assertOk()
             ->assertViewHas('refunds', fn ($refunds) => $refunds->count() === 1 && $refunds->first()->status === 'approved')
             ->assertViewHas('selected', fn ($selected) => $selected->id === $first->id)
-            ->assertSee('3 requests waiting.')
+            ->assertSee('3 requests waiting')
             ->assertSee('11–11 of 11')
             ->assertSee('RM80.00');
     }

@@ -22,7 +22,7 @@ class RefundController extends Controller
 
     const SORTS = ['newest' => 'Newest', 'oldest' => 'Oldest', 'amount-high' => 'Amount high-low', 'amount-low' => 'Amount low-high'];
 
-    const ADMIN_SORTS = ['newest' => 'Newest', 'oldest' => 'Oldest', 'amount-high' => 'Amount high-low', 'amount-low' => 'Amount low-high', 'pending-first' => 'Pending first'];
+    const ADMIN_SORTS = ['pending-first' => 'Pending first', 'newest' => 'Newest', 'oldest' => 'Oldest', 'amount-high' => 'Amount: high to low', 'amount-low' => 'Amount: low to high'];
 
     public function create(Request $request)
     {

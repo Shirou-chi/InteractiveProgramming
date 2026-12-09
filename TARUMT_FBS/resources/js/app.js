@@ -2,7 +2,7 @@ import 'bootstrap-icons/font/bootstrap-icons.css';
 import * as bootstrap from 'bootstrap';
 import './live-validate';
 import './live-list';
-import { initDatePickers } from './date-picker';
+import { initDatePickers, initDateRanges } from './date-picker';
 import { initTimePickers } from './time-picker';
 import { live } from './live';
 
@@ -11,6 +11,7 @@ window.bootstrap = bootstrap;
 document.querySelectorAll('[data-bs-toggle="popover"]').forEach((trigger) => new bootstrap.Popover(trigger));
 
 initDatePickers();
+initDateRanges();
 initTimePickers();
 
 document.querySelectorAll('[data-password-requirements]').forEach((list) => {
@@ -739,6 +740,26 @@ if (confirmBox) {
         confirmBox.querySelector('[data-confirm-title]').textContent = trigger.dataset.confirmTitle || 'Are you sure?';
         confirmBox.querySelector('[data-confirm-text]').textContent = trigger.dataset.confirm;
         okButton.textContent = trigger.dataset.confirmOk || 'Continue';
+        okButton.className = 'btn ' + (trigger.dataset.confirmOkClass || 'btn-primary');
+        confirmBox.querySelector('[data-confirm-cancel]').textContent = trigger.dataset.confirmCancel || 'Go back';
+
+        const meta = confirmBox.querySelector('[data-confirm-meta]');
+        meta.textContent = trigger.dataset.confirmMeta || '';
+        meta.hidden = !trigger.dataset.confirmMeta;
+
+        const rows = confirmBox.querySelector('[data-confirm-rows]');
+        const rowList = trigger.dataset.confirmRows ? JSON.parse(trigger.dataset.confirmRows) : [];
+        rows.replaceChildren();
+        rowList.forEach(([label, value]) => {
+            const row = document.createElement('div');
+            const term = document.createElement('dt');
+            const detail = document.createElement('dd');
+            term.textContent = label;
+            detail.textContent = value;
+            row.append(term, detail);
+            rows.append(row);
+        });
+        rows.hidden = rowList.length === 0;
         goAhead = go;
         confirmModal.show();
     }
