@@ -13,12 +13,15 @@ class DamageReport extends Model
 
     const RESOLVED = 'resolved';
 
-    const STATUSES = [self::OPEN, self::ASSIGNED, self::RESOLVED];
+    const DISMISSED = 'dismissed';
+
+    const STATUSES = [self::OPEN, self::ASSIGNED, self::RESOLVED, self::DISMISSED];
 
     const BADGES = [
         self::OPEN => ['danger', 'Open · blocking'],
         self::ASSIGNED => ['warning', 'Assigned · blocking'],
         self::RESOLVED => ['success', 'Resolved'],
+        self::DISMISSED => ['neutral', 'Dismissed'],
     ];
 
     protected $fillable = [

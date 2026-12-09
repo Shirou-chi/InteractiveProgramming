@@ -57,7 +57,9 @@ class AvailabilityService
 
         $closures = self::closuresFor($facility, $date);
         $bookings = self::takenBookings($linkedUnitIds, $from, $from->copy()->addDay());
-        $brokenUnitIds = DamageReport::whereIn('unit_id', $unitIds)->where('status', '!=', 'resolved')->pluck('unit_id')->all();
+        $brokenUnitIds = DamageReport::whereIn('unit_id', $unitIds)
+            ->whereIn('status', [DamageReport::OPEN, DamageReport::ASSIGNED])
+            ->pluck('unit_id')->all();
         $shared = $facility->booking_mode === 'shared';
 
         $slots = [];

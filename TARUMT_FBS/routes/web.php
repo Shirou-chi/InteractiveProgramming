@@ -108,8 +108,10 @@ Route::middleware(['auth', 'can:access-admin'])->group(function () {
     Route::post('/admin/facilities', [\App\Http\Controllers\FacilityAdminController::class, 'store'])->name('facility.admin.facilities.store');
     Route::put('/admin/facilities/{facility}', [\App\Http\Controllers\FacilityAdminController::class, 'update'])->name('facility.admin.facilities.update');
     Route::delete('/admin/facilities/{facility}', [\App\Http\Controllers\FacilityAdminController::class, 'destroy'])->name('facility.admin.facilities.destroy');
+    Route::patch('/admin/facilities/{facility}/status', [\App\Http\Controllers\FacilityAdminController::class, 'status'])->name('facility.admin.facilities.status');
     Route::post('/admin/facilities/{facility}/units', [\App\Http\Controllers\UnitController::class, 'store'])->name('facility.admin.units.store');
     Route::put('/admin/units/{unit}', [\App\Http\Controllers\UnitController::class, 'update'])->name('facility.admin.units.update');
+    Route::patch('/admin/units/{unit}/status', [\App\Http\Controllers\UnitController::class, 'status'])->name('facility.admin.units.status');
     Route::delete('/admin/units/{unit}', [\App\Http\Controllers\UnitController::class, 'destroy'])->name('facility.admin.units.destroy');
     Route::get('/admin/schedule', [\App\Http\Controllers\ScheduleController::class, 'index'])->name('facility.admin.schedule');
     Route::put('/admin/schedule/{facility}', [\App\Http\Controllers\ScheduleController::class, 'update'])->name('facility.admin.schedule.update');
@@ -117,9 +119,11 @@ Route::middleware(['auth', 'can:access-admin'])->group(function () {
     Route::put('/admin/pricing/{facility}', [\App\Http\Controllers\PricingController::class, 'update'])->name('facility.admin.pricing.update');
     Route::get('/admin/closures', [\App\Http\Controllers\ClosureController::class, 'index'])->name('facility.admin.closures');
     Route::post('/admin/closures', [\App\Http\Controllers\ClosureController::class, 'store'])->name('facility.admin.closures.store');
+    Route::put('/admin/closures/{closure}', [\App\Http\Controllers\ClosureController::class, 'update'])->name('facility.admin.closures.update');
     Route::delete('/admin/closures/{closure}', [\App\Http\Controllers\ClosureController::class, 'destroy'])->name('facility.admin.closures.destroy');
     Route::get('/admin/damage-reports', [\App\Http\Controllers\DamageReportAdminController::class, 'index'])->name('facility.admin.damage-reports');
     Route::put('/admin/damage-reports/{damageReport}/assign', [\App\Http\Controllers\DamageReportAdminController::class, 'assign'])->name('facility.admin.damage-reports.assign');
+    Route::put('/admin/damage-reports/{damageReport}/dismiss', [\App\Http\Controllers\DamageReportAdminController::class, 'dismiss'])->name('facility.admin.damage-reports.dismiss');
     Route::put('/admin/damage-reports/{damageReport}/resolve', [\App\Http\Controllers\DamageReportAdminController::class, 'resolve'])->name('facility.admin.damage-reports.resolve');
     Route::get('/admin/damage-reports/{damageReport}/photo', [\App\Http\Controllers\DamageReportAdminController::class, 'photo'])->name('facility.admin.damage-reports.photo');
     Route::get('/admin/equipment', [\App\Http\Controllers\EquipmentController::class, 'index'])->name('facility.admin.equipment');

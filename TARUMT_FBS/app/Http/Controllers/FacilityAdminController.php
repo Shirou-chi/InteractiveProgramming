@@ -7,6 +7,7 @@ use App\Models\DamageReport;
 use App\Models\Facility;
 use App\Services\PhotoUpload;
 use Illuminate\Http\Request;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 
@@ -14,21 +15,59 @@ class FacilityAdminController extends Controller
 {
     public function index(Request $request)
     {
-        $facilities = Facility::with('units')->orderBy('building')->orderBy('id')->paginate(12)->withQueryString();
-        $selected = Facility::with('units')->find($request->integer('facility')) ?? $facilities->first();
+        $facilities = Facility::with(['units' => fn ($query) => $query->orderBy('id')])
+            ->withCount('units')->orderBy('building')->orderBy('id')->get();
+        $facilityPage = max(1, $request->integer('page', 1));
+        if ($request->filled('facility') && ! $request->filled('page')) {
+            $index = $facilities->search(fn ($facility) => $facility->id === $request->integer('facility'));
+            if ($index !== false) {
+                $facilityPage = intdiv($index, 12) + 1;
+            }
+        }
+        $facilityPages = new LengthAwarePaginator(
+            $facilities->forPage($facilityPage, 12)->values(),
+            $facilities->count(),
+            12,
+            $facilityPage,
+            ['path' => $request->url(), 'query' => $request->query()]
+        );
+        $selected = $facilities->firstWhere('id', $request->integer('facility')) ?? $facilityPages->getCollection()->first() ?? $facilities->first();
 
-        $tree = $facilities->getCollection()->groupBy('building')->map(function ($items) {
+        $tree = $facilityPages->getCollection()->groupBy('building')->map(function ($items) {
             return $items->groupBy(fn ($facility) => $facility->floorName() ?: 'No units yet');
         });
+        $floors = $facilities->mapWithKeys(fn ($facility) => [
+            $facility->id => $facility->units->pluck('floor')->filter()->unique()->implode(' / '),
+        ]);
+
+        $sortByName = $request->query('sort', 'name') !== 'id';
+        $page = max(1, $request->integer('page', 1));
+        $allUnits = $selected?->units ?? collect();
+        $allUnits = $sortByName
+            ? $allUnits->sortBy('name', SORT_NATURAL | SORT_FLAG_CASE)->values()
+            : $allUnits->sortBy('id')->values();
+        $perPage = 10;
+        $units = new LengthAwarePaginator(
+            $allUnits->forPage($page, $perPage)->values(),
+            $allUnits->count(),
+            $perPage,
+            min($page, max(1, (int) ceil($allUnits->count() / $perPage))),
+            ['path' => $request->url(), 'query' => $request->query()]
+        );
 
         return view('facility.admin.facilities', [
             'tree' => $tree,
-            'facilityPages' => $facilities,
-            'pickerOptions' => Facility::orderBy('building')->orderBy('id')->get()
+            'floors' => $floors,
+            'facilities' => $facilities,
+            'facilityPages' => $facilityPages,
+            'pickerOptions' => $facilities
                 ->mapWithKeys(fn ($facility) => [$facility->id => $facility->name . ' · ' . $facility->building])
                 ->all(),
             'selected' => $selected,
             'editingUnit' => $selected?->units->firstWhere('id', $request->integer('unit')),
+            'units' => $units,
+            'unitDefaults' => $selected?->units->first(),
+            'sortByName' => $sortByName,
             'categories' => Category::withCount('facilities')->orderBy('name')->get(),
         ]);
     }
@@ -38,10 +77,13 @@ class FacilityAdminController extends Controller
         $rules = $this->rules() + [
             'opens_at' => ['required', 'date_format:H:i'],
             'closes_at' => ['required', 'date_format:H:i', 'after:opens_at'],
+            'photos' => ['nullable', 'array', 'max:' . Facility::MAX_PHOTOS],
+            'photos.*' => PhotoUpload::rules(),
         ];
 
         $data = $request->validateWithBag('newFacility', $rules, $this->messages(), $this->attributes());
         $facility = Facility::create($this->facilityData($request, $data));
+        $this->appendPhotos($facility, $request->file('photos', []));
 
         return redirect()->route('facility.admin.facilities', ['facility' => $facility->id])
             ->with('status', 'Facility ' . $facility->name . ' added. Add its units below.');
@@ -49,8 +91,13 @@ class FacilityAdminController extends Controller
 
     public function update(Request $request, Facility $facility)
     {
-        $data = $request->validate($this->rules(), $this->messages(), $this->attributes());
+        $rules = $this->rules() + [
+            'photos' => ['nullable', 'array', 'max:' . max(0, Facility::MAX_PHOTOS - count($facility->gallery_photos ?? []))],
+            'photos.*' => PhotoUpload::rules(),
+        ];
+        $data = $request->validate($rules, $this->messages(), $this->attributes());
         $facility->update($this->facilityData($request, $data, $facility->photo));
+        $this->appendPhotos($facility, $request->file('photos', []));
 
         return redirect()->route('facility.admin.facilities', ['facility' => $facility->id])
             ->with('status', 'Facility ' . $facility->name . ' saved.');
@@ -74,6 +121,47 @@ class FacilityAdminController extends Controller
         PhotoUpload::delete($facility->photo, 'facility-photos');
 
         return redirect()->route('facility.admin.facilities')->with('status', 'Facility ' . $facility->name . ' deleted.');
+    }
+
+    public function status(Request $request, Facility $facility)
+    {
+        $data = $request->validate(['is_active' => ['required', 'boolean']]);
+        $active = (bool) $data['is_active'];
+
+        if (! $active && $facility->units()->whereHas('bookings', function ($query) {
+            \App\Services\AvailabilityService::onlyTaken($query);
+            $query->where('starts_at', '>', now());
+        })->exists()) {
+            return redirect()->route('facility.admin.facilities', ['facility' => $facility->id])
+                ->with('error', $facility->name . ' has upcoming bookings and cannot be deactivated.');
+        }
+
+        $facility->update(['is_active' => $active]);
+
+        return redirect()->route('facility.admin.facilities', ['facility' => $facility->id])
+            ->with('status', $facility->name . ($active ? ' reactivated.' : ' deactivated.'));
+    }
+
+    private function appendPhotos(Facility $facility, array $photos): void
+    {
+        if ($photos === []) {
+            return;
+        }
+
+        $gallery = $facility->gallery_photos ?? [];
+        $cover = $facility->photo;
+
+        foreach ($photos as $photo) {
+            $path = PhotoUpload::store($photo, 'facility-photos');
+
+            if ($cover === null) {
+                $cover = $path;
+            } else {
+                $gallery[] = $path;
+            }
+        }
+
+        $facility->update(['photo' => $cover, 'gallery_photos' => $gallery]);
     }
 
     private function rules(): array
@@ -114,7 +202,7 @@ class FacilityAdminController extends Controller
     {
         $data['allow_alumni'] = $request->boolean('allow_alumni');
         $data['allow_public'] = $request->boolean('allow_public');
-        unset($data['photo']);
+        unset($data['photo'], $data['photos']);
 
         if ($request->hasFile('photo')) {
             $data['photo'] = PhotoUpload::store($request->file('photo'), 'facility-photos', $oldPhoto);

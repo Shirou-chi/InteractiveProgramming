@@ -8,6 +8,8 @@ use Illuminate\Support\Str;
 
 class PhotoUpload
 {
+    public const MAX_KILOBYTES = 2048;
+
     public static function rules(): array
     {
         return [

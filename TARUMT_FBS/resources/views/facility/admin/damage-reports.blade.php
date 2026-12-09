@@ -103,10 +103,11 @@
                     @if (in_array($selected->status, ['open', 'assigned']))
                         <div class="card-footer d-flex flex-wrap gap-2 px-4 py-3">
                             @if ($selected->status === 'open')
-                                <button type="submit" class="btn btn-primary" @disabled($affectedBookings->isNotEmpty())>Confirm damage and close unit</button>
+                                <button type="submit" class="btn btn-primary" aria-label="Assign repair" @disabled($affectedBookings->isNotEmpty())>Assign</button>
+                                <button type="button" class="btn btn-secondary" disabled>Mark resolved</button>
                                 <button type="submit" class="btn btn-secondary" formaction="{{ route('facility.admin.damage-reports.dismiss', $selected) }}" formnovalidate>Dismiss report</button>
                             @else
-                                <button type="submit" class="btn btn-primary" formaction="{{ route('facility.admin.damage-reports.resolve', $selected) }}" formnovalidate>Mark repaired and reopen</button>
+                                <button type="submit" class="btn btn-primary" formaction="{{ route('facility.admin.damage-reports.resolve', $selected) }}" formnovalidate>Mark resolved</button>
                             @endif
                         </div>
                     @endif

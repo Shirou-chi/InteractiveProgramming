@@ -3,16 +3,7 @@
 @section('title', 'Closures')
 
 @php
-    $facilityOptions = [];
-    $unitOptions = ['' => 'All units'];
-    $unitFacilities = [];
-    foreach ($facilities as $facility) {
-        $facilityOptions[$facility->id] = $facility->name . ' · ' . $facility->building;
-        foreach ($facility->units as $unit) {
-            $unitOptions[$unit->id] = $facility->name . ' · ' . $facility->building . ' · ' . $unit->name;
-            $unitFacilities[$unit->id] = $facility->id;
-        }
-    }
+    $unitFacilities = $facilities->flatMap(fn ($facility) => $facility->units->mapWithKeys(fn ($unit) => [$unit->id => $facility->id]));
 @endphp
 
 @section('content')
@@ -29,52 +20,98 @@
         <div class="col-xl-7">
             <section class="card h-100" aria-labelledby="list-title">
                 <div class="card-body">
-                    <h2 id="list-title" class="h3 mb-2">Scheduled closures <span class="text-body-secondary fw-normal">· {{ $closures->total() }} upcoming</span></h2>
+                    <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-3">
+                        <h2 id="list-title" class="h3 mb-0">{{ $view === 'past' ? 'Closure history' : 'Scheduled closures' }} <span class="text-body-secondary fw-normal">· {{ $closures->total() }} {{ $view === 'past' ? 'past' : 'upcoming' }}</span></h2>
+                        <nav class="nav nav-pills" aria-label="Closure history filter">
+                            <a class="nav-link {{ $view === 'upcoming' ? 'active' : '' }}" href="{{ route('facility.admin.closures') }}" @if ($view === 'upcoming') aria-current="page" @endif>Upcoming</a>
+                            <a class="nav-link {{ $view === 'past' ? 'active' : '' }}" href="{{ route('facility.admin.closures', ['view' => 'past']) }}" @if ($view === 'past') aria-current="page" @endif>Past</a>
+                        </nav>
+                    </div>
 
-                    @forelse ($closures as $closure)
-                        <div class="d-flex align-items-center gap-3 py-3 {{ $loop->last ? '' : 'border-bottom' }}">
-                            <div class="flex-grow-1">
-                                <p class="fw-semibold mb-0">{{ $closure->facility->name }} · {{ $closure->unit?->name ?? 'All units' }}</p>
-                                <p class="small text-body-secondary mb-0">{{ $closure->facility->building }} · {{ $closure->starts_at->format('D j M H:i') }} to {{ $closure->ends_at->format('D j M H:i') }}</p>
-                                <p class="small text-warning mb-0">"{{ $closure->reason }}"</p>
-                            </div>
-                            <form action="{{ route('facility.admin.closures.destroy', $closure) }}" method="post" onsubmit="return confirm('Reopen now and remove this closure?')">
-                                @csrf
-                                @method('DELETE')
-                                <button type="submit" class="btn btn-sm btn-outline-danger">Reopen now</button>
-                            </form>
-                        </div>
-                    @empty
-                        <p class="text-body-secondary mb-0">No upcoming closures.</p>
-                    @endforelse
+                    <div class="table-responsive">
+                    <table class="table align-middle mb-0">
+                        <thead><tr><th scope="col">Venue and unit</th><th scope="col">Start</th><th scope="col">End</th><th scope="col">Reason</th><th scope="col" class="text-end">Actions</th></tr></thead>
+                        <tbody>
+                        @forelse ($closures as $closure)
+                            <tr>
+                                <th scope="row" class="fw-medium">{{ $closure->facility->name }} · {{ $closure->unit?->name ?? 'All units' }}<span class="d-block small text-body-secondary fw-normal">{{ $closure->facility->building }}</span></th>
+                                <td class="text-nowrap">{{ $closure->starts_at->format('d M Y, H:i') }}</td>
+                                <td class="text-nowrap">{{ $closure->ends_at->format('d M Y, H:i') }}</td>
+                                <td>{{ $closure->reason }}</td>
+                                <td class="text-end text-nowrap">
+                                    @if ($view === 'past')
+                                        <a class="btn btn-sm btn-secondary" href="{{ route('facility.admin.closures', ['view' => 'past', 'edit' => $closure->id]) }}">Edit</a>
+                                    @else
+                                        <form class="d-inline" action="{{ route('facility.admin.closures.destroy', $closure) }}" method="post" onsubmit="return confirm('Reopen now and remove this closure?')">
+                                            @csrf @method('DELETE')
+                                            <button type="submit" class="btn btn-sm btn-outline-danger">Reopen now</button>
+                                        </form>
+                                    @endif
+                                </td>
+                            </tr>
+                        @empty
+                            <tr><td colspan="5" class="text-body-secondary">{{ $view === 'past' ? 'No past closures.' : 'No upcoming closures.' }}</td></tr>
+                        @endforelse
+                        </tbody>
+                    </table>
+                    </div>
                     @include('facility.partials.pager', ['items' => $closures, 'label' => 'Closure pages'])
                 </div>
             </section>
         </div>
 
         <div class="col-xl-5">
+            @if ($editing)
+            <form class="card h-100" method="post" action="{{ route('facility.admin.closures.update', $editing) }}" aria-labelledby="new-title" data-focus-error>
+                @csrf @method('PUT')
+                <div class="card-body">
+                    <h2 id="new-title" class="h3 mb-3">Edit closure</h2>
+                    <p class="small text-body-secondary">{{ $editing->facility->name }} · {{ $editing->unit?->name ?? 'All units' }} · {{ $editing->facility->building }}</p>
+                    <label for="closure-from" class="form-label">Start</label>
+                    <input type="datetime-local" id="closure-from" name="starts_at" class="form-control mb-3" value="{{ old('starts_at', $editing->starts_at->format('Y-m-d\TH:i')) }}">
+                    <label for="closure-to" class="form-label">End</label>
+                    <input type="datetime-local" id="closure-to" name="ends_at" class="form-control mb-3" value="{{ old('ends_at', $editing->ends_at->format('Y-m-d\TH:i')) }}">
+                    <label for="closure-reason" class="form-label">Notes</label>
+                    <input id="closure-reason" name="reason" class="form-control" value="{{ old('reason', $editing->reason) }}" maxlength="255">
+                </div>
+                <div class="card-footer d-flex justify-content-end gap-2 px-4 py-3">
+                    <a href="{{ route('facility.admin.closures', ['view' => 'past']) }}" class="btn btn-secondary">Cancel</a>
+                    <button type="submit" class="btn btn-primary">Save changes</button>
+                </div>
+            </form>
+            @else
             <form class="card h-100" method="post" action="{{ route('facility.admin.closures.store') }}" aria-labelledby="new-title" data-focus-error>
                 @csrf
                 <div class="card-body">
                     <h2 id="new-title" class="h3 mb-3">New closure</h2>
                     <div class="row g-3 mb-3">
-                        <div class="col-sm-6 col-xl-12 col-xxl-6">
-                            <x-dropdown label="Facility" name="facility_id" id="closure-facility" :options="$facilityOptions" :selected="old('facility_id')"
-                                        placeholder="Pick a facility" :error="$errors->first('facility_id')" />
+                        <div class="col-12">
+                            <x-facility-picker label="Venue" name="facility_id" id="closure-facility" :facilities="$facilities" :selected="old('facility_id')" :error="$errors->first('facility_id')" />
                         </div>
-                        <div class="col-sm-6 col-xl-12 col-xxl-6">
-                            <x-dropdown label="Units" name="unit_id" id="closure-unit" :options="$unitOptions" :selected="old('unit_id')"
-                                        :error="$errors->first('unit_id')" :filters="$unitFacilities" filter-by="closure-facility" />
+                        <div class="col-12">
+                            <label for="closure-unit-scope" class="form-label">Units to close</label>
+                            <select id="closure-unit-scope" name="unit_scope" class="form-select">
+                                <option value="all" @selected(old('unit_scope', 'all') === 'all')>All units in this facility</option>
+                                <option value="selected" @selected(old('unit_scope') === 'selected')>Choose specific units</option>
+                            </select>
+                            <select id="closure-unit-ids" name="unit_ids[]" class="form-select mt-2" multiple size="5" data-closure-unit-picker>
+                                @foreach ($facilities as $facility)
+                                    @foreach ($facility->units as $unit)
+                                        <option value="{{ $unit->id }}" data-facility="{{ $facility->id }}" @selected(in_array($unit->id, old('unit_ids', [])))>{{ $facility->name }} · {{ $unit->name }}</option>
+                                    @endforeach
+                                @endforeach
+                            </select>
+                            <small class="form-text">When a whole facility is selected, a closure is created for each of its units.</small>
                         </div>
                         <div class="col-12 col-sm-6 col-xl-12 col-xxl-6">
-                            <label for="closure-from" class="form-label">From</label>
+                            <label for="closure-from" class="form-label">Start</label>
                             <input type="datetime-local" id="closure-from" name="starts_at" class="form-control @error('starts_at') is-invalid @enderror" value="{{ old('starts_at') }}" @error('starts_at') aria-invalid="true" aria-describedby="closure-from-error" @enderror>
                             @error('starts_at')
                                 <div id="closure-from-error" class="invalid-feedback">{{ $message }}</div>
                             @enderror
                         </div>
                         <div class="col-12 col-sm-6 col-xl-12 col-xxl-6">
-                            <label for="closure-to" class="form-label">To</label>
+                            <label for="closure-to" class="form-label">End</label>
                             <input type="datetime-local" id="closure-to" name="ends_at" class="form-control @error('ends_at') is-invalid @enderror" value="{{ old('ends_at') }}" @error('ends_at') aria-invalid="true" aria-describedby="closure-to-error" @enderror>
                             @error('ends_at')
                                 <div id="closure-to-error" class="invalid-feedback">{{ $message }}</div>
@@ -93,6 +130,28 @@
                     <button type="submit" class="btn btn-primary">Add closure</button>
                 </div>
             </form>
+            @endif
         </div>
     </div>
 @endsection
+
+@push('scripts')
+    <script>
+        const facilityInput = document.querySelector('#closure-facility');
+        const unitScope = document.querySelector('#closure-unit-scope');
+        const unitPicker = document.querySelector('[data-closure-unit-picker]');
+        const refreshClosureUnits = () => {
+            if (!facilityInput || !unitScope || !unitPicker) return;
+            const selectedFacility = facilityInput.closest('[data-facility-picker]')?.querySelector('input[type="hidden"]')?.value;
+            unitPicker.classList.toggle('d-none', unitScope.value !== 'selected');
+            for (const option of unitPicker.options) {
+                option.hidden = Boolean(selectedFacility) && option.dataset.facility !== selectedFacility;
+                if (option.hidden) option.selected = false;
+            }
+        };
+        facilityInput?.addEventListener('input', refreshClosureUnits);
+        facilityInput?.addEventListener('change', refreshClosureUnits);
+        unitScope?.addEventListener('change', refreshClosureUnits);
+        refreshClosureUnits();
+    </script>
+@endpush

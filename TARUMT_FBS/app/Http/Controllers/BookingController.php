@@ -38,6 +38,8 @@ class BookingController extends Controller
 
         $facility = $facility ?? Facility::where('booking_mode', '!=', 'shared')->whereHas('prices')->firstOrFail();
 
+        abort_unless($facility->is_active, 404);
+
         if ($this->eventsOnly($facility)) {
             return redirect()->route('booking.event-request');
         }
@@ -68,6 +70,8 @@ class BookingController extends Controller
         ]);
 
         $facility = $facility ?? Facility::where('booking_mode', '!=', 'shared')->whereHas('prices')->firstOrFail();
+
+        abort_unless($facility->is_active, 404);
 
         if ($this->eventsOnly($facility)) {
             return redirect()->route('booking.event-request');
@@ -106,6 +110,8 @@ class BookingController extends Controller
         $request->validate(['date' => ['nullable', 'date_format:Y-m-d']]);
 
         $facility = $facility ?? Facility::where('booking_mode', 'shared')->whereHas('prices')->firstOrFail();
+
+        abort_unless($facility->is_active, 404);
 
         if ($this->eventsOnly($facility)) {
             return redirect()->route('booking.event-request');
@@ -148,7 +154,7 @@ class BookingController extends Controller
         $member = $this->member();
         $unit = Unit::with('facility')->where('is_active', true)->find($data['unit_id']);
 
-        if (! $unit) {
+        if (! $unit || ! $unit->facility->is_active) {
             abort(404);
         }
 

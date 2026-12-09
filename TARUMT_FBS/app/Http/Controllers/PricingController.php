@@ -16,12 +16,14 @@ class PricingController extends Controller
 
     public function index(Request $request)
     {
-        $facilities = Facility::with('prices')->orderBy('building')->orderBy('id')->get();
-        $facility = $facilities->firstWhere('id', $request->integer('facility')) ?? $facilities->first();
-
-        if (! $facility) {
-            abort(404);
+        $facilities = Facility::with('prices')
+            ->where(fn ($query) => $query->where('allow_alumni', true)->orWhere('allow_public', true))
+            ->orderBy('building')->orderBy('id')->get();
+        $facility = $facilities->firstWhere('id', $request->integer('facility'));
+        if (! $facility && $request->filled('facility')) {
+            $facility = Facility::with('prices')->find($request->integer('facility'));
         }
+        $facility ??= $facilities->first();
 
         return view('facility.admin.pricing', [
             'facilities' => $facilities,
@@ -37,6 +39,10 @@ class PricingController extends Controller
         $names = [];
 
         foreach (self::PAID_ROLES as $role) {
+            if (! $facility->{'allow_' . $role}) {
+                continue;
+            }
+
             foreach (self::DAY_TYPES as $dayType) {
                 $rules['prices.' . $role . '.' . $dayType] = ['nullable', 'numeric', 'min:0', 'max:9999.99'];
                 $names['prices.' . $role . '.' . $dayType] = ucfirst($role) . ' ' . $dayType . ' price';
@@ -45,7 +51,7 @@ class PricingController extends Controller
 
         $data = $request->validate($rules, [], $names);
 
-        $freeAmount = $request->boolean('members_can_book') ? 0 : null;
+        $freeAmount = 0;
 
         foreach (self::FREE_ROLES as $role) {
             foreach (self::DAY_TYPES as $dayType) {
@@ -54,6 +60,10 @@ class PricingController extends Controller
         }
 
         foreach (self::PAID_ROLES as $role) {
+            if (! $facility->{'allow_' . $role}) {
+                continue;
+            }
+
             foreach (self::DAY_TYPES as $dayType) {
                 $this->savePrice($facility, $role, $dayType, $data['prices'][$role][$dayType] ?? null);
             }

@@ -82,6 +82,9 @@
                             </li>
                         @endforeach
                     </ul>
+                    @if ($facilityPages->hasPages())
+                        <div class="pt-3">{{ $facilityPages->onEachSide(1)->links('pagination::bootstrap-5') }}</div>
+                    @endif
                 </div>
             </nav>
         </div>
@@ -93,7 +96,7 @@
                     @method('PUT')
                     <div class="card-body">
                         <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
-                            <h2 id="facility-title" class="h3 mb-0">{{ $selected->name }}</h2>
+                            <h2 id="facility-title" class="h3 mb-1">{{ $selected->name }}</h2>
                             <x-status-badge :type="$selected->is_active ? 'success' : 'neutral'" :label="$selected->is_active ? 'Active' : 'Inactive'" />
                         </div>
                         <p class="small text-body-secondary mb-3">{{ $selected->building }} › {{ $floors->get($selected->id) ?: 'No units yet' }}</p>
@@ -302,7 +305,7 @@
                     </div>
                     @if ($units->hasPages())
                         <div class="px-4 pt-3">
-                            {{ $units->onEachSide(1)->links('pagination::bootstrap-5') }}
+                            {{ $units->fragment('facility-units')->onEachSide(1)->links('pagination::bootstrap-5') }}
                         </div>
                     @endif
                 </section>
@@ -367,18 +370,10 @@
                                         placeholder="Pick a booking mode" :error="$errors->newFacility->first('booking_mode')" />
                         </div>
                         <div class="col-6 col-md-3">
-                            <label for="new-opens" class="form-label">Opens</label>
-                            <input type="time" id="new-opens" name="opens_at" class="form-control @error('opens_at', 'newFacility') is-invalid @enderror" value="{{ $fromNew ? old('opens_at') : '09:00' }}" @error('opens_at', 'newFacility') aria-invalid="true" aria-describedby="new-opens-error" @enderror>
-                            @error('opens_at', 'newFacility')
-                                <div id="new-opens-error" class="invalid-feedback">{{ $message }}</div>
-                            @enderror
+                            <x-time-picker name="opens_at" id="new-opens" label="Opens" mode="admin" :value="$fromNew ? old('opens_at', '09:00') : '09:00'" :error="$errors->newFacility->first('opens_at')" />
                         </div>
                         <div class="col-6 col-md-3">
-                            <label for="new-closes" class="form-label">Closes</label>
-                            <input type="time" id="new-closes" name="closes_at" class="form-control @error('closes_at', 'newFacility') is-invalid @enderror" value="{{ $fromNew ? old('closes_at') : '21:00' }}" @error('closes_at', 'newFacility') aria-invalid="true" aria-describedby="new-closes-error" @enderror>
-                            @error('closes_at', 'newFacility')
-                                <div id="new-closes-error" class="invalid-feedback">{{ $message }}</div>
-                            @enderror
+                            <x-time-picker name="closes_at" id="new-closes" label="Closes" mode="admin" :value="$fromNew ? old('closes_at', '21:00') : '21:00'" :error="$errors->newFacility->first('closes_at')" />
                         </div>
                         <div class="col-12" data-facility-photo-scope>
                             <x-facility-photo-upload id="new-photos" label="Facility photos (optional)" :error="$newPhotoError" :first-photo-cover="true">

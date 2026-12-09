@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Admin;
 use App\Models\DamageReport;
+use App\Services\AvailabilityService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
@@ -29,6 +30,12 @@ class DamageReportAdminController extends Controller
 
         $selected = DamageReport::with('unit.facility', 'reporter.user', 'assignee.user')->find($request->integer('report')) ?? $reports->first();
         $admins = Admin::with('user')->whereNull('revoked_at')->get();
+        $affectedBookings = $selected
+            ? AvailabilityService::onlyTaken($selected->unit->bookings())
+                ->where('starts_at', '>', now())
+                ->orderBy('starts_at')
+                ->get()
+            : collect();
 
         return view('facility.admin.damage-reports', [
             'reports' => $reports,
@@ -36,6 +43,7 @@ class DamageReportAdminController extends Controller
             'status' => $status,
             'counts' => DamageReport::pluck('status')->countBy(),
             'adminOptions' => $admins->pluck('user.name', 'user_id')->all(),
+            'affectedBookings' => $affectedBookings,
         ]);
     }
 
@@ -49,7 +57,7 @@ class DamageReportAdminController extends Controller
             'assigned_to' => 'admin',
         ]);
 
-        if ($damageReport->status === DamageReport::RESOLVED) {
+        if (in_array($damageReport->status, [DamageReport::RESOLVED, DamageReport::DISMISSED], true)) {
             return redirect()->route('facility.admin.damage-reports', ['report' => $damageReport->id])
                 ->with('error', $damageReport->code() . ' is already resolved, so it cannot be assigned.');
         }
@@ -69,6 +77,19 @@ class DamageReportAdminController extends Controller
 
         return redirect()->route('facility.admin.damage-reports', ['report' => $damageReport->id])
             ->with('status', $damageReport->code() . ' resolved. The unit can be booked again.');
+    }
+
+    public function dismiss(DamageReport $damageReport)
+    {
+        if ($damageReport->status !== DamageReport::OPEN) {
+            return redirect()->route('facility.admin.damage-reports', ['report' => $damageReport->id])
+                ->with('error', $damageReport->code() . ' can only be dismissed while it is open.');
+        }
+
+        $damageReport->update(['status' => DamageReport::DISMISSED]);
+
+        return redirect()->route('facility.admin.damage-reports', ['report' => $damageReport->id])
+            ->with('status', $damageReport->code() . ' dismissed. The unit can be booked again.');
     }
 
     public function photo(DamageReport $damageReport)

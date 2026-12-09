@@ -3,7 +3,6 @@
 @section('title', $facility->name)
 
 @php
-    $lowest = $facility->lowestPaidPrice();
     $per = $facility->booking_mode === 'shared' ? 'session' : 'hour';
     $activeUnits = $facility->units->where('is_active', true);
     $isToday = $date === today()->toDateString();
@@ -46,15 +45,20 @@
         </div>
     @endif
 
-    <div class="row g-2 g-md-3 mb-4 mb-md-5">
-        <div class="col-12">
-            @if ($facility->photoUrl())
-                <img src="{{ $facility->photoUrl() }}" alt="{{ $facility->name }}, {{ $facility->building }}" class="m2-photo-lg rounded-4">
-            @else
-                <div class="m2-photo-lg rounded-4 photo-tile-placeholder m2-dashed" role="img" aria-label="No photo yet"></div>
-            @endif
-        </div>
-    </div>
+    @if ($facility->photoUrl() || $facility->galleryPhotoUrls())
+        <section class="mb-4 mb-md-5" aria-labelledby="facility-gallery-title">
+            <h2 id="facility-gallery-title" class="h3 mb-3">Photo gallery</h2>
+            <div class="d-flex flex-wrap gap-3">
+                @if ($facility->photoUrl())
+                    <x-facility-photo-thumbnail :src="$facility->photoUrl()" :alt="$facility->name . ' cover photo'" />
+                @endif
+                @foreach ($facility->galleryPhotoUrls() as $url)
+                    <x-facility-photo-thumbnail :src="$url" :alt="$facility->name . ' gallery photo ' . $loop->iteration" />
+                @endforeach
+            </div>
+            <x-facility-photo-viewer />
+        </section>
+    @endif
 
     <section class="card mb-4 mb-md-5" aria-labelledby="today-title" data-live-schedule="{{ route('facility.schedule', ['facility' => $facility, 'date' => $date]) }}">
         <div class="card-body">
@@ -118,11 +122,6 @@
                     </div>
                     @if ($facility->prices->isEmpty())
                         <p class="mt-2 mb-0">Events only. Request an event for a quote.</p>
-                    @elseif ($lowest)
-                        <div class="money-row">
-                            <span>Alumni and public, from</span>
-                            <span class="money-row-amount fs-3">RM{{ $lowest }} <span class="fs-6 text-body-secondary">/ {{ $per }}</span></span>
-                        </div>
                     @endif
                     <p class="small text-body-secondary mt-2 mb-3">Before SST 6% and the RM2.00 platform fee. Checkout shows the full total first.</p>
 

@@ -10,12 +10,12 @@ use Illuminate\Validation\Rule;
 
 class UnitController extends Controller
 {
-    private const ATTRIBUTES = ['min_pax' => 'min players', 'max_pax' => 'max players'];
+    private const ATTRIBUTES = ['min_pax' => 'minimum people', 'max_pax' => 'maximum people'];
 
     public function store(Request $request, Facility $facility)
     {
         $data = $request->validateWithBag('unit', $this->rules($facility->id), [], self::ATTRIBUTES);
-        $data['is_active'] = $request->boolean('is_active');
+        $data['is_active'] = $request->has('is_active') ? $request->boolean('is_active') : true;
 
         $facility->units()->create($data);
 
@@ -33,7 +33,12 @@ class UnitController extends Controller
             ->withCount('bookingParticipants')
             ->get();
 
-        $back = redirect()->route('facility.admin.facilities', ['facility' => $unit->facility_id, 'unit' => $unit->id]);
+        $back = redirect()->route('facility.admin.facilities', array_filter([
+            'facility' => $unit->facility_id,
+            'unit' => $unit->id,
+            'page' => (int) $request->query('page', 0) ?: null,
+            'sort' => $request->query('sort'),
+        ], fn ($value) => $value !== null && $value !== ''));
 
         if (! $data['is_active'] && $upcoming->isNotEmpty()) {
             return $back->with('error', $unit->name . ' has ' . $upcoming->count() . ' upcoming booking(s), so it cannot be made inactive. Move or cancel them first.');
@@ -49,8 +54,31 @@ class UnitController extends Controller
 
         $unit->update($data);
 
-        return redirect()->route('facility.admin.facilities', ['facility' => $unit->facility_id])
+        return redirect()->route('facility.admin.facilities', array_filter([
+            'facility' => $unit->facility_id,
+            'page' => (int) $request->query('page', 0) ?: null,
+            'sort' => $request->query('sort'),
+        ], fn ($value) => $value !== null && $value !== ''))
             ->with('status', 'Unit ' . $unit->name . ' saved.');
+    }
+
+    public function status(Request $request, Unit $unit)
+    {
+        $data = $request->validate(['is_active' => ['required', 'boolean']]);
+        $active = (bool) $data['is_active'];
+        $back = redirect()->route('facility.admin.facilities', array_filter([
+            'facility' => $unit->facility_id,
+            'page' => (int) $request->query('page', 0) ?: null,
+            'sort' => $request->query('sort'),
+        ], fn ($value) => $value !== null && $value !== ''));
+
+        if (! $active && AvailabilityService::onlyTaken($unit->bookings())->where('starts_at', '>', now())->exists()) {
+            return $back->with('error', $unit->name . ' has upcoming bookings and cannot be deactivated.');
+        }
+
+        $unit->update(['is_active' => $active]);
+
+        return $back->with('status', $unit->name . ($active ? ' reactivated.' : ' deactivated.'));
     }
 
     public function destroy(Unit $unit)

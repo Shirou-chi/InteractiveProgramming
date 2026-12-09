@@ -76,6 +76,7 @@ class FacilityController extends Controller
 
     public function show(Request $request, Facility $facility)
     {
+        abort_unless($facility->is_active, 404);
         $validator = Validator::make($request->query(), ['date' => $this->dateRule()]);
 
         $date = $validator->fails() ? today()->toDateString() : $request->query('date');
@@ -106,6 +107,7 @@ class FacilityController extends Controller
 
     public function schedule(Request $request, Facility $facility)
     {
+        abort_unless($facility->is_active, 404);
         $validator = Validator::make($request->query(), ['date' => $this->dateRule()]);
 
         if ($validator->fails()) {
@@ -123,9 +125,11 @@ class FacilityController extends Controller
         ] + AvailabilityService::scheduleGrid($facility, $request->query('date')));
     }
 
-    public function photo(Facility $facility)
+    public function photo(Request $request, Facility $facility)
     {
-        $path = $facility->photo;
+        $path = $request->query->has('photoIndex')
+            ? ($facility->gallery_photos[$request->integer('photoIndex')] ?? null)
+            : $facility->photo;
 
         if ($path === null || ! str_starts_with($path, 'facility-photos/') || ! Storage::disk('local')->exists($path)) {
             abort(404);

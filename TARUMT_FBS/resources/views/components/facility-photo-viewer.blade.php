@@ -5,3 +5,27 @@
     </div>
     <img alt="" class="img-fluid d-block mx-auto rounded-3">
 </dialog>
+
+@once
+    @push('scripts')
+        <script>
+            document.addEventListener('click', (event) => {
+                const thumbnail = event.target.closest('[data-facility-photo]');
+                const dialog = document.querySelector('[data-facility-photo-viewer]');
+                if (thumbnail && dialog) {
+                    const source = thumbnail.querySelector('img');
+                    const preview = dialog.querySelector('img');
+                    preview.src = source.currentSrc || source.src;
+                    preview.alt = source.alt;
+                    dialog.querySelector('[data-facility-photo-label]').textContent = thumbnail.getAttribute('aria-label') || 'Photo preview';
+                    dialog.showModal();
+                    return;
+                }
+                if (event.target.closest('[data-facility-photo-close]')) dialog?.close();
+            });
+            document.querySelector('[data-facility-photo-viewer]')?.addEventListener('click', (event) => {
+                if (event.target === event.currentTarget) event.currentTarget.close();
+            });
+        </script>
+    @endpush
+@endonce

@@ -104,4 +104,8 @@
     @empty
         <p class="text-body-secondary">No facilities match your search.</p>
     @endforelse
+
+    @if ($facilityPages->hasPages())
+        <div class="mt-4">{{ $facilityPages->links('pagination::bootstrap-5') }}</div>
+    @endif
 @endsection
