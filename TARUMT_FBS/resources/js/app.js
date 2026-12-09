@@ -1,8 +1,14 @@
 import 'bootstrap-icons/font/bootstrap-icons.css';
 import * as bootstrap from 'bootstrap';
+import './live-validate';
+import { initDatePickers } from './date-picker';
+import { initTimePickers } from './time-picker';
 import { live } from './live';
 
 window.bootstrap = bootstrap;
+
+initDatePickers();
+initTimePickers();
 
 document.querySelectorAll('[data-password-requirements]').forEach((list) => {
     const input = document.getElementById(list.dataset.passwordInput);

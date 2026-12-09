@@ -46,20 +46,8 @@
                 <div class="card-body">
                     <h2 id="hours-title" class="h3 mb-3">Open times</h2>
                     <div class="row g-3">
-                        <div class="col-6">
-                            <label for="opens-at" class="form-label">Opens</label>
-                            <input type="time" id="opens-at" name="opens_at" class="form-control @error('opens_at') is-invalid @enderror" value="{{ old('opens_at', substr($facility->opens_at, 0, 5)) }}" @error('opens_at') aria-invalid="true" aria-describedby="opens-at-error" @enderror>
-                            @error('opens_at')
-                                <div id="opens-at-error" class="invalid-feedback">{{ $message }}</div>
-                            @enderror
-                        </div>
-                        <div class="col-6">
-                            <label for="closes-at" class="form-label">Closes</label>
-                            <input type="time" id="closes-at" name="closes_at" class="form-control @error('closes_at') is-invalid @enderror" value="{{ old('closes_at', substr($facility->closes_at, 0, 5)) }}" @error('closes_at') aria-invalid="true" aria-describedby="closes-at-error" @enderror>
-                            @error('closes_at')
-                                <div id="closes-at-error" class="invalid-feedback">{{ $message }}</div>
-                            @enderror
-                        </div>
+                        <x-time-picker name="opens_at" id="opens-at" label="Opens" mode="admin" required :value="old('opens_at', substr($facility->opens_at, 0, 5))" :error="$errors->first('opens_at')" class="col-6" />
+                        <x-time-picker name="closes_at" id="closes-at" label="Closes" mode="admin" required :value="old('closes_at', substr($facility->closes_at, 0, 5))" :error="$errors->first('closes_at')" class="col-6" />
                     </div>
                     <p class="small text-body-secondary mt-3 mb-0">You can't save hours that leave an upcoming booking outside them.</p>
                 </div>

@@ -60,10 +60,7 @@
         <div class="card-body">
             <h2 id="today-title" class="h3 mb-2">{{ $isToday ? "Today's times" : 'Times on ' . date('D j M', strtotime($date)) }}</h2>
             <form method="get" action="{{ route('facility.detail', $facility) }}" class="d-flex flex-wrap align-items-end gap-2 mb-3">
-                <div>
-                    <label for="date" class="form-label">Date</label>
-                    <input type="date" id="date" name="date" class="form-control" value="{{ $date }}" min="{{ today()->toDateString() }}" max="{{ today()->addDays(7)->toDateString() }}" required>
-                </div>
+                <x-date-picker name="date" label="Date" :value="$date" :min="today()->toDateString()" :max="today()->addDays(7)->toDateString()" required />
                 <button type="submit" class="btn btn-secondary">Show</button>
             </form>
             @include('facility.partials.schedule-grid', ['grid' => $grid])
