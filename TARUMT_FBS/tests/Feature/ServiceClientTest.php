@@ -232,7 +232,7 @@ class ServiceClientTest extends TestCase
             ->assertSee("Your account can't make payments right now. Banned until 2099-01-03 10:00:00.");
 
         Http::assertSent(function ($request) {
-            return $request['userID'] == $this->demoMember()->user_id;
+            return ($request->data()['userID'] ?? null) == $this->demoMember()->user_id;
         });
     }
 

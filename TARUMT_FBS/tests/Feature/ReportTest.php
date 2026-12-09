@@ -129,7 +129,8 @@ class ReportTest extends TestCase
             ->assertSee('Revenue by payment date')
             ->assertSee('Bookings by booking date')
             ->assertSee('Less SST (6%)')
-            ->assertSee('RM28.00');
+            ->assertSee('RM80.60')
+            ->assertSee('RM78.00');
     }
 
     public function test_usage_csv_lists_each_facility_name_once(): void
@@ -211,8 +212,8 @@ class ReportTest extends TestCase
 
         $rows = $this->csv('revenue');
 
-        $this->assertContains("'=1+2,0.00,0.00,0.00", $rows);
-        $this->assertNotContains('=1+2,0.00,0.00,0.00', $rows);
+        $this->assertContains("'=1+2,0.00,0.00,0.00,0.00,0.00,0.00", $rows);
+        $this->assertNotContains('=1+2,0.00,0.00,0.00,0.00,0.00,0.00', $rows);
     }
 
     public function test_cells_starting_with_a_tab_are_escaped(): void
