@@ -5,7 +5,7 @@
 @section('content')
     <header class="mb-4 mb-md-5">
         <h1 class="mb-2">Facilities</h1>
-        <p class="text-body-secondary mb-0">{{ $total }} {{ Str::plural('facility', $total) }} in {{ $venueCount }} {{ Str::plural('venue', $venueCount) }}. Students and staff book for free. Prices shown are the lowest for alumni and public, before SST and the platform fee.</p>
+        <p class="text-body-secondary mb-0">{{ $total }} {{ Str::plural('facility', $total) }} in {{ $venues->count() }} {{ Str::plural('venue', $venues->count()) }}. Students and staff book for free. Prices shown are the lowest for alumni and public, before SST and the platform fee.</p>
     </header>
 
     <form class="mb-5" role="search" action="{{ route('facility.browse') }}">
@@ -104,6 +104,4 @@
     @empty
         <p class="text-body-secondary">No facilities match your search.</p>
     @endforelse
-
-    @include('facility.partials.pager', ['items' => $facilityPages, 'label' => 'Facility pages', 'class' => 'mb-4'])
 @endsection
