@@ -5,7 +5,9 @@ namespace App\Http\Controllers;
 use App\Models\Admin;
 use App\Models\DamageReport;
 use App\Services\AvailabilityService;
+use App\Services\ClosureConflictProcessor;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 
@@ -30,12 +32,8 @@ class DamageReportAdminController extends Controller
 
         $selected = DamageReport::with('unit.facility', 'reporter.user', 'assignee.user')->find($request->integer('report')) ?? $reports->first();
         $admins = Admin::with('user')->whereNull('revoked_at')->get();
-        $affectedBookings = $selected
-            ? AvailabilityService::onlyTaken($selected->unit->bookings())
-                ->where('starts_at', '>', now())
-                ->orderBy('starts_at')
-                ->get()
-            : collect();
+        $maintenanceClosures = $selected?->closures()->orderBy('starts_at')->get() ?? collect();
+        $maintenanceWindow = $maintenanceClosures->count() === 1 ? $maintenanceClosures->first() : null;
 
         return view('facility.admin.damage-reports', [
             'reports' => $reports,
@@ -43,7 +41,8 @@ class DamageReportAdminController extends Controller
             'status' => $status,
             'counts' => DamageReport::pluck('status')->countBy(),
             'adminOptions' => $admins->pluck('user.name', 'user_id')->all(),
-            'affectedBookings' => $affectedBookings,
+            'maintenanceWindow' => $maintenanceWindow,
+            'olderMaintenanceWindows' => $maintenanceClosures->count() > 1,
         ]);
     }
 
@@ -51,32 +50,136 @@ class DamageReportAdminController extends Controller
     {
         $data = $request->validate([
             'assigned_to' => ['required', 'integer', Rule::exists('admins', 'user_id')->whereNull('revoked_at')],
+            ...$this->maintenanceRules(),
         ], [
             'assigned_to.required' => 'Pick an admin to assign.',
         ], [
             'assigned_to' => 'admin',
         ]);
 
-        if (in_array($damageReport->status, [DamageReport::RESOLVED, DamageReport::DISMISSED], true)) {
+        if ($damageReport->status !== DamageReport::OPEN) {
             return redirect()->route('facility.admin.damage-reports', ['report' => $damageReport->id])
-                ->with('error', $damageReport->code() . ' is already resolved, so it cannot be assigned.');
+                ->with('error', $damageReport->code() . ' is no longer open for assignment.');
         }
 
-        $damageReport->update([
-            'assigned_to' => $data['assigned_to'],
-            'status' => DamageReport::ASSIGNED,
+        return $this->saveMaintenanceWindow($damageReport, $data, (int) $data['assigned_to'], true);
+    }
+
+    public function updateMaintenance(Request $request, DamageReport $damageReport)
+    {
+        $data = $request->validate($this->maintenanceRules());
+
+        if ($damageReport->status !== DamageReport::ASSIGNED) {
+            return redirect()->route('facility.admin.damage-reports', ['report' => $damageReport->id])
+                ->with('error', $damageReport->code() . ' must be assigned before its maintenance window can be changed.');
+        }
+
+        return $this->saveMaintenanceWindow($damageReport, $data, null, false);
+    }
+
+    public function conflicts(Request $request, DamageReport $damageReport)
+    {
+        if (! in_array($damageReport->status, [DamageReport::OPEN, DamageReport::ASSIGNED], true)) {
+            return response()->json(['message' => 'This report has no active maintenance window.'], 409);
+        }
+
+        $data = $request->validate($this->maintenanceRules());
+        $bookings = AvailabilityService::closureConflictBookings($damageReport->unit->bookings())
+            ->where('starts_at', '<', $data['maintenance_ends_at'])
+            ->where('ends_at', '>', $data['maintenance_starts_at'])
+            ->where('ends_at', '>', now())
+            ->orderBy('starts_at')
+            ->get(['id', 'starts_at', 'ends_at', 'status']);
+
+        return response()->json([
+            'bookings' => $bookings->map(fn ($booking) => [
+                'code' => 'BK-' . str_pad($booking->id, 5, '0', STR_PAD_LEFT),
+                'startsAt' => $booking->starts_at->format('d M Y, H:i'),
+                'endsAt' => $booking->ends_at->format('H:i'),
+                'status' => ucfirst($booking->status),
+                'inProgress' => $booking->starts_at->lte(now()),
+            ])->values(),
         ]);
+    }
+
+    private function maintenanceRules(): array
+    {
+        return [
+            'maintenance_starts_at' => ['required', 'date', 'after_or_equal:now'],
+            'maintenance_ends_at' => ['required', 'date', 'after:maintenance_starts_at'],
+        ];
+    }
+
+    private function saveMaintenanceWindow(DamageReport $damageReport, array $data, ?int $assignedTo, bool $assign): \Illuminate\Http\RedirectResponse
+    {
+        $result = DB::transaction(function () use ($damageReport, $data, $assignedTo, $assign) {
+            $report = DamageReport::with('unit.facility')
+                ->lockForUpdate()
+                ->findOrFail($damageReport->id);
+
+            $expectedStatus = $assign ? DamageReport::OPEN : DamageReport::ASSIGNED;
+            if ($report->status !== $expectedStatus) {
+                return ['error' => $report->code() . ' status changed. Refresh the page and try again.'];
+            }
+
+            $inProgressConflict = AvailabilityService::closureConflictBookings($report->unit->bookings())
+                ->where('starts_at', '<=', now())
+                ->where('ends_at', '>', now())
+                ->where('starts_at', '<', $data['maintenance_ends_at'])
+                ->where('ends_at', '>', $data['maintenance_starts_at'])
+                ->exists();
+
+            if ($inProgressConflict) {
+                return ['error' => 'A booking is already in progress during that range. Choose a maintenance start after it ends.'];
+            }
+
+            if ($assign) {
+                $report->update([
+                    'assigned_to' => $assignedTo,
+                    'status' => DamageReport::ASSIGNED,
+                ]);
+            }
+
+            $report->closures()->delete();
+            $reason = mb_substr('Maintenance for damage report ' . $report->code() . ': ' . $report->description, 0, 255);
+            $closure = $report->closures()->create([
+                'facility_id' => $report->unit->facility_id,
+                'unit_id' => $report->unit_id,
+                'reason' => $reason,
+                'starts_at' => $data['maintenance_starts_at'],
+                'ends_at' => $data['maintenance_ends_at'],
+            ]);
+
+            return ['error' => null, 'closure_id' => $closure->id];
+        });
+
+        if ($result['error']) {
+            return redirect()->route('facility.admin.damage-reports', ['report' => $damageReport->id])
+                ->with('error', $result['error']);
+        }
+
+        $effects = app(ClosureConflictProcessor::class)->processRepairClosureImmediately($result['closure_id']);
+        $message = $assign
+            ? $damageReport->code() . ' assigned. The unit is unavailable during the maintenance window.'
+            : $damageReport->code() . ' maintenance window updated.';
+        if ($effects['cancelled'] > 0) {
+            $message .= ' Overlapping bookings were cancelled, and affected users were notified.';
+        }
 
         return redirect()->route('facility.admin.damage-reports', ['report' => $damageReport->id])
-            ->with('status', $damageReport->code() . ' assigned.');
+            ->with('status', $message);
     }
 
     public function resolve(DamageReport $damageReport)
     {
-        $damageReport->update(['status' => DamageReport::RESOLVED]);
+        DB::transaction(function () use ($damageReport) {
+            $report = DamageReport::lockForUpdate()->findOrFail($damageReport->id);
+            $report->update(['status' => DamageReport::RESOLVED]);
+            $report->closures()->delete();
+        });
 
         return redirect()->route('facility.admin.damage-reports', ['report' => $damageReport->id])
-            ->with('status', $damageReport->code() . ' resolved. The unit can be booked again.');
+            ->with('status', $damageReport->code() . ' resolved. Its maintenance closure was removed.');
     }
 
     public function dismiss(DamageReport $damageReport)

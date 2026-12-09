@@ -10,21 +10,24 @@ class EmailNotificationObserver implements Observer
     public function update(Subject $subject)
     {
         $user = $subject->getUser();
+        $options = $subject->getEmailOptions();
+        $forceEmail = (bool) ($options['forceEmail'] ?? false);
+        $emailSubject = $options['emailSubject'] ?? 'TAR UMT FBS: ' . NotificationCenter::TYPES[$subject->getType()];
+        unset($options['forceEmail'], $options['emailSubject']);
 
         $preference = NotificationPreference::where('user_id', $user->id)
             ->where('type', $subject->getType())
             ->orderBy('id')
             ->value('send_email');
-        $wantsEmail = $subject->getType() === 'ban'
+        $wantsEmail = $forceEmail || $subject->getType() === 'ban'
             || ($preference ?? ($subject->getType() === 'split_request'));
 
         if (! $wantsEmail) {
             return;
         }
 
-        $options = $subject->getEmailOptions();
         $buttonText = $subject->getLink() ? ($options['buttonText'] ?? 'View details') : null;
 
-        EmailService::send($user->email, 'TAR UMT FBS: ' . NotificationCenter::TYPES[$subject->getType()], $subject->getMessage(), $buttonText, $subject->getLink(), $options);
+        EmailService::send($user->email, $emailSubject, $subject->getMessage(), $buttonText, $subject->getLink(), $options);
     }
 }

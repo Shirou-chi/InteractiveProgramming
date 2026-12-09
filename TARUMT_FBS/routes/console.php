@@ -7,6 +7,7 @@ use App\Models\Payment;
 use App\Models\PaymentShare;
 use App\Models\User;
 use App\Services\EmailService;
+use App\Services\ClosureConflictProcessor;
 use App\Services\NoShowProcessor;
 use App\Support\PasswordPolicy;
 use Illuminate\Foundation\Inspiring;
@@ -228,3 +229,11 @@ Artisan::command('bookings:process-no-shows', function (): void {
 })->purpose('Mark missed check-ins and create three-day booking bans');
 
 Schedule::command('bookings:process-no-shows')->everyMinute();
+
+Artisan::command('closures:process-conflicts', function (): void {
+    $result = app(ClosureConflictProcessor::class)->processDueClosures();
+
+    $this->info('Cancelled ' . $result['cancelled'] . ' booking(s), started ' . $result['refunds'] . ' refund(s), and encountered ' . $result['refund_failures'] . ' refund failure(s).');
+})->purpose('Cancel bookings affected by facility closures 10 minutes before they start');
+
+Schedule::command('closures:process-conflicts')->everyMinute();

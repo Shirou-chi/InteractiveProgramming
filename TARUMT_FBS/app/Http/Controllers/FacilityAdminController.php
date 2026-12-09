@@ -15,7 +15,11 @@ class FacilityAdminController extends Controller
 {
     public function index(Request $request)
     {
-        $facilities = Facility::with(['units' => fn ($query) => $query->orderBy('id')])
+        $facilities = Facility::with([
+            'units' => fn ($query) => $query->orderBy('id'),
+            'units.damageReports' => fn ($query) => $query->where('status', DamageReport::ASSIGNED),
+            'units.closures' => fn ($query) => $query->whereNotNull('damage_report_id')->where('ends_at', '>', now())->orderBy('starts_at'),
+        ])
             ->withCount('units')->orderBy('building')->orderBy('id')->get();
         $facilitiesPerPage = 50;
         $facilityPage = max(1, $request->integer('page', 1));

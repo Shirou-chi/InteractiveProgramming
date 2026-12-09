@@ -2,33 +2,25 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Booking;
 use App\Models\Closure;
 use App\Models\Facility;
-use App\Observers\NotificationCenter;
-use App\Services\AvailabilityService;
-use App\Services\RefundService;
-use App\States\BookingContext;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
-use Stripe\HttpClient\CurlClient;
-use Stripe\StripeClient;
 
 class ClosureController extends Controller
 {
     public function index(Request $request)
     {
         $view = $request->query('view') === 'past' ? 'past' : 'upcoming';
-        $query = Closure::with('facility', 'unit');
+        $query = Closure::with('facility', 'unit', 'damageReport');
         $view === 'past'
             ? $query->where('ends_at', '<', now())
             : $query->where('ends_at', '>=', now());
         $closures = $query->orderByDesc('starts_at')->paginate(10)->withQueryString();
         $editing = $view === 'past'
-            ? Closure::with('facility', 'unit')->find($request->integer('edit'))
+            ? Closure::with('facility', 'unit', 'damageReport')->find($request->integer('edit'))
             : null;
 
         $facilities = Facility::with('units')->orderBy('building')->orderBy('id')->get();
@@ -118,79 +110,24 @@ class ClosureController extends Controller
                 'ends_at' => $data['ends_at'],
             ]));
 
-            $unitIdsForBooking = $closures->pluck('unit_id')->filter()->values();
-            $isFacilityWide = $closures->contains(fn ($closure) => $closure->unit_id === null);
-            $bookings = Booking::with('member.user', 'unit.facility')
-                ->where(function ($query) {
-                    AvailabilityService::onlyTaken($query)->orWhere(function ($query) {
-                        $query->where('status', 'pending')->whereHas('payments.shares', fn ($query) => $query->where('status', 'paid'));
-                    });
-                })
-                ->whereHas('unit', fn ($query) => $query->where('facility_id', $facility->id))
-                ->when(! $isFacilityWide && $unitIdsForBooking->isNotEmpty(), fn ($query) => $query->whereIn('unit_id', $unitIdsForBooking))
-                ->where('starts_at', '<', $data['ends_at'])
-                ->where('ends_at', '>', $data['starts_at'])
-                ->where('starts_at', '>', now())
-                ->whereIn('status', ['pending', 'confirmed'])
-                ->orderBy('starts_at')
-                ->lockForUpdate()
-                ->get();
-
-            foreach ($bookings as $booking) {
-                (new BookingContext($booking))->cancel();
-            }
-
-            return ['duplicate' => false, 'bookings' => $bookings];
+            return ['duplicate' => false];
         });
 
         if ($result['duplicate']) {
             return redirect()->route('facility.admin.closures')->with('status', 'This closure already exists.');
         }
 
-        $bookings = $result['bookings'];
-
-        $refunds = 0;
-        $failed = 0;
-        CurlClient::instance()->setTimeout(10);
-
-        foreach ($bookings as $booking) {
-            try {
-                self::closeCheckout($booking);
-            } catch (\Throwable $e) {
-                report($e);
-            }
-
-            try {
-                RefundService::refundBooking($booking, 'Facility closed: ' . $data['reason']);
-
-                if ($booking->payments()->whereHas('refunds', fn ($query) => $query->whereIn('status', ['pending', 'approved']))->exists()) {
-                    $refunds++;
-                }
-            } catch (\Throwable $e) {
-                report($e);
-                $failed++;
-            }
-
-            NotificationCenter::send(
-                $booking->member->user,
-                'booking_reminder',
-                'Your booking at ' . $booking->unit->facility->name . ' ' . $booking->unit->name . ' on ' . $booking->starts_at->format('D j M, H:i') . ' is cancelled. Facility closed: ' . $data['reason'],
-                route('booking.my-bookings')
-            );
-        }
-
-        $status = 'Closure added.';
-
-        if ($bookings->isNotEmpty()) {
-            $status .= ' ' . $bookings->count() . ' ' . Str::plural('booking', $bookings->count()) . ' cancelled, ' . $refunds . ' ' . Str::plural('refund', $refunds) . ' started';
-            $status .= $failed > 0 ? ', ' . $failed . ' ' . Str::plural('refund', $failed) . ' failed.' : '.';
-        }
-
-        return redirect()->route('facility.admin.closures')->with('status', $status);
+        return redirect()->route('facility.admin.closures')
+            ->with('status', 'Closure added. Conflicting upcoming bookings will be checked 10 minutes before the closure starts.');
     }
 
     public function update(Request $request, Closure $closure)
     {
+        if ($closure->damage_report_id !== null) {
+            return redirect()->route('facility.admin.closures', ['view' => 'past'])
+                ->with('error', 'This repair closure is managed by its damage report. Resolve the report to remove its remaining closures.');
+        }
+
         $data = $request->validate([
             'reason' => ['required', 'string', 'max:255'],
             'starts_at' => ['required', 'date'],
@@ -208,51 +145,14 @@ class ClosureController extends Controller
 
     public function destroy(Closure $closure)
     {
+        if ($closure->damage_report_id !== null) {
+            return redirect()->route('facility.admin.closures')
+                ->with('error', 'This repair closure is managed by its damage report. Resolve the report to remove its remaining closures.');
+        }
+
         $closure->delete();
 
         return redirect()->route('facility.admin.closures')->with('status', 'Closure removed.');
     }
 
-    public static function closeCheckout(Booking $booking)
-    {
-        foreach ($booking->payments()->where('status', 'pending')->with('shares')->get() as $payment) {
-            $session = self::closeSession($payment->reference);
-
-            if ($session?->status === 'complete' && $session->payment_status === 'paid') {
-                $payment->update(['status' => 'paid', 'reference' => $session->payment_intent, 'paid_at' => now()]);
-
-                continue;
-            }
-
-            foreach ($payment->shares->where('status', 'pending') as $share) {
-                $session = self::closeSession($share->reference);
-
-                if ($session?->status === 'complete' && $session->payment_status === 'paid') {
-                    $share->update(['status' => 'paid', 'reference' => $session->payment_intent]);
-                } else {
-                    $share->update(['status' => 'expired']);
-                }
-            }
-
-            if (! $payment->shares()->where('status', 'paid')->exists()) {
-                $payment->update(['status' => 'cancelled']);
-            }
-        }
-    }
-
-    private static function closeSession($reference)
-    {
-        if (! $reference || ! config('services.stripe.secret')) {
-            return null;
-        }
-
-        $stripe = new StripeClient(config('services.stripe.secret'));
-        $session = $stripe->checkout->sessions->retrieve($reference);
-
-        if ($session->status === 'open') {
-            $session = $stripe->checkout->sessions->expire($reference);
-        }
-
-        return $session;
-    }
 }

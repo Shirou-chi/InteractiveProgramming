@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class DamageReport extends Model
 {
@@ -18,8 +19,8 @@ class DamageReport extends Model
     const STATUSES = [self::OPEN, self::ASSIGNED, self::RESOLVED, self::DISMISSED];
 
     const BADGES = [
-        self::OPEN => ['danger', 'Open · blocking'],
-        self::ASSIGNED => ['warning', 'Assigned · blocking'],
+        self::OPEN => ['danger', 'Pending review'],
+        self::ASSIGNED => ['warning', 'Under repair'],
         self::RESOLVED => ['success', 'Resolved'],
         self::DISMISSED => ['neutral', 'Dismissed'],
     ];
@@ -46,6 +47,11 @@ class DamageReport extends Model
     public function assignee(): BelongsTo
     {
         return $this->belongsTo(Admin::class, 'assigned_to', 'user_id');
+    }
+
+    public function closures(): HasMany
+    {
+        return $this->hasMany(Closure::class);
     }
 
     public function code(): string

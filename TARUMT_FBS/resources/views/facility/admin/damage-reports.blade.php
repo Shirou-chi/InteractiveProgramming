@@ -56,7 +56,7 @@
 
         <div class="col-xl-7">
             @if ($selected)
-                <form class="card h-100" method="post" action="{{ route('facility.admin.damage-reports.assign', $selected) }}" aria-labelledby="report-title" data-focus-error>
+                <form class="card h-100" method="post" action="{{ $selected->status === 'assigned' ? route('facility.admin.damage-reports.maintenance', $selected) : route('facility.admin.damage-reports.assign', $selected) }}" aria-labelledby="report-title" data-focus-error>
                     @csrf
                     @method('PUT')
                     <div class="card-body">
@@ -82,32 +82,59 @@
                             <dd class="col-7 col-sm-8 mb-0 py-2">{{ $selected->assignee?->user->name ?? 'Nobody yet' }}</dd>
                         </dl>
 
-                        @if ($selected->status === 'open' && $affectedBookings->isNotEmpty())
-                            <div class="alert alert-warning" role="alert">
-                                <strong>{{ $affectedBookings->count() }} upcoming booking(s) use this unit.</strong>
-                                Move or cancel them before confirming damage.
-                                <ul class="mb-0 mt-2">
-                                    @foreach ($affectedBookings as $booking)
-                                        <li>Booking #{{ $booking->id }} · {{ $booking->starts_at->format('d M Y, H:i') }}</li>
-                                    @endforeach
-                                </ul>
-                            </div>
-                        @endif
-
                         @if ($selected->status === 'open')
                             <div class="col-md-8">
                                 <x-dropdown label="Assign repair to" name="assigned_to" id="assign" :options="$adminOptions" :selected="old('assigned_to', $selected->assigned_to)"
                                             placeholder="Pick an admin" :error="$errors->first('assigned_to')" />
                             </div>
                         @endif
+
+                        @if (in_array($selected->status, ['open', 'assigned'], true))
+                            <section class="mt-4" aria-labelledby="maintenance-window-title">
+                                <h3 id="maintenance-window-title" class="h5 mb-1">Maintenance window</h3>
+                                <p class="small text-body-secondary mb-3">Choose when the unit will be under repair. New bookings are blocked during this range. Existing bookings that overlap it will be cancelled when you save, and affected users will be notified.</p>
+                                @if ($olderMaintenanceWindows)
+                                    <p class="small text-warning-emphasis">This report has older booking-specific closures. Saving a range here replaces them with one maintenance closure.</p>
+                                @endif
+                                <div class="row g-3">
+                                    <div class="col-md-6">
+                                        <label for="maintenance-start" class="form-label">Starts</label>
+                                        <input type="datetime-local" id="maintenance-start" name="maintenance_starts_at" class="form-control @error('maintenance_starts_at') is-invalid @enderror"
+                                               value="{{ old('maintenance_starts_at', $maintenanceWindow?->starts_at?->format('Y-m-d\\TH:i')) }}" required
+                                               @error('maintenance_starts_at') aria-invalid="true" aria-describedby="maintenance-start-error" @enderror>
+                                        @error('maintenance_starts_at')
+                                            <div id="maintenance-start-error" class="invalid-feedback">{{ $message }}</div>
+                                        @enderror
+                                    </div>
+                                    <div class="col-md-6">
+                                        <label for="maintenance-end" class="form-label">Ends</label>
+                                        <input type="datetime-local" id="maintenance-end" name="maintenance_ends_at" class="form-control @error('maintenance_ends_at') is-invalid @enderror"
+                                               value="{{ old('maintenance_ends_at', $maintenanceWindow?->ends_at?->format('Y-m-d\\TH:i')) }}" required
+                                               @error('maintenance_ends_at') aria-invalid="true" aria-describedby="maintenance-end-error" @enderror>
+                                        @error('maintenance_ends_at')
+                                            <div id="maintenance-end-error" class="invalid-feedback">{{ $message }}</div>
+                                        @enderror
+                                    </div>
+                                </div>
+                                <div class="alert alert-warning mt-3 mb-0 d-none" role="status" aria-live="polite" data-maintenance-conflicts
+                                     data-url="{{ route('facility.admin.damage-reports.conflicts', $selected) }}">
+                                    <strong>Bookings overlap this maintenance window.</strong>
+                                    <span class="d-block small mt-1" data-maintenance-conflict-note>Overlapping upcoming bookings will be cancelled when you save this range.</span>
+                                    <ul class="mb-0 mt-2" data-maintenance-booking-list></ul>
+                                </div>
+                                <div class="alert alert-success mt-3 mb-0 d-none" role="status" aria-live="polite" data-maintenance-no-conflicts>No existing bookings overlap this maintenance window.</div>
+                                <div class="small text-danger mt-2 d-none" role="alert" data-maintenance-error></div>
+                            </section>
+                        @endif
                     </div>
                     @if (in_array($selected->status, ['open', 'assigned']))
                         <div class="card-footer d-flex flex-wrap gap-2 px-4 py-3">
                             @if ($selected->status === 'open')
-                                <button type="submit" class="btn btn-primary" aria-label="Assign repair" @disabled($affectedBookings->isNotEmpty())>Assign</button>
+                                <button type="submit" class="btn btn-primary" aria-label="Assign repair and schedule maintenance">Assign &amp; schedule maintenance</button>
                                 <button type="button" class="btn btn-secondary" disabled>Mark resolved</button>
                                 <button type="submit" class="btn btn-secondary" formaction="{{ route('facility.admin.damage-reports.dismiss', $selected) }}" formnovalidate>Dismiss report</button>
                             @else
+                                <button type="submit" class="btn btn-primary">Save maintenance window</button>
                                 <button type="submit" class="btn btn-primary" formaction="{{ route('facility.admin.damage-reports.resolve', $selected) }}" formnovalidate>Mark resolved</button>
                             @endif
                         </div>
@@ -120,3 +147,81 @@
     </div>
     <x-facility-photo-viewer />
 @endsection
+
+@push('scripts')
+    <script>
+        (() => {
+            const preview = document.querySelector('[data-maintenance-conflicts]');
+            const empty = document.querySelector('[data-maintenance-no-conflicts]');
+            const error = document.querySelector('[data-maintenance-error]');
+            const list = document.querySelector('[data-maintenance-booking-list]');
+            const start = document.querySelector('#maintenance-start');
+            const end = document.querySelector('#maintenance-end');
+
+            if (!preview || !start || !end || !list) return;
+
+            let timer;
+            let controller;
+            const hideResults = () => {
+                preview.classList.add('d-none');
+                empty?.classList.add('d-none');
+                error?.classList.add('d-none');
+                list.replaceChildren();
+            };
+
+            const refresh = async () => {
+                clearTimeout(timer);
+                controller?.abort();
+                hideResults();
+
+                if (!start.value || !end.value || new Date(end.value) <= new Date(start.value)) return;
+
+                controller = new AbortController();
+                const params = new URLSearchParams({
+                    maintenance_starts_at: start.value,
+                    maintenance_ends_at: end.value,
+                });
+
+                try {
+                    const response = await fetch(`${preview.dataset.url}?${params}`, {
+                        headers: { 'Accept': 'application/json' },
+                        signal: controller.signal,
+                    });
+                    const data = await response.json();
+
+                    if (!response.ok) throw new Error(data.message || 'Could not check booking conflicts.');
+
+                    if (data.bookings.length === 0) {
+                        empty?.classList.remove('d-none');
+                        return;
+                    }
+
+                    for (const booking of data.bookings) {
+                        const item = document.createElement('li');
+                        item.textContent = `${booking.code} · ${booking.startsAt}–${booking.endsAt} · ${booking.inProgress ? 'In progress — choose a later start' : booking.status}`;
+                        list.append(item);
+                    }
+                    const hasInProgress = data.bookings.some((booking) => booking.inProgress);
+                    preview.querySelector('[data-maintenance-conflict-note]').textContent = hasInProgress
+                        ? 'A booking is already in progress. Choose a maintenance start after it ends before saving.'
+                        : 'Overlapping upcoming bookings will be cancelled when you save this range.';
+                    preview.classList.remove('d-none');
+                } catch (exception) {
+                    if (exception.name === 'AbortError') return;
+                    error.textContent = exception.message;
+                    error.classList.remove('d-none');
+                }
+            };
+
+            for (const input of [start, end]) {
+                input.addEventListener('input', () => {
+                    clearTimeout(timer);
+                    timer = setTimeout(refresh, 300);
+                });
+                input.addEventListener('change', refresh);
+            }
+
+            if (start.value && end.value) refresh();
+        })();
+    </script>
+@endpush

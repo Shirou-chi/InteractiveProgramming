@@ -4,7 +4,6 @@ namespace App\Services;
 
 use App\Models\Booking;
 use App\Models\Closure;
-use App\Models\DamageReport;
 use App\Models\Facility;
 use App\Models\Unit;
 use App\Patterns\Facility\FacilityTypeService;
@@ -57,15 +56,12 @@ class AvailabilityService
 
         $closures = self::closuresFor($facility, $date);
         $bookings = self::takenBookings($linkedUnitIds, $from, $from->copy()->addDay());
-        $brokenUnitIds = DamageReport::whereIn('unit_id', $unitIds)
-            ->whereIn('status', [DamageReport::OPEN, DamageReport::ASSIGNED])
-            ->pluck('unit_id')->all();
         $shared = $facility->booking_mode === 'shared';
 
         $slots = [];
 
         foreach (FacilityTypeService::creatorFor($facility)->slotsFor($facility, $date) as $slot) {
-            $slots[] = self::checkSlot($slot, $closures, $bookings, $brokenUnitIds, $shared, $unitIds->all());
+            $slots[] = self::checkSlot($slot, $closures, $bookings, $shared, $unitIds->all());
         }
 
         return $slots;
@@ -121,6 +117,16 @@ class AvailabilityService
             });
     }
 
+    public static function closureConflictBookings($query)
+    {
+        return $query->where(function ($query) {
+            self::onlyTaken($query)->orWhere(function ($query) {
+                $query->where('status', 'pending')
+                    ->whereHas('payments.shares', fn ($query) => $query->where('status', 'paid'));
+            });
+        })->whereIn('status', ['pending', 'confirmed']);
+    }
+
     private static function takenBookings($unitIds, Carbon $from, Carbon $to)
     {
         return self::onlyTaken(Booking::whereIn('unit_id', $unitIds))
@@ -129,7 +135,7 @@ class AvailabilityService
             ->get();
     }
 
-    private static function checkSlot(array $slot, $closures, $bookings, array $brokenUnitIds, bool $shared, array $ownUnitIds): array
+    private static function checkSlot(array $slot, $closures, $bookings, bool $shared, array $ownUnitIds): array
     {
         $unitId = $slot['unit_id'];
         $startsAt = $slot['starts_at'];
@@ -156,8 +162,6 @@ class AvailabilityService
             $reason = 'Past';
         } elseif ($closure) {
             $reason = $closure->reason;
-        } elseif (in_array($unitId, $brokenUnitIds)) {
-            $reason = 'Under repair';
         } elseif ($linkedTaken || $taken >= $room) {
             $reason = 'Booked';
         }

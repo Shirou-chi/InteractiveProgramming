@@ -289,7 +289,17 @@
                                         <th scope="row" class="fw-medium text-nowrap">{{ $unit->name }}</th>
                                         <td class="text-body-secondary text-nowrap">{{ $unit->floor }}</td>
                                         <td class="text-nowrap">
-                                            @if (! $unit->is_active)
+                                            @php
+                                                $activeRepairClosure = $unit->closures->first(fn ($closure) => $closure->starts_at->lte(now()) && $closure->ends_at->gt(now()));
+                                                $scheduledRepairClosure = $unit->closures->first(fn ($closure) => $closure->starts_at->gt(now()));
+                                            @endphp
+                                            @if ($activeRepairClosure)
+                                                <x-status-badge type="warning" label="Under repair" />
+                                            @elseif ($scheduledRepairClosure)
+                                                <x-status-badge type="warning" label="Maintenance scheduled" />
+                                            @elseif ($unit->damageReports->isNotEmpty())
+                                                <x-status-badge type="warning" label="Maintenance window ended" />
+                                            @elseif (! $unit->is_active)
                                                 <x-status-badge type="warning" label="Inactive" />
                                             @elseif (! $selected->is_active)
                                                 <x-status-badge type="neutral" label="Facility inactive" />

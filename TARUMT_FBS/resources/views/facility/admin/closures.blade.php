@@ -15,6 +15,9 @@
     @if (session('status'))
         <div class="alert alert-success" role="status">{{ session('status') }}</div>
     @endif
+    @if (session('error'))
+        <div class="alert alert-danger" role="alert">{{ session('error') }}</div>
+    @endif
 
     <div class="row g-4 g-xl-5">
         <div class="col-xl-7">
@@ -37,9 +40,16 @@
                                 <th scope="row" class="fw-medium">{{ $closure->facility->name }} · {{ $closure->unit?->name ?? 'All units' }}<span class="d-block small text-body-secondary fw-normal">{{ $closure->facility->building }}</span></th>
                                 <td class="text-nowrap">{{ $closure->starts_at->format('d M Y, H:i') }}</td>
                                 <td class="text-nowrap">{{ $closure->ends_at->format('d M Y, H:i') }}</td>
-                                <td>{{ $closure->reason }}</td>
+                                <td>
+                                    {{ $closure->reason }}
+                                    @if ($closure->damage_report_id)
+                                        <span class="d-block small text-body-secondary">Managed by {{ $closure->damageReport?->code() ?? 'damage report' }}</span>
+                                    @endif
+                                </td>
                                 <td class="text-end text-nowrap">
-                                    @if ($view === 'past')
+                                    @if ($closure->damage_report_id)
+                                        <span class="small text-body-secondary">Repair-managed</span>
+                                    @elseif ($view === 'past')
                                         <a class="btn btn-sm btn-secondary" href="{{ route('facility.admin.closures', ['view' => 'past', 'edit' => $closure->id]) }}">Edit</a>
                                     @else
                                         <form class="d-inline" action="{{ route('facility.admin.closures.destroy', $closure) }}" method="post" onsubmit="return confirm('Reopen now and remove this closure?')">

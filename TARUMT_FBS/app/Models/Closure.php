@@ -10,6 +10,7 @@ class Closure extends Model
     protected $fillable = [
         'facility_id',
         'unit_id',
+        'damage_report_id',
         'reason',
         'starts_at',
         'ends_at',
@@ -31,5 +32,10 @@ class Closure extends Model
     public function unit(): BelongsTo
     {
         return $this->belongsTo(Unit::class);
+    }
+
+    public function damageReport(): BelongsTo
+    {
+        return $this->belongsTo(DamageReport::class);
     }
 }

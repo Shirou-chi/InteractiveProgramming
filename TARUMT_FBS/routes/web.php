@@ -125,6 +125,8 @@ Route::middleware(['auth', 'can:access-admin'])->group(function () {
     Route::delete('/admin/closures/{closure}', [\App\Http\Controllers\ClosureController::class, 'destroy'])->name('facility.admin.closures.destroy');
     Route::get('/admin/damage-reports', [\App\Http\Controllers\DamageReportAdminController::class, 'index'])->name('facility.admin.damage-reports');
     Route::put('/admin/damage-reports/{damageReport}/assign', [\App\Http\Controllers\DamageReportAdminController::class, 'assign'])->name('facility.admin.damage-reports.assign');
+    Route::put('/admin/damage-reports/{damageReport}/maintenance', [\App\Http\Controllers\DamageReportAdminController::class, 'updateMaintenance'])->name('facility.admin.damage-reports.maintenance');
+    Route::get('/admin/damage-reports/{damageReport}/conflicts', [\App\Http\Controllers\DamageReportAdminController::class, 'conflicts'])->name('facility.admin.damage-reports.conflicts');
     Route::put('/admin/damage-reports/{damageReport}/dismiss', [\App\Http\Controllers\DamageReportAdminController::class, 'dismiss'])->name('facility.admin.damage-reports.dismiss');
     Route::put('/admin/damage-reports/{damageReport}/resolve', [\App\Http\Controllers\DamageReportAdminController::class, 'resolve'])->name('facility.admin.damage-reports.resolve');
     Route::get('/admin/damage-reports/{damageReport}/photo', [\App\Http\Controllers\DamageReportAdminController::class, 'photo'])->name('facility.admin.damage-reports.photo');
