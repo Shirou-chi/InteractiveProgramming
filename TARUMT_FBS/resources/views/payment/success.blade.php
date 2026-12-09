@@ -60,7 +60,7 @@
             ['label' => 'Date', 'value' => $payment->paid_at->format('j M Y, H:i')],
             ['label' => 'Billed to', 'value' => $member->user->name . ' · ' . $member->member_no],
             ['label' => 'Booking', 'value' => $bookingCode],
-            ['label' => 'Payment', 'value' => ucfirst($payment->type)],
+            ['label' => 'Payment', 'value' => $equipmentPayment ? 'Equipment rental' : ucfirst($payment->type)],
             ['label' => 'Payment for', 'value' => $place],
         ],
         'lines' => $lines,

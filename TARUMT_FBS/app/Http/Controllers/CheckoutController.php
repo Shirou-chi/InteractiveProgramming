@@ -124,7 +124,7 @@ class CheckoutController extends Controller
             return redirect()->route('payment.split-status', ['payment' => $payment->id]);
         }
 
-        if (! in_array($payment->type, ['deposit', 'balance'])) {
+        if (! in_array($payment->type, ['deposit', 'balance', 'equipment'])) {
             return redirect()->to($this->payUrl($payment));
         }
 
@@ -366,7 +366,7 @@ class CheckoutController extends Controller
 
         try {
             $description = $payment->type === 'equipment'
-                ? 'Equipment rental for booking #' . $payment->booking_id
+                ? $this->lineItemName($payment)
                 : 'Booking #' . $payment->booking_id;
             $session = $context->executePayment((float) $payment->amount, $description, ['payment_id' => $payment->id]);
         } catch (ApiErrorException $e) {
@@ -490,34 +490,7 @@ class CheckoutController extends Controller
             return redirect()->route('payment.history')->with('error', 'This payment is ' . $payment->status . ', so the booking was not confirmed.');
         }
 
-        $payment->load('booking.unit.facility', 'booking.member.user', 'promoCode');
-
-        return view('payment.success', compact('payment', 'slotTaken'));
-    }
-
-    public function completePayment(Payment $payment, $session)
-    {
-        if ($payment->reference !== $session->id && $payment->reference !== $session->payment_intent->id) {
-            return ['refund', null];
-        }
-
-        if ($session->amount_total !== (int) round($payment->amount * 100)) {
-            return ['mismatch', null];
-        }
-
-        if ($outcome === 'cancelled_refunded') {
-            return redirect()->route('payment.history')->with('warning', self::CANCELLED_WHILE_PAYING_MESSAGE);
-        }
-
-        if ($outcome === 'cancelled') {
-            return redirect()->route('payment.history')->with('warning', self::CANCELLED_MESSAGE);
-        }
-
-        if ($outcome === 'closed') {
-            return redirect()->route('payment.history')->with('error', 'This payment is ' . $payment->status . ', so the booking was not confirmed.');
-        }
-
-        $payment->load('booking.unit.facility', 'booking.member.user', 'promoCode');
+        $payment->load('booking.unit.facility', 'booking.member.user', 'promoCode', 'rentalItems.equipment');
 
         return view('payment.success', compact('payment', 'slotTaken'));
     }
@@ -533,7 +506,7 @@ class CheckoutController extends Controller
         }
 
         if ($payment->type === 'equipment' && $payment->status === 'expired') {
-            return $this->refundOldSession($session);
+            return ['refund', null];
         }
 
         $deadline = $payment->due_at ?: $payment->created_at?->copy()->addMinutes(AvailabilityService::PENDING_HOLD_MINUTES);
@@ -586,7 +559,7 @@ class CheckoutController extends Controller
         $payment->refresh();
 
         if ($payment->type === 'equipment' && $payment->status === 'expired') {
-            return $this->refundOldSession($session);
+            return ['refund', null];
         }
 
         if ($payment->booking->status === 'cancelled') {
@@ -604,16 +577,10 @@ class CheckoutController extends Controller
         }
 
         if ($payment->type === 'equipment') {
-            $slotTaken = null;
-            $hasEquipment = false;
-            $payment->load('rentalItems.equipment', 'booking.member.user');
-        } else {
-            $slotTaken = $this->confirmBooking($payment->booking);
-            $payment->load('booking.unit.facility.equipment', 'booking.member.user', 'promoCode');
-            $hasEquipment = $payment->booking->unit->facility->equipment->isNotEmpty();
+            return ['paid', null];
         }
 
-        return view('payment.success', compact('payment', 'slotTaken', 'hasEquipment'));
+        return ['paid', $this->confirmBooking($payment->booking)];
     }
 
     private function shareSuccess($session)
@@ -809,7 +776,7 @@ class CheckoutController extends Controller
 
     protected function payUrl(Payment $payment)
     {
-        if (in_array($payment->type, ['deposit', 'balance'])) {
+        if (in_array($payment->type, ['deposit', 'balance', 'equipment'])) {
             return route('payment.checkout', ['payment' => $payment->id]);
         }
 
@@ -825,7 +792,14 @@ class CheckoutController extends Controller
     protected function lineItemName(Payment $payment)
     {
         $booking = $payment->loadMissing('booking.unit.facility')->booking;
-        $name = 'TAR UMT · ' . $booking->unit->facility->name . ' ' . $booking->unit->name . ' · ' . $booking->starts_at->format('D j M H:i');
+        $place = $booking->unit->facility->name . ' ' . $booking->unit->name;
+        $time = $booking->starts_at->format('D j M H:i');
+
+        if ($payment->type === 'equipment') {
+            return 'TAR UMT · Equipment rental · ' . $place . ' · ' . $time;
+        }
+
+        $name = 'TAR UMT · ' . $place . ' · ' . $time;
 
         if (in_array($payment->type, ['deposit', 'balance'])) {
             $name = $name . ' · ' . ucfirst($payment->type);
