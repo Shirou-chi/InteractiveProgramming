@@ -8,7 +8,6 @@ use App\Models\Facility;
 use App\Models\Member;
 use App\Models\OpenMatch;
 use App\Models\Unit;
-use Illuminate\Support\Str;
 
 class BookingPlayers
 {
@@ -64,6 +63,10 @@ class BookingPlayers
             return [['players' => $unit->name . ' takes up to ' . $unit->max_pax . ' players.'], [], 0];
         }
 
+        if ($players < $unit->min_pax) {
+            return [['players' => $unit->facility->name . ' needs at least ' . $unit->min_pax . ' players.'], [], 0];
+        }
+
         $ids = array_slice(array_values($data['player_ids'] ?? []), 0, max(0, $players - 1));
         $errors = [];
         $members = [];
@@ -91,19 +94,7 @@ class BookingPlayers
             return [$errors, [], 0];
         }
 
-        $known = 1 + count($members);
-        $open = (int) ($data['open_places'] ?? 0);
-        $room = $unit->max_pax - $known;
-
-        if ($open > $room) {
-            return [['open_places' => 'You can open up to ' . $room . ' ' . Str::plural('place', $room) . '. ' . $unit->name . ' takes up to ' . $unit->max_pax . ' players.'], [], 0];
-        }
-
-        if (max($players, $known + $open) < $unit->min_pax) {
-            $short = $unit->min_pax - max($players, $known + $open);
-
-            return [['open_places' => $unit->facility->name . ' needs at least ' . $unit->min_pax . ' players. Add more players or open ' . $short . ' ' . Str::plural('place', $short) . ' for others to join.'], [], 0];
-        }
+        $open = $players - 1 - count($members);
 
         return [[], $members, $open];
     }

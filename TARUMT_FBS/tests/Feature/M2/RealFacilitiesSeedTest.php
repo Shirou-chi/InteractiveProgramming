@@ -101,7 +101,7 @@ class RealFacilitiesSeedTest extends TestCase
 
         $student = User::where('email', 'demo@student.tarc.edu.my')->firstOrFail();
 
-        $this->actingAs($student)->get('/events/new')->assertOk()->assertSee('Sports Complex (Whole Hall) · Whole hall');
+        $this->actingAs($student)->get('/events/new')->assertOk()->assertSee('Sports Complex (Whole Hall)')->assertSee('Whole hall');
         $this->get('/facilities?q=Whole+Hall')->assertOk()->assertSee('Events only')->assertDontSee('href="' . route('facility.detail', $hall) . '"', false);
     }
 }

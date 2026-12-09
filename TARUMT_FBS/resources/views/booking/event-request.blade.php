@@ -19,7 +19,13 @@
         ['Balance', '7 days before the event'],
     ];
 
-    $pickedVenue = $event ? $event->unit_id : (old('unit_id') ?: array_key_first($venues));
+    $facilities = $facilities ?? [];
+    $venueFacilities = $venueFacilities ?? [];
+    $pickedVenue = $event ? $event->unit_id : old('unit_id');
+    if (! $event && ! isset($venueFacilities[$pickedVenue])) {
+        $pickedVenue = array_search($facilityId, $venueFacilities) ?: null;
+    }
+    $pickedFacility = $venueFacilities[$pickedVenue] ?? null;
     $venueHours = $hours[$pickedVenue] ?? null;
     $from = old('from', $event ? $event->starts_at->format('H:i') : '09:00');
     $to = old('to', $event ? $event->ends_at->format('H:i') : '12:00');
@@ -59,6 +65,10 @@
                     <h2 id="form-title" class="h3 mb-3">{{ $event ? 'New date and time' : 'Your event' }}</h2>
 
                     @if ($event)
+                        <div class="mb-3">
+                            <label for="event-venue" class="form-label">Venue <i class="bi bi-lock small text-body-secondary" aria-hidden="true"></i></label>
+                            <input type="text" id="event-venue" class="form-control bg-body-secondary" value="{{ $venues[$event->unit_id] }}" readonly>
+                        </div>
                         @if ($event->approved_by)
                             <p class="small text-body-secondary">This event is approved, so its price is set. Keep it {{ $event->starts_at->diffInHours($event->ends_at) }} hours long and on a {{ $event->starts_at->isWeekend() ? 'weekend' : 'weekday' }}. Your payment due dates move with it.</p>
                         @else
@@ -77,7 +87,14 @@
                         @if (empty($venues))
                             <p class="text-body-secondary">No venues are open for events right now.</p>
                         @else
-                            <x-dropdown label="Venue" name="unit_id" :options="$venues" :selected="old('unit_id')" :option-data="$venueData" class="mb-3" />
+                            <div class="row g-3 mb-3">
+                                <div class="col-sm-6">
+                                    <x-dropdown label="Facility" name="facility_id" id="event-facility" :options="$facilities" :selected="$pickedFacility" />
+                                </div>
+                                <div class="col-sm-6">
+                                    <x-dropdown label="Court" name="unit_id" id="event-venue" :options="$venues" :selected="$pickedVenue" :option-data="$venueData" :filters="$venueFacilities" filter-by="event-facility" data-event-venue />
+                                </div>
+                            </div>
                             @error('unit_id')
                                 <p class="text-danger small mt-n2 mb-3">{{ $message }}</p>
                             @enderror
@@ -138,30 +155,3 @@
 
     <x-confirm-modal />
 @endsection
-
-@push('scripts')
-    <script>
-        document.addEventListener('DOMContentLoaded', function () {
-            const venue = document.querySelector('input[name="unit_id"]');
-
-            if (!venue) {
-                return;
-            }
-
-            function showHours() {
-                const picked = venue.closest('.form-dropdown').querySelector('.dropdown-item[data-value="' + venue.value + '"]');
-
-                if (!picked || !picked.dataset.opens) {
-                    return;
-                }
-
-                document.querySelectorAll('[data-time-picker]').forEach(function (picker) {
-                    picker.dispatchEvent(new CustomEvent('hours-change', { detail: { opens: picked.dataset.opens, closes: picked.dataset.closes } }));
-                });
-                document.querySelector('[data-hours-text]').textContent = picked.dataset.hoursText;
-            }
-
-            venue.closest('.form-dropdown').querySelector('.dropdown-menu').addEventListener('click', showHours);
-        });
-    </script>
-@endpush

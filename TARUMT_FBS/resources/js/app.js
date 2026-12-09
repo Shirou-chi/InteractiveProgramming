@@ -129,6 +129,36 @@ document.querySelectorAll('.form-dropdown[data-filter-by]').forEach((dropdown) =
     applyFilter();
 });
 
+const eventVenue = document.querySelector('.form-dropdown[data-event-venue]');
+
+if (eventVenue) {
+    const venueInput = eventVenue.querySelector('input[type="hidden"]');
+    const venueMenu = eventVenue.querySelector('.dropdown-menu');
+    const facilityMenu = document.getElementById('event-facility').closest('.form-dropdown').querySelector('.dropdown-menu');
+
+    function showHours() {
+        const picked = venueMenu.querySelector('.dropdown-item[data-value="' + venueInput.value + '"]');
+
+        if (!picked || !picked.dataset.opens) {
+            return;
+        }
+
+        document.querySelectorAll('[data-time-picker]').forEach((picker) => {
+            picker.dispatchEvent(new CustomEvent('hours-change', { detail: { opens: picked.dataset.opens, closes: picked.dataset.closes } }));
+        });
+        document.querySelector('[data-hours-text]').textContent = picked.dataset.hoursText;
+    }
+
+    facilityMenu.addEventListener('click', () => {
+        const first = venueMenu.querySelector('li:not([hidden]) .dropdown-item');
+
+        if (!venueInput.value && first) {
+            first.click();
+        }
+    });
+    venueMenu.addEventListener('click', showHours);
+}
+
 const firstInvalid = document.querySelector('[data-focus-error] .is-invalid');
 if (firstInvalid) {
     const modal = firstInvalid.closest('.modal');

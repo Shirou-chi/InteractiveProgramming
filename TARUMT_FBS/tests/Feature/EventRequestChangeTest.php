@@ -172,6 +172,71 @@ class EventRequestChangeTest extends TestCase
         $this->assertStringContainsString('data-value="23:00" aria-current="false">11:00 PM', $html);
     }
 
+    private function mainHall(): Unit
+    {
+        $hall = Facility::create([
+            'category_id' => Category::first()->id,
+            'name' => 'Main Hall',
+            'building' => 'Sports Complex',
+            'booking_mode' => 'unit',
+            'opens_at' => '07:00',
+            'closes_at' => '23:00',
+        ]);
+
+        return Unit::create(['facility_id' => $hall->id, 'name' => 'Whole hall', 'floor' => 'GF', 'min_pax' => 1, 'max_pax' => 200, 'is_active' => true]);
+    }
+
+    public function test_facility_link_picks_that_facility_and_its_first_court(): void
+    {
+        $hallUnit = $this->mainHall();
+
+        $this->get('/events/new?facility=' . $hallUnit->facility_id)
+            ->assertOk()
+            ->assertSee('<input type="hidden" name="facility_id" value="' . $hallUnit->facility_id . '">', false)
+            ->assertSee('<input type="hidden" name="unit_id" value="' . $hallUnit->id . '">', false);
+
+        $this->get('/events/new?facility=999')
+            ->assertSee('<input type="hidden" name="facility_id" value="' . $this->court(1)->facility_id . '">', false)
+            ->assertSee('<input type="hidden" name="unit_id" value="' . $this->court(1)->id . '">', false);
+    }
+
+    public function test_court_list_carries_the_facility_each_court_belongs_to(): void
+    {
+        $hallUnit = $this->mainHall();
+
+        $html = $this->get('/events/new')->assertOk()->getContent();
+
+        $this->assertMatchesRegularExpression('/data-value="' . $this->court(1)->id . '"[^>]*data-filter="' . $this->court(1)->facility_id . '"/', $html);
+        $this->assertMatchesRegularExpression('/data-value="' . $hallUnit->id . '"[^>]*data-filter="' . $hallUnit->facility_id . '"/', $html);
+        $this->assertStringContainsString('data-filter-by="event-facility"', $html);
+    }
+
+    public function test_old_court_and_its_facility_come_back_after_an_error(): void
+    {
+        $hallUnit = $this->mainHall();
+
+        $this->get('/events/new?facility=' . $this->court(1)->facility_id)
+            ->assertSee('<input type="hidden" name="unit_id" value="' . $this->court(1)->id . '">', false);
+
+        $this->withSession(['_old_input' => ['unit_id' => $hallUnit->id]])->get('/events/new?facility=' . $this->court(1)->facility_id)
+            ->assertSee('<input type="hidden" name="facility_id" value="' . $hallUnit->facility_id . '">', false)
+            ->assertSee('<input type="hidden" name="unit_id" value="' . $hallUnit->id . '">', false);
+
+        $this->send(['unit_id' => $hallUnit->id, 'purpose' => ''])->assertSessionHasErrors('purpose')->assertSessionHasInput('unit_id', $hallUnit->id);
+    }
+
+    public function test_moving_an_event_keeps_its_venue_fixed(): void
+    {
+        $this->mainHall();
+        $event = $this->myRequest();
+
+        $this->get('/events/' . $event->id . '/reschedule')
+            ->assertOk()
+            ->assertSee('value="Badminton · Court 2" readonly', false)
+            ->assertDontSee('name="unit_id"', false)
+            ->assertDontSee('name="facility_id"', false);
+    }
+
     public function test_time_errors_use_the_input_format_and_land_on_their_own_field(): void
     {
         $count = Booking::count();

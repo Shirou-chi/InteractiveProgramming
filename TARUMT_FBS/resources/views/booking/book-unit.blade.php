@@ -11,10 +11,6 @@
     $maxPax = $paxUnit ? max($minPax, $paxUnit->max_pax) : 1;
     $players = min($maxPax, max(1, (int) old('players', $minPax)));
     $idRows = min($maxPax - 1, 20);
-    $oldIds = array_slice(array_values(old('player_ids', [])), 0, $players - 1);
-    $known = 1 + count(array_filter($oldIds, fn ($id) => trim((string) $id) !== ''));
-    $openPlaces = max(0, (int) old('open_places', 0));
-    $short = max(0, $minPax - max($players, $known + $openPlaces));
 @endphp
 
 @section('content')
@@ -62,7 +58,7 @@
 
         <div class="col-lg-4 col-xl-5">
             <form action="{{ route('booking.store') }}" method="post" id="court-pick" class="card h-100" aria-labelledby="pick-title"
-                  data-confirm-title="Book {{ $picked['unit']->name ?? 'this court' }}?" data-confirm="{{ $facility->name }} · {{ $pickedDate }} from {{ $startsAt->format('H:i') }}. {{ $free ? 'It is confirmed straight away.' : 'You pay at checkout next.' }}" data-confirm-ok="{{ $free ? 'Confirm booking' : 'Continue to payment' }}">
+                  data-confirm-title="Book {{ $picked['unit']->name ?? 'this court' }}?" data-confirm="{{ $facility->name }} · {{ $pickedDate }} from {{ $startsAt->format('H:i') }}.{{ $free ? '' : ' You pay at checkout next.' }}" data-confirm-ok="{{ $free ? 'Confirm booking' : 'Continue to payment' }}">
                 @csrf
                 <input type="hidden" name="unit_id" id="unit-id" value="{{ $picked['unit']->id ?? '' }}">
                 <input type="hidden" name="starts_at" value="{{ $startsAt->format('Y-m-d H:i') }}">
@@ -100,7 +96,7 @@
 
                             <fieldset class="mt-3" data-id-rows @if ($players < 2) hidden @endif>
                                 <legend class="form-label">Other players' student or staff IDs</legend>
-                                <p class="small text-body-secondary mb-2">Add the ones you know. Leave the rest empty.</p>
+                                <p class="small text-body-secondary mb-2">Add the ones you know. Empty rows go on Open matches for others to join.</p>
                                 @for ($i = 0; $i < $idRows; $i++)
                                     <div class="mb-2" data-id-row="{{ $i }}" @if ($i >= $players - 1) hidden @endif>
                                         <label for="player-id-{{ $i }}" class="form-label small mb-1">Player {{ $i + 2 }} ID (optional)</label>
@@ -109,16 +105,6 @@
                                     </div>
                                 @endfor
                             </fieldset>
-
-                            <div class="mt-3">
-                                <label for="open-places" class="form-label">Open places for others to join</label>
-                                <input type="number" id="open-places" name="open_places" class="form-control @error('open_places') is-invalid @enderror" value="{{ $openPlaces }}" min="0" max="{{ $maxPax - $known }}" inputmode="numeric" aria-describedby="open-help @error('open_places') open-error @enderror">
-                                @error('open_places')
-                                    <div id="open-error" class="invalid-feedback">{{ $message }}</div>
-                                @enderror
-                                <p id="open-help" class="form-text mb-0">These go on Open matches so other members can join you. Up to <span data-open-max>{{ $maxPax - $known }}</span>. Leave 0 to keep the court to yourselves.</p>
-                                <p class="small text-warning mt-1 mb-0" data-short @if ($short === 0) hidden @endif aria-live="polite">You're <span data-short-count>{{ $short }}</span> short of {{ $minPax }}. Add players or open places.</p>
-                            </div>
                         </div>
                     @endif
 
@@ -137,7 +123,9 @@
                 </div>
                 <div class="card-footer px-4 py-3">
                     <button type="submit" class="btn btn-primary w-100 mb-2" data-busy-label="Booking…" @disabled(! $picked)>{{ $free ? 'Confirm booking' : 'Continue to payment' }}</button>
-                    <p class="small text-body-secondary text-center mb-0">{{ $free ? 'Your booking is confirmed straight away.' : 'Your booking stays pending until it is paid.' }}</p>
+                    @unless ($free)
+                        <p class="small text-body-secondary text-center mb-0">Your booking stays pending until it is paid.</p>
+                    @endunless
                 </div>
             </form>
         </div>
@@ -163,35 +151,18 @@
             }
 
             const players = document.getElementById('players');
-            const open = document.getElementById('open-places');
-            const minPax = Number(box.dataset.min);
             const maxPax = Number(box.dataset.max);
 
             function showPlayers() {
                 const count = Math.min(maxPax, Math.max(1, Number(players.value) || 1));
-                let known = 1;
 
                 document.querySelectorAll('[data-id-row]').forEach(function (row) {
                     row.hidden = Number(row.dataset.idRow) >= count - 1;
-                    if (!row.hidden && row.querySelector('input').value.trim()) {
-                        known++;
-                    }
                 });
                 document.querySelector('[data-id-rows]').hidden = count < 2;
-
-                open.max = maxPax - known;
-                document.querySelector('[data-open-max]').textContent = maxPax - known;
-
-                const short = minPax - Math.max(count, known + (Number(open.value) || 0));
-                document.querySelector('[data-short]').hidden = short <= 0;
-                document.querySelector('[data-short-count]').textContent = short;
             }
 
             players.addEventListener('input', showPlayers);
-            open.addEventListener('input', showPlayers);
-            document.querySelectorAll('[data-player-id]').forEach(function (input) {
-                input.addEventListener('input', showPlayers);
-            });
 
             document.querySelectorAll('[data-player-id]').forEach(function (input) {
                 input.addEventListener('change', function () {

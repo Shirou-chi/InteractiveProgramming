@@ -33,7 +33,7 @@
         $changes[] = ['icon' => 'bi-arrow-left-right', 'title' => 'Reschedule', 'text' => 'Up to 2 hours before the start.', 'href' => route('booking.manage', ['booking' => $booking->id])];
         $changes[] = ['icon' => 'bi-x-lg', 'title' => 'Cancel', 'text' => 'Releases the court to others.', 'modal' => '#cancel-' . $booking->id];
     }
-    $changes[] = ['icon' => 'bi-tools', 'title' => 'Report damage', 'text' => 'Broken net, light or floor on your court.', 'href' => route('facility.report-damage')];
+    $changes[] = ['icon' => 'bi-tools', 'title' => 'Report damage', 'text' => 'Broken net, light or floor on your court.', 'href' => route('facility.report-damage', ['booking' => $booking->id])];
 @endphp
 
 @section('content')

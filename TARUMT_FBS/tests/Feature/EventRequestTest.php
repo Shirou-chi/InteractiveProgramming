@@ -77,7 +77,7 @@ class EventRequestTest extends TestCase
 
     public function test_member_sends_an_event_request(): void
     {
-        $this->get('/events/new')->assertOk()->assertSee('Badminton · Court 1')->assertDontSee('Gym floor');
+        $this->get('/events/new')->assertOk()->assertSee('Badminton')->assertSee('Court 1')->assertDontSee('Gym floor');
 
         $this->send()->assertRedirect(route('booking.event-status'));
 
