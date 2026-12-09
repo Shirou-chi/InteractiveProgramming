@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -10,7 +12,11 @@ use Illuminate\Support\Str;
 
 class Facility extends Model
 {
-    public const VENUES = ['Club House', 'Outdoor Facilities', 'Skyfield Arena', 'Sports Complex'];
+    public const VENUES = ['CITC', 'Club House', 'Library', 'Outdoor Facilities', 'Skyfield Arena', 'Sports Complex'];
+
+    public const MAX_PHOTOS = 8;
+
+    protected $attributes = ['is_active' => true];
 
     protected $fillable = [
         'category_id',
@@ -22,6 +28,8 @@ class Facility extends Model
         'opens_at',
         'closes_at',
         'photo',
+        'gallery_photos',
+        'is_active',
     ];
 
     protected function casts(): array
@@ -29,7 +37,14 @@ class Facility extends Model
         return [
             'allow_alumni' => 'boolean',
             'allow_public' => 'boolean',
+            'gallery_photos' => 'array',
+            'is_active' => 'boolean',
         ];
+    }
+
+    public function scopeActive(Builder $query): Builder
+    {
+        return $query->where('is_active', true);
     }
 
     public function category(): BelongsTo
@@ -40,6 +55,11 @@ class Facility extends Model
     public function units(): HasMany
     {
         return $this->hasMany(Unit::class);
+    }
+
+    public function unitsInNameOrder(): Collection
+    {
+        return $this->units()->orderBy('id')->get()->sortBy('name', SORT_NATURAL | SORT_FLAG_CASE)->values();
     }
 
     public function bookings(): HasManyThrough
@@ -75,6 +95,14 @@ class Facility extends Model
         return asset('images/facilities/' . $this->photo);
     }
 
+    public function galleryPhotoUrls(): array
+    {
+        return array_map(
+            fn ($index) => route('facility.photo', ['facility' => $this, 'photoIndex' => $index]),
+            array_keys($this->gallery_photos ?? []),
+        );
+    }
+
     public function floorName(): string
     {
         return $this->units->first()->floor ?? '';
@@ -108,9 +136,7 @@ class Facility extends Model
 
     public function bookableRoles(): array
     {
-        $members = array_filter(['student', 'staff'], fn ($role) => $this->hasPriceFor($role));
-
-        return array_merge(array_values($members), $this->outsiderRoles());
+        return array_merge(['student', 'staff'], $this->outsiderRoles());
     }
 
     public function hasPriceFor(string $role): bool

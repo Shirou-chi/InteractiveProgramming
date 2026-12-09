@@ -34,6 +34,11 @@ class FacilityPhotoTest extends TestCase
 
     private function upload(UploadedFile $photo)
     {
+        return $this->updateFacility(['photo' => $photo]);
+    }
+
+    private function updateFacility(array $uploads)
+    {
         return $this->put('/admin/facilities/' . $this->tennis->id, [
             'category_id' => $this->tennis->category_id,
             'name' => 'Tennis',
@@ -41,8 +46,94 @@ class FacilityPhotoTest extends TestCase
             'booking_mode' => 'unit',
             'allow_alumni' => '1',
             'allow_public' => '1',
-            'photo' => $photo,
+        ] + $uploads);
+    }
+
+    private function addFacility(array $photos)
+    {
+        return $this->post('/admin/facilities', [
+            'category_id' => $this->tennis->category_id,
+            'name' => 'Photo Test Court',
+            'building' => 'Sports Complex',
+            'booking_mode' => 'unit',
+            'opens_at' => '09:00',
+            'closes_at' => '21:00',
+            'photos' => $photos,
         ]);
+    }
+
+    public function test_new_facility_keeps_the_first_photo_as_cover_and_streams_the_gallery(): void
+    {
+        $png = base64_decode(self::PNG);
+        $this->addFacility([
+            UploadedFile::fake()->createWithContent('cover.png', $png),
+            UploadedFile::fake()->createWithContent('gallery.png', $png),
+        ])->assertSessionHasNoErrors();
+
+        $facility = Facility::where('name', 'Photo Test Court')->sole();
+        $this->assertCount(1, $facility->gallery_photos);
+        $this->assertNotSame($facility->photo, $facility->gallery_photos[0]);
+        $paths = [$facility->photo, ...$facility->gallery_photos];
+        Storage::disk('local')->assertExists($paths);
+
+        $this->get($facility->photoUrl())->assertOk()->assertHeader('Content-Type', 'image/png');
+        $this->get($facility->galleryPhotoUrls()[0])->assertOk()->assertHeader('Content-Type', 'image/png');
+        $this->get(route('facility.photo', ['facility' => $facility, 'photoIndex' => 1]))->assertNotFound();
+        $this->get(route('facility.detail', $facility))->assertOk()->assertSee('Photo gallery')->assertSee('Enlarge Photo Test Court gallery photo 1');
+
+        $this->patch(route('facility.admin.facilities.status', $facility), ['is_active' => '0'])->assertSessionHas('status');
+        $this->assertFalse($facility->fresh()->is_active);
+        Storage::disk('local')->assertExists($paths);
+    }
+
+    public function test_invalid_gallery_file_rejects_the_entire_upload(): void
+    {
+        $this->addFacility([
+            UploadedFile::fake()->createWithContent('cover.png', base64_decode(self::PNG)),
+            UploadedFile::fake()->createWithContent('invalid.png', 'Plain text'),
+        ])->assertSessionHasErrors('photos.1', null, 'newFacility');
+
+        $this->assertDatabaseMissing('facilities', ['name' => 'Photo Test Court']);
+        $this->assertEmpty(Storage::disk('local')->allFiles());
+    }
+
+    public function test_edit_uploads_append_to_the_gallery_and_keep_the_cover(): void
+    {
+        $cover = $this->tennis->photo;
+        $this->updateFacility([
+            'photos' => [UploadedFile::fake()->createWithContent('existing.png', base64_decode(self::PNG))],
+        ])->assertSessionHasNoErrors();
+        $existing = $this->tennis->fresh()->gallery_photos[0];
+
+        $this->updateFacility([
+            'photos' => [
+                UploadedFile::fake()->createWithContent('side.png', base64_decode(self::PNG)),
+                UploadedFile::fake()->createWithContent('back.png', base64_decode(self::PNG)),
+            ],
+        ])->assertSessionHasNoErrors();
+
+        $facility = $this->tennis->fresh();
+        $this->assertSame($cover, $facility->photo);
+        $this->assertSame($existing, $facility->gallery_photos[0]);
+        $this->assertCount(3, $facility->gallery_photos);
+        Storage::disk('local')->assertExists($facility->gallery_photos);
+        $this->get($facility->galleryPhotoUrls()[2])->assertOk();
+    }
+
+    public function test_edit_uploads_use_the_first_photo_when_the_facility_has_no_cover(): void
+    {
+        $this->tennis->update(['photo' => null]);
+        $this->updateFacility([
+            'photos' => [
+                UploadedFile::fake()->createWithContent('cover.png', base64_decode(self::PNG)),
+                UploadedFile::fake()->createWithContent('side.png', base64_decode(self::PNG)),
+            ],
+        ])->assertSessionHasNoErrors();
+
+        $facility = $this->tennis->fresh();
+        $this->assertNotNull($facility->photo);
+        $this->assertCount(1, $facility->gallery_photos);
+        Storage::disk('local')->assertExists([$facility->photo, ...$facility->gallery_photos]);
     }
 
     public function test_real_png_is_stored_on_the_private_disk_with_a_random_name(): void

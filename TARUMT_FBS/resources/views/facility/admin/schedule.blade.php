@@ -3,14 +3,9 @@
 @section('title', 'Opening hours')
 
 @section('content')
-    <header class="d-flex flex-wrap align-items-end justify-content-between gap-3 mb-4 mb-md-5">
-        <div>
-            <h1 class="mb-2">Opening hours: {{ $facility->name }}</h1>
-            <p class="text-body-secondary mb-0">{{ $facility->building }}. Every day uses the same opening hours. Bookings are {{ $bookingLabel }}.</p>
-        </div>
-        <div class="d-flex flex-wrap gap-2">
-            <button type="submit" form="schedule-form" class="btn btn-primary">Save schedule</button>
-        </div>
+    <header class="mb-4">
+        <h1 class="mb-1">Opening hours</h1>
+        <p class="text-body-secondary mb-0">Set daily opening and closing times for each facility.</p>
     </header>
 
     @if (session('status'))
@@ -21,35 +16,30 @@
         <div class="alert alert-danger" role="alert">{{ session('error') }}</div>
     @endif
 
-    <form method="get" action="{{ route('facility.admin.schedule') }}" class="row g-2 align-items-end d-md-none mb-4">
-        <div class="col">
-            <x-dropdown label="Facility" name="facility" id="facility-picker" :options="$facilities->mapWithKeys(fn ($item) => [$item->id => $item->name . ' · ' . $item->building])->all()" :selected="$facility->id" />
-        </div>
-        <div class="col-auto">
-            <button type="submit" class="btn btn-secondary">Show</button>
+    <form id="schedule-facility-form" method="get" action="{{ route('facility.admin.schedule') }}" class="card mb-4">
+        <div class="card-body">
+            <x-facility-picker id="schedule-facility" name="facility" :facilities="$facilities" :selected="$facility->id" />
         </div>
     </form>
 
-    <div class="d-none d-md-flex flex-wrap gap-2 mb-4 mb-md-5" role="group" aria-label="Facility">
-        @foreach ($facilities as $item)
-            @php $active = $item->id === $facility->id; @endphp
-            <a href="{{ route('facility.admin.schedule', ['facility' => $item->id]) }}" class="btn btn-sm chip {{ $active ? 'active' : '' }}"
-               @if ($active) aria-current="page" @endif>{{ $item->name }} · {{ $item->building }}</a>
-        @endforeach
-    </div>
-
-    <div class="row g-4 g-xl-5">
+    <div class="row g-4">
         <div class="col-xl-5">
             <form id="schedule-form" class="card h-100" data-focus-error method="post" action="{{ route('facility.admin.schedule.update', $facility) }}" aria-labelledby="hours-title">
                 @csrf
                 @method('PUT')
                 <div class="card-body">
-                    <h2 id="hours-title" class="h3 mb-3">Open times</h2>
+                    <h2 id="hours-title" class="h3 mb-1">{{ $facility->name }}</h2>
+                    <p class="text-body-secondary mb-4">{{ $facility->building }} · {{ $bookingLabel }}</p>
+                    <h3 class="h5 mb-3">Daily hours</h3>
                     <div class="row g-3">
                         <x-time-picker name="opens_at" id="opens-at" label="Opens" mode="admin" required :value="old('opens_at', substr($facility->opens_at, 0, 5))" :error="$errors->first('opens_at')" class="col-6" />
                         <x-time-picker name="closes_at" id="closes-at" label="Closes" mode="admin" required :value="old('closes_at', substr($facility->closes_at, 0, 5))" :error="$errors->first('closes_at')" class="col-6" />
                     </div>
-                    <p class="small text-body-secondary mt-3 mb-0">You can't save hours that leave an upcoming booking outside them.</p>
+                    <p class="small text-body-secondary mt-3 mb-0">These hours apply every day. Upcoming bookings must fit within the new hours.</p>
+                </div>
+                <div class="card-footer d-flex flex-wrap justify-content-end gap-2 px-4 py-3">
+                    <a href="{{ route('facility.admin.schedule', ['facility' => $facility->id]) }}" class="btn btn-secondary">Discard changes</a>
+                    <button type="submit" class="btn btn-primary">Save hours</button>
                 </div>
             </form>
         </div>
@@ -57,7 +47,7 @@
         <div class="col-xl-7">
             <section class="card h-100" aria-labelledby="slots-title">
                 <div class="card-body">
-                    <h2 id="slots-title" class="h3 mb-1">Slots members see</h2>
+                    <h2 id="slots-title" class="h3 mb-1">Booking slots</h2>
                     <p class="small text-body-secondary mb-2">
                         @if ($facility->booking_mode === 'shared')
                             Shared: members book one spot in a fixed 1-hour session.
@@ -84,3 +74,11 @@
         </div>
     </div>
 @endsection
+
+@push('scripts')
+    <script>
+        document.querySelector('#schedule-facility-form input[name="facility"]')?.addEventListener('change', (event) => {
+            if (event.target.value) event.target.form.requestSubmit();
+        });
+    </script>
+@endpush

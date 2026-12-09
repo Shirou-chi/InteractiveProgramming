@@ -2,117 +2,100 @@
 
 @section('title', 'Pricing')
 
-@php
-    $per = $facility->booking_mode === 'shared' ? 'session' : 'hour';
-    $membersCanBook = $errors->any() ? (bool) old('members_can_book') : $facility->prices->whereIn('role', ['student', 'staff'])->isNotEmpty();
-@endphp
-
 @section('content')
-    <header class="d-flex flex-wrap align-items-end justify-content-between gap-3 mb-4 mb-md-5">
-        <div>
-            <h1 class="mb-2">Prices: {{ $facility->name }}</h1>
-            <p class="text-body-secondary mb-0">Price per {{ $per }}, per role and day type. Use 0.00 for free. Leave a box empty to stop that role booking on that day. Checkout adds SST 6% and the RM2.00 platform fee.</p>
-        </div>
-        <div class="d-flex flex-wrap gap-2">
-            <a href="{{ route('facility.admin.pricing', ['facility' => $facility->id]) }}" class="btn btn-secondary">Discard</a>
-            <button type="submit" form="pricing-form" class="btn btn-primary">Save prices</button>
-        </div>
+    <header class="mb-4">
+        <h1 class="mb-1">Pricing</h1>
+        <p class="text-body-secondary mb-0">Only facilities that allow alumni or public bookings appear here.</p>
     </header>
 
     @if (session('status'))
         <div class="alert alert-success" role="status">{{ session('status') }}</div>
     @endif
 
-    <form method="get" action="{{ route('facility.admin.pricing') }}" class="row g-2 align-items-end d-md-none mb-4">
-        <div class="col">
-            <x-dropdown label="Facility" name="facility" id="facility-picker" :options="$facilities->mapWithKeys(fn ($item) => [$item->id => $item->name . ' · ' . $item->building])->all()" :selected="$facility->id" />
-        </div>
-        <div class="col-auto">
-            <button type="submit" class="btn btn-secondary">Show</button>
-        </div>
-    </form>
+    @if ($facility)
+        @php
+            $per = $facility->booking_mode === 'shared' ? 'session' : 'hour';
+        @endphp
 
-    <div class="d-none d-md-flex flex-wrap gap-2 mb-4 mb-md-5" role="group" aria-label="Facility">
-        @foreach ($facilities as $item)
-            @php $active = $item->id === $facility->id; @endphp
-            <a href="{{ route('facility.admin.pricing', ['facility' => $item->id]) }}" class="btn btn-sm chip {{ $active ? 'active' : '' }}"
-               @if ($active) aria-current="page" @endif>{{ $item->name }} · {{ $item->building }}</a>
-        @endforeach
-    </div>
+        <form id="pricing-facility-form" method="get" action="{{ route('facility.admin.pricing') }}" class="card mb-4">
+            <div class="card-body">
+                <x-facility-picker id="pricing-facility" name="facility" class="flex-grow-1" :facilities="$facilities" :selected="$facility->id" />
+            </div>
+        </form>
 
-    <div class="row g-4 g-xl-5">
-        <div class="col-12">
-            <form id="pricing-form" class="card h-100" data-focus-error method="post" action="{{ route('facility.admin.pricing.update', $facility) }}" aria-labelledby="matrix-title">
-                @csrf
-                @method('PUT')
-                <div class="card-body">
-                    <h2 id="matrix-title" class="h3 mb-3">Price per {{ $per }} (RM)</h2>
-                    <div class="form-check mb-3">
-                        <input class="form-check-input" type="checkbox" id="members-can-book" name="members_can_book" value="1" @checked($membersCanBook)>
-                        <label class="form-check-label" for="members-can-book">Students &amp; staff can book (free)</label>
+        <form id="pricing-form" class="card" data-focus-error method="post" action="{{ route('facility.admin.pricing.update', $facility) }}" aria-labelledby="rates-title">
+            @csrf
+            @method('PUT')
+            <div class="card-body">
+                <div class="d-flex align-items-start justify-content-between gap-3 flex-wrap mb-3">
+                    <div>
+                        <h2 id="rates-title" class="h3 mb-1">{{ $facility->name }}</h2>
+                        <p class="text-body-secondary mb-0">{{ $facility->building }}</p>
                     </div>
-                    <div class="table-responsive position-relative">
-                        <table class="table align-middle mb-3">
-                            <thead>
-                                <tr class="overline">
-                                    <th scope="col">Role</th>
-                                    @foreach ($dayTypes as $dayType)
-                                        <th scope="col" class="text-end">{{ ucfirst($dayType) }}</th>
-                                    @endforeach
-                                </tr>
-                            </thead>
-                            <tbody>
-                                @foreach (['student', 'staff'] as $role)
-                                    <tr>
-                                        <th scope="row" class="fw-normal text-nowrap"><x-status-badge :type="$role" /></th>
-                                        @foreach ($dayTypes as $dayType)
-                                            <td class="text-end text-body-secondary" data-member-price>{{ $membersCanBook ? 'Free' : 'Not open' }}</td>
-                                        @endforeach
-                                    </tr>
-                                @endforeach
-                                @foreach ($paidRoles as $role)
-                                    <tr>
-                                        <th scope="row" class="fw-normal text-nowrap"><x-status-badge :type="$role" /></th>
-                                        @foreach ($dayTypes as $dayType)
-                                            @php
-                                                $field = 'prices.' . $role . '.' . $dayType;
-                                                $price = $facility->prices->where('role', $role)->where('day_type', $dayType)->first();
-                                            @endphp
-                                            <td>
-                                                <label for="price-{{ $role }}-{{ $dayType }}" class="visually-hidden">{{ ucfirst($role) }}, {{ $dayType }} (RM)</label>
-                                                <input id="price-{{ $role }}-{{ $dayType }}" name="prices[{{ $role }}][{{ $dayType }}]"
-                                                       class="form-control font-monospace text-end @error($field) is-invalid bg-danger-subtle text-danger @enderror"
-                                                       value="{{ old($field, $price?->amount) }}" inputmode="decimal"
-                                                       @error($field) aria-invalid="true" aria-describedby="pricing-error" @enderror>
-                                            </td>
-                                        @endforeach
-                                    </tr>
-                                @endforeach
-                            </tbody>
-                        </table>
-                    </div>
-                    @if ($errors->any())
-                        <div id="pricing-error" class="text-danger" role="alert">
-                            @foreach ($errors->all() as $message)
-                                <p class="d-flex gap-2 mb-1"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i>{{ $message }}</p>
-                            @endforeach
-                        </div>
-                    @endif
+                    <x-status-badge type="neutral" :label="'RM per ' . $per" />
                 </div>
-            </form>
-        </div>
-    </div>
+
+                <div class="border rounded-3 p-3 mb-4">
+                    <div class="fw-semibold">Students and staff · Free</div>
+                    <p class="small text-body-secondary mb-0">Always RM0.00 on weekdays and weekends.</p>
+                </div>
+
+                <h3 class="h4 mb-1">Alumni and public rates</h3>
+                <p id="paid-rates-hint" class="small text-body-secondary mb-3">Enter 0.00 for free. An unset rate means bookings for that role and day are unavailable. Checkout adds 6% SST and a RM2.00 platform fee.</p>
+
+                <div class="row g-3">
+                    @foreach ($paidRoles as $role)
+                        <div class="col-12 col-lg-6">
+                            <fieldset class="border rounded-3 p-3 h-100" @disabled(! $facility->{'allow_' . $role})>
+                                <legend class="float-none w-auto px-1 mb-0 fs-6 fw-semibold">{{ ucfirst($role) }}</legend>
+                                <div class="row g-3">
+                                    @foreach ($dayTypes as $dayType)
+                                        @php
+                                            $field = 'prices.' . $role . '.' . $dayType;
+                                            $fieldId = 'price-' . $role . '-' . $dayType;
+                                            $price = $facility->prices->where('role', $role)->where('day_type', $dayType)->first();
+                                        @endphp
+                                        <div class="col-12 col-sm-6">
+                                            <label for="{{ $fieldId }}" class="form-label">{{ ucfirst($dayType) }}<span class="visually-hidden"> {{ $role }} rate</span></label>
+                                            <div class="input-group has-validation">
+                                                <span class="input-group-text" aria-hidden="true">RM</span>
+                                                <input id="{{ $fieldId }}" name="prices[{{ $role }}][{{ $dayType }}]" class="form-control font-monospace @error($field) is-invalid @enderror"
+                                                       value="{{ old($field, $price?->amount) }}" inputmode="decimal" placeholder="{{ $facility->{'allow_' . $role} ? 'Unset' : 'Unavailable' }}"
+                                                       aria-describedby="paid-rates-hint{{ $errors->has($field) ? ' ' . $fieldId . '-error' : '' }}" @error($field) aria-invalid="true" @enderror>
+                                                @error($field)
+                                                    <div id="{{ $fieldId }}-error" class="invalid-feedback">{{ $message }}</div>
+                                                @enderror
+                                            </div>
+                                        </div>
+                                    @endforeach
+                                </div>
+                                @unless ($facility->{'allow_' . $role})
+                                    <p class="small text-body-secondary mt-3 mb-0">Enable {{ ucfirst($role) }} bookings in facility settings to edit these rates.</p>
+                                @endunless
+                            </fieldset>
+                        </div>
+                    @endforeach
+                </div>
+            </div>
+            <div class="card-footer d-flex justify-content-end flex-wrap gap-2 px-4 py-3">
+                <a href="{{ route('facility.admin.pricing', ['facility' => $facility->id]) }}" class="btn btn-secondary">Discard changes</a>
+                <button type="submit" class="btn btn-primary">Save prices</button>
+            </div>
+        </form>
+    @else
+        <section class="card">
+            <div class="card-body">
+                <p class="mb-2">No facilities allow alumni or public bookings.</p>
+                <a href="{{ route('facility.admin.facilities') }}">Manage facility access</a>
+            </div>
+        </section>
+    @endif
 @endsection
 
 @push('scripts')
     <script>
-        document.addEventListener('DOMContentLoaded', function () {
-            var box = document.getElementById('members-can-book');
-            box.addEventListener('change', function () {
-                document.querySelectorAll('[data-member-price]').forEach(function (cell) {
-                    cell.textContent = box.checked ? 'Free' : 'Not open';
-                });
-            });
+        document.querySelector('#pricing-facility-form input[name="facility"]')?.addEventListener('change', (event) => {
+            if (event.target.value) event.target.form.requestSubmit();
         });
     </script>
 @endpush

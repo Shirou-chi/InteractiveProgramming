@@ -32,16 +32,16 @@
     $pickedPlace = $bookingPlaces[$pickedBooking] ?? ['facility' => 'Pick a booking first', 'unit' => 'Pick a booking first'];
 
     $nextSteps = [
-        ['when' => 'Now', 'title' => 'The unit is blocked', 'text' => "New bookings can't pick it."],
-        ['when' => 'Within 1 day', 'title' => 'An admin is assigned', 'text' => 'You can follow the status below.'],
-        ['when' => 'When fixed', 'title' => 'The unit reopens', 'text' => 'Bookings that were moved stay where they are.'],
+        ['when' => 'After submitting', 'title' => 'Pending review', 'text' => 'An admin checks the report. The unit remains bookable for now.'],
+        ['when' => 'If confirmed', 'title' => 'Under repair', 'text' => 'The unit is closed to new bookings until the repair is resolved.'],
+        ['when' => 'When fixed', 'title' => 'Resolved', 'text' => 'The repair closure ends and the unit can be booked again.'],
     ];
 @endphp
 
 @section('content')
     <header class="mb-4 mb-md-5">
         <h1 class="mb-2">Report damage</h1>
-        <p class="text-body-secondary mb-0">The unit stays blocked until the Sports Office marks it fixed. Reporting never costs you anything.</p>
+        <p class="text-body-secondary mb-0">An admin reviews your report before closing the unit. Reporting never costs you anything.</p>
     </header>
 
     @if (session('status'))
