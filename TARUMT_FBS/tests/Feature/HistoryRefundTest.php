@@ -278,7 +278,7 @@ class HistoryRefundTest extends TestCase
 
         $this->get('/admin/refunds')
             ->assertOk()
-            ->assertSee("Reject this RM17.90 refund? The member can&#039;t ask again for this payment.", false)
+            ->assertSee("Reject this RM17.90 refund? The member can't ask again for this payment.", false)
             ->assertSee('Refund RM17.90 to ' . $name . '? The booking will be cancelled.', false)
             ->assertSee('data-confirm-ok="Approve refund"', false)
             ->assertSee('data-confirm-ok="Reject refund"', false)
