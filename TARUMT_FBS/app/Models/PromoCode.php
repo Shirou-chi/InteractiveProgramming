@@ -29,4 +29,41 @@ class PromoCode extends Model
     {
         return $this->hasMany(Payment::class);
     }
+
+    public function usesCount($exceptBookingId = null)
+    {
+        $query = $this->payments()->where(function ($query) {
+            $query->where('status', 'paid')
+                ->orWhere(function ($query) {
+                    $query->where('status', 'pending')->where('due_at', '>', now());
+                });
+        });
+
+        if ($exceptBookingId) {
+            $query->where('booking_id', '!=', $exceptBookingId);
+        }
+
+        return $query->count();
+    }
+
+    public function status()
+    {
+        if ($this->ends_at <= $this->starts_at) {
+            return 'Deactivated';
+        }
+
+        if ($this->ends_at->isPast()) {
+            return 'Expired';
+        }
+
+        if ($this->max_uses !== null && $this->usesCount() >= $this->max_uses) {
+            return 'Used up';
+        }
+
+        if ($this->starts_at->isFuture()) {
+            return 'Scheduled';
+        }
+
+        return 'Active';
+    }
 }

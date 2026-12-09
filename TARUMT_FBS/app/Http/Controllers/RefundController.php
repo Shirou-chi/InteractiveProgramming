@@ -26,7 +26,9 @@ class RefundController extends Controller
             return redirect()->route('payment.history')->with('warning', 'A refund is already requested for that payment.');
         }
 
-        return view('payment.refund-request', compact('payment'));
+        $shares = $payment->shares()->with('member.user')->where('status', 'paid')->get();
+
+        return view('payment.refund-request', compact('payment', 'shares'));
     }
 
     public function store(Request $request)
@@ -76,7 +78,7 @@ class RefundController extends Controller
             return redirect()->route('payment.admin.refunds', array_merge($request->query(), ['page' => $refunds->lastPage()]));
         }
 
-        $selected = Refund::with('payment.booking.unit.facility', 'payment.booking.member.user')->find($request->integer('refund')) ?? $refunds->first();
+        $selected = Refund::with('payment.booking.unit.facility', 'payment.booking.member.user', 'payment.shares.member.user')->find($request->integer('refund')) ?? $refunds->first();
         $pendingCount = Refund::where('status', 'pending')->count();
         $approvedTotal = Refund::where('status', 'approved')->sum('amount');
 

@@ -4,11 +4,12 @@
 
 @php
     $amount = 'RM' . number_format($payment->amount, 2);
+    $isSplit = $shares->isNotEmpty();
 @endphp
 
 @section('content')
     <header class="mb-4 mb-md-5">
-        <h1 class="mb-2">Ask for {{ $amount }} back</h1>
+        <h1 class="mb-2">{{ $isSplit ? 'Ask for a refund of the split bill' : 'Ask for ' . $amount . ' back' }}</h1>
         <p class="text-body-secondary mb-0">{{ $payment->booking->unit->facility->name }} {{ $payment->booking->unit->name }} · {{ $payment->booking->starts_at->format('j M') }} · receipt <span class="font-monospace">{{ $payment->receipt_no }}</span></p>
     </header>
 
@@ -33,18 +34,31 @@
                         @enderror
                     </div>
 
-                    <div class="money-row pt-3 border-top">
-                        <span>
-                            <span class="d-block fw-medium">Refund to original payment</span>
-                            <small class="text-body-secondary">{{ $payment->methodLabel() }}</small>
-                        </span>
-                        <span class="money-row-amount">{{ $amount }}</span>
-                    </div>
+                    @if ($isSplit)
+                        <p class="mb-2 pt-3 border-top">Each share goes back to whoever paid it, to the card or account they used. You can't claim your friends' shares as yours.</p>
+                        @foreach ($shares as $share)
+                            <div class="money-row py-2">
+                                <span>
+                                    <span class="d-block fw-medium">{{ $share->member->user->name }}{{ $share->member_id === $payment->booking->member_id ? ' (you)' : '' }}</span>
+                                    <small class="text-body-secondary">Refunded to their own payment</small>
+                                </span>
+                                <span class="money-row-amount">RM{{ number_format($share->amount, 2) }}</span>
+                            </div>
+                        @endforeach
+                    @else
+                        <div class="money-row pt-3 border-top">
+                            <span>
+                                <span class="d-block fw-medium">Refund to original payment</span>
+                                <small class="text-body-secondary">{{ $payment->methodLabel() }}</small>
+                            </span>
+                            <span class="money-row-amount">{{ $amount }}</span>
+                        </div>
+                    @endif
 
                     <div class="form-check mt-3">
                         <input class="form-check-input @error('confirm') is-invalid @enderror" type="checkbox" name="confirm" id="confirm" value="1"
                                @error('confirm') aria-invalid="true" aria-describedby="confirm-error" @enderror>
-                        <label class="form-check-label" for="confirm">I confirm I want to ask for {{ $amount }} back.</label>
+                        <label class="form-check-label" for="confirm">{{ $isSplit ? 'I confirm I want to ask for these refunds.' : 'I confirm I want to ask for ' . $amount . ' back.' }}</label>
                         @error('confirm')
                             <div id="confirm-error" class="invalid-feedback">{{ $message }}</div>
                         @enderror

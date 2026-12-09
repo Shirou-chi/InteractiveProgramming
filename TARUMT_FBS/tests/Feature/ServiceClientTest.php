@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Booking;
 use App\Models\Member;
+use App\Models\OpenMatch;
 use App\Models\Payment;
 use App\Models\Penalty;
 use App\Models\User;
@@ -178,6 +179,17 @@ class ServiceClientTest extends TestCase
             ->assertSee('RM17.90');
     }
 
+    public function test_checkout_counts_the_places_chosen_for_players_still_to_join(): void
+    {
+        $this->fakeServices(['status' => 'confirmed', 'players' => 1], []);
+        $booking = $this->alumniBooking();
+        OpenMatch::create(['booking_id' => $booking->id, 'status' => 'open', 'target_pax' => 2]);
+
+        $this->get('/checkout?booking=' . $booking->id)
+            ->assertOk()
+            ->assertSee('Players: 2');
+    }
+
     public function test_checkout_still_works_when_the_booking_service_is_down(): void
     {
         Http::fake(['*' => Http::failedConnection()]);
@@ -220,7 +232,7 @@ class ServiceClientTest extends TestCase
             ->assertSee("Your account can't make payments right now. Banned until 2099-01-03 10:00:00.");
 
         Http::assertSent(function ($request) {
-            return $request['userID'] == $this->demoMember()->user_id;
+            return ($request->data()['userID'] ?? null) == $this->demoMember()->user_id;
         });
     }
 

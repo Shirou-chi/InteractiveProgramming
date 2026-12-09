@@ -183,6 +183,7 @@ Route::middleware(['auth', 'can:access-member'])->group(function (): void {
     Route::post('/checkout', [CheckoutController::class, 'store'])->name('payment.checkout.store');
     Route::get('/checkout/gateway', [CheckoutController::class, 'gateway'])->name('payment.gateway');
     Route::post('/checkout/gateway', [CheckoutController::class, 'pay'])->name('payment.gateway.pay');
+    Route::get('/checkout/cancelled', [CheckoutController::class, 'cancelled'])->name('payment.cancelled');
     Route::get('/checkout/success', [CheckoutController::class, 'success'])->name('payment.success');
     Route::get('/split/new', [SplitPaymentController::class, 'create'])->name('payment.split-pick');
     Route::post('/split', [SplitPaymentController::class, 'split'])->name('payment.split.store');
@@ -193,6 +194,7 @@ Route::middleware(['auth', 'can:access-member'])->group(function (): void {
     Route::get('/payments', [PaymentHistoryController::class, 'index'])->name('payment.history');
     Route::get('/payments/refund', [RefundController::class, 'create'])->name('payment.refund-request');
     Route::post('/payments/refund', [RefundController::class, 'store'])->name('payment.refund-request.store');
+    Route::get('/payments/shares/{share}/receipt', [PaymentHistoryController::class, 'shareReceipt'])->whereNumber('share')->name('payment.share-receipt');
     Route::get('/payments/{payment}/receipt', [PaymentHistoryController::class, 'receipt'])->name('payment.receipt');
     Route::get('/payments/{payment}/calendar.ics', [PaymentHistoryController::class, 'calendar'])->name('payment.calendar');
     Route::get('/payments/booking-lookup', [BookingLookupController::class, 'show'])->name('payment.booking-lookup');
@@ -202,6 +204,7 @@ Route::middleware(['auth', 'can:access-admin'])->group(function (): void {
     Route::post('/admin/promo-codes', [PromoCodeController::class, 'store'])->name('payment.admin.promo-codes.store');
     Route::put('/admin/promo-codes/{promoCode}', [PromoCodeController::class, 'update'])->name('payment.admin.promo-codes.update');
     Route::post('/admin/promo-codes/{promoCode}/deactivate', [PromoCodeController::class, 'deactivate'])->name('payment.admin.promo-codes.deactivate');
+    Route::post('/admin/promo-codes/{promoCode}/reactivate', [PromoCodeController::class, 'reactivate'])->name('payment.admin.promo-codes.reactivate');
     Route::get('/admin/refunds', [RefundController::class, 'index'])->name('payment.admin.refunds');
     Route::post('/admin/refunds/{refund}/approve', [RefundController::class, 'approve'])->name('payment.admin.refunds.approve');
     Route::post('/admin/refunds/{refund}/reject', [RefundController::class, 'reject'])->name('payment.admin.refunds.reject');

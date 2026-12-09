@@ -75,8 +75,8 @@ class Payment extends Model
             return 'FPX';
         } elseif ($this->method === 'grabpay') {
             return 'GrabPay';
-        } elseif ($this->method === 'split') {
-            return 'Split';
+        } elseif ($this->method === 'split' || $this->shares->isNotEmpty()) {
+            return 'Split (' . $this->shares->where('status', '!=', 'expired')->count() . ' people)';
         } elseif ($this->method === 'promo') {
             return 'Promo code';
         }

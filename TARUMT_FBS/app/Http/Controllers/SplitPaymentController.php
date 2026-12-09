@@ -85,8 +85,20 @@ class SplitPaymentController extends CheckoutController
             $query->whereIn('email', $emails);
         })->where('user_id', '!=', $booker)->get();
 
-        if ($players->count() !== count($emails)) {
-            return back()->withInput()->withErrors(['emails' => 'Every email must belong to another member. You are already in the split.']);
+        $known = $players->map(fn ($player) => strtolower($player->user->email))->all();
+
+        foreach ($data['emails'] as $i => $email) {
+            if (! $email) {
+                continue;
+            }
+
+            if (strtolower($email) === strtolower($payment->booking->member->user->email)) {
+                return back()->withInput()->withErrors(['emails.' . $i => 'You are already in the split. Remove your own email.']);
+            }
+
+            if (! in_array(strtolower($email), $known)) {
+                return back()->withInput()->withErrors(['emails.' . $i => 'No member found for ' . $email . '.']);
+            }
         }
 
         $deadline = $this->deadline($payment);
@@ -220,7 +232,7 @@ class SplitPaymentController extends CheckoutController
         $context = new PaymentContext($this->strategyFor($data['method']));
 
         try {
-            $session = $context->executePayment((float) $share->amount, 'Share of booking #' . $payment->booking_id, ['share_id' => $share->id]);
+            $session = $context->executePayment((float) $share->amount, $this->lineItemName($payment) . ' · Share', ['share_id' => $share->id]);
         } catch (ApiErrorException $e) {
             Log::warning('Stripe could not start share ' . $share->id . ': ' . $e->getMessage());
 
