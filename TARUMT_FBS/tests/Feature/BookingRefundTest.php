@@ -116,6 +116,21 @@ class BookingRefundTest extends TestCase
             ->assertSee('RM17.90 goes back to your card.');
     }
 
+    public function test_my_bookings_shows_only_the_bookers_share_for_a_split_payment(): void
+    {
+        $booking = $this->booking();
+        $payment = $this->payment($booking);
+        $friend = User::where('email', 'demo@student.tarc.edu.my')->first();
+        $payment->shares()->create(['member_id' => auth()->id(), 'amount' => 10.00, 'status' => 'paid']);
+        $payment->shares()->create(['member_id' => $friend->id, 'amount' => 7.90, 'status' => 'paid']);
+
+        $this->get('/bookings')
+            ->assertOk()
+            ->assertSee('RM10.00 (your share) goes back to your card.')
+            ->assertSee("Each player's share goes back to the card they paid with.")
+            ->assertDontSee('RM17.90');
+    }
+
     public function test_cancelling_a_paid_booking_refunds_it(): void
     {
         $booking = $this->booking();

@@ -67,7 +67,7 @@
                                 <small class="text-body-secondary">
                                     {{ $type }} · <span class="font-monospace">{{ $payment->booking->starts_at->format('D j M, H:i') }}-{{ $payment->booking->ends_at->format('H:i') }}</span> · {{ $payment->methodLabel() }}
                                     @unless ($payment->booking->purpose)
-                                        · <a href="{{ route('booking.manage', ['booking' => $payment->booking_id]) }}" class="fw-medium text-body">View booking</a>
+                                        · <a href="{{ route($payment->booking->status === 'cancelled' ? 'booking.show-ticket' : 'booking.manage', ['booking' => $payment->booking_id]) }}" class="fw-medium text-body">View booking</a>
                                     @endunless
                                     @if ($payment->status === 'paid')
                                         · <a href="{{ route('payment.receipt', $payment) }}" class="fw-medium text-body">Receipt</a>
