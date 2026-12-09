@@ -32,6 +32,7 @@ return [
     'payment.split-pick' => ['Split the bill', 'payment.history'],
     'payment.split-status' => ['Your share', 'payment.history'],
     'payment.refund-request' => ['Refund request', 'payment.history'],
+    'payment.refunds' => ['My refunds', 'payment.history'],
     'payment.booking-lookup' => ['Booking lookup', 'payment.history'],
     'payment.event-deposit' => ['Event payment', 'booking.event-status'],
 

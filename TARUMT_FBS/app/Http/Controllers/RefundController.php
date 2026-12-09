@@ -62,6 +62,25 @@ class RefundController extends Controller
         return redirect()->route('payment.history')->with('status', 'Refund request sent. An admin will review it.');
     }
 
+    public function mine()
+    {
+        $memberId = Member::current()?->user_id;
+
+        $refunds = Refund::with('payment.booking.unit.facility')
+            ->where(function ($query) use ($memberId) {
+                $query->whereHas('payment.booking', function ($query) use ($memberId) {
+                    $query->where('member_id', $memberId);
+                })->orWhereHas('paymentShare', function ($query) use ($memberId) {
+                    $query->where('member_id', $memberId);
+                });
+            })
+            ->orderByDesc('requested_at')
+            ->orderByDesc('id')
+            ->get();
+
+        return view('payment.refunds', compact('refunds'));
+    }
+
     public function index(Request $request)
     {
         abort_unless(Admin::current(), 403);

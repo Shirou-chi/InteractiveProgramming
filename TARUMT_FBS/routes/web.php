@@ -196,6 +196,7 @@ Route::middleware(['auth', 'can:access-member'])->group(function (): void {
     Route::post('/split/pay-rest', [SplitPaymentController::class, 'payRest'])->name('payment.split.pay-rest');
     Route::get('/events/payment', [EventPaymentController::class, 'show'])->name('payment.event-deposit');
     Route::get('/payments', [PaymentHistoryController::class, 'index'])->name('payment.history');
+    Route::get('/payments/refunds', [RefundController::class, 'mine'])->name('payment.refunds');
     Route::get('/payments/refund', [RefundController::class, 'create'])->name('payment.refund-request');
     Route::post('/payments/refund', [RefundController::class, 'store'])->name('payment.refund-request.store');
     Route::get('/payments/shares/{share}/receipt', [PaymentHistoryController::class, 'shareReceipt'])->whereNumber('share')->name('payment.share-receipt');
