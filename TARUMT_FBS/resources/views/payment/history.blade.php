@@ -34,8 +34,8 @@
             <div class="col-auto d-flex flex-wrap align-items-center gap-2">
                 <noscript><button type="submit" class="btn btn-primary">Apply</button></noscript>
                 <a href="{{ route('payment.history') }}" class="btn btn-secondary">Reset</a>
-                <a href="{{ route('payment.history.export', array_filter($filters)) }}" data-export="{{ route('payment.history.export') }}" class="btn btn-secondary">Export CSV</a>
-                <a href="{{ route('payment.history.print', array_filter($filters)) }}" data-export="{{ route('payment.history.print') }}" target="_blank" rel="noopener" class="btn btn-secondary">Export PDF</a>
+                <a href="{{ route('payment.history.export', array_filter($filters, fn ($value) => $value !== null && $value !== '')) }}" data-export="{{ route('payment.history.export') }}" class="btn btn-secondary">Export CSV</a>
+                <a href="{{ route('payment.history.print', array_filter($filters, fn ($value) => $value !== null && $value !== '')) }}" data-export="{{ route('payment.history.print') }}" target="_blank" rel="noopener" class="btn btn-secondary">Export PDF</a>
             </div>
         </form>
     @endif

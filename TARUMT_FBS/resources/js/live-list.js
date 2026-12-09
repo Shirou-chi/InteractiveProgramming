@@ -33,6 +33,11 @@ document.querySelectorAll('form[data-live-list]').forEach((form) => {
                 signal: controller.signal,
             });
 
+            if (response.redirected) {
+                window.location.href = response.url;
+                return;
+            }
+
             if (!response.ok) {
                 window.location.href = url;
                 return;

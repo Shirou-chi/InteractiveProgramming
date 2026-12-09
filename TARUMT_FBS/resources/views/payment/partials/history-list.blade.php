@@ -35,9 +35,11 @@
     @endif
 
     @foreach ($months as $month => $rows)
-        <section class="card" aria-labelledby="month-{{ $loop->index }}">
+        <section class="card" @if ($month !== '') aria-labelledby="month-{{ $loop->index }}" @endif>
             <div class="card-body">
-                <h2 id="month-{{ $loop->index }}" class="h3 mb-2">{{ $month }}</h2>
+                @if ($month !== '')
+                    <h2 id="month-{{ $loop->index }}" class="h3 mb-2">{{ $month }}</h2>
+                @endif
                 @foreach ($rows as $payment)
                     @php
                         $openRefund = $payment->refunds->whereIn('status', ['pending', 'approved'])->first();
