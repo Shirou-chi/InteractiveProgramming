@@ -1,8 +1,14 @@
 import 'bootstrap-icons/font/bootstrap-icons.css';
 import * as bootstrap from 'bootstrap';
+import './live-validate';
+import { initDatePickers } from './date-picker';
+import { initTimePickers } from './time-picker';
 import { live } from './live';
 
 window.bootstrap = bootstrap;
+
+initDatePickers();
+initTimePickers();
 
 document.querySelectorAll('[data-password-requirements]').forEach((list) => {
     const input = document.getElementById(list.dataset.passwordInput);
@@ -130,17 +136,6 @@ if (eventVenue) {
     const venueMenu = eventVenue.querySelector('.dropdown-menu');
     const facilityMenu = document.getElementById('event-facility').closest('.form-dropdown').querySelector('.dropdown-menu');
 
-    function limitHours(select, isOpen) {
-        select.querySelectorAll('option').forEach((option) => {
-            option.disabled = !isOpen(option.value);
-        });
-
-        if (select.selectedOptions[0] && select.selectedOptions[0].disabled) {
-            const first = select.querySelector('option:not(:disabled)');
-            select.value = first ? first.value : '';
-        }
-    }
-
     function showHours() {
         const picked = venueMenu.querySelector('.dropdown-item[data-value="' + venueInput.value + '"]');
 
@@ -148,10 +143,9 @@ if (eventVenue) {
             return;
         }
 
-        const opens = picked.dataset.opens;
-        const closes = picked.dataset.closes;
-        limitHours(document.querySelector('[data-hour-from]'), (hour) => hour >= opens && hour < closes);
-        limitHours(document.querySelector('[data-hour-to]'), (hour) => hour > opens && hour <= closes);
+        document.querySelectorAll('[data-time-picker]').forEach((picker) => {
+            picker.dispatchEvent(new CustomEvent('hours-change', { detail: { opens: picked.dataset.opens, closes: picked.dataset.closes } }));
+        });
         document.querySelector('[data-hours-text]').textContent = picked.dataset.hoursText;
     }
 

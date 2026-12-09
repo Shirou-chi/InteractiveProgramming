@@ -42,9 +42,6 @@
     foreach ($hours as $unitId => $venue) {
         $venueData[$unitId] = ['opens' => $venue['opens'], 'closes' => $venue['closes'], 'hours-text' => $venue['text']];
     }
-    $firstHour = $hours ? min(array_map(fn ($venue) => (int) substr($venue['opens'], 0, 2), $hours)) : 9;
-    $lastHour = $hours ? max(array_map(fn ($venue) => (int) substr($venue['closes'], 0, 2), $hours)) : 21;
-    $hourText = fn ($hour) => \Illuminate\Support\Carbon::createFromTime($hour)->format('g:i A');
 @endphp
 
 @section('content')
@@ -105,37 +102,9 @@
                     @endif
 
                     <div class="row g-3 mb-3">
-                        <div class="col-sm-4">
-                            <label for="event-date" class="form-label">Date</label>
-                            <input type="date" id="event-date" name="date" class="form-control @error('date') is-invalid @enderror" value="{{ $date }}" min="{{ today()->addDay()->toDateString() }}" required @error('date') aria-describedby="date-error" @enderror>
-                            @error('date')
-                                <div id="date-error" class="invalid-feedback">{{ $message }}</div>
-                            @enderror
-                        </div>
-                        <div class="col-6 col-sm-4">
-                            <label for="time-from" class="form-label">From</label>
-                            <select id="time-from" name="from" class="form-select @error('from') is-invalid @enderror" required aria-describedby="{{ $errors->has('from') ? 'from-error ' : '' }}time-help" data-hour-from>
-                                @for ($hour = $firstHour; $hour < $lastHour; $hour++)
-                                    @php $value = sprintf('%02d:00', $hour); @endphp
-                                    <option value="{{ $value }}" @selected($value === $from) @disabled($venueHours && ($value < $venueHours['opens'] || $value > $venueHours['lastStart']))>{{ $hourText($hour) }}</option>
-                                @endfor
-                            </select>
-                            @error('from')
-                                <div id="from-error" class="invalid-feedback">{{ $message }}</div>
-                            @enderror
-                        </div>
-                        <div class="col-6 col-sm-4">
-                            <label for="time-to" class="form-label">To</label>
-                            <select id="time-to" name="to" class="form-select @error('to') is-invalid @enderror" required aria-describedby="{{ $errors->has('to') ? 'to-error ' : '' }}time-help" data-hour-to>
-                                @for ($hour = $firstHour + 1; $hour <= $lastHour; $hour++)
-                                    @php $value = sprintf('%02d:00', $hour); @endphp
-                                    <option value="{{ $value }}" @selected($value === $to) @disabled($venueHours && ($value < $venueHours['firstEnd'] || $value > $venueHours['closes']))>{{ $hourText($hour) }}</option>
-                                @endfor
-                            </select>
-                            @error('to')
-                                <div id="to-error" class="invalid-feedback">{{ $message }}</div>
-                            @enderror
-                        </div>
+                        <x-date-picker name="date" id="event-date" label="Date" :value="$date" :min="today()->addDay()->toDateString()" :error="$errors->first('date')" required class="col-sm-4" />
+                        <x-time-picker name="from" id="time-from" label="From" :value="$from" :opens="$venueHours['opens'] ?? '09:00'" :closes="$venueHours['closes'] ?? '21:00'" :error="$errors->first('from')" required class="col-6 col-sm-4" />
+                        <x-time-picker name="to" id="time-to" label="To" :value="$to" :opens="$venueHours['opens'] ?? '09:00'" :closes="$venueHours['closes'] ?? '21:00'" :error="$errors->first('to')" end required class="col-6 col-sm-4" />
                     </div>
                     <p id="time-help" class="small text-body-secondary mb-0">
                         <span data-hours-text>{{ $venueHours['text'] ?? 'Whole hours only.' }}</span>

@@ -428,7 +428,7 @@ class EventRequestTest extends TestCase
     {
         $this->from('/events/new')->followingRedirects()->send(['from' => '07:00'])
             ->assertSee('Pick a start time between 8:00 AM and 9:00 PM.')
-            ->assertSee('aria-describedby="from-error time-help"', false);
+            ->assertSee('aria-invalid="true" aria-describedby="time-from-error"', false);
 
         $this->from('/events/new')->followingRedirects()->send(['purpose' => ''])
             ->assertSee('Add the event name and what it is for.')

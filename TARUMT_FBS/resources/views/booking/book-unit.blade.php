@@ -88,7 +88,7 @@
                     @if ($maxPax > 1)
                         <div class="mb-4" data-players data-min="{{ $minPax }}" data-max="{{ $maxPax }}">
                             <label for="players" class="form-label">How many players?</label>
-                            <input type="number" id="players" name="players" class="form-control @error('players') is-invalid @enderror" value="{{ $players }}" min="1" max="{{ $maxPax }}" inputmode="numeric" required aria-describedby="players-help @error('players') players-error @enderror">
+                            <input type="number" id="players" name="players" class="form-control @error('players') is-invalid @enderror" value="{{ $players }}" min="1" max="{{ $maxPax }}" data-error-max="Up to {{ $maxPax }} players" inputmode="numeric" required aria-describedby="players-help @error('players') players-error @enderror">
                             @error('players')
                                 <div id="players-error" class="invalid-feedback">{{ $message }}</div>
                             @enderror

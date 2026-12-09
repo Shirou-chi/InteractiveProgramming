@@ -306,20 +306,8 @@
                             <x-dropdown label="Booking mode" name="booking_mode" id="new-mode" :options="$modes" :selected="$fromNew ? old('booking_mode') : null"
                                         placeholder="Pick a booking mode" :error="$errors->newFacility->first('booking_mode')" />
                         </div>
-                        <div class="col-6 col-md-3">
-                            <label for="new-opens" class="form-label">Opens</label>
-                            <input type="time" id="new-opens" name="opens_at" class="form-control @error('opens_at', 'newFacility') is-invalid @enderror" value="{{ $fromNew ? old('opens_at') : '09:00' }}" @error('opens_at', 'newFacility') aria-invalid="true" aria-describedby="new-opens-error" @enderror>
-                            @error('opens_at', 'newFacility')
-                                <div id="new-opens-error" class="invalid-feedback">{{ $message }}</div>
-                            @enderror
-                        </div>
-                        <div class="col-6 col-md-3">
-                            <label for="new-closes" class="form-label">Closes</label>
-                            <input type="time" id="new-closes" name="closes_at" class="form-control @error('closes_at', 'newFacility') is-invalid @enderror" value="{{ $fromNew ? old('closes_at') : '21:00' }}" @error('closes_at', 'newFacility') aria-invalid="true" aria-describedby="new-closes-error" @enderror>
-                            @error('closes_at', 'newFacility')
-                                <div id="new-closes-error" class="invalid-feedback">{{ $message }}</div>
-                            @enderror
-                        </div>
+                        <x-time-picker name="opens_at" id="new-opens" label="Opens" mode="admin" required :value="$fromNew ? old('opens_at') : '09:00'" :error="$errors->newFacility->first('opens_at')" class="col-6 col-md-3" />
+                        <x-time-picker name="closes_at" id="new-closes" label="Closes" mode="admin" required :value="$fromNew ? old('closes_at') : '21:00'" :error="$errors->newFacility->first('closes_at')" class="col-6 col-md-3" />
                         <div class="col-md-6">
                             <label for="new-photo" class="form-label">Photo (optional)</label>
                             <input type="file" id="new-photo" name="photo" accept=".jpg,.jpeg,.png,.webp" class="form-control @error('photo', 'newFacility') is-invalid @enderror" @error('photo', 'newFacility') aria-invalid="true" aria-describedby="new-photo-error" @enderror>
