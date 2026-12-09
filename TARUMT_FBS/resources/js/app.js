@@ -1,6 +1,7 @@
 import 'bootstrap-icons/font/bootstrap-icons.css';
 import * as bootstrap from 'bootstrap';
 import './live-validate';
+import './live-list';
 import { initDatePickers } from './date-picker';
 import { initTimePickers } from './time-picker';
 import { live } from './live';

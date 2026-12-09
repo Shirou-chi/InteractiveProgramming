@@ -5,21 +5,25 @@ namespace App\Http\Controllers;
 use App\Models\Member;
 use App\Models\Payment;
 use App\Models\PaymentShare;
+use App\Support\ListTools;
 use Illuminate\Http\Request;
 use Stripe\Exception\ApiErrorException;
 use Stripe\StripeClient;
 
 class PaymentHistoryController extends Controller
 {
+    const TYPES = ['' => 'All types', 'booking' => 'Booking', 'equipment' => 'Equipment', 'deposit' => 'Event deposit', 'balance' => 'Event balance', 'split' => 'Split share'];
+
+    const STATUSES = ['' => 'All statuses', 'paid' => 'Paid', 'pending' => 'Pending', 'refunded' => 'Refunded', 'expired' => 'Expired'];
+
+    const SORTS = ['newest' => 'Newest', 'oldest' => 'Oldest', 'amount-high' => 'Amount high-low', 'amount-low' => 'Amount low-high'];
+
     public function index(Request $request)
     {
         $memberId = Member::current()?->user_id;
+        $filters = $this->filters($request);
 
-        $payments = Payment::with('booking.unit.facility', 'refunds', 'shares')
-            ->whereHas('booking', function ($query) {
-                $query->where('member_id', Member::current()?->user_id);
-            })
-            ->latest('id')
+        $payments = $this->paymentQuery($filters)
             ->paginate(10)
             ->withQueryString();
 
@@ -40,20 +44,153 @@ class PaymentHistoryController extends Controller
             ->whereBetween('updated_at', [now()->startOfYear(), now()->endOfYear()])
             ->sum('amount');
 
-        $friendShares = PaymentShare::with('payment.booking.unit.facility')
-            ->where('member_id', $memberId)
-            ->whereIn('status', ['paid', 'refunded'])
-            ->whereHas('payment.booking', function ($query) use ($memberId) {
-                $query->where('member_id', '!=', $memberId);
-            })
-            ->latest('id')
-            ->get();
+        $friendShares = $this->shareQuery($filters)->get();
 
         $months = $payments->getCollection()->groupBy(function ($payment) {
             return $payment->created_at->format('F Y');
         });
 
-        return view('payment.history', compact('payments', 'months', 'paidThisYear', 'friendShares'));
+        $hasFilters = $filters['q'] || $filters['type'] || $filters['status'] || $filters['from'] || $filters['to'];
+
+        $view = $request->ajax() ? 'payment.partials.history-list' : 'payment.history';
+
+        return view($view, compact('payments', 'months', 'paidThisYear', 'friendShares', 'filters', 'hasFilters'));
+    }
+
+    public function exportCsv(Request $request)
+    {
+        [$headings, $rows] = $this->exportRows($this->filters($request));
+
+        return ListTools::csv('my-payments-' . today()->toDateString() . '.csv', array_merge([$headings], $rows));
+    }
+
+    public function printList(Request $request)
+    {
+        $filters = $this->filters($request);
+        [$headings, $rows] = $this->exportRows($filters);
+
+        $lines = ListTools::filterLines([
+            'Search' => $filters['q'],
+            'Type' => $filters['type'] === '' ? '' : self::TYPES[$filters['type']],
+            'Status' => $filters['status'] === '' ? '' : self::STATUSES[$filters['status']],
+            'From' => $filters['from'],
+            'To' => $filters['to'],
+            'Sorted by' => self::SORTS[$filters['sort']],
+        ]);
+
+        return ListTools::printPage('My payments', $lines, $headings, $rows);
+    }
+
+    private function filters(Request $request)
+    {
+        return [
+            'q' => ListTools::text($request->query('q')),
+            'type' => ListTools::pick($request->query('type'), self::TYPES, ''),
+            'status' => ListTools::pick($request->query('status'), self::STATUSES, ''),
+            'from' => ListTools::date($request->query('from')),
+            'to' => ListTools::date($request->query('to')),
+            'sort' => ListTools::pick($request->query('sort'), self::SORTS, 'newest'),
+        ];
+    }
+
+    private function paymentQuery(array $filters)
+    {
+        $query = Payment::with('booking.unit.facility', 'refunds', 'shares')
+            ->whereHas('booking', function ($query) {
+                $query->where('member_id', Member::current()?->user_id);
+            });
+
+        if ($filters['q'] !== '') {
+            $query->where(function ($query) use ($filters) {
+                $query->where('receipt_no', 'like', '%' . $filters['q'] . '%')
+                    ->orWhereHas('booking.unit', ListTools::unitLike($filters['q']));
+            });
+        }
+
+        if ($filters['type'] === 'split') {
+            $query->has('shares');
+        } elseif ($filters['type'] === 'booking') {
+            $query->where('type', 'booking')->doesntHave('shares');
+        } elseif ($filters['type'] !== '') {
+            $query->where('type', $filters['type']);
+        }
+
+        if ($filters['status'] !== '') {
+            $query->where('status', $filters['status']);
+        }
+
+        if ($filters['from'] !== '') {
+            $query->whereDate('created_at', '>=', $filters['from']);
+        }
+
+        if ($filters['to'] !== '') {
+            $query->whereDate('created_at', '<=', $filters['to']);
+        }
+
+        if ($filters['sort'] === 'oldest') {
+            $query->orderBy('id');
+        } elseif ($filters['sort'] === 'amount-high') {
+            $query->orderByDesc('amount')->orderByDesc('id');
+        } elseif ($filters['sort'] === 'amount-low') {
+            $query->orderBy('amount')->orderByDesc('id');
+        } else {
+            $query->orderByDesc('id');
+        }
+
+        return $query;
+    }
+
+    private function shareQuery(array $filters)
+    {
+        $memberId = Member::current()?->user_id;
+
+        $query = PaymentShare::with('payment.booking.unit.facility')
+            ->where('member_id', $memberId)
+            ->whereIn('status', ['paid', 'refunded'])
+            ->whereHas('payment.booking', function ($query) use ($memberId) {
+                $query->where('member_id', '!=', $memberId);
+            })
+            ->latest('id');
+
+        if ($filters['type'] !== '' && $filters['type'] !== 'split') {
+            $query->whereRaw('0 = 1');
+        }
+
+        if ($filters['q'] !== '') {
+            $query->whereHas('payment.booking.unit', ListTools::unitLike($filters['q']));
+        }
+
+        if ($filters['status'] !== '') {
+            $query->where('status', $filters['status']);
+        }
+
+        if ($filters['from'] !== '') {
+            $query->whereDate('created_at', '>=', $filters['from']);
+        }
+
+        if ($filters['to'] !== '') {
+            $query->whereDate('created_at', '<=', $filters['to']);
+        }
+
+        return $query;
+    }
+
+    private function exportRows(array $filters)
+    {
+        $headings = ['Date', 'Receipt no', 'Facility', 'Unit', 'Type', 'Status', 'Method', 'Amount (RM)'];
+        $rows = [];
+
+        foreach ($this->paymentQuery($filters)->get() as $payment) {
+            $unit = $payment->booking->unit;
+            $rows[] = [$payment->created_at->format('Y-m-d'), $payment->receipt_no, $unit->facility->name, $unit->name, $payment->typeLabel(), ucfirst($payment->status), $payment->methodLabel(), number_format($payment->amount, 2, '.', '')];
+        }
+
+        foreach ($this->shareQuery($filters)->get() as $share) {
+            $unit = $share->payment->booking->unit;
+            $rows[] = [$share->created_at->format('Y-m-d'), '', $unit->facility->name, $unit->name, 'Split share', ucfirst($share->status), '', number_format($share->amount, 2, '.', '')];
+        }
+
+        return [$headings, $rows];
     }
 
     public function receipt(Payment $payment)
