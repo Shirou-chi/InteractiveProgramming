@@ -3,9 +3,17 @@
 @section('title', 'Refunds')
 
 @section('content')
-    <header class="mb-4 mb-md-5">
-        <h1 class="mb-2">Refunds</h1>
-        <p class="text-body-secondary mb-0">{{ $pendingCount }} {{ Str::plural('request', $pendingCount) }} waiting.</p>
+    <header class="d-flex flex-wrap align-items-end justify-content-between gap-3 mb-4 mb-md-5">
+        <div>
+            <h1 class="mb-2">Refunds</h1>
+            <p class="text-body-secondary mb-0">{{ $pendingCount }} {{ Str::plural('request', $pendingCount) }} waiting.</p>
+        </div>
+        @if ($anyRefunds)
+            <div class="d-flex gap-2">
+                <a href="{{ route('payment.admin.refunds.export', array_filter($filters)) }}" data-export="{{ route('payment.admin.refunds.export') }}" class="btn btn-secondary"><i class="bi bi-filetype-csv me-1" aria-hidden="true"></i>Export CSV</a>
+                <a href="{{ route('payment.admin.refunds.print', array_filter($filters)) }}" data-export="{{ route('payment.admin.refunds.print') }}" target="_blank" rel="noopener" class="btn btn-secondary"><i class="bi bi-printer me-1" aria-hidden="true"></i>Export PDF</a>
+            </div>
+        @endif
     </header>
 
     @if (session('status'))
@@ -16,110 +24,69 @@
         <div class="alert alert-danger" role="alert">{{ $errors->first() }}</div>
     @endif
 
-    @if ($refunds->total() === 0)
+    @if (! $anyRefunds)
         <p class="text-body-secondary">No refund requests yet. Members can ask for a refund from their payment history.</p>
     @else
         @php
-            $selectedPayment = $selected->payment;
-            $selectedBooking = $selectedPayment->booking;
-            $amount = 'RM' . number_format($selected->amount, 2);
-            $headingPrefix = ['approved' => 'Approved: ', 'rejected' => 'Rejected: '][$selected->status] ?? 'Refund request: ';
-            $paidShares = $selectedPayment->shares->whereIn('status', ['paid', 'refunded']);
-            $details = [
-                ['label' => 'Receipt', 'value' => $selectedPayment->receipt_no],
-                ['label' => 'Booking', 'value' => $selectedBooking->unit->facility->name . ' ' . $selectedBooking->unit->name . ' · ' . $selectedBooking->starts_at->format('j M H:i')],
-                ['label' => 'Paid with', 'value' => $selectedPayment->methodLabel()],
-                ['label' => 'Requested', 'value' => $selected->requested_at->format('j M Y H:i')],
+            $chips = [
+                ['status' => 'pending', 'label' => 'Pending', 'value' => $pendingCount],
+                ['status' => 'approved', 'label' => 'Approved', 'value' => 'RM' . number_format($approvedTotal, 2)],
+                ['status' => 'rejected', 'label' => 'Rejected', 'value' => $rejectedCount],
             ];
+            $facilityVenues = \App\Models\Facility::pluck('building', 'id')->all();
         @endphp
 
-        <div class="row g-4 g-xl-5">
-            <div class="col-xl-5">
-                <section class="card h-100" aria-labelledby="waiting-title">
-                    <div class="card-body">
-                        <h2 id="waiting-title" class="h3 mb-3">Requests</h2>
-                        <div class="list-group list-group-flush">
-                            @foreach ($refunds as $refund)
-                                <a href="{{ route('payment.admin.refunds', ['page' => $refunds->currentPage(), 'refund' => $refund->id]) }}" class="list-group-item list-group-item-action money-row text-body py-3 {{ $refund->id === $selected->id ? 'border border-primary rounded-3 bg-body-secondary' : 'bg-transparent' }}"
-                                   @if ($refund->id === $selected->id) aria-current="true" @endif>
-                                    <span>
-                                        <span class="d-block fw-medium">{{ $refund->payment->booking->member->user->name }}</span>
-                                        <small class="text-body-secondary">{{ $refund->payment->booking->unit->facility->name }} {{ $refund->payment->booking->unit->name }} · {{ $refund->payment->booking->starts_at->format('j M') }}</small>
-                                    </span>
-                                    <span class="text-end">
-                                        <span class="money-row-amount d-block">RM{{ number_format($refund->amount, 2) }}</span>
-                                        <x-status-badge :type="$refund->status" />
-                                    </span>
-                                </a>
-                            @endforeach
+        <form method="get" action="{{ route('payment.admin.refunds') }}" class="mb-4" data-live-list="#refund-results">
+            <div class="d-flex flex-wrap gap-2 mb-3" role="group" aria-label="Filter by status">
+                @foreach ($chips as $chip)
+                    @php
+                        $on = $filters['status'] === $chip['status'];
+                        $chipQuery = array_merge($filters, ['status' => $on ? '' : $chip['status']]);
+                    @endphp
+                    <a href="{{ route('payment.admin.refunds', array_filter($chipQuery)) }}" class="btn chip {{ $on ? 'active' : '' }}"
+                       data-chip-for="status" data-chip-value="{{ $chip['status'] }}" @if ($on) aria-current="true" @endif>
+                        {{ $chip['label'] }} <span class="font-monospace ms-1">{{ $chip['value'] }}</span>
+                    </a>
+                @endforeach
+            </div>
+
+            <div class="row g-3 align-items-end">
+                <div class="col-12 col-md-4 col-xl-3">
+                    <label for="refund-search" class="form-label">Member</label>
+                    <input type="search" id="refund-search" name="q" value="{{ $filters['q'] }}" class="form-control" placeholder="Search by member name" maxlength="100" autocomplete="off">
+                </div>
+                <div class="col-auto d-md-none">
+                    <button type="button" class="btn btn-secondary" data-bs-toggle="offcanvas" data-bs-target="#refund-filters" aria-controls="refund-filters">
+                        <i class="bi bi-sliders me-1" aria-hidden="true"></i>Filters
+                    </button>
+                </div>
+                <div class="col-md-8 col-xl-9">
+                    <div class="offcanvas-md offcanvas-bottom h-auto" tabindex="-1" id="refund-filters" aria-labelledby="refund-filters-title">
+                        <div class="offcanvas-header d-md-none">
+                            <h2 class="offcanvas-title h4" id="refund-filters-title">Filters</h2>
+                            <button type="button" class="btn-close" data-bs-dismiss="offcanvas" data-bs-target="#refund-filters" aria-label="Close"></button>
                         </div>
-
-                        @if ($refunds->hasPages())
-                            <nav class="d-flex align-items-center gap-2 mt-3" aria-label="Refund pages">
-                                <span class="small text-body-secondary me-auto">{{ $refunds->firstItem() }}–{{ $refunds->lastItem() }} of {{ $refunds->total() }}</span>
-                                @if ($refunds->onFirstPage()) <span class="btn btn-secondary btn-sm disabled">Previous</span>
-                                @else <a href="{{ $refunds->previousPageUrl() }}" class="btn btn-secondary btn-sm">Previous</a> @endif
-                                @if ($refunds->hasMorePages()) <a href="{{ $refunds->nextPageUrl() }}" class="btn btn-secondary btn-sm">Next</a>
-                                @else <span class="btn btn-secondary btn-sm disabled">Next</span> @endif
-                            </nav>
-                        @endif
-
-                        <dl class="small mt-3 mb-0">
-                            <div class="money-row py-2">
-                                <dt class="fw-normal text-body-secondary">Approved requests</dt>
-                                <dd class="money-row-amount mb-0">RM{{ number_format($approvedTotal, 2) }}</dd>
+                        <div class="offcanvas-body">
+                            <div class="row g-3 w-100">
+                                <x-dropdown label="Status" name="status" id="refund-status" :options="\App\Http\Controllers\RefundController::STATUSES" :selected="$filters['status']" class="col-6 col-md-4 col-xl-2" />
+                                <x-dropdown label="Venue" name="venue" id="refund-venue" :options="\App\Support\ListTools::venueOptions()" :selected="$filters['venue']" class="col-6 col-md-4 col-xl-2" />
+                                <x-dropdown label="Facility" name="facility" id="refund-facility" :options="\App\Support\ListTools::facilityOptions()" :selected="$filters['facility']" :filters="$facilityVenues" filter-by="refund-venue" class="col-6 col-md-4 col-xl-2" />
+                                <x-date-picker name="from" id="refund-from" label="From" :value="$filters['from']" class="col-6 col-md-4 col-xl-2" />
+                                <x-date-picker name="to" id="refund-to" label="To" :value="$filters['to']" class="col-6 col-md-4 col-xl-2" />
+                                <x-dropdown label="Sort by" name="sort" id="refund-sort" :options="\App\Http\Controllers\RefundController::ADMIN_SORTS" :selected="$filters['sort']" class="col-6 col-md-4 col-xl-2" />
+                                <div class="col-12 d-flex align-items-center gap-2">
+                                    <noscript><button type="submit" class="btn btn-primary">Apply</button></noscript>
+                                    <a href="{{ route('payment.admin.refunds') }}" class="btn btn-secondary">Reset</a>
+                                </div>
                             </div>
-                        </dl>
-                    </div>
-                </section>
-            </div>
-
-            <div class="col-xl-7">
-                <section class="card h-100" aria-labelledby="request-title">
-                    <div class="card-body">
-                        <h2 id="request-title" class="h3 mb-3">{{ $headingPrefix }}{{ $amount }} to {{ $selectedBooking->member->user->name }}</h2>
-                        <dl class="row g-0 mb-4">
-                            @foreach ($details as $detail)
-                                <dt class="col-5 col-sm-4 fw-normal text-body-secondary py-2 border-bottom">{{ $detail['label'] }}</dt>
-                                <dd class="col-7 col-sm-8 mb-0 py-2 border-bottom">{{ $detail['value'] }}</dd>
-                            @endforeach
-                            <dt class="col-5 col-sm-4 fw-normal text-body-secondary py-2 border-bottom">Status</dt>
-                            <dd class="col-7 col-sm-8 mb-0 py-2 border-bottom"><x-status-badge :type="$selected->status" /></dd>
-                        </dl>
-
-                        @if ($paidShares->isNotEmpty())
-                            <p class="fw-medium mb-1">Who paid</p>
-                            <dl class="small mb-4">
-                                @foreach ($paidShares as $share)
-                                    <div class="money-row py-2">
-                                        <dt class="fw-normal text-body-secondary">{{ $share->member->user->name }}</dt>
-                                        <dd class="money-row-amount mb-0">RM{{ number_format($share->amount, 2) }}</dd>
-                                    </div>
-                                @endforeach
-                            </dl>
-                        @endif
-
-                        <p class="fw-medium mb-1">Member says</p>
-                        <blockquote class="border-start border-2 ps-3 mb-0">
-                            <p class="mb-0">{{ $selected->reason }}</p>
-                        </blockquote>
-                    </div>
-                    @if ($selected->status === 'pending')
-                        <div class="card-footer d-grid gap-2 d-sm-flex flex-sm-row-reverse px-4 py-3">
-                            <form action="{{ route('payment.admin.refunds.approve', $selected) }}" method="post" data-confirm-title="Approve this refund?" data-confirm="Refund {{ $amount }} to {{ $selectedBooking->member->user->name }}? {{ $selectedPayment->type === 'equipment' ? 'The equipment rental' : 'The booking' }} will be cancelled." data-confirm-ok="Approve refund">
-                                @csrf
-                                <input type="hidden" name="page" value="{{ $refunds->currentPage() }}">
-                                <button type="submit" class="btn btn-primary w-100">Approve {{ $amount }}</button>
-                            </form>
-                            <form action="{{ route('payment.admin.refunds.reject', $selected) }}" method="post" data-confirm-title="Reject this refund?" data-confirm="Reject this {{ $amount }} refund? The member can't ask again for this payment." data-confirm-ok="Reject refund">
-                                @csrf
-                                <input type="hidden" name="page" value="{{ $refunds->currentPage() }}">
-                                <button type="submit" class="btn btn-secondary w-100">Reject</button>
-                            </form>
                         </div>
-                    @endif
-                </section>
+                    </div>
+                </div>
             </div>
+        </form>
+
+        <div id="refund-results">
+            @include('payment.admin.partials.refunds-list')
         </div>
     @endif
 

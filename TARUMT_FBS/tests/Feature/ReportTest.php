@@ -272,7 +272,7 @@ class ReportTest extends TestCase
         $this->get('/admin/reports?' . $this->range)
             ->assertSee('Download revenue CSV')
             ->assertSee('Download usage CSV')
-            ->assertSee('Download peak hours CSV')
+            ->assertSee('Download busiest hours CSV')
             ->assertSee('Download no-shows CSV')
             ->assertDontSee('>Download CSV<', false);
     }

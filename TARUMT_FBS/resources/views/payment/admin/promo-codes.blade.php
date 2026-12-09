@@ -21,81 +21,30 @@
         <div class="col-xl-7">
             <section class="card h-100" aria-labelledby="codes-title">
                 <div class="card-body">
-                    <h2 id="codes-title" class="h3 mb-3">All codes</h2>
-
-                    <div class="table-responsive position-relative">
-                        <table class="table align-middle mb-0">
-                            <thead>
-                                <tr>
-                                    <th scope="col">Code</th>
-                                    <th scope="col">Deal</th>
-                                    <th scope="col">Status</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                @foreach ($codes as $code)
-                                    @php
-                                        $status = $code->status();
-
-                                        $isEditing = $editing?->id === $code->id;
-                                    @endphp
-                                    <tr @class(['table-active' => $isEditing]) @if ($isEditing) aria-current="true" @endif>
-                                        <td>
-                                            <span class="d-block font-monospace fw-medium {{ in_array($status, ['Expired', 'Deactivated', 'Used up']) ? 'text-body-secondary' : '' }}">{{ $code->code }}</span>
-                                            <small class="d-block text-body-secondary text-nowrap">Used <span class="font-monospace">{{ $code->usesCount() }} / {{ $code->max_uses ?? '∞' }}</span></small>
-                                            <div class="d-flex flex-wrap gap-2 mt-2">
-                                                <a href="{{ route('payment.admin.promo-codes', ['page' => $codes->currentPage(), 'edit' => $code->id]) }}#new-title" class="btn btn-sm btn-secondary">Edit</a>
-                                                @if (in_array($status, ['Active', 'Scheduled']))
-                                                    <form action="{{ route('payment.admin.promo-codes.deactivate', $code) }}" method="post"
-                                                          data-confirm-title="Deactivate {{ $code->code }}?" data-confirm="Members can't use it from now." data-confirm-ok="Deactivate">
-                                                        @csrf
-                                                        <input type="hidden" name="page" value="{{ $codes->currentPage() }}">
-                                                        <button type="submit" class="btn btn-sm btn-secondary">Deactivate</button>
-                                                    </form>
-                                                @endif
-                                                @if ($status === 'Deactivated' && $code->ends_at->isFuture())
-                                                    <form action="{{ route('payment.admin.promo-codes.reactivate', $code) }}" method="post">
-                                                        @csrf
-                                                        <input type="hidden" name="page" value="{{ $codes->currentPage() }}">
-                                                        <button type="submit" class="btn btn-sm btn-secondary">Reactivate</button>
-                                                    </form>
-                                                @endif
-                                            </div>
-                                        </td>
-                                        <td>
-                                            <span class="d-block">
-                                                @if ($code->discount_type === 'percent')
-                                                    {{ (float) $code->discount_value }}% off court
-                                                @else
-                                                    RM{{ number_format($code->discount_value, 2) }} off
-                                                @endif
-                                            </span>
-                                            <small class="text-body-secondary">{{ $code->starts_at->format('j M Y H:i') }} to {{ $code->ends_at->format('j M Y H:i') }}</small>
-                                        </td>
-                                        <td>
-                                            @if ($status === 'Active')
-                                                <x-status-badge type="success" label="Active" />
-                                            @elseif ($status === 'Scheduled')
-                                                <x-status-badge type="pending" label="Scheduled" />
-                                            @else
-                                                <x-status-badge type="cancelled" :label="$status" />
-                                            @endif
-                                        </td>
-                                    </tr>
-                                @endforeach
-                            </tbody>
-                        </table>
+                    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+                        <h2 id="codes-title" class="h3 mb-0">All codes</h2>
+                        <div class="d-flex gap-2">
+                            <a href="{{ route('payment.admin.promo-codes.export', array_filter($filters)) }}" data-export="{{ route('payment.admin.promo-codes.export') }}" class="btn btn-sm btn-secondary">Export CSV</a>
+                            <a href="{{ route('payment.admin.promo-codes.print', array_filter($filters)) }}" data-export="{{ route('payment.admin.promo-codes.print') }}" target="_blank" rel="noopener" class="btn btn-sm btn-secondary">Export PDF</a>
+                        </div>
                     </div>
 
-                    @if ($codes->hasPages())
-                        <nav class="d-flex align-items-center gap-2 mt-3" aria-label="Promo code pages">
-                            <span class="small text-body-secondary me-auto">{{ $codes->firstItem() }}–{{ $codes->lastItem() }} of {{ $codes->total() }}</span>
-                            @if ($codes->onFirstPage()) <span class="btn btn-secondary btn-sm disabled">Previous</span>
-                            @else <a href="{{ $codes->previousPageUrl() }}" class="btn btn-secondary btn-sm">Previous</a> @endif
-                            @if ($codes->hasMorePages()) <a href="{{ $codes->nextPageUrl() }}" class="btn btn-secondary btn-sm">Next</a>
-                            @else <span class="btn btn-secondary btn-sm disabled">Next</span> @endif
-                        </nav>
-                    @endif
+                    <form method="get" action="{{ route('payment.admin.promo-codes') }}" class="row g-3 align-items-end mb-3" data-live-list="#promo-results">
+                        <div class="col-12 col-md-6">
+                            <label for="promo-search" class="form-label">Search</label>
+                            <input type="search" id="promo-search" name="q" value="{{ $filters['q'] }}" class="form-control" placeholder="Search by code" maxlength="100" autocomplete="off">
+                        </div>
+                        <x-dropdown label="Status" name="status" id="promo-status" :options="\App\Http\Controllers\PromoCodeController::STATUSES" :selected="$filters['status']" class="col-6 col-md-3" />
+                        <x-dropdown label="Sort by" name="sort" id="promo-sort" :options="\App\Http\Controllers\PromoCodeController::SORTS" :selected="$filters['sort']" class="col-6 col-md-3" />
+                        <div class="col-12 d-flex align-items-center gap-2">
+                            <noscript><button type="submit" class="btn btn-primary btn-sm">Apply</button></noscript>
+                            <a href="{{ route('payment.admin.promo-codes') }}" class="btn btn-secondary btn-sm">Reset</a>
+                        </div>
+                    </form>
+
+                    <div id="promo-results">
+                        @include('payment.admin.partials.promo-list')
+                    </div>
                 </div>
             </section>
         </div>
@@ -136,21 +85,13 @@
                             </div>
                         </div>
                     </div>
-                    <div class="mb-3">
-                        <label for="starts" class="form-label">Starts</label>
-                        <input type="datetime-local" id="starts" name="starts_at" class="form-control @error('starts_at') is-invalid @enderror" value="{{ old('starts_at', $editing?->starts_at->format('Y-m-d\TH:i')) }}"
-                               @error('starts_at') aria-invalid="true" aria-describedby="starts-error" @enderror>
-                        @error('starts_at')
-                            <div id="starts-error" class="invalid-feedback">{{ $message }}</div>
-                        @enderror
+                    <div class="row g-3 mb-3">
+                        <x-date-picker name="starts_date" id="starts" label="Starts on" :value="old('starts_date', $editing?->starts_at->format('Y-m-d'))" :error="$errors->first('starts_date') ?: $errors->first('starts_at')" class="col-7" />
+                        <x-time-picker name="starts_time" id="starts-time" label="At" mode="admin" :value="old('starts_time', $editing?->starts_at->format('H:i'))" :error="$errors->first('starts_time')" class="col-5" />
                     </div>
-                    <div class="mb-3">
-                        <label for="ends" class="form-label">Ends</label>
-                        <input type="datetime-local" id="ends" name="ends_at" class="form-control @error('ends_at') is-invalid @enderror" value="{{ old('ends_at', $editing?->ends_at->format('Y-m-d\TH:i')) }}"
-                               @error('ends_at') aria-invalid="true" aria-describedby="ends-error" @enderror>
-                        @error('ends_at')
-                            <div id="ends-error" class="invalid-feedback">{{ $message }}</div>
-                        @enderror
+                    <div class="row g-3 mb-3">
+                        <x-date-picker name="ends_date" id="ends" label="Ends on" :value="old('ends_date', $editing?->ends_at->format('Y-m-d'))" :error="$errors->first('ends_date') ?: $errors->first('ends_at')" class="col-7" />
+                        <x-time-picker name="ends_time" id="ends-time" label="At" mode="admin" :value="old('ends_time', $editing?->ends_at->format('H:i'))" :error="$errors->first('ends_time')" class="col-5" />
                     </div>
                     <div class="mb-3">
                         <label for="max-uses" class="form-label">Max uses (leave empty for no limit)</label>

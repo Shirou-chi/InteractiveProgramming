@@ -214,11 +214,16 @@ Route::middleware(['auth', 'can:access-admin'])->group(function (): void {
     Route::put('/admin/promo-codes/{promoCode}', [PromoCodeController::class, 'update'])->name('payment.admin.promo-codes.update');
     Route::post('/admin/promo-codes/{promoCode}/deactivate', [PromoCodeController::class, 'deactivate'])->name('payment.admin.promo-codes.deactivate');
     Route::post('/admin/promo-codes/{promoCode}/reactivate', [PromoCodeController::class, 'reactivate'])->name('payment.admin.promo-codes.reactivate');
+    Route::get('/admin/promo-codes/export.csv', [PromoCodeController::class, 'export'])->name('payment.admin.promo-codes.export');
+    Route::get('/admin/promo-codes/print', [PromoCodeController::class, 'printList'])->name('payment.admin.promo-codes.print');
     Route::get('/admin/refunds', [RefundController::class, 'index'])->name('payment.admin.refunds');
+    Route::get('/admin/refunds/export.csv', [RefundController::class, 'exportAdmin'])->name('payment.admin.refunds.export');
+    Route::get('/admin/refunds/print', [RefundController::class, 'printAdmin'])->name('payment.admin.refunds.print');
     Route::post('/admin/refunds/{refund}/approve', [RefundController::class, 'approve'])->name('payment.admin.refunds.approve');
     Route::post('/admin/refunds/{refund}/reject', [RefundController::class, 'reject'])->name('payment.admin.refunds.reject');
     Route::get('/admin/reports', [ReportController::class, 'index'])->name('payment.admin.reports');
     Route::get('/admin/reports/export.csv', [ReportController::class, 'export'])->name('payment.admin.reports.export');
+    Route::get('/admin/reports/print', [ReportController::class, 'printList'])->name('payment.admin.reports.print');
 });
 
 Route::get('/api/payment-status', [PaymentApiController::class, 'status'])->middleware('throttle:60,1')->name('payment.api.status');

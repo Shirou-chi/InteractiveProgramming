@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Admin;
 use App\Models\Booking;
+use App\Models\Facility;
 use App\Models\Member;
 use App\Models\Payment;
 use App\Models\Refund;
@@ -20,6 +21,8 @@ class RefundController extends Controller
     const STATUSES = ['' => 'All statuses', 'pending' => 'Pending', 'approved' => 'Approved', 'rejected' => 'Rejected'];
 
     const SORTS = ['newest' => 'Newest', 'oldest' => 'Oldest', 'amount-high' => 'Amount high-low', 'amount-low' => 'Amount low-high'];
+
+    const ADMIN_SORTS = ['newest' => 'Newest', 'oldest' => 'Oldest', 'amount-high' => 'Amount high-low', 'amount-low' => 'Amount low-high', 'pending-first' => 'Pending first'];
 
     public function create(Request $request)
     {
@@ -199,11 +202,9 @@ class RefundController extends Controller
     {
         abort_unless(Admin::current(), 403);
 
-        $refunds = Refund::with('payment.booking.unit.facility', 'payment.booking.member.user')
-            ->orderByRaw("case when status = 'pending' then 0 else 1 end")
-            ->orderByRaw("case when status = 'pending' then requested_at end")
-            ->orderByDesc('requested_at')
-            ->orderByDesc('id')
+        $filters = $this->adminFilters($request);
+
+        $refunds = $this->adminQuery($filters)
             ->paginate(10)
             ->withQueryString();
 
@@ -214,8 +215,131 @@ class RefundController extends Controller
         $selected = Refund::with('payment.booking.unit.facility', 'payment.booking.member.user', 'payment.shares.member.user')->find($request->integer('refund')) ?? $refunds->first();
         $pendingCount = Refund::where('status', 'pending')->count();
         $approvedTotal = Refund::where('status', 'approved')->sum('amount');
+        $rejectedCount = Refund::where('status', 'rejected')->count();
+        $anyRefunds = Refund::exists();
+        $hasFilters = $filters['q'] || $filters['status'] || $filters['venue'] || $filters['facility'] || $filters['from'] || $filters['to'];
+        $showDetail = $request->filled('refund');
 
-        return view('payment.admin.refunds', compact('refunds', 'pendingCount', 'selected', 'approvedTotal'));
+        $view = $request->ajax() ? 'payment.admin.partials.refunds-list' : 'payment.admin.refunds';
+
+        return view($view, compact('refunds', 'pendingCount', 'selected', 'approvedTotal', 'rejectedCount', 'anyRefunds', 'filters', 'hasFilters', 'showDetail'));
+    }
+
+    public function exportAdmin(Request $request)
+    {
+        abort_unless(Admin::current(), 403);
+
+        [$headings, $rows] = $this->adminRows($this->adminFilters($request));
+
+        return ListTools::csv('refunds-' . today()->toDateString() . '.csv', array_merge([$headings], $rows));
+    }
+
+    public function printAdmin(Request $request)
+    {
+        abort_unless(Admin::current(), 403);
+
+        $filters = $this->adminFilters($request);
+        [$headings, $rows] = $this->adminRows($filters);
+
+        $lines = ListTools::filterLines([
+            'Member' => $filters['q'],
+            'Status' => $filters['status'] === '' ? '' : self::STATUSES[$filters['status']],
+            'Venue' => $filters['venue'],
+            'Facility' => $filters['facility'] === '' ? '' : (string) Facility::find($filters['facility'])?->name,
+            'From' => $filters['from'],
+            'To' => $filters['to'],
+            'Sorted by' => self::ADMIN_SORTS[$filters['sort']],
+        ]);
+
+        return ListTools::printPage('Refunds', $lines, $headings, $rows);
+    }
+
+    private function adminFilters(Request $request)
+    {
+        return [
+            'q' => ListTools::text($request->query('q')),
+            'status' => ListTools::pick($request->query('status'), self::STATUSES, ''),
+            'venue' => ListTools::pick($request->query('venue'), ListTools::venueOptions(), ''),
+            'facility' => ListTools::pick($request->query('facility'), ListTools::facilityOptions(), ''),
+            'from' => ListTools::date($request->query('from')),
+            'to' => ListTools::date($request->query('to')),
+            'sort' => ListTools::pick($request->query('sort'), self::ADMIN_SORTS, 'pending-first'),
+        ];
+    }
+
+    private function adminQuery(array $filters)
+    {
+        $query = Refund::with('payment.booking.unit.facility', 'payment.booking.member.user');
+
+        if ($filters['q'] !== '') {
+            $query->whereHas('payment.booking.member.user', function ($user) use ($filters) {
+                $user->where('name', 'like', '%' . $filters['q'] . '%');
+            });
+        }
+
+        if ($filters['status'] !== '') {
+            $query->where('status', $filters['status']);
+        }
+
+        if ($filters['venue'] !== '' || $filters['facility'] !== '') {
+            $query->whereHas('payment.booking.unit.facility', function ($facility) use ($filters) {
+                if ($filters['venue'] !== '') {
+                    $facility->where('building', $filters['venue']);
+                }
+
+                if ($filters['facility'] !== '') {
+                    $facility->where('facilities.id', $filters['facility']);
+                }
+            });
+        }
+
+        if ($filters['from'] !== '') {
+            $query->whereDate('requested_at', '>=', $filters['from']);
+        }
+
+        if ($filters['to'] !== '') {
+            $query->whereDate('requested_at', '<=', $filters['to']);
+        }
+
+        if ($filters['sort'] === 'newest') {
+            $query->orderByDesc('requested_at')->orderByDesc('id');
+        } elseif ($filters['sort'] === 'oldest') {
+            $query->orderBy('requested_at')->orderBy('id');
+        } elseif ($filters['sort'] === 'amount-high') {
+            $query->orderByDesc('amount')->orderByDesc('id');
+        } elseif ($filters['sort'] === 'amount-low') {
+            $query->orderBy('amount')->orderByDesc('id');
+        } else {
+            $query->orderByRaw("case when status = 'pending' then 0 else 1 end")
+                ->orderByRaw("case when status = 'pending' then requested_at end")
+                ->orderByDesc('requested_at')
+                ->orderByDesc('id');
+        }
+
+        return $query;
+    }
+
+    private function adminRows(array $filters)
+    {
+        $headings = ['Requested', 'Member', 'Facility', 'Unit', 'Booking time', 'Receipt no', 'Status', 'Amount (RM)'];
+        $rows = [];
+
+        foreach ($this->adminQuery($filters)->get() as $refund) {
+            $booking = $refund->payment->booking;
+
+            $rows[] = [
+                $refund->requested_at->format('Y-m-d'),
+                $booking->member->user->name,
+                $booking->unit->facility->name,
+                $booking->unit->name,
+                $booking->starts_at->format('Y-m-d H:i') . '-' . $booking->ends_at->format('H:i'),
+                $refund->payment->receipt_no,
+                ucfirst($refund->status),
+                number_format($refund->amount, 2, '.', ''),
+            ];
+        }
+
+        return [$headings, $rows];
     }
 
     public function approve(Request $request, Refund $refund)
