@@ -460,7 +460,7 @@ class CheckoutController extends Controller
                 $member = Member::lockForUpdate()->find($fresh->member_id);
                 BookingRules::lockUnits($booking->unit);
 
-                if ($member && BookingRules::bookingOnDay($member, $fresh->starts_at, $fresh->id)) {
+                if ($member && (BookingRules::clashFor($member, $fresh->starts_at, $fresh->ends_at, $fresh->id) || BookingRules::dayLimitReached($member, $fresh->starts_at, $fresh->id))) {
                     (new BookingContext($fresh))->cancel();
 
                     return 'day';
@@ -485,9 +485,9 @@ class CheckoutController extends Controller
         });
 
         if ($result === 'day') {
-            RefundService::refundBooking($booking, 'Member already had a booking that day');
+            RefundService::refundBooking($booking, 'Member had a clashing booking or reached the daily limit');
 
-            return 'You already have a booking that day, so this booking is not confirmed. Your payment is being refunded.';
+            return 'You already have a booking at that time or 3 bookings that day, so this booking is not confirmed. Your payment is being refunded.';
         }
 
         if ($result === 'late') {

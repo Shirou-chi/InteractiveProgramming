@@ -184,7 +184,8 @@
                     return;
                 }
 
-                const url = '{{ route('booking.player') }}?facility={{ $facility->id }}&date={{ $startsAt->toDateString() }}&id=' + encodeURIComponent(value);
+                const hours = document.querySelector('[name="hours"]:checked');
+                const url = '{{ route('booking.player') }}?facility={{ $facility->id }}&starts_at={{ urlencode($startsAt->format('Y-m-d H:i')) }}&hours=' + (hours ? hours.value : 1) + '&id=' + encodeURIComponent(value);
 
                 fetch(url, { headers: { Accept: 'application/json' } })
                     .then(function (response) {
