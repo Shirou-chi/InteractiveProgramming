@@ -51,7 +51,7 @@
                     <div data-slot-grid>
                         @foreach ($days as $i => $day)
                             <div class="m3-slots mb-4" data-day-panel="{{ $i }}" @if ($i !== $pickedDay) hidden @endif>
-                                @foreach ($day['cells'] as $cell)
+                                @forelse ($day['cells'] as $cell)
                                     @php
                                         $isCurrent = $cell['startsAt'] === $booking->starts_at->format('Y-m-d H:i');
                                         $isTaken = ! $isCurrent && in_array($cell['state'], ['booked', 'closed']) && $cell['label'] !== 'Past';
@@ -59,7 +59,9 @@
                                     @endphp
                                     <x-slot-cell :state="$isCurrent ? 'booked' : $cell['state']" :time="$cell['time']" :label="$isCurrent ? 'Current' : ($cell['state'] === 'free' ? 'Open' : $cell['label'])" :href="$otherTimes"
                                                  data-starts="{{ $cell['startsAt'] }}" data-text="{{ $day['label'] }} · {{ $cell['time'] }}" />
-                                @endforeach
+                                @empty
+                                    <p class="text-body-secondary mb-0">No times left on this day. Pick another day.</p>
+                                @endforelse
                             </div>
                         @endforeach
                     </div>

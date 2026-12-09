@@ -59,9 +59,9 @@
     <section class="card mb-4 mb-md-5" aria-labelledby="today-title" data-live-schedule="{{ route('facility.schedule', ['facility' => $facility, 'date' => $date]) }}">
         <div class="card-body">
             <h2 id="today-title" class="h3 mb-2">{{ $isToday ? "Today's times" : 'Times on ' . date('D j M', strtotime($date)) }}</h2>
-            <form method="get" action="{{ route('facility.detail', $facility) }}" class="d-flex flex-wrap align-items-end gap-2 mb-3">
+            <form method="get" action="{{ route('facility.detail', $facility) }}" id="date-form" class="d-flex flex-wrap align-items-end gap-2 mb-3">
                 <x-date-picker name="date" label="Date" :value="$date" :min="today()->toDateString()" :max="today()->addDays(7)->toDateString()" required />
-                <button type="submit" class="btn btn-secondary">Show</button>
+                <noscript><button type="submit" class="btn btn-secondary">Show</button></noscript>
             </form>
             @include('facility.partials.schedule-grid', ['grid' => $grid])
         </div>
@@ -178,3 +178,11 @@
         </div>
     </div>
 @endsection
+
+@push('scripts')
+    <script>
+        document.getElementById('date-form').addEventListener('change', function (event) {
+            event.currentTarget.requestSubmit();
+        });
+    </script>
+@endpush

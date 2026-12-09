@@ -297,13 +297,16 @@ function slotElement(old, cell) {
 }
 
 function showSlots(grid, panel, data) {
-    data.cells.forEach((cell) => {
+    (data.cells || []).forEach((cell) => {
         const old = panel.querySelector('[data-time="' + cell.time + '"]');
         if (!old) {
             return;
         }
         if (old.dataset.state === cell.state) {
-            old.querySelector('.slot-label').textContent = cell.label;
+            const oldLabel = old.querySelector('.slot-label');
+            if (oldLabel) {
+                oldLabel.textContent = cell.label;
+            }
             return;
         }
         if (old.classList.contains('slot-selected')) {
@@ -339,7 +342,7 @@ if (liveGrid) {
 const liveSchedule = document.querySelector('[data-live-schedule]');
 if (liveSchedule) {
     live(liveSchedule.dataset.liveSchedule, 30000, (data) => {
-        data.rows.forEach((row) => {
+        (data.rows || []).forEach((row) => {
             row.cells.forEach((cell) => {
                 const td = liveSchedule.querySelector('[data-unit="' + row.unitID + '"][data-hour="' + cell.hour + '"]');
                 if (!td) {

@@ -62,6 +62,10 @@ function feedbackBox(field, create) {
 }
 
 function showError(field, text) {
+    if (field.matches('[data-player-id]')) {
+        return;
+    }
+
     const marked = markedElement(field);
     const box = feedbackBox(field, true);
     const describedBy = (marked.getAttribute('aria-describedby') || '').split(' ').filter(Boolean);
@@ -76,6 +80,10 @@ function showError(field, text) {
 }
 
 function clearError(field) {
+    if (field.matches('[data-player-id]')) {
+        return;
+    }
+
     const marked = markedElement(field);
     marked.classList.remove('is-invalid');
     marked.removeAttribute('aria-invalid');
