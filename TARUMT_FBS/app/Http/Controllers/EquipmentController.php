@@ -26,7 +26,7 @@ class EquipmentController extends Controller
 
         $query = Equipment::with('facility')
             ->withSum(['rentals as out_now' => function ($query) {
-                $query->whereNull('return_status')->whereHas('booking', function ($query) {
+                $query->holdingStock()->whereHas('booking', function ($query) {
                     AvailabilityService::onlyTaken($query)->where('starts_at', '<=', now());
                 });
             }], 'quantity')
@@ -49,9 +49,9 @@ class EquipmentController extends Controller
         $rentalsQuery = Rental::with('booking.member.user', 'booking.unit.facility', 'equipment', 'penalty')
             ->whereHas('booking', fn ($query) => $query->whereNotIn('status', AvailabilityService::NOT_TAKEN_STATUSES));
         if ($view === 'current') {
-            $rentalsQuery->whereNull('return_status')->whereHas('booking', fn ($booking) => $booking->where('starts_at', '<=', now()));
+            $rentalsQuery->holdingStock()->whereHas('booking', fn ($booking) => $booking->where('starts_at', '<=', now()));
         } elseif ($view === 'past') {
-            $rentalsQuery->whereNotNull('return_status');
+            $rentalsQuery->whereIn('return_status', Rental::RETURN_STATUSES);
         }
         if ($selectedBuilding) {
             $rentalsQuery->whereHas('booking.unit.facility', fn ($facility) => $facility->where('building', $selectedBuilding));
@@ -81,8 +81,8 @@ class EquipmentController extends Controller
             'outNow' => $allEquipment->sum(fn ($item) => $item->stock - $freeNow[$item->id]),
             'lateToday' => Rental::where('return_status', 'late')->where('updated_at', '>=', today())->count(),
             'damagedThisMonth' => Rental::where('return_status', 'damaged')->where('updated_at', '>=', now()->startOfMonth())->count(),
-            'currentRentalCount' => Rental::whereNull('return_status')->whereHas('booking', fn ($booking) => $booking->whereNotIn('status', AvailabilityService::NOT_TAKEN_STATUSES)->where('starts_at', '<=', now()))->count(),
-            'pastRentalCount' => Rental::whereNotNull('return_status')->whereHas('booking', fn ($booking) => $booking->whereNotIn('status', AvailabilityService::NOT_TAKEN_STATUSES))->count(),
+            'currentRentalCount' => Rental::holdingStock()->whereHas('booking', fn ($booking) => $booking->whereNotIn('status', AvailabilityService::NOT_TAKEN_STATUSES)->where('starts_at', '<=', now()))->count(),
+            'pastRentalCount' => Rental::whereIn('return_status', Rental::RETURN_STATUSES)->whereHas('booking', fn ($booking) => $booking->whereNotIn('status', AvailabilityService::NOT_TAKEN_STATUSES))->count(),
         ]);
     }
 

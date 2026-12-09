@@ -115,6 +115,12 @@ class RefundController extends Controller
         $refund->update(['status' => 'approved', 'reviewed_by' => $admin->user_id]);
 
         $cancelled = DB::transaction(function () use ($refund) {
+            if ($refund->payment->type === 'equipment') {
+                $refund->payment->rentalItems()->whereNull('return_status')->update(['return_status' => 'cancelled']);
+
+                return null;
+            }
+
             $booking = Booking::lockForUpdate()->find($refund->payment->booking_id);
 
             if ($booking && in_array($booking->status, ['pending', 'confirmed']) && $booking->starts_at->isFuture()) {

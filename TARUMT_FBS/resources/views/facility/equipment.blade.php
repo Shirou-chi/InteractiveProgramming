@@ -3,25 +3,27 @@
 @section('title', 'Extras')
 
 @php
-    $bookingOptions = [];
-    foreach ($bookings as $item) {
-        $bookingOptions[$item->id] = $item->unit->facility->name . ' ' . $item->unit->name . ' · ' . $item->starts_at->format('D j M · H:i');
-    }
-    $savedTotal = $booking ? $booking->rentals->sum(fn ($rental) => $rental->quantity * $rental->equipment->rental_price) : 0;
+    $unpaidGroups = $unpaidRentals->groupBy(fn ($rental) => $rental->equipment_id . ':' . number_format($rental->unitPrice(), 2, '.', ''));
+    $paidGroups = $paidRentals->groupBy(fn ($rental) => $rental->payment_id . ':' . $rental->equipment_id . ':' . number_format($rental->unitPrice(), 2, '.', ''));
+    $existingCheckoutUrl = $booking
+        ? ($canReviewInvoice
+            ? route('facility.equipment.invoice', ['booking' => $booking->id])
+            : ($continuePayment ? route('payment.gateway', ['payment' => $continuePayment->id]) : ''))
+        : '';
 @endphp
 
 @section('content')
     <header class="mb-4 mb-md-5">
         <h1 class="mb-2">Extras</h1>
         @if ($booking)
-            <p class="text-body-secondary mb-3">{{ $booking->unit->facility->name }} {{ $booking->unit->name }} · {{ $booking->starts_at->format('D j M') }} · {{ $booking->starts_at->format('H:i') }}-{{ $booking->ends_at->format('H:i') }}. Rent gear from the {{ $booking->unit->facility->building }} counter and pay for it with the court.</p>
+            <p class="text-body-secondary mb-3">{{ $booking->unit->facility->name }} {{ $booking->unit->name }} · {{ $booking->starts_at->format('D j M') }} · {{ $booking->starts_at->format('H:i') }}-{{ $booking->ends_at->format('H:i') }}. Choose equipment for this booking. Your selection is saved only when you click Go to checkout.</p>
         @endif
         <ol class="list-unstyled d-flex flex-wrap align-items-center gap-2 gap-md-3 mb-0" aria-label="Booking steps">
             <li class="d-flex align-items-center gap-2 text-body-secondary">
                 <span class="step-num active"><i class="bi bi-check-lg" aria-hidden="true"></i></span>Pick a slot
             </li>
             <li class="step-line active" aria-hidden="true"></li>
-            <li class="d-flex align-items-center gap-2" aria-current="step"><span class="step-num active">2</span>Extras</li>
+            <li class="d-flex align-items-center gap-2" aria-current="step"><span class="step-num active">2</span>Equipment</li>
             <li class="step-line" aria-hidden="true"></li>
             <li class="d-flex align-items-center gap-2 text-body-secondary"><span class="step-num">3</span>Pay</li>
         </ol>
@@ -30,28 +32,23 @@
     @if (session('status'))
         <div class="alert alert-success" role="status">{{ session('status') }}</div>
     @endif
-
-    @if (count($bookingOptions) > 1)
-        <form method="get" action="{{ route('facility.equipment') }}" class="d-flex flex-wrap align-items-end gap-2 mb-4">
-            <x-dropdown label="Booking" name="booking" id="booking-pick" :options="$bookingOptions" :selected="$booking?->id" />
-            <button type="submit" class="btn btn-secondary">Show extras</button>
-        </form>
+    @if (session('warning'))
+        <div class="alert alert-warning" role="alert">{{ session('warning') }}</div>
+    @endif
+    @if ($errors->any())
+        <div class="alert alert-danger" role="alert">{{ $errors->first() }}</div>
     @endif
 
     @if (! $booking)
         <p class="text-body-secondary">You have no upcoming bookings. <a href="{{ route('facility.browse') }}" class="text-body">Book a facility</a> first, then add extras here.</p>
     @else
-        <form method="post" action="{{ route('facility.equipment.store') }}">
+        <form method="post" action="{{ route('facility.equipment.store', ['booking' => $booking->id]) }}">
             @csrf
-            <input type="hidden" name="booking_id" value="{{ $booking->id }}">
             <div class="row g-4 g-xl-5">
                 <div class="col-lg-7">
                     <section class="card h-100" aria-labelledby="items-title">
                         <div class="card-body">
-                            <h2 id="items-title" class="h3 mb-2">Rent at the counter</h2>
-                            @error('booking_id')
-                                <div class="alert alert-danger" role="alert">{{ $message }}</div>
-                            @enderror
+                            <h2 id="items-title" class="h3 mb-2">Choose equipment</h2>
                             @error('qty')
                                 <div class="alert alert-danger" role="alert">{{ $message }}</div>
                             @enderror
@@ -82,13 +79,35 @@
                                 <p class="text-body-secondary mb-0">This facility has no equipment to rent.</p>
                             @endforelse
 
-                            @if ($booking->rentals->isNotEmpty())
-                                <h3 class="h4 mt-4 mb-2">Already added</h3>
+                            @if ($unpaidGroups->isNotEmpty())
+                                <h3 class="h4 mt-4 mb-2">Unpaid equipment</h3>
                                 <ul class="list-unstyled mb-0">
-                                    @foreach ($booking->rentals as $rental)
+                                    @foreach ($unpaidGroups as $group)
+                                        @php
+                                            $rental = $group->first();
+                                            $quantity = $group->sum('quantity');
+                                        @endphp
                                         <li class="money-row small text-body-secondary py-1">
-                                            <span>{{ $rental->quantity }} × {{ $rental->equipment->name }}</span>
-                                            <span class="money-row-amount">RM{{ number_format($rental->quantity * $rental->equipment->rental_price, 2) }}</span>
+                                            <span>{{ $quantity }} × {{ $rental->equipment->name }} <small class="d-block">Unpaid · quantity combined in the invoice</small></span>
+                                            <span class="money-row-amount">RM{{ number_format($quantity * $rental->unitPrice(), 2) }}</span>
+                                        </li>
+                                    @endforeach
+                                </ul>
+                            @endif
+                            @if ($paidGroups->isNotEmpty())
+                                <h3 class="h4 mt-4 mb-2">Paid equipment</h3>
+                                <ul class="list-unstyled mb-0">
+                                    @foreach ($paidGroups as $group)
+                                        @php
+                                            $rental = $group->first();
+                                            $quantity = $group->sum('quantity');
+                                        @endphp
+                                        <li class="money-row small text-body-secondary py-1">
+                                            <span>
+                                                {{ $quantity }} × {{ $rental->equipment->name }}
+                                                <small class="d-block text-success">Paid · <a href="{{ route('payment.receipt', ['payment' => $rental->payment_id]) }}" class="text-body">View receipt</a></small>
+                                            </span>
+                                            <span class="money-row-amount">RM{{ number_format($quantity * $rental->unitPrice(), 2) }}</span>
                                         </li>
                                     @endforeach
                                 </ul>
@@ -102,19 +121,21 @@
                         <div class="card-body">
                             <h2 id="total-title" class="h3 mb-3">Equipment total</h2>
                             <div class="money-row">
-                                <span>Added to your court booking</span>
-                                <span class="money-row-amount fs-3">RM{{ number_format($savedTotal, 2) }}</span>
+                                <span>Unpaid rental total</span>
+                                <span class="money-row-amount fs-3">RM{{ number_format($unbilledTotal, 2) }}</span>
                             </div>
                             <div class="money-row text-body-secondary mt-2">
-                                <span>Picked, not added yet</span>
+                                <span>Selected, not saved yet</span>
                                 <span class="money-row-amount" id="equipment-total">RM0.00</span>
                             </div>
+                            @if ($unpaidRentals->isNotEmpty() && $nextHoldExpiry)
+                                <p class="small text-warning mt-3 mb-0">Pay by {{ $nextHoldExpiry->format('j M, H:i') }}. Unpaid equipment holds expire after 15 minutes and release the stock.</p>
+                            @endif
                             <p class="small text-warning mt-3 mb-0" id="equipment-unsaved" role="status" hidden></p>
                             <p class="small text-body-secondary mt-3 mb-0">Return by {{ $booking->ends_at->copy()->addMinutes(\App\Models\Rental::RETURN_GRACE_MINUTES)->format('H:i') }}. Late or damaged returns add a fee to your profile.</p>
                         </div>
                         <div class="card-footer d-flex flex-wrap gap-2 px-4 py-3">
-                            <button type="submit" class="btn btn-primary" id="equipment-add" disabled>Add items</button>
-                            <a href="{{ route('payment.checkout', ['booking' => $booking->id]) }}" class="btn btn-secondary" id="equipment-pay" data-href="{{ route('payment.checkout', ['booking' => $booking->id]) }}">Continue to payment</a>
+                            <button type="submit" class="btn btn-primary" id="equipment-checkout" data-existing-href="{{ $existingCheckoutUrl }}" @disabled($existingCheckoutUrl === '')>Go to checkout</button>
                         </div>
                     </section>
                 </div>
@@ -141,22 +162,33 @@
                         count += n;
                     });
                     document.getElementById('equipment-total').textContent = 'RM' + total.toFixed(2);
-                    document.getElementById('equipment-add').textContent = count === 0 ? 'Add items' : 'Add ' + count + (count === 1 ? ' item' : ' items');
-                    document.getElementById('equipment-add').disabled = count === 0;
+                    var checkout = document.getElementById('equipment-checkout');
+                    checkout.disabled = count === 0 && checkout.dataset.existingHref === '';
+                    checkout.textContent = count === 0 ? 'Go to checkout' : 'Go to checkout · ' + count + (count === 1 ? ' item' : ' items');
                     var unsaved = document.getElementById('equipment-unsaved');
                     unsaved.hidden = count === 0;
-                    unsaved.textContent = count === 0 ? '' : 'Add the picked items, or set them back to 0, before you pay.';
-                    var pay = document.getElementById('equipment-pay');
-                    pay.classList.toggle('disabled', count > 0);
-                    if (count > 0) {
-                        pay.removeAttribute('href');
-                        pay.setAttribute('aria-disabled', 'true');
-                    } else {
-                        pay.href = pay.dataset.href;
-                        pay.removeAttribute('aria-disabled');
-                    }
+                    unsaved.textContent = count === 0 ? '' : 'Your selection is not saved yet. Click Go to checkout to save it and review the invoice.';
                 });
             });
+
+            var form = document.querySelector('form[action*="/facilities/equipment/"]');
+            var checkout = document.getElementById('equipment-checkout');
+
+            if (form && checkout) {
+                form.addEventListener('submit', function (event) {
+                    var count = 0;
+                    document.querySelectorAll('[data-item] input[name^="qty"]').forEach(function (input) {
+                        count += Number(input.value);
+                    });
+
+                    if (count === 0 && checkout.dataset.existingHref) {
+                        event.preventDefault();
+                        window.location.assign(checkout.dataset.existingHref);
+                    } else if (count === 0) {
+                        event.preventDefault();
+                    }
+                });
+            }
         });
     </script>
 @endpush

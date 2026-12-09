@@ -47,6 +47,11 @@ class Payment extends Model
         return $this->belongsTo(Booking::class);
     }
 
+    public function rentalItems(): HasMany
+    {
+        return $this->hasMany(Rental::class);
+    }
+
     public function penalty(): BelongsTo
     {
         return $this->belongsTo(Penalty::class);

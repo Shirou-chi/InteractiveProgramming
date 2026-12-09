@@ -13,6 +13,7 @@ use App\Services\BookingRules;
 use App\Services\BookingServiceClient;
 use App\Services\EligibilityClient;
 use App\Services\EmailService;
+use App\Services\AvailabilityService;
 use App\Services\RefundService;
 use App\States\BookingContext;
 use App\Strategies\PaymentContext;
@@ -244,7 +245,10 @@ class CheckoutController extends Controller
         $context = new PaymentContext($this->strategyFor($data['method']));
 
         try {
-            $session = $context->executePayment((float) $payment->amount, 'Booking #' . $payment->booking_id, ['payment_id' => $payment->id]);
+            $description = $payment->type === 'equipment'
+                ? 'Equipment rental for booking #' . $payment->booking_id
+                : 'Booking #' . $payment->booking_id;
+            $session = $context->executePayment((float) $payment->amount, $description, ['payment_id' => $payment->id]);
         } catch (ApiErrorException $e) {
             Log::warning('Stripe could not start payment ' . $payment->id . ': ' . $e->getMessage());
 
@@ -257,6 +261,14 @@ class CheckoutController extends Controller
 
             if ($fresh->status !== 'pending' || $fresh->shares()->exists()) {
                 return false;
+            }
+
+            if ($fresh->type === 'equipment') {
+                $deadline = $fresh->due_at ?: $fresh->created_at?->copy()->addMinutes(AvailabilityService::PENDING_HOLD_MINUTES);
+
+                if ($deadline && $deadline->lte(now())) {
+                    return false;
+                }
             }
 
             $fresh->update(['method' => $data['method'], 'reference' => $session->id]);
@@ -312,8 +324,32 @@ class CheckoutController extends Controller
             abort(404);
         }
 
-        $justPaid = DB::transaction(function () use ($payment, $session) {
+        if ($payment->type === 'equipment' && $payment->status === 'expired') {
+            return $this->refundOldSession($session);
+        }
+
+        $deadline = $payment->due_at ?: $payment->created_at?->copy()->addMinutes(AvailabilityService::PENDING_HOLD_MINUTES);
+        $chargeCreatedAt = $session->payment_intent->latest_charge->created ?? null;
+        $paidAfterHold = $payment->type === 'equipment'
+            && $deadline
+            && $chargeCreatedAt
+            && $chargeCreatedAt > $deadline->timestamp;
+
+        $justPaid = DB::transaction(function () use ($payment, $session, $paidAfterHold) {
             $fresh = Payment::lockForUpdate()->find($payment->id);
+
+            if ($fresh->type === 'equipment' && ($fresh->status === 'expired' || $paidAfterHold)) {
+                if ($fresh->status === 'pending') {
+                    $fresh->update(['status' => 'expired']);
+                }
+
+                $fresh->rentalItems()->whereNull('return_status')->update([
+                    'return_status' => 'expired',
+                    'updated_at' => now(),
+                ]);
+
+                return false;
+            }
 
             if ($fresh->status !== 'pending') {
                 return false;
@@ -341,6 +377,10 @@ class CheckoutController extends Controller
 
         $payment->refresh();
 
+        if ($payment->type === 'equipment' && $payment->status === 'expired') {
+            return $this->refundOldSession($session);
+        }
+
         if ($payment->booking->status === 'cancelled') {
             if ($justPaid) {
                 RefundService::refundBooking($payment->booking, 'Booking was cancelled while you were paying');
@@ -355,11 +395,17 @@ class CheckoutController extends Controller
             return redirect()->route('payment.history')->with('error', 'This payment is ' . $payment->status . ', so the booking was not confirmed.');
         }
 
-        $slotTaken = $this->confirmBooking($payment->booking);
+        if ($payment->type === 'equipment') {
+            $slotTaken = null;
+            $hasEquipment = false;
+            $payment->load('rentalItems.equipment', 'booking.member.user');
+        } else {
+            $slotTaken = $this->confirmBooking($payment->booking);
+            $payment->load('booking.unit.facility.equipment', 'booking.member.user', 'promoCode');
+            $hasEquipment = $payment->booking->unit->facility->equipment->isNotEmpty();
+        }
 
-        $payment->load('booking.unit.facility', 'booking.member.user', 'promoCode');
-
-        return view('payment.success', compact('payment', 'slotTaken'));
+        return view('payment.success', compact('payment', 'slotTaken', 'hasEquipment'));
     }
 
     private function shareSuccess($session)
@@ -535,6 +581,42 @@ class CheckoutController extends Controller
             return $this->freeBooking($payment->booking_id);
         }
 
+        if ($payment->type === 'equipment') {
+            if ($payment->booking->status !== 'confirmed' || $payment->booking->starts_at->isPast() || $payment->rentalItems()->whereNull('return_status')->doesntExist()) {
+                return redirect()->route('booking.my-bookings')
+                    ->with('warning', 'This equipment invoice is no longer available for payment.');
+            }
+
+            $deadline = $payment->due_at ?: $payment->created_at?->copy()->addMinutes(AvailabilityService::PENDING_HOLD_MINUTES);
+
+            if ($deadline && $deadline->lte(now())) {
+                if ($payment->reference && str_starts_with($payment->reference, 'cs_')) {
+                    $stop = $this->expireSession($payment->reference);
+
+                    if ($stop) {
+                        return $stop;
+                    }
+                }
+
+                DB::transaction(function () use ($payment) {
+                    $fresh = Payment::lockForUpdate()->find($payment->id);
+
+                    if ($fresh && $fresh->status === 'pending') {
+                        $fresh->update(['status' => 'expired']);
+                        $fresh->rentalItems()->whereNull('return_status')->update([
+                            'return_status' => 'expired',
+                            'updated_at' => now(),
+                        ]);
+                    }
+                });
+
+                return redirect()->route('facility.equipment', ['booking' => $payment->booking_id])
+                    ->with('warning', 'The 15-minute equipment hold expired. The unpaid stock has been released. Add the items again if stock is still available.');
+            }
+
+            return null;
+        }
+
         if (! in_array($payment->type, ['deposit', 'balance'])) {
             if ($payment->due_at && $payment->due_at->isPast()) {
                 return redirect()->route('payment.checkout', ['booking' => $payment->booking_id])
@@ -597,7 +679,7 @@ class CheckoutController extends Controller
 
     protected function findPayment($id)
     {
-        $payment = Payment::with('booking.unit.facility')
+        $payment = Payment::with('booking.unit.facility', 'rentalItems.equipment')
             ->whereHas('booking', function ($query) {
                 $query->where('member_id', Member::current()?->user_id)
                     ->where('status', '!=', 'cancelled');

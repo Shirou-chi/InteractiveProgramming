@@ -45,6 +45,16 @@
         </div>
     </header>
 
+    @if ($facility->equipment->isNotEmpty() && ! $banned)
+        <div class="alert alert-info d-flex flex-wrap align-items-center gap-3 mb-4" role="note">
+            <i class="bi bi-bag-plus fs-4" aria-hidden="true"></i>
+            <div class="flex-grow-1">
+                <strong>Equipment rental is available here.</strong>
+                <span class="d-block small">After your booking is confirmed, find it in My bookings and choose Rent equipment. The rental will be linked to that booking.</span>
+            </div>
+        </div>
+    @endif
+
     @if ($banned)
         <div class="alert alert-danger" role="alert">
             You are banned from booking

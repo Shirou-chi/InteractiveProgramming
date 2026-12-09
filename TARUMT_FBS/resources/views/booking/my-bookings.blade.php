@@ -13,6 +13,10 @@
     foreach ($shown as $booking) {
         $isOwner = $booking->member_id == $member->user_id;
         $canChange = $isOwner && in_array($booking->status, ['pending', 'confirmed']) && $booking->starts_at->copy()->subHours(2)->isFuture();
+        $canRent = $isOwner
+            && $booking->status === 'confirmed'
+            && $booking->starts_at->isFuture()
+            && $booking->unit->facility->equipment->isNotEmpty();
 
         $cutOff = \App\Http\Controllers\BookingController::CUT_OFF_HOURS;
         $leave = null;
@@ -47,6 +51,7 @@
             'main' => $main,
             'confirm' => $confirm,
             'canChange' => $canChange,
+            'canRent' => $canRent,
             'leave' => $leave,
             'reschedule' => route('booking.manage', ['booking' => $booking->id]),
         ];
@@ -109,6 +114,9 @@
                     <div class="d-flex flex-column align-items-end gap-1 ms-auto">
                         <div class="d-flex justify-content-end gap-2">
                             <a href="{{ $card['main'][1] }}" {{ $card['confirm']->merge(['class' => 'btn btn-secondary']) }}>{{ $card['main'][0] }}</a>
+                            @if ($card['canRent'])
+                                <a href="{{ route('facility.equipment', ['booking' => $card['booking']->id]) }}" class="btn btn-secondary">Rent equipment</a>
+                            @endif
                             @if ($card['canChange'])
                                 <a href="{{ $card['reschedule'] }}" class="btn btn-secondary">Reschedule</a>
                                 <button type="button" class="btn btn-outline-danger" data-bs-toggle="modal" data-bs-target="#cancel-{{ $card['booking']->id }}">Cancel</button>
@@ -139,6 +147,9 @@
             @endif
             <div class="d-flex flex-wrap gap-2 mb-3">
                 <a href="{{ $cards[0]['main'][1] }}" {{ $cards[0]['confirm']->merge(['class' => 'btn btn-secondary flex-grow-1']) }}>{{ $cards[0]['main'][0] === 'Show QR' ? 'Open ticket' : $cards[0]['main'][0] }}</a>
+                @if ($cards[0]['canRent'])
+                    <a href="{{ route('facility.equipment', ['booking' => $cards[0]['booking']->id]) }}" class="btn btn-secondary">Rent equipment</a>
+                @endif
                 @if ($cards[0]['canChange'] || $cards[0]['leave'])
                     <x-booking-menu :card="$cards[0]" />
                 @endif
@@ -162,6 +173,9 @@
                 @if ($filter === 'upcoming')
                     <div class="d-flex justify-content-end gap-2">
                         <a href="{{ $card['main'][1] }}" {{ $card['confirm']->merge(['class' => 'btn btn-secondary btn-sm']) }}>{{ $card['main'][0] }}</a>
+                        @if ($card['canRent'])
+                            <a href="{{ route('facility.equipment', ['booking' => $card['booking']->id]) }}" class="btn btn-secondary btn-sm">Rent equipment</a>
+                        @endif
                         @if ($card['canChange'] || $card['leave'])
                             <x-booking-menu :card="$card" class="btn-sm" />
                         @endif

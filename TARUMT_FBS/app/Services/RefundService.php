@@ -98,6 +98,10 @@ class RefundService
             }
 
             if (count($result['shares']) === 0) {
+                if ($payment->type === 'equipment') {
+                    $payment->rentalItems()->whereNull('return_status')->update(['return_status' => 'cancelled']);
+                }
+
                 self::createRefund($payment, $payment->amount, $reason, 'approved');
                 self::emailMember($booking, $booking->member, $payment->amount);
             } else {

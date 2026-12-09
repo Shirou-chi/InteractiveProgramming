@@ -47,7 +47,7 @@ class Equipment extends Model
     private function rentedQuantity($bookingFilter): int
     {
         return (int) $this->rentals()
-            ->whereNull('return_status')
+            ->holdingStock()
             ->whereHas('booking', function ($query) use ($bookingFilter) {
                 AvailabilityService::onlyTaken($query);
                 $bookingFilter($query);

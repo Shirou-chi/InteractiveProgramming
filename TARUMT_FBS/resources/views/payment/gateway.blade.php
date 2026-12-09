@@ -1,4 +1,4 @@
-@section('title', 'Payment gateway')
+@section('title', $payment->type === 'equipment' ? 'Pay equipment invoice' : 'Payment gateway')
 
 @php
     $amount = 'RM' . number_format($payment->amount, 2);
@@ -23,7 +23,7 @@
     <main id="main" class="container px-3 py-4 py-md-5">
         <header class="mb-4 mb-md-5">
             <h1 class="mb-2">Pay {{ $amount }}</h1>
-            <p class="text-body-secondary mb-0">Stripe Checkout to TAR UMT Facility Booking</p>
+            <p class="text-body-secondary mb-0">{{ $payment->type === 'equipment' ? 'Pay your equipment rental invoice.' : 'Stripe Checkout to TAR UMT Facility Booking' }}</p>
         </header>
 
         @if ($errors->any())
@@ -35,14 +35,17 @@
                 <section class="card h-100" aria-labelledby="details-title">
                     <div class="card-body">
                         <h2 id="details-title" class="h3 mb-3">Payment details</h2>
+                        @if ($payment->type === 'equipment' && $payment->due_at)
+                            <p class="small text-warning">Complete payment by {{ $payment->due_at->format('j M Y, H:i') }}. After this time, the unpaid equipment stock is released.</p>
+                        @endif
                         <dl class="mb-0">
                             <div class="money-row py-2 border-bottom">
                                 <dt class="fw-normal text-body-secondary">Amount</dt>
                                 <dd class="money-row-amount mb-0">{{ $amount }}</dd>
                             </div>
                             <div class="money-row py-2 border-bottom">
-                                <dt class="fw-normal text-body-secondary">Booking</dt>
-                                <dd class="text-end mb-0">#{{ $booking->id }}</dd>
+                                <dt class="fw-normal text-body-secondary">{{ $payment->type === 'equipment' ? 'Rental for booking' : 'Booking' }}</dt>
+                                <dd class="text-end mb-0">BK-{{ str_pad($booking->id, 5, '0', STR_PAD_LEFT) }}</dd>
                             </div>
                             <div class="money-row py-2 border-bottom">
                                 <dt class="fw-normal text-body-secondary">Where</dt>
@@ -52,6 +55,14 @@
                                 <dt class="fw-normal text-body-secondary">When</dt>
                                 <dd class="text-end mb-0">{{ $booking->starts_at->format('D j M, H:i') }}-{{ $booking->ends_at->format('H:i') }}</dd>
                             </div>
+                            @if ($payment->type === 'equipment')
+                                @foreach ($payment->rentalItems as $rental)
+                                    <div class="money-row py-2 border-top">
+                                        <dt class="fw-normal text-body-secondary">{{ $rental->quantity }} × {{ $rental->equipment->name }}</dt>
+                                        <dd class="text-end mb-0">RM{{ number_format($rental->quantity * $rental->unitPrice(), 2) }}</dd>
+                                    </div>
+                                @endforeach
+                            @endif
                         </dl>
                     </div>
                 </section>
@@ -76,7 +87,9 @@
                         </fieldset>
                     </div>
                     <div class="card-footer d-flex flex-column-reverse flex-sm-row justify-content-sm-end gap-2 px-4 py-3">
-                        @if (in_array($payment->type, ['deposit', 'balance']))
+                        @if ($payment->type === 'equipment')
+                            <a href="{{ route('facility.equipment', ['booking' => $booking->id]) }}" class="btn btn-secondary">Back</a>
+                        @elseif (in_array($payment->type, ['deposit', 'balance']))
                             <a href="{{ route('payment.event-deposit', ['booking' => $booking->id]) }}" class="btn btn-secondary">Back</a>
                         @else
                             <a href="{{ route('payment.checkout', ['booking' => $booking->id]) }}" class="btn btn-secondary">Back</a>

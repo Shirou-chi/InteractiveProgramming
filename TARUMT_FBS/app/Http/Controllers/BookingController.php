@@ -406,7 +406,7 @@ class BookingController extends Controller
         $showEvents = (int) $request->input('events', self::SHOW_STEP);
         $member = $this->member();
 
-        $all = $this->myBookings($member)->with('unit.facility', 'openMatch')->orderBy('starts_at')->get();
+        $all = $this->myBookings($member)->with('unit.facility.equipment', 'openMatch')->orderBy('starts_at')->get();
 
         $events = $all->filter(fn ($booking) => $booking->purpose);
         $bookings = $all->reject(fn ($booking) => $booking->purpose);

@@ -8,6 +8,7 @@
 
 @php
     $paidBooking = $payment->booking;
+    $equipmentPayment = $payment->type === 'equipment';
     $member = $paidBooking->member;
     $place = $paidBooking->unit->facility->name . ' ' . $paidBooking->unit->name;
     $when = $paidBooking->starts_at->format('D j M, H:i') . '-' . $paidBooking->ends_at->format('H:i');
@@ -17,14 +18,24 @@
         ['Where', $place],
     ];
 
-    $lines = [
-        ['label' => $place . ' · ' . $paidBooking->starts_at->format('j M H:i'), 'amount' => 'RM' . number_format($payment->subtotal, 2)],
-    ];
-    if ($payment->discount > 0) {
+    $lines = [];
+    if ($equipmentPayment) {
+        foreach ($payment->rentalItems as $rental) {
+            $lines[] = [
+                'label' => $rental->quantity . ' × ' . $rental->equipment->name . ' for ' . $paidBooking->starts_at->format('j M H:i'),
+                'amount' => 'RM' . number_format($rental->quantity * $rental->unitPrice(), 2),
+            ];
+        }
+    } else {
+        $lines[] = ['label' => $place . ' · ' . $paidBooking->starts_at->format('j M H:i'), 'amount' => 'RM' . number_format($payment->subtotal, 2)];
+    }
+    if (! $equipmentPayment && $payment->discount > 0) {
         $lines[] = ['label' => 'Promo ' . $payment->promoCode?->code, 'amount' => '-RM' . number_format($payment->discount, 2)];
     }
-    $lines[] = ['label' => 'SST 6%', 'amount' => 'RM' . number_format($payment->sst, 2)];
-    $lines[] = ['label' => 'Platform fee', 'amount' => 'RM' . number_format($payment->fee, 2)];
+    if (! $equipmentPayment) {
+        $lines[] = ['label' => 'SST 6%', 'amount' => 'RM' . number_format($payment->sst, 2)];
+        $lines[] = ['label' => 'Platform fee', 'amount' => 'RM' . number_format($payment->fee, 2)];
+    }
 
     if ($payment->method === 'card') {
         $paidWith = 'Card ending ' . $payment->card_last4;
@@ -69,6 +80,9 @@
             @if (! empty($receiptMode))
                 <h1 class="mb-2">Receipt {{ $payment->receipt_no }}</h1>
                 <p class="text-body-secondary mb-0">{{ $place }} · {{ $when }}</p>
+            @elseif ($equipmentPayment)
+                <h1 class="mb-2">Equipment rental paid</h1>
+                <p class="text-body-secondary mb-0">Your rental invoice for {{ $bookingCode }} is paid.</p>
             @elseif (! empty($slotTaken))
                 <h1 class="mb-2">{{ $paidBooking->unit->name }} is no longer free.</h1>
                 <p class="text-body-secondary mb-0">{{ $slotTaken }}</p>
@@ -77,7 +91,7 @@
                 <p class="text-body-secondary mb-0">{{ $when }}. QR ticket and receipt sent to {{ $member->user->email }}.</p>
             @endif
         </div>
-        @if (empty($slotTaken))
+        @if (empty($slotTaken) && ! $equipmentPayment)
             <a href="{{ route('payment.calendar', $payment) }}" class="btn btn-primary"><i class="bi bi-calendar-plus me-2" aria-hidden="true"></i>Add to calendar</a>
         @endif
     </header>
@@ -86,9 +100,9 @@
         <div class="col-lg-7 booking-column">
             <section class="card h-100" aria-labelledby="booking-title">
                 <div class="card-body">
-                    <h2 id="booking-title" class="h3 mb-3">Your booking</h2>
+                    <h2 id="booking-title" class="h3 mb-3">{{ $equipmentPayment ? 'Linked booking' : 'Your booking' }}</h2>
                     <div class="d-flex align-items-center gap-3">
-                        @if ($paidBooking->status === 'confirmed')
+                        @if (! $equipmentPayment && $paidBooking->status === 'confirmed')
                             <x-qr :value="$paidBooking->qr_token" :size="96" class="bg-white p-2 rounded-3" role="img" aria-label="QR code for {{ $bookingCode }}" />
                         @endif
                         <div>
@@ -104,7 +118,12 @@
                     </dl>
                 </div>
                 <div class="card-footer d-flex flex-wrap gap-2 px-4 py-3">
-                    <a href="{{ route('booking.post-spare') }}" class="btn btn-secondary"><i class="bi bi-people me-2" aria-hidden="true"></i>Post spare places</a>
+                    @if (! $equipmentPayment && empty($receiptMode) && empty($slotTaken) && $paidBooking->status === 'confirmed' && ! empty($hasEquipment))
+                        <a href="{{ route('facility.equipment', ['booking' => $paidBooking->id]) }}" class="btn btn-primary"><i class="bi bi-bag-plus me-2" aria-hidden="true"></i>Rent equipment</a>
+                    @endif
+                    @if (! $equipmentPayment)
+                        <a href="{{ route('booking.post-spare') }}" class="btn btn-secondary"><i class="bi bi-people me-2" aria-hidden="true"></i>Post spare places</a>
+                    @endif
                 </div>
             </section>
         </div>

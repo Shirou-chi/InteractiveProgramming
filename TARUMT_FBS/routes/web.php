@@ -97,7 +97,9 @@ Route::middleware(['auth', 'can:access-member'])->group(function () {
     Route::get('/facilities/report-damage', [\App\Http\Controllers\DamageReportController::class, 'create'])->name('facility.report-damage');
     Route::post('/facilities/report-damage', [\App\Http\Controllers\DamageReportController::class, 'store'])->name('facility.report-damage.store');
     Route::get('/facilities/equipment', [\App\Http\Controllers\RentalController::class, 'index'])->name('facility.equipment');
-    Route::post('/facilities/equipment', [\App\Http\Controllers\RentalController::class, 'store'])->name('facility.equipment.store');
+    Route::post('/facilities/equipment/{booking}', [\App\Http\Controllers\RentalController::class, 'store'])->whereNumber('booking')->name('facility.equipment.store');
+    Route::get('/facilities/equipment/{booking}/invoice', [\App\Http\Controllers\RentalController::class, 'invoice'])->whereNumber('booking')->name('facility.equipment.invoice');
+    Route::post('/facilities/equipment/{booking}/invoice', [\App\Http\Controllers\RentalController::class, 'payInvoice'])->whereNumber('booking')->name('facility.equipment.invoice.pay');
 });
 Route::get('/facilities/{facility}/schedule', [\App\Http\Controllers\FacilityController::class, 'schedule'])->whereNumber('facility')->middleware('throttle:60,1')->name('facility.schedule');
 Route::get('/facilities/{facility?}', [\App\Http\Controllers\FacilityController::class, 'show'])->whereNumber('facility')->name('facility.detail');

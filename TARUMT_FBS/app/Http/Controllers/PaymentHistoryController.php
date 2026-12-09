@@ -43,7 +43,7 @@ class PaymentHistoryController extends Controller
             abort(404);
         }
 
-        $payment->load('booking.unit.facility', 'booking.member.user', 'promoCode');
+        $payment->load('booking.unit.facility', 'booking.member.user', 'promoCode', 'rentalItems.equipment');
 
         return view('payment.success', ['payment' => $payment, 'receiptMode' => true]);
     }
