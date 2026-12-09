@@ -222,32 +222,49 @@ class BookingPlayersTest extends TestCase
         ]);
     }
 
-    public function test_player_with_a_booking_that_day_is_refused(): void
+    public function test_player_with_a_booking_at_that_time_is_refused(): void
     {
-        $this->secondBooking('2026-12-07 15:00:00');
+        $this->secondBooking('2026-12-07 12:00:00');
         $count = Booking::count();
         $facility = $this->court()->facility_id;
 
         $this->book(['players' => 2, 'player_ids' => ['24WMR09002']])
-            ->assertSessionHasErrors(['player_ids.0' => 'Demo Student Two already has a booking on Mon 7 Dec.']);
+            ->assertSessionHasErrors(['player_ids.0' => 'Demo Student Two already has a booking at that time.']);
         $this->assertSame($count, Booking::count());
 
-        $this->getJson('/book/player?id=24WMR09002&facility=' . $facility . '&date=2026-12-07')
-            ->assertJson(['ok' => false, 'message' => 'Demo Student Two already has a booking on Mon 7 Dec.']);
-        $this->getJson('/book/player?id=24WMR09002&facility=' . $facility . '&date=2026-12-08')
+        $this->getJson('/book/player?id=24WMR09002&facility=' . $facility . '&starts_at=2026-12-07%2012:00')
+            ->assertJson(['ok' => false, 'message' => 'Demo Student Two already has a booking at that time.']);
+        $this->getJson('/book/player?id=24WMR09002&facility=' . $facility . '&starts_at=2026-12-07%2011:00&hours=2')
+            ->assertJson(['ok' => false, 'message' => 'Demo Student Two already has a booking at that time.']);
+        $this->getJson('/book/player?id=24WMR09002&facility=' . $facility . '&starts_at=2026-12-07%2015:00')
             ->assertJson(['ok' => true, 'name' => 'Demo Student Two']);
     }
 
-    public function test_player_added_to_a_match_cannot_book_another_that_day(): void
+    public function test_player_with_three_bookings_that_day_is_refused(): void
+    {
+        foreach (['09:00', '10:00', '15:00'] as $time) {
+            $this->secondBooking('2026-12-08 ' . $time . ':00');
+        }
+
+        $this->book(['starts_at' => '2026-12-08 12:00', 'players' => 2, 'player_ids' => ['24WMR09002']])
+            ->assertSessionHasErrors(['player_ids.0' => 'Demo Student Two already has 3 bookings on Tue 8 Dec.']);
+
+        $this->getJson('/book/player?id=24WMR09002&facility=' . $this->court()->facility_id . '&starts_at=2026-12-08%2012:00')
+            ->assertJson(['ok' => false, 'message' => 'Demo Student Two already has 3 bookings on Tue 8 Dec.']);
+    }
+
+    public function test_player_added_to_a_match_cannot_book_another_at_the_same_time(): void
     {
         $this->book(['players' => 2, 'player_ids' => ['24WMR09002']])->assertRedirect();
 
         $this->actingAs(User::where('email', 'demo2@student.tarc.edu.my')->first());
+        $this->post('/book', ['unit_id' => Unit::where('name', 'Court 2')->first()->id, 'starts_at' => '2026-12-07 12:00', 'hours' => 1, 'players' => 2])
+            ->assertSessionHasErrors(['starts_at' => 'You already have a booking at 12:00-13:00 (Badminton Court 1).']);
         $this->post('/book', ['unit_id' => Unit::where('name', 'Court 2')->first()->id, 'starts_at' => '2026-12-07 15:00', 'hours' => 1, 'players' => 2])
-            ->assertSessionHasErrors('starts_at');
+            ->assertRedirect();
     }
 
-    public function test_one_a_day_counts_a_booking_once_for_booker_and_participant(): void
+    public function test_a_booking_counts_once_for_booker_and_participant(): void
     {
         $this->book(['players' => 2, 'player_ids' => ['24WMR09002']])->assertRedirect();
         $booking = Booking::latest('id')->first();
@@ -258,19 +275,19 @@ class BookingPlayersTest extends TestCase
 
         $this->assertSame([$booking->id], $onDay($this->demoMember()));
         $this->assertSame([$booking->id], $onDay($second));
-        $this->assertSame($booking->id, BookingRules::bookingOnDay($second, $day)->id);
-        $this->assertNull(BookingRules::bookingOnDay($second, $day, $booking->id));
+        $this->assertSame($booking->id, BookingRules::clashFor($second, $booking->starts_at, $booking->ends_at)->id);
+        $this->assertNull(BookingRules::clashFor($second, $booking->starts_at, $booking->ends_at, $booking->id));
 
         BookingParticipant::create(['booking_id' => $booking->id, 'member_id' => $this->demoMember()->user_id]);
         $this->assertSame([$booking->id], $onDay($this->demoMember()));
     }
 
-    public function test_booker_still_gets_one_booking_a_day(): void
+    public function test_booker_cannot_book_two_courts_at_the_same_time(): void
     {
         $this->book(['players' => 3])->assertRedirect();
         $count = Booking::count();
 
-        $this->post('/book', ['unit_id' => Unit::where('name', 'Court 2')->first()->id, 'starts_at' => '2026-12-07 15:00', 'hours' => 1, 'players' => 2])
+        $this->post('/book', ['unit_id' => Unit::where('name', 'Court 2')->first()->id, 'starts_at' => '2026-12-07 12:00', 'hours' => 1, 'players' => 2])
             ->assertSessionHasErrors('starts_at');
         $this->assertSame($count, Booking::count());
     }

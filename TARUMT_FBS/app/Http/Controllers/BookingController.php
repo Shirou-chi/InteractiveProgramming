@@ -185,7 +185,7 @@ class BookingController extends Controller
             return back()->withErrors(['starts_at' => $this->notOpenMessage($startsAt)]);
         }
 
-        [$playerErrors, $players, $openPlaces] = $this->isShared($facility) ? [[], [], 0] : BookingPlayers::check($data, $unit, $member, $startsAt);
+        [$playerErrors, $players, $openPlaces] = $this->isShared($facility) ? [[], [], 0] : BookingPlayers::check($data, $unit, $member, $startsAt, $endsAt);
 
         if ($playerErrors) {
             return back()->withInput()->withErrors($playerErrors);
@@ -201,24 +201,18 @@ class BookingController extends Controller
             Member::lockForUpdate()->find($member->user_id);
             BookingRules::lockUnits($unit);
 
-            $dayBooking = BookingRules::bookingOnDay($member, $startsAt);
+            $dayBooking = BookingRules::clashFor($member, $startsAt, $endsAt);
 
             if ($dayBooking) {
-                return BookingRules::oneADayMessage($dayBooking);
+                return BookingRules::clashMessage($dayBooking);
+            }
+
+            if (BookingRules::dayLimitReached($member, $startsAt)) {
+                return BookingRules::dayLimitMessage($startsAt);
             }
 
             if (! BookingRules::hasRoom($unit, $startsAt, $endsAt)) {
                 return null;
-            }
-
-            $clash = BookingRules::activeBookings()
-                ->where('member_id', $member->user_id)
-                ->where('starts_at', '<', $endsAt)
-                ->where('ends_at', '>', $startsAt)
-                ->exists();
-
-            if ($clash) {
-                return 'You already have a booking at this time.';
             }
 
             if (! $free) {
@@ -286,13 +280,15 @@ class BookingController extends Controller
         $data = $request->validate([
             'id' => ['required', 'string', 'max:32'],
             'facility' => ['required', 'integer'],
-            'date' => ['nullable', 'date_format:Y-m-d'],
+            'starts_at' => ['nullable', 'date_format:Y-m-d H:i'],
+            'hours' => ['nullable', 'integer', 'in:1,2'],
         ]);
 
         $facility = Facility::findOrFail($data['facility']);
         $player = BookingPlayers::find($data['id']);
-        $day = isset($data['date']) ? Carbon::parse($data['date']) : null;
-        $problem = BookingPlayers::problem($player, $this->member(), $facility, $day);
+        $startsAt = isset($data['starts_at']) ? Carbon::parse($data['starts_at']) : null;
+        $endsAt = $startsAt?->copy()->addHours((int) ($data['hours'] ?? 1));
+        $problem = BookingPlayers::problem($player, $this->member(), $facility, $startsAt, $endsAt);
 
         if ($problem) {
             return response()->json(['ok' => false, 'message' => $problem]);
@@ -324,20 +320,22 @@ class BookingController extends Controller
         $facility = $unit->facility;
         $hours = $moving ? (int) $moving->starts_at->diffInHours($moving->ends_at) : (int) $data['hours'];
         $wanted = Carbon::parse($data['starts_at']);
-        $busyDays = BookingRules::dayBookings($this->member(), $moving?->id)->map(fn ($booking) => $booking->starts_at->toDateString())->all();
+        $clashes = fn ($startsAt) => BookingRules::clashFor($this->member(), $startsAt, $startsAt->copy()->addHours($hours), $moving?->id) || BookingRules::dayLimitReached($this->member(), $startsAt, $moving?->id);
 
         $sameUnit = collect($this->weekDays($facility, collect([$unit]), $hours, $moving?->id))
             ->flatMap(fn ($day) => $day['cells'])
             ->where('state', 'free')
             ->map(fn ($cell) => Carbon::parse($cell['startsAt']))
-            ->reject(fn ($startsAt) => in_array($startsAt->toDateString(), $busyDays))
             ->reject(fn ($startsAt) => $moving && ($startsAt->eq($moving->starts_at) || $startsAt->isWeekend() !== $moving->starts_at->isWeekend()))
             ->sortBy(fn ($startsAt) => abs($startsAt->diffInMinutes($wanted)))
-            ->take(3);
+            ->lazy()
+            ->reject($clashes)
+            ->take(3)
+            ->collect();
 
         $otherUnits = collect();
 
-        if (! $moving && BookingRules::isOpen($wanted) && ! in_array($wanted->toDateString(), $busyDays)) {
+        if (! $moving && BookingRules::isOpen($wanted) && ! $clashes($wanted)) {
             $otherUnits = $this->freeOtherUnits($unit, $wanted, $wanted->copy()->addHours($hours));
         }
 
@@ -408,7 +406,7 @@ class BookingController extends Controller
         $showEvents = (int) $request->input('events', self::SHOW_STEP);
         $member = $this->member();
 
-        $all = $this->myBookings($member)->with('unit.facility')->orderBy('starts_at')->get();
+        $all = $this->myBookings($member)->with('unit.facility', 'openMatch')->orderBy('starts_at')->get();
 
         $events = $all->filter(fn ($booking) => $booking->purpose);
         $bookings = $all->reject(fn ($booking) => $booking->purpose);
@@ -628,10 +626,14 @@ class BookingController extends Controller
 
                 $member = Member::lockForUpdate()->find($fresh->member_id);
                 BookingRules::lockUnits($booking->unit);
-                $dayBooking = BookingRules::bookingOnDay($member, $startsAt, $fresh->id);
+                $dayBooking = BookingRules::clashFor($member, $startsAt, $endsAt, $fresh->id);
 
                 if ($dayBooking) {
-                    return ['starts_at' => BookingRules::oneADayMessage($dayBooking)];
+                    return ['starts_at' => BookingRules::clashMessage($dayBooking)];
+                }
+
+                if (BookingRules::dayLimitReached($member, $startsAt, $fresh->id)) {
+                    return ['starts_at' => BookingRules::dayLimitMessage($startsAt)];
                 }
 
                 if (! BookingRules::hasRoom($booking->unit, $startsAt, $endsAt, $fresh->id)) {
@@ -711,7 +713,7 @@ class BookingController extends Controller
                 $member = Member::lockForUpdate()->find($fresh->member_id);
                 BookingRules::lockUnits($booking->unit);
 
-                if (BookingRules::bookingOnDay($member, $fresh->starts_at, $fresh->id)) {
+                if (BookingRules::clashFor($member, $fresh->starts_at, $fresh->ends_at, $fresh->id) || BookingRules::dayLimitReached($member, $fresh->starts_at, $fresh->id)) {
                     (new BookingContext($fresh))->cancel();
 
                     return 'day';
@@ -732,7 +734,7 @@ class BookingController extends Controller
         $booking->refresh();
 
         if ($confirmed === 'day') {
-            return 'You already have a booking that day, so this booking was cancelled.' . $this->refund($booking, 'Member already had a booking that day');
+            return 'You already have a booking at that time or 3 bookings that day, so this booking was cancelled.' . $this->refund($booking, 'Member had a clashing booking or reached the daily limit');
         }
 
         if ($confirmed === false) {

@@ -4,7 +4,9 @@ namespace Tests\Feature;
 
 use App\Mail\BasicMail;
 use App\Models\Booking;
+use App\Models\BookingParticipant;
 use App\Models\Closure;
+use App\Models\OpenMatch;
 use App\Models\Penalty;
 use App\Models\Unit;
 use App\Models\User;
@@ -165,37 +167,91 @@ class BookingRulesTest extends TestCase
         return Unit::whereHas('facility', fn ($query) => $query->where('booking_mode', 'shared'))->first();
     }
 
-    public function test_second_facility_booking_on_the_same_day_is_refused_with_a_link(): void
+    public function test_overlapping_booking_is_refused_with_a_link(): void
     {
         $first = $this->bookingFor($this->me(), $this->court(1), '2026-12-08 09:00:00');
         $count = Booking::count();
         $page = '/book/session/' . $this->gymFloor()->facility_id;
 
-        $this->from($page)->book($this->gymFloor(), '2026-12-08 18:00')
+        $this->from($page)->book($this->gymFloor(), '2026-12-08 09:00')
             ->assertRedirect($page)
-            ->assertSessionHasErrors(['starts_at' => 'You already have a booking on Tue 8 Dec (Badminton Court 1 at 09:00). You can book one facility a day.'])
+            ->assertSessionHasErrors(['starts_at' => 'You already have a booking at 09:00-10:00 (Badminton Court 1).'])
             ->assertSessionHas('day_booking', route('booking.show-ticket', ['booking' => $first->id]));
         $this->assertSame($count, Booking::count());
 
-        $this->from($page)->followingRedirects()->book($this->gymFloor(), '2026-12-08 18:00')
-            ->assertSee('You can book one facility a day.')
+        $this->from($page)->followingRedirects()->book($this->gymFloor(), '2026-12-08 09:00')
+            ->assertSee('You already have a booking at 09:00-10:00 (Badminton Court 1).')
             ->assertSee(route('booking.show-ticket', ['booking' => $first->id]), false);
 
         $this->book($this->gymFloor(), '2026-12-07 18:00')->assertRedirectContains('/ticket');
+    }
+
+    public function test_two_bookings_the_same_day_that_do_not_overlap_are_allowed(): void
+    {
+        $this->bookingFor($this->me(), $this->court(1), '2026-12-08 09:00:00');
+
+        $this->book($this->court(2), '2026-12-08 10:00')->assertRedirectContains('/ticket');
+        $this->book($this->court(3), '2026-12-08 14:00')->assertRedirectContains('/ticket');
+    }
+
+    public function test_fourth_booking_on_a_day_is_refused(): void
+    {
+        foreach (['09:00', '11:00', '13:00'] as $time) {
+            $this->bookingFor($this->me(), $this->court(1), '2026-12-08 ' . $time . ':00');
+        }
+
+        $count = Booking::count();
+
+        $this->book($this->court(2), '2026-12-08 16:00')
+            ->assertSessionHasErrors(['starts_at' => "You've reached 3 bookings on Tue 8 Dec."]);
+        $this->assertSame($count, Booking::count());
+        $this->assertTrue(BookingRules::dayLimitReached($this->me()->member, Carbon::parse('2026-12-08')));
+        $this->assertFalse(BookingRules::dayLimitReached($this->me()->member, Carbon::parse('2026-12-09')));
+
+        $this->book($this->court(2), '2026-12-07 16:00')->assertRedirectContains('/ticket');
+    }
+
+    public function test_overlap_counts_bookings_joined_or_added_by_id(): void
+    {
+        $other = User::where('email', 'demo@student.tarc.edu.my')->first();
+        $joined = $this->bookingFor($other, $this->court(3), '2026-12-08 09:00:00');
+        BookingParticipant::create(['booking_id' => $joined->id, 'member_id' => $this->me()->id]);
+        $match = OpenMatch::create(['booking_id' => $joined->id, 'status' => 'open', 'target_pax' => 4]);
+
+        $this->book($this->court(1), '2026-12-08 09:00')
+            ->assertSessionHasErrors(['starts_at' => 'You already have a booking at 09:00-10:00 (Badminton Court 3).']);
+
+        $this->assertNotNull(BookingRules::clashFor($this->me()->member, Carbon::parse('2026-12-08 09:30'), Carbon::parse('2026-12-08 10:30')));
+        $this->assertNull(BookingRules::clashFor($this->me()->member, Carbon::parse('2026-12-08 10:00'), Carbon::parse('2026-12-08 11:00')));
+        $this->assertNull(BookingRules::clashFor($this->me()->member, Carbon::parse('2026-12-08 09:00'), Carbon::parse('2026-12-08 10:00'), $joined->id));
+        $this->book($this->court(1), '2026-12-08 10:00')->assertRedirectContains('/ticket');
+        $this->assertNotNull($match);
+    }
+
+    public function test_reschedule_ignores_the_booking_being_moved(): void
+    {
+        $moving = $this->bookingFor($this->me(), $this->court(2), '2026-12-08 09:00:00');
+        $this->bookingFor($this->me(), $this->court(1), '2026-12-08 11:00:00');
+        $this->bookingFor($this->me(), $this->court(1), '2026-12-08 13:00:00');
+
+        $this->post('/bookings/' . $moving->id . '/reschedule', ['starts_at' => '2026-12-08 09:00'])
+            ->assertSessionHasErrors(['starts_at' => 'That is your current time. Pick a different one.']);
+        $this->post('/bookings/' . $moving->id . '/reschedule', ['starts_at' => '2026-12-08 15:00'])->assertRedirectContains('/ticket');
+        $this->assertSame('2026-12-08 15:00', $moving->fresh()->starts_at->format('Y-m-d H:i'));
     }
 
     public function test_unpaid_hold_counts_but_cancelled_expired_and_no_show_bookings_do_not(): void
     {
         $hold = $this->bookingFor($this->me(), $this->court(1), '2026-12-08 09:00:00', 'pending');
 
-        $this->book($this->court(2), '2026-12-08 12:00')->assertSessionHasErrors('starts_at');
+        $this->book($this->court(2), '2026-12-08 09:00')->assertSessionHasErrors('starts_at');
 
         $hold->update(['status' => 'cancelled']);
-        $this->bookingFor($this->me(), $this->court(3), '2026-12-08 10:00:00', 'no_show');
+        $this->bookingFor($this->me(), $this->court(3), '2026-12-08 09:00:00', 'no_show');
         $this->travel(16)->minutes();
-        $this->bookingFor($this->me(), $this->court(3), '2026-12-08 11:00:00', 'pending')->forceFill(['created_at' => now()->subMinutes(20)])->save();
+        $this->bookingFor($this->me(), $this->court(4), '2026-12-08 09:00:00', 'pending')->forceFill(['created_at' => now()->subMinutes(20)])->save();
 
-        $this->book($this->court(2), '2026-12-08 12:00')->assertRedirectContains('/ticket');
+        $this->book($this->court(2), '2026-12-08 09:00')->assertRedirectContains('/ticket');
     }
 
     public function test_event_on_the_same_day_does_not_count(): void
@@ -214,13 +270,13 @@ class BookingRulesTest extends TestCase
         $this->book($this->court(1), '2026-12-08 14:00')->assertRedirectContains('/ticket');
     }
 
-    public function test_reschedule_onto_a_day_with_another_booking_is_refused(): void
+    public function test_reschedule_onto_an_overlapping_booking_is_refused(): void
     {
         $other = $this->bookingFor($this->me(), $this->court(1), '2026-12-08 09:00:00');
         $moving = $this->bookingFor($this->me(), $this->court(2), '2026-12-07 14:00:00');
 
-        $this->post('/bookings/' . $moving->id . '/reschedule', ['starts_at' => '2026-12-08 12:00'])
-            ->assertSessionHasErrors(['starts_at' => 'You already have a booking on Tue 8 Dec (Badminton Court 1 at 09:00). You can book one facility a day.'])
+        $this->post('/bookings/' . $moving->id . '/reschedule', ['starts_at' => '2026-12-08 09:00'])
+            ->assertSessionHasErrors(['starts_at' => 'You already have a booking at 09:00-10:00 (Badminton Court 1).'])
             ->assertSessionHas('day_booking', route('booking.show-ticket', ['booking' => $other->id]));
         $this->assertSame('2026-12-07 14:00', $moving->fresh()->starts_at->format('Y-m-d H:i'));
 
@@ -512,7 +568,8 @@ class BookingRulesTest extends TestCase
         $this->assertStringContainsString('Same time', $html);
 
         $html = $this->get($this->alternativesUrl($this->court(1), '2026-12-07 12:00'))->assertOk()->getContent();
-        $this->assertStringNotContainsString('value="2026-12-07', $html);
+        $this->assertStringNotContainsString('value="2026-12-07 12:00"', $html);
+        $this->assertStringContainsString('value="2026-12-07 13:00"', $html);
         $this->assertStringNotContainsString('Same time', $html);
 
         $html = $this->get($this->alternativesUrl($this->court(1), '2026-12-09 09:00'))->assertOk()->getContent();
