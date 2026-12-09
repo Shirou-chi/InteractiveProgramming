@@ -157,38 +157,77 @@
                 const count = Math.min(maxPax, Math.max(1, Number(players.value) || 1));
 
                 document.querySelectorAll('[data-id-row]').forEach(function (row) {
+                    const input = row.querySelector('[data-player-id]');
+                    const wasHidden = row.hidden;
+
                     row.hidden = Number(row.dataset.idRow) >= count - 1;
+
+                    if (row.hidden) {
+                        input.setCustomValidity('');
+                    } else if (wasHidden && input.value.trim()) {
+                        checkPlayer(input);
+                    }
                 });
                 document.querySelector('[data-id-rows]').hidden = count < 2;
+            }
+
+            function checkPlayer(input) {
+                const line = document.getElementById(input.getAttribute('aria-describedby'));
+                const value = input.value.trim();
+
+                input.classList.remove('is-invalid', 'is-valid');
+                line.className = 'small mt-1 mb-0 text-body-secondary';
+                line.textContent = value ? 'Checking…' : '';
+                input.setCustomValidity(value ? 'Checking this ID…' : '');
+
+                if (!value) {
+                    return;
+                }
+
+                const url = '{{ route('booking.player') }}?facility={{ $facility->id }}&date={{ $startsAt->toDateString() }}&id=' + encodeURIComponent(value);
+
+                fetch(url, { headers: { Accept: 'application/json' } })
+                    .then(function (response) {
+                        return response.json();
+                    })
+                    .then(function (result) {
+                        if (input.value.trim() !== value) {
+                            return;
+                        }
+
+                        const message = result.message || 'Check the ID and try again.';
+
+                        input.classList.add(result.ok ? 'is-valid' : 'is-invalid');
+                        line.className = 'small mt-1 mb-0 ' + (result.ok ? 'text-success' : 'text-danger');
+                        line.textContent = result.ok ? 'Found: ' + result.name : message;
+                        input.setCustomValidity(result.ok || input.closest('[data-id-row]').hidden ? '' : message);
+                    })
+                    .catch(function () {
+                        if (input.value.trim() !== value) {
+                            return;
+                        }
+
+                        line.textContent = 'Could not check this ID right now. We check it again when you book.';
+                        input.setCustomValidity('');
+                    });
             }
 
             players.addEventListener('input', showPlayers);
 
             document.querySelectorAll('[data-player-id]').forEach(function (input) {
+                let timer = null;
+
+                input.addEventListener('input', function () {
+                    clearTimeout(timer);
+                    input.setCustomValidity(input.value.trim() ? 'Checking this ID…' : '');
+                    timer = setTimeout(function () {
+                        checkPlayer(input);
+                    }, 400);
+                });
+
                 input.addEventListener('change', function () {
-                    const line = document.getElementById(input.getAttribute('aria-describedby'));
-                    input.classList.remove('is-invalid', 'is-valid');
-                    line.className = 'small mt-1 mb-0 text-body-secondary';
-                    line.textContent = input.value.trim() ? 'Checking…' : '';
-
-                    if (!input.value.trim()) {
-                        return;
-                    }
-
-                    const url = '{{ route('booking.player') }}?facility={{ $facility->id }}&id=' + encodeURIComponent(input.value.trim());
-
-                    fetch(url, { headers: { Accept: 'application/json' } })
-                        .then(function (response) {
-                            return response.json();
-                        })
-                        .then(function (result) {
-                            input.classList.add(result.ok ? 'is-valid' : 'is-invalid');
-                            line.className = 'small mt-1 mb-0 ' + (result.ok ? 'text-success' : 'text-danger');
-                            line.textContent = result.ok ? 'Found: ' + result.name : (result.message || 'Check the ID and try again.');
-                        })
-                        .catch(function () {
-                            line.textContent = 'Could not check this ID right now. We check it again when you book.';
-                        });
+                    clearTimeout(timer);
+                    checkPlayer(input);
                 });
             });
         });
