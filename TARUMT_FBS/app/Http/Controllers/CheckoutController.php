@@ -37,6 +37,8 @@ class CheckoutController extends Controller
 
     const PAYMENT_START_FAILED_MESSAGE = "We couldn't start the payment. Please try again in a few minutes.";
 
+    const PROMO_TOO_SMALL = "This promo would make the total below RM2.00, which we can't charge online.";
+
     public function show(Request $request)
     {
         $request->validate(['promo' => ['nullable', 'string', 'max:32']]);
@@ -88,6 +90,12 @@ class CheckoutController extends Controller
 
         $breakdown = $this->breakdown($booking, $promo);
 
+        if ($promo && $this->belowStripeMinimum($breakdown)) {
+            $promo = null;
+            $promoError = self::PROMO_TOO_SMALL;
+            $breakdown = $this->breakdown($booking, null);
+        }
+
         return view('payment.checkout', compact('booking', 'breakdown', 'promo', 'code', 'promoError', 'service'));
     }
 
@@ -130,8 +138,12 @@ class CheckoutController extends Controller
 
         $breakdown = $this->breakdown($booking, $promo);
 
-        if ($breakdown['amount'] <= 0) {
+        if ($breakdown['subtotal'] <= 0) {
             return $this->freeBooking($booking->id);
+        }
+
+        if ($promo && $this->belowStripeMinimum($breakdown)) {
+            return redirect()->route('payment.checkout', ['booking' => $booking->id])->with('error', self::PROMO_TOO_SMALL);
         }
 
         $old = $booking->payments()->where('type', 'booking')->where('status', 'pending')->first();
@@ -146,7 +158,7 @@ class CheckoutController extends Controller
                 return null;
             }
 
-            return Payment::updateOrCreate(
+            $payment = Payment::updateOrCreate(
                 ['booking_id' => $booking->id, 'type' => 'booking', 'status' => 'pending'],
                 [
                     'subtotal' => $breakdown['subtotal'],
@@ -158,10 +170,32 @@ class CheckoutController extends Controller
                     'due_at' => now()->addMinutes(15),
                 ]
             );
+
+            if ($breakdown['amount'] <= 0) {
+                $payment->update([
+                    'status' => 'paid',
+                    'method' => 'promo',
+                    'reference' => null,
+                    'receipt_no' => 'RCP-' . date('Ymd') . '-' . str_pad($payment->id, 5, '0', STR_PAD_LEFT),
+                    'paid_at' => now(),
+                ]);
+            }
+
+            return $payment;
         });
 
         if (! $payment) {
             return redirect()->route('payment.checkout', ['booking' => $booking->id, 'promo' => $data['promo_code']]);
+        }
+
+        if ($payment->status === 'paid') {
+            $slotTaken = $this->confirmBooking($booking);
+
+            if ($slotTaken) {
+                return redirect()->route('payment.history')->with('error', $slotTaken);
+            }
+
+            return redirect()->route('payment.receipt', ['payment' => $payment->id])->with('status', 'Paid in full by promo code');
         }
 
         return redirect()->route('payment.gateway', ['payment' => $payment->id]);
@@ -304,12 +338,41 @@ class CheckoutController extends Controller
             abort(404);
         }
 
-        if ($payment->reference !== $session->id && $payment->reference !== $session->payment_intent->id) {
+        [$outcome, $slotTaken] = $this->completePayment($payment, $session);
+
+        if ($outcome === 'refund') {
             return $this->refundOldSession($session);
         }
 
-        if ($session->amount_total !== (int) round($payment->amount * 100)) {
+        if ($outcome === 'mismatch') {
             abort(404);
+        }
+
+        if ($outcome === 'cancelled_refunded') {
+            return redirect()->route('payment.history')->with('warning', self::CANCELLED_WHILE_PAYING_MESSAGE);
+        }
+
+        if ($outcome === 'cancelled') {
+            return redirect()->route('payment.history')->with('warning', self::CANCELLED_MESSAGE);
+        }
+
+        if ($outcome === 'closed') {
+            return redirect()->route('payment.history')->with('error', 'This payment is ' . $payment->status . ', so the booking was not confirmed.');
+        }
+
+        $payment->load('booking.unit.facility', 'booking.member.user', 'promoCode');
+
+        return view('payment.success', compact('payment', 'slotTaken'));
+    }
+
+    public function completePayment(Payment $payment, $session)
+    {
+        if ($payment->reference !== $session->id && $payment->reference !== $session->payment_intent->id) {
+            return ['refund', null];
+        }
+
+        if ($session->amount_total !== (int) round($payment->amount * 100)) {
+            return ['mismatch', null];
         }
 
         $justPaid = DB::transaction(function () use ($payment, $session) {
@@ -345,21 +408,17 @@ class CheckoutController extends Controller
             if ($justPaid) {
                 RefundService::refundBooking($payment->booking, 'Booking was cancelled while you were paying');
 
-                return redirect()->route('payment.history')->with('warning', self::CANCELLED_WHILE_PAYING_MESSAGE);
+                return ['cancelled_refunded', null];
             }
 
-            return redirect()->route('payment.history')->with('warning', self::CANCELLED_MESSAGE);
+            return ['cancelled', null];
         }
 
         if ($payment->status !== 'paid') {
-            return redirect()->route('payment.history')->with('error', 'This payment is ' . $payment->status . ', so the booking was not confirmed.');
+            return ['closed', null];
         }
 
-        $slotTaken = $this->confirmBooking($payment->booking);
-
-        $payment->load('booking.unit.facility', 'booking.member.user', 'promoCode');
-
-        return view('payment.success', compact('payment', 'slotTaken'));
+        return ['paid', $this->confirmBooking($payment->booking)];
     }
 
     private function shareSuccess($session)
@@ -372,12 +431,45 @@ class CheckoutController extends Controller
             abort(404);
         }
 
-        if ($share->reference !== $session->id && $share->reference !== $session->payment_intent->id) {
+        [$outcome, $slotTaken] = $this->completeShare($share, $session);
+
+        if ($outcome === 'refund') {
             return $this->refundOldSession($session);
         }
 
-        if ($session->amount_total !== (int) round($share->amount * 100)) {
+        if ($outcome === 'mismatch') {
             abort(404);
+        }
+
+        if ($outcome === 'cancelled_refunded') {
+            return redirect()->route('payment.history')->with('warning', self::CANCELLED_WHILE_PAYING_MESSAGE);
+        }
+
+        if ($outcome === 'cancelled') {
+            return redirect()->route('payment.history')->with('warning', self::CANCELLED_MESSAGE);
+        }
+
+        if ($outcome === 'closed') {
+            return redirect()->route('payment.split-status', ['payment' => $share->payment_id])
+                ->withErrors(['stripe' => 'This share was closed. Please contact the booker.']);
+        }
+
+        if ($slotTaken) {
+            return redirect()->route('payment.history')->with('error', $slotTaken);
+        }
+
+        return redirect()->route('payment.split-status', ['payment' => $share->payment_id])
+            ->with('status', 'Your share is paid.');
+    }
+
+    public function completeShare(PaymentShare $share, $session)
+    {
+        if ($share->reference !== $session->id && $share->reference !== $session->payment_intent->id) {
+            return ['refund', null];
+        }
+
+        if ($session->amount_total !== (int) round($share->amount * 100)) {
+            return ['mismatch', null];
         }
 
         $justPaid = DB::transaction(function () use ($share, $session) {
@@ -395,33 +487,24 @@ class CheckoutController extends Controller
         $share->refresh();
 
         if ($share->status === 'expired') {
-            return $this->refundOldSession($session);
+            return ['refund', null];
         }
 
         if ($share->payment->booking->status === 'cancelled') {
             if ($justPaid) {
                 RefundService::refundBooking($share->payment->booking, 'Booking was cancelled while you were paying');
 
-                return redirect()->route('payment.history')->with('warning', self::CANCELLED_WHILE_PAYING_MESSAGE);
+                return ['cancelled_refunded', null];
             }
 
-            return redirect()->route('payment.history')->with('warning', self::CANCELLED_MESSAGE);
+            return ['cancelled', null];
         }
 
         if ($share->status !== 'paid') {
-            return redirect()->route('payment.split-status', ['payment' => $share->payment_id])
-                ->withErrors(['stripe' => 'This share was closed. Please contact the booker.']);
+            return ['closed', null];
         }
 
-        $payment = $share->payment;
-        $slotTaken = $this->markSplitPaid($payment);
-
-        if ($slotTaken) {
-            return redirect()->route('payment.history')->with('error', $slotTaken);
-        }
-
-        return redirect()->route('payment.split-status', ['payment' => $payment->id])
-            ->with('status', 'Your share is paid.');
+        return ['paid', $this->markSplitPaid($share->payment)];
     }
 
     protected function markSplitPaid(Payment $payment)
@@ -557,6 +640,11 @@ class CheckoutController extends Controller
         return null;
     }
 
+    private function belowStripeMinimum($breakdown)
+    {
+        return $breakdown['amount'] > 0 && $breakdown['amount'] < 2;
+    }
+
     protected function freeBooking($bookingId)
     {
         return redirect()->route('payment.checkout', ['booking' => $bookingId])
@@ -636,7 +724,7 @@ class CheckoutController extends Controller
         return null;
     }
 
-    protected function refundOldSession($session)
+    public function refundOldSession($session)
     {
         $stripe = new StripeClient(config('services.stripe.secret'));
 

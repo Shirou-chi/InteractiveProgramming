@@ -209,5 +209,5 @@ Route::middleware(['auth', 'can:access-admin'])->group(function (): void {
     Route::get('/admin/reports/export.csv', [ReportController::class, 'export'])->name('payment.admin.reports.export');
 });
 
-Route::get('/api/payment-status', [PaymentApiController::class, 'status'])->name('payment.api.status');
+Route::get('/api/payment-status', [PaymentApiController::class, 'status'])->middleware('throttle:60,1')->name('payment.api.status');
 Route::get('/api/member/eligibility', [MemberApiController::class, 'eligibility'])->middleware('throttle:eligibility')->name('member.api.eligibility');

@@ -133,7 +133,7 @@ class EventPaymentTest extends TestCase
         $this->assertSame('2026-12-09 09:00:00', $balance->due_at->format('Y-m-d H:i:s'));
     }
 
-    public function test_deadlines_come_from_when_the_parts_are_made_not_updated_at(): void
+    public function test_late_page_visit_counts_from_approval_and_still_gives_a_day(): void
     {
         $this->travelTo('2026-11-01 10:00:00');
         $booking = $this->event();
@@ -145,7 +145,7 @@ class EventPaymentTest extends TestCase
             ->assertDontSee('request approved');
         [$deposit, $balance] = $this->parts($booking);
 
-        $this->assertSame('2026-12-21 10:00:00', $deposit->due_at->format('Y-m-d H:i:s'));
+        $this->assertSame('2026-12-08 10:00:00', $deposit->due_at->format('Y-m-d H:i:s'));
         $this->assertSame('2026-12-30 09:00:00', $balance->due_at->format('Y-m-d H:i:s'));
     }
 

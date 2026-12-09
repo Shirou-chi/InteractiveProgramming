@@ -30,6 +30,8 @@
         $paidWith = 'Card ending ' . $payment->card_last4;
     } elseif ($payment->method === 'fpx') {
         $paidWith = 'FPX';
+    } elseif ($payment->method === 'promo') {
+        $paidWith = 'Paid in full by promo code';
     } else {
         $paidWith = 'GrabPay';
     }
@@ -44,7 +46,7 @@
         ],
         'lines' => $lines,
         'total' => 'RM' . number_format($payment->amount, 2),
-        'paidWith' => $paidWith . ' · ' . $payment->reference,
+        'paidWith' => $paidWith . ($payment->reference ? ' · ' . $payment->reference : ''),
     ];
 @endphp
 
@@ -81,6 +83,10 @@
             <a href="{{ route('payment.calendar', $payment) }}" class="btn btn-primary"><i class="bi bi-calendar-plus me-2" aria-hidden="true"></i>Add to calendar</a>
         @endif
     </header>
+
+    @if (session('status'))
+        <div class="alert alert-success" role="status">{{ session('status') }}</div>
+    @endif
 
     <div class="row g-4 g-xl-5">
         <div class="col-lg-7 booking-column">

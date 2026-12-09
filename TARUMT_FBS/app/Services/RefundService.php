@@ -73,6 +73,7 @@ class RefundService
         $refunded = 0;
 
         $payments = $booking->payments()
+            ->where('amount', '>', 0)
             ->where(function ($query) {
                 $query->where('status', 'paid')
                     ->orWhere(function ($query) {

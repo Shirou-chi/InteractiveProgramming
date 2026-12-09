@@ -95,14 +95,18 @@ class SplitPaymentController extends CheckoutController
             return back()->withInput()->withErrors(['emails' => 'The game starts too soon to split the bill. Please pay the full amount.']);
         }
 
+        $totalSen = (int) round($payment->amount * 100);
+        $eachSen = intdiv($totalSen, count($emails) + 1);
+
+        if ($eachSen < 200) {
+            return back()->withInput()->withErrors(['emails' => 'Each share must be at least RM2.00.']);
+        }
+
         $stop = $this->expireSession($payment->reference);
 
         if ($stop) {
             return $stop;
         }
-
-        $totalSen = (int) round($payment->amount * 100);
-        $eachSen = intdiv($totalSen, count($emails) + 1);
 
         $refused = DB::transaction(function () use ($payment, $booker, $players, $emails, $totalSen, $eachSen, $deadline) {
             $fresh = Payment::lockForUpdate()->find($payment->id);

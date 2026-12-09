@@ -31,7 +31,7 @@
             <p class="text-body-secondary mb-0">{{ $booking->unit->facility->name . ' ' . $booking->unit->name }} · {{ $booking->starts_at->format('D j M, H:i') }}-{{ $booking->ends_at->format('H:i') }}</p>
         </header>
         <div class="alert alert-danger" role="alert">{{ $refused }}</div>
-    @elseif ($breakdown['amount'] <= 0)
+    @elseif ($breakdown['subtotal'] <= 0)
         <header class="mb-4 mb-md-5">
             <h1 class="mb-2">Check and pay</h1>
             <p class="text-body-secondary mb-0">{{ $booking->unit->facility->name }} {{ $booking->unit->name }} · {{ $booking->starts_at->format('D j M, H:i') }}-{{ $booking->ends_at->format('H:i') }}</p>
@@ -131,7 +131,7 @@
                         </dl>
                     </div>
                     <div class="card-footer px-4 py-3">
-                        <button type="submit" class="btn btn-primary w-100 mb-2">Pay {{ $total }}</button>
+                        <button type="submit" class="btn btn-primary w-100 mb-2">{{ $breakdown['amount'] > 0 ? 'Pay ' . $total : 'Confirm booking with promo code' }}</button>
                         <p class="small text-body-secondary mb-0">No other charges. Test mode gateway.</p>
                     </div>
                 </section>

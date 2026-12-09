@@ -77,6 +77,8 @@ class Payment extends Model
             return 'GrabPay';
         } elseif ($this->method === 'split') {
             return 'Split';
+        } elseif ($this->method === 'promo') {
+            return 'Promo code';
         }
 
         return 'Not paid yet';
