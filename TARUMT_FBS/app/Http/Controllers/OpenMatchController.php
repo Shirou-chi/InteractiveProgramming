@@ -71,6 +71,12 @@ class OpenMatchController extends Controller
                 return 'This match is full.';
             }
 
+            $dayBooking = BookingRules::bookingOnDay($member, $booking->starts_at);
+
+            if ($dayBooking) {
+                return BookingRules::oneADayMessage($dayBooking);
+            }
+
             BookingParticipant::create(['booking_id' => $booking->id, 'member_id' => $member->user_id]);
 
             if ($players + 1 >= $match->target_pax) {

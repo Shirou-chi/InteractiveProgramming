@@ -110,6 +110,15 @@ class OpenMatchTest extends TestCase
         $this->assertSame(0, $match->booking->bookingParticipants()->count());
     }
 
+    public function test_member_with_a_booking_that_day_cannot_join(): void
+    {
+        $match = $this->seededMatch();
+        $this->myBooking($match->booking->starts_at->copy()->setTime(20, 0)->toDateTimeString());
+
+        $this->post('/matches/' . $match->id . '/join')->assertSessionHasErrors('match');
+        $this->assertSame(0, $match->booking->bookingParticipants()->count());
+    }
+
     public function test_owner_cannot_join_their_own_match(): void
     {
         $booking = $this->myBooking();
@@ -246,12 +255,13 @@ class OpenMatchTest extends TestCase
 
         $first = $this->get('/matches')->assertOk()->assertSee('1–6 of 8')->assertSee('All sports')->assertSee('Squash')->getContent();
         $this->assertSame(6, substr_count($first, 'class="m3-match py-4'));
-        $this->assertStringContainsString('Badminton Court 4', $first);
+        $this->assertStringContainsString('Badminton Court 1', $first);
         $this->assertStringNotContainsString('Squash Court A', $first);
 
         $second = $this->get('/matches?page=2')->assertOk()->assertSee('7–8 of 8')->getContent();
         $this->assertSame(2, substr_count($second, 'class="m3-match py-4'));
         $this->assertStringContainsString('Squash Court A', $second);
+        $this->assertStringContainsString('Badminton Court 4', $second);
 
         $filtered = $this->get('/matches?facility=' . $squash->id)->assertOk()->getContent();
         $this->assertSame(1, substr_count($filtered, 'class="m3-match py-4'));

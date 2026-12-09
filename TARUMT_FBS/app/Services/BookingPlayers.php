@@ -8,6 +8,7 @@ use App\Models\Facility;
 use App\Models\Member;
 use App\Models\OpenMatch;
 use App\Models\Unit;
+use Illuminate\Support\Carbon;
 
 class BookingPlayers
 {
@@ -30,7 +31,7 @@ class BookingPlayers
             ->first();
     }
 
-    public static function problem($player, Member $booker, Facility $facility)
+    public static function problem($player, Member $booker, Facility $facility, ?Carbon $day = null)
     {
         if (! $player) {
             return 'No member has this student or staff ID.';
@@ -48,10 +49,14 @@ class BookingPlayers
             return $player->user->name . ' cannot book ' . $facility->name . '.';
         }
 
+        if ($day && BookingRules::bookingOnDay($player, $day)) {
+            return $player->user->name . ' already has a booking on ' . $day->format('D j M') . '.';
+        }
+
         return null;
     }
 
-    public static function check(array $data, Unit $unit, Member $booker)
+    public static function check(array $data, Unit $unit, Member $booker, ?Carbon $day = null)
     {
         if (! isset($data['players'])) {
             return [[], [], 0];
@@ -77,7 +82,7 @@ class BookingPlayers
             }
 
             $player = self::find($id);
-            $problem = self::problem($player, $booker, $unit->facility);
+            $problem = self::problem($player, $booker, $unit->facility, $day);
 
             if (! $problem && isset($members[$player->user_id])) {
                 $problem = 'You already added this player.';
