@@ -194,14 +194,21 @@ class EventPaymentTest extends TestCase
             ->assertSessionHas('warning', 'Please pay the deposit first.');
         $this->post('/checkout/gateway', ['payment_id' => $balance->id, 'method' => 'card'])
             ->assertRedirect(route('payment.event-deposit', ['booking' => $booking->id]));
-        $this->get('/checkout/gateway?payment=' . $deposit->id)->assertOk()->assertSee('Pay RM32.80');
+        $this->get('/checkout/gateway?payment=' . $deposit->id)->assertRedirect(route('payment.checkout', ['payment' => $deposit->id]));
+        $this->get('/checkout?payment=' . $deposit->id)
+            ->assertOk()
+            ->assertSee('Pay the deposit')
+            ->assertSee('Deposit to pay')
+            ->assertSee('Pay RM32.80')
+            ->assertSee('name="method"', false)
+            ->assertSee('name="payment_id" value="' . $deposit->id . '"', false);
 
         $deposit->update(['status' => 'paid', 'paid_at' => now()]);
 
         $this->get('/events/payment?booking=' . $booking->id)
             ->assertSee('Pay balance RM32.80')
             ->assertDontSee('Pay deposit');
-        $this->get('/checkout/gateway?payment=' . $balance->id)->assertOk();
+        $this->get('/checkout?payment=' . $balance->id)->assertOk()->assertSee('Pay the balance')->assertSee('Balance to pay');
     }
 
     public function test_overdue_part_sends_the_member_back_with_a_message(): void
@@ -286,5 +293,18 @@ class EventPaymentTest extends TestCase
         $cancelled = $this->event();
         $cancelled->update(['status' => 'cancelled']);
         $this->get('/events/payment?booking=' . $cancelled->id)->assertNotFound();
+    }
+
+    public function test_deposit_success_page_says_when_the_balance_is_due(): void
+    {
+        $booking = $this->event();
+        $this->get('/events/payment?booking=' . $booking->id);
+        [$deposit, $balance] = $this->parts($booking);
+        $deposit->update(['status' => 'paid', 'method' => 'card', 'card_last4' => '4242', 'receipt_no' => 'RCP-20261207-00005', 'paid_at' => now()]);
+
+        $this->view('payment.success', ['payment' => $deposit->fresh()])
+            ->assertSee('Deposit paid. RM32.80 balance due ' . $balance->due_at->format('D j M') . '.')
+            ->assertSee('Pay balance')
+            ->assertSee(route('payment.checkout', ['payment' => $balance->id]));
     }
 }

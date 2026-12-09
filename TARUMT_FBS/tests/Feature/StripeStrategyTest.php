@@ -160,8 +160,10 @@ class StripeStrategyTest extends TestCase
     public function test_gateway_shows_the_pending_amount(): void
     {
         $payment = $this->pendingPayment();
+        $payment->booking->update(['starts_at' => '2027-01-06 19:00:00', 'ends_at' => '2027-01-06 20:00:00']);
 
-        $this->get('/checkout/gateway?payment=' . $payment->id)
+        $this->followingRedirects()
+            ->get('/checkout/gateway?payment=' . $payment->id)
             ->assertOk()
             ->assertSee('RM17.90')
             ->assertSee('GrabPay');
@@ -238,9 +240,12 @@ class StripeStrategyTest extends TestCase
     {
         $payment = $this->pendingPayment();
         $payment->update(['status' => 'paid']);
+        $receipt = route('payment.receipt', ['payment' => $payment->id]);
 
-        $this->get('/checkout/gateway?payment=' . $payment->id)->assertNotFound();
-        $this->post('/checkout/gateway', ['payment_id' => $payment->id, 'method' => 'card'])->assertNotFound();
+        $this->get('/checkout/gateway?payment=' . $payment->id)->assertRedirect($receipt);
+        $this->post('/checkout/gateway', ['payment_id' => $payment->id, 'method' => 'card'])
+            ->assertRedirect($receipt)
+            ->assertSessionHas('status', 'Already paid. You were not charged again.');
     }
 
     public function test_success_without_a_session_returns_404(): void
@@ -806,5 +811,48 @@ class StripeStrategyTest extends TestCase
         $this->assertSame(1, Refund::where('payment_id', $payment->id)->count());
         $this->assertSame('refunded', $payment->fresh()->status);
         $this->assertSame('cancelled', $booking->fresh()->status);
+    }
+
+    public function test_stripe_gets_a_readable_item_name_and_the_cancel_page(): void
+    {
+        $payment = $this->pendingPayment();
+        $payment->booking->update(['starts_at' => '2027-01-06 19:00:00', 'ends_at' => '2027-01-06 20:00:00']);
+        $payment->update(['due_at' => now()->addMinutes(10)]);
+        $booking = $payment->booking->load('unit.facility');
+        $expected = 'TAR UMT · ' . $booking->unit->facility->name . ' ' . $booking->unit->name . ' · Wed 6 Jan 19:00';
+
+        $client = $this->fakeStripeCalls(['id' => 'cs_test_name', 'object' => 'checkout.session', 'status' => 'open', 'url' => 'https://pay.test/cs_test_name']);
+
+        try {
+            foreach (['card', 'fpx', 'grabpay'] as $method) {
+                $this->post('/checkout/gateway', ['payment_id' => $payment->id, 'method' => $method])
+                    ->assertRedirect('https://pay.test/cs_test_name');
+
+                $params = collect($client->calls)->last(fn ($call) => str_ends_with($call[1], '/v1/checkout/sessions'))[2];
+
+                $this->assertSame($expected, $params['line_items'][0]['price_data']['product_data']['name']);
+                $this->assertSame(route('payment.cancelled', ['payment_id' => (string) $payment->id]), $params['cancel_url']);
+            }
+        } finally {
+            ApiRequestor::setHttpClient(null);
+        }
+    }
+
+    public function test_event_parts_are_named_deposit_and_balance_in_stripe(): void
+    {
+        $payment = $this->pendingPayment();
+        $payment->booking->update(['starts_at' => '2027-01-06 19:00:00', 'ends_at' => '2027-01-06 20:00:00']);
+        $payment->update(['type' => 'deposit', 'due_at' => now()->addDays(2)]);
+
+        $client = $this->fakeStripeCalls(['id' => 'cs_test_dep', 'object' => 'checkout.session', 'status' => 'open', 'url' => 'https://pay.test/cs_test_dep']);
+
+        try {
+            $this->post('/checkout/gateway', ['payment_id' => $payment->id, 'method' => 'card'])->assertRedirect('https://pay.test/cs_test_dep');
+        } finally {
+            ApiRequestor::setHttpClient(null);
+        }
+
+        $params = collect($client->calls)->last(fn ($call) => str_ends_with($call[1], '/v1/checkout/sessions'))[2];
+        $this->assertStringEndsWith(' · Wed 6 Jan 19:00 · Deposit', $params['line_items'][0]['price_data']['product_data']['name']);
     }
 }

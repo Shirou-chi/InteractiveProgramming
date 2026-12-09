@@ -26,7 +26,7 @@ class StripeGrabPayPayment implements PaymentStrategy
             ],
             'metadata' => $metadata,
             'success_url' => route('payment.success') . '?session_id={CHECKOUT_SESSION_ID}',
-            'cancel_url' => route('payment.history'),
+            'cancel_url' => route('payment.cancelled', $metadata),
         ]);
 
         return $session;

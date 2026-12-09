@@ -60,7 +60,7 @@
                             </div>
                             @if ($part['canPay'])
                                 <p class="small text-body-secondary mt-2 mb-3">Pay by then to keep the date.</p>
-                                <a href="{{ route('payment.gateway', ['payment' => $part['payment']->id]) }}" class="btn btn-primary">Pay {{ strtolower($part['payment']->type) }} RM{{ number_format($part['payment']->amount, 2) }}</a>
+                                <a href="{{ route('payment.checkout', ['payment' => $part['payment']->id]) }}" class="btn btn-primary">Pay {{ strtolower($part['payment']->type) }} RM{{ number_format($part['payment']->amount, 2) }}</a>
                             @elseif ($part['overdue'])
                                 <p class="small text-danger mt-2 mb-0">This part is overdue. Please contact the sports office.</p>
                             @endif

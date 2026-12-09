@@ -4,14 +4,18 @@ namespace App\Http\Controllers;
 
 use App\Models\Member;
 use App\Models\Payment;
+use App\Models\PaymentShare;
 use Illuminate\Http\Request;
+use Stripe\Exception\ApiErrorException;
+use Stripe\StripeClient;
 
 class PaymentHistoryController extends Controller
 {
     public function index(Request $request)
     {
-        $payments = Payment::with('booking.unit.facility', 'refunds')
-            ->withCount('shares')
+        $memberId = Member::current()?->user_id;
+
+        $payments = Payment::with('booking.unit.facility', 'refunds', 'shares')
             ->whereHas('booking', function ($query) {
                 $query->where('member_id', Member::current()?->user_id);
             })
@@ -26,15 +30,30 @@ class PaymentHistoryController extends Controller
         $paidThisYear = Payment::whereHas('booking', function ($query) {
             $query->where('member_id', Member::current()?->user_id);
         })
+            ->doesntHave('shares')
             ->where('status', 'paid')
             ->whereBetween('paid_at', [now()->startOfYear(), now()->endOfYear()])
             ->sum('amount');
+
+        $paidThisYear = $paidThisYear + PaymentShare::where('member_id', $memberId)
+            ->where('status', 'paid')
+            ->whereBetween('updated_at', [now()->startOfYear(), now()->endOfYear()])
+            ->sum('amount');
+
+        $friendShares = PaymentShare::with('payment.booking.unit.facility')
+            ->where('member_id', $memberId)
+            ->whereIn('status', ['paid', 'refunded'])
+            ->whereHas('payment.booking', function ($query) use ($memberId) {
+                $query->where('member_id', '!=', $memberId);
+            })
+            ->latest('id')
+            ->get();
 
         $months = $payments->getCollection()->groupBy(function ($payment) {
             return $payment->created_at->format('F Y');
         });
 
-        return view('payment.history', compact('payments', 'months', 'paidThisYear'));
+        return view('payment.history', compact('payments', 'months', 'paidThisYear', 'friendShares'));
     }
 
     public function receipt(Payment $payment)
@@ -46,6 +65,42 @@ class PaymentHistoryController extends Controller
         $payment->load('booking.unit.facility', 'booking.member.user', 'promoCode');
 
         return view('payment.success', ['payment' => $payment, 'receiptMode' => true]);
+    }
+
+    public function shareReceipt(PaymentShare $share)
+    {
+        if ($share->status !== 'paid' || $share->member_id != Member::current()?->user_id) {
+            abort(404);
+        }
+
+        $share->load('payment.booking.unit.facility', 'payment.booking.member.user', 'member.user');
+
+        return view('payment.share-receipt', ['share' => $share, 'paidWith' => $this->shareMethod($share)]);
+    }
+
+    private function shareMethod(PaymentShare $share)
+    {
+        if (! $share->reference || ! config('services.stripe.secret')) {
+            return 'Online payment';
+        }
+
+        try {
+            $stripe = new StripeClient(config('services.stripe.secret'));
+            $intent = $stripe->paymentIntents->retrieve($share->reference, ['expand' => ['latest_charge']]);
+            $details = $intent->latest_charge->payment_method_details;
+        } catch (ApiErrorException $e) {
+            return 'Online payment';
+        }
+
+        if ($details->type === 'card') {
+            return 'Card ending ' . $details->card->last4;
+        } elseif ($details->type === 'fpx') {
+            return 'FPX';
+        } elseif ($details->type === 'grabpay') {
+            return 'GrabPay';
+        }
+
+        return 'Online payment';
     }
 
     public function calendar(Payment $payment)

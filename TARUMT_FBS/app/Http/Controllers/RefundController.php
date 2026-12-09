@@ -26,7 +26,9 @@ class RefundController extends Controller
             return redirect()->route('payment.history')->with('warning', 'A refund is already requested for that payment.');
         }
 
-        return view('payment.refund-request', compact('payment'));
+        $shares = $payment->shares()->with('member.user')->where('status', 'paid')->get();
+
+        return view('payment.refund-request', compact('payment', 'shares'));
     }
 
     public function store(Request $request)

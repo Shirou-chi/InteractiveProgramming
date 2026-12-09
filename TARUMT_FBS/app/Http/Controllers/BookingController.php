@@ -7,6 +7,7 @@ use App\Models\BookingParticipant;
 use App\Models\Facility;
 use App\Models\Member;
 use App\Models\OpenMatch;
+use App\Models\PaymentShare;
 use App\Models\Unit;
 use App\Observers\NotificationCenter;
 use App\Services\BookingPlayers;
@@ -502,6 +503,9 @@ class BookingController extends Controller
 
         $isOwner = $booking->member_id == $this->member()->user_id;
         $paid = (float) $booking->payments()->where('status', 'paid')->sum('amount');
+        $paid = $paid + (float) PaymentShare::where('status', 'paid')
+            ->whereHas('payment', fn ($query) => $query->where('booking_id', $booking->id)->where('status', 'pending'))
+            ->sum('amount');
 
         return view('booking.ticket', compact('booking', 'isOwner', 'paid', 'paymentNote'));
     }

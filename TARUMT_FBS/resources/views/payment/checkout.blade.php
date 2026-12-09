@@ -15,9 +15,9 @@
         <div class="alert alert-danger" role="alert">{{ session('error') }}</div>
     @endif
 
-    @error('stripe')
-        <div class="alert alert-danger" role="alert">{{ $message }}</div>
-    @enderror
+    @if ($errors->any())
+        <div class="alert alert-danger" role="alert">{{ $errors->first() }}</div>
+    @endif
 
     @if (! $booking)
         <header class="mb-4 mb-md-5">
@@ -49,11 +49,20 @@
             $total = 'RM' . number_format($breakdown['amount'], 2);
             $statusWords = ['pending' => 'waiting for payment', 'checked_in' => 'checked in', 'no_show' => 'no-show'];
             $serviceStatus = $service['status'] ?? '-';
+            $partName = isset($part) ? ucfirst($part->type) : null;
+            $methods = [
+                ['id' => 'card', 'name' => 'Card', 'sub' => 'Visa, Mastercard'],
+                ['id' => 'fpx', 'name' => 'FPX online banking', 'sub' => 'Maybank2u, CIMB Clicks, RHB...'],
+                ['id' => 'grabpay', 'name' => 'GrabPay', 'sub' => 'Grab e-wallet'],
+            ];
         @endphp
 
         <header class="mb-4 mb-md-5">
-            <h1 class="mb-2">Check and pay</h1>
-            <p class="text-body-secondary mb-3">{{ $place }} · {{ $booking->starts_at->format('D j M, H:i') }}-{{ $booking->ends_at->format('H:i') }} · {{ $breakdown['day_type'] }} rate</p>
+            <h1 class="mb-2">{{ $partName ? 'Pay the ' . strtolower($partName) : 'Check and pay' }}</h1>
+            <p class="text-body-secondary mb-3">{{ $place }} · {{ $booking->starts_at->format('D j M, H:i') }}-{{ $booking->ends_at->format('H:i') }}{{ $partName ? '' : ' · ' . $breakdown['day_type'] . ' rate' }}</p>
+            @if ($partName)
+                <p class="text-body-secondary mb-0">{{ $partName }} for {{ $booking->purpose }}, due {{ $part->due_at->format('D j M, H:i') }}.</p>
+            @else
             @if ($service)
                 <p class="text-body-secondary mb-3">Players: {{ $service['players'] ?? '-' }} · Status: {{ $statusWords[$serviceStatus] ?? $serviceStatus }}</p>
             @else
@@ -66,18 +75,26 @@
                 <li class="step-line active" aria-hidden="true"></li>
                 <li class="d-flex align-items-center gap-2" aria-current="step"><span class="step-num active">3</span>Pay</li>
             </ol>
+            @endif
         </header>
 
-        <form id="promo-form" action="{{ route('payment.checkout') }}#promo-title" method="get">
-            <input type="hidden" name="booking" value="{{ $booking->id }}">
-        </form>
+        @unless ($partName)
+            <form id="promo-form" action="{{ route('payment.checkout') }}#promo-title" method="get">
+                <input type="hidden" name="booking" value="{{ $booking->id }}">
+            </form>
+        @endunless
 
-        <form action="{{ route('payment.checkout.store') }}" method="post" class="row g-4 g-xl-5">
+        <form action="{{ route('payment.gateway.pay') }}" method="post" class="row g-4 g-xl-5">
             @csrf
-            <input type="hidden" name="booking_id" value="{{ $booking->id }}">
-            <input type="hidden" name="promo_code" value="{{ $promo?->code }}">
+            @if ($partName)
+                <input type="hidden" name="payment_id" value="{{ $part->id }}">
+            @else
+                <input type="hidden" name="booking_id" value="{{ $booking->id }}">
+                <input type="hidden" name="promo_code" value="{{ $promo?->code }}">
+            @endif
 
-            <div class="col-lg-7">
+            <div class="col-lg-7 d-flex flex-column gap-4">
+                @unless ($partName)
                 <section class="card" aria-labelledby="promo-title">
                     <div class="card-body">
                         <h2 id="promo-title" class="h3 mb-3">Promo code</h2>
@@ -99,6 +116,26 @@
                         </div>
                     </div>
                 </section>
+                @endunless
+
+                @if ($breakdown['amount'] > 0)
+                    <section class="card" aria-labelledby="method-title">
+                        <div class="card-body">
+                            <fieldset>
+                                <legend id="method-title" class="h3 mb-2">Pay with</legend>
+                                @foreach ($methods as $method)
+                                    <div class="form-check d-flex align-items-center gap-3 ps-0 py-3 {{ $loop->last ? '' : 'border-bottom' }}">
+                                        <input class="form-check-input fs-4 m-0 flex-shrink-0" type="radio" name="method" id="method-{{ $method['id'] }}" value="{{ $method['id'] }}" @checked(old('method', 'card') === $method['id'])>
+                                        <label class="form-check-label" for="method-{{ $method['id'] }}">
+                                            <span class="d-block fw-medium">{{ $method['name'] }}</span>
+                                            <small class="text-body-secondary">{{ $method['sub'] }}</small>
+                                        </label>
+                                    </div>
+                                @endforeach
+                            </fieldset>
+                        </div>
+                    </section>
+                @endif
             </div>
 
             <div class="col-lg-5">
@@ -107,7 +144,7 @@
                         <h2 id="summary-title" class="h3 mb-3">Summary</h2>
                         <dl class="mb-0 flex-grow-1 d-flex flex-column">
                             <div class="money-row py-2">
-                                <dt class="fw-normal text-body-secondary">{{ $place }} · {{ $breakdown['hours'] }} h · {{ ucfirst($booking->booking_as) }}</dt>
+                                <dt class="fw-normal text-body-secondary">{{ $place }} · {{ $partName ? $partName . ($part->type === 'deposit' ? ' (50%)' : '') : $breakdown['hours'] . ' h · ' . ucfirst($booking->booking_as) }}</dt>
                                 <dd class="money-row-amount mb-0">RM{{ number_format($breakdown['subtotal'], 2) }}</dd>
                             </div>
                             @if ($promo)
@@ -125,14 +162,20 @@
                                 <dd class="money-row-amount mb-0">RM{{ number_format($breakdown['fee'], 2) }}</dd>
                             </div>
                             <div class="money-row pt-3 mt-auto border-top">
-                                <dt class="fw-semibold">Total to pay</dt>
+                                <dt class="fw-semibold">{{ $partName ? $partName . ' to pay' : 'Total to pay' }}</dt>
                                 <dd class="money-row-amount fs-3 mb-0">{{ $total }}</dd>
                             </div>
                         </dl>
                     </div>
                     <div class="card-footer px-4 py-3">
-                        <button type="submit" class="btn btn-primary w-100 mb-2">{{ $breakdown['amount'] > 0 ? 'Pay ' . $total : 'Confirm booking with promo code' }}</button>
-                        <p class="small text-body-secondary mb-0">No other charges. Test mode gateway.</p>
+                        <button type="submit" class="btn btn-primary w-100 mb-2" data-busy-label="Starting payment…">{{ $breakdown['amount'] > 0 ? 'Pay ' . $total : 'Confirm booking with promo code' }}</button>
+                        @if ($partName)
+                            <a href="{{ route('payment.event-deposit', ['booking' => $booking->id]) }}" class="btn btn-secondary w-100 mb-2">Back to payment plan</a>
+                        @elseif ($breakdown['amount'] > 0 && $splitPlayers >= 2 && $splitEach >= 2)
+                            <p class="small text-body-secondary mt-3 mb-2">Playing with friends? Split it: {{ $splitPlayers }} players pay RM{{ number_format($splitEach, 2) }} each.</p>
+                            <button type="submit" name="split" value="1" formaction="{{ route('payment.checkout.store') }}" class="btn btn-secondary w-100 mb-2">Split the bill</button>
+                        @endif
+                        <p class="small text-body-secondary mb-0">No other charges. Stripe test mode, no real money moves.</p>
                     </div>
                 </section>
             </div>

@@ -142,9 +142,10 @@ class SplitPaymentTest extends TestCase
         $this->member('Tan Jia Wei', 'tanjw@student.tarc.edu.my', 'M0004');
         $this->member('Nur Aina', 'aina@student.tarc.edu.my', 'M0005');
 
-        $this->post('/split', ['payment_id' => $payment->id, 'emails' => ['nobody@student.tarc.edu.my']])->assertSessionHasErrors('emails');
-        $this->post('/split', ['payment_id' => $payment->id, 'emails' => ['demo@student.tarc.edu.my']])->assertSessionHasErrors('emails');
-        $this->post('/split', ['payment_id' => $payment->id, 'emails' => ['admin@tarc.edu.my']])->assertSessionHasErrors('emails');
+        $this->post('/split', ['payment_id' => $payment->id, 'emails' => ['nobody@student.tarc.edu.my']])->assertSessionHasErrors(['emails.0' => 'No member found for nobody@student.tarc.edu.my.']);
+        $this->post('/split', ['payment_id' => $payment->id, 'emails' => ['aisyah@student.tarc.edu.my', 'typo@student.tarc.edu.my']])->assertSessionHasErrors(['emails.1' => 'No member found for typo@student.tarc.edu.my.']);
+        $this->post('/split', ['payment_id' => $payment->id, 'emails' => ['demo@student.tarc.edu.my']])->assertSessionHasErrors(['emails.0' => 'You are already in the split. Remove your own email.']);
+        $this->post('/split', ['payment_id' => $payment->id, 'emails' => ['admin@tarc.edu.my']])->assertSessionHasErrors(['emails.0' => 'No member found for admin@tarc.edu.my.']);
         $this->post('/split', ['payment_id' => $payment->id, 'emails' => ['aisyah@student.tarc.edu.my', 'Aisyah@student.tarc.edu.my']])->assertSessionHasErrors(['emails.1' => 'Player 3 email is the same as another player.']);
         $this->post('/split', ['payment_id' => $payment->id, 'emails' => [null, 'not-an-email']])->assertSessionHasErrors(['emails.1' => 'Player 3 email must be a valid email address.']);
         $this->post('/split', ['payment_id' => $payment->id, 'emails' => [null, null]])->assertSessionHasErrors('emails');
@@ -736,5 +737,115 @@ class SplitPaymentTest extends TestCase
             ->assertSessionHas('warning', CheckoutController::CANCELLED_MESSAGE);
 
         $this->assertSame(1, $payment->refunds()->count());
+    }
+
+    public function test_friend_sees_only_their_own_paid_share_with_a_receipt(): void
+    {
+        $payment = $this->pendingPayment();
+        $payment->update(['due_at' => now()->addDay()]);
+        $friend = User::where('email', 'demo2@student.tarc.edu.my')->firstOrFail();
+        $this->share($payment, $this->demoMember(), 8.95);
+        $share = $this->share($payment, $friend->member, 8.95, 'paid');
+        $share->update(['reference' => 'pi_test_friend']);
+
+        $this->fakeStripe([
+            'id' => 'pi_test_friend',
+            'object' => 'payment_intent',
+            'latest_charge' => ['id' => 'ch_test_friend', 'object' => 'charge', 'payment_method_details' => ['type' => 'fpx']],
+        ]);
+
+        $this->actingAs($friend)
+            ->get('/payments')
+            ->assertOk()
+            ->assertSee('Shares you paid')
+            ->assertSee('RM8.95')
+            ->assertSee(route('payment.share-receipt', $share))
+            ->assertDontSee('No payments yet');
+
+        $this->get(route('payment.share-receipt', $share))
+            ->assertOk()
+            ->assertSee('Split share')
+            ->assertSee('RM8.95')
+            ->assertSee('FPX')
+            ->assertDontSee('RM17.90')
+            ->assertDontSee($payment->booking->qr_token);
+
+        $this->get(route('payment.receipt', $payment))->assertNotFound();
+        $this->get(route('payment.refund-request', ['payment' => $payment->id]))->assertNotFound();
+    }
+
+    public function test_share_receipt_is_only_for_the_member_who_paid_it(): void
+    {
+        $payment = $this->pendingPayment();
+        $friend = User::where('email', 'demo2@student.tarc.edu.my')->firstOrFail();
+        $paid = $this->share($payment, $friend->member, 8.95, 'paid');
+        $pending = $this->share($payment, $this->demoMember(), 8.95);
+
+        $this->get(route('payment.share-receipt', $paid))->assertNotFound();
+
+        $this->actingAs($friend)->get(route('payment.share-receipt', $pending))->assertNotFound();
+    }
+
+    public function test_booker_history_counts_the_paid_share_of_an_unfinished_split(): void
+    {
+        $payment = $this->pendingPayment();
+        $friend = $this->member('Aisyah Rahman', 'aisyah@student.tarc.edu.my', 'M0002');
+        $this->share($payment, $this->demoMember(), 8.95, 'paid');
+        $this->share($payment, $friend, 8.95);
+
+        $this->get('/payments')
+            ->assertOk()
+            ->assertSee('Split (2 people)')
+            ->assertSee('RM8.95 of RM17.90 paid')
+            ->assertSee('RM8.95 paid this year.')
+            ->assertDontSee('Not paid yet');
+
+        $this->get(route('booking.show-ticket', ['booking' => $payment->booking_id]))
+            ->assertOk()
+            ->assertSee('RM8.95')
+            ->assertDontSee('Not paid yet');
+    }
+
+    public function test_split_receipt_says_split_with_the_number_of_people(): void
+    {
+        $payment = $this->pendingPayment();
+        $friend = $this->member('Aisyah Rahman', 'aisyah@student.tarc.edu.my', 'M0002');
+        $this->share($payment, $this->demoMember(), 8.95, 'paid');
+        $this->share($payment, $friend, 8.95, 'paid');
+        $payment->update(['status' => 'paid', 'method' => 'split', 'reference' => 'cs_old', 'receipt_no' => 'RCP-20261207-00009', 'paid_at' => now()]);
+
+        $this->get('/payments/' . $payment->id . '/receipt')
+            ->assertOk()
+            ->assertSee('Split (2 people)')
+            ->assertDontSee('GrabPay')
+            ->assertDontSee('cs_old');
+    }
+
+    public function test_refund_form_for_a_split_explains_each_share_goes_back_to_its_payer(): void
+    {
+        $payment = $this->pendingPayment();
+        $friend = $this->member('Aisyah Rahman', 'aisyah@student.tarc.edu.my', 'M0002');
+        $this->share($payment, $this->demoMember(), 8.95, 'paid');
+        $this->share($payment, $friend, 8.95, 'paid');
+        $payment->update(['status' => 'paid', 'method' => 'split', 'receipt_no' => 'RCP-20261207-00009', 'paid_at' => now()]);
+
+        $this->get('/payments/refund?payment=' . $payment->id)
+            ->assertOk()
+            ->assertSee('Each share goes back to whoever paid it')
+            ->assertSee('Aisyah Rahman')
+            ->assertSee('(you)')
+            ->assertSee('RM8.95')
+            ->assertDontSee('Ask for RM17.90 back');
+    }
+
+    public function test_cancelling_on_stripe_for_a_share_returns_to_the_split_page(): void
+    {
+        $payment = $this->pendingPayment();
+        $mine = $this->share($payment, $this->demoMember(), 8.95);
+        $this->share($payment, $this->member('Aisyah Rahman', 'aisyah@student.tarc.edu.my', 'M0002'), 8.95);
+
+        $this->get('/checkout/cancelled?share_id=' . $mine->id)
+            ->assertRedirect(route('payment.split-status', ['payment' => $payment->id]))
+            ->assertSessionHas('warning', 'Payment cancelled. You have not been charged.');
     }
 }
