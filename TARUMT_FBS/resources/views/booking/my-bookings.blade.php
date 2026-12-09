@@ -14,6 +14,17 @@
         $isOwner = $booking->member_id == $member->user_id;
         $canChange = $isOwner && in_array($booking->status, ['pending', 'confirmed']) && $booking->starts_at->copy()->subHours(2)->isFuture();
 
+        $cutOff = \App\Http\Controllers\BookingController::CUT_OFF_HOURS;
+        $leave = null;
+
+        if (! $isOwner && $booking->status === 'confirmed' && $booking->starts_at->isFuture()) {
+            $leave = [
+                'action' => $booking->openMatch ? route('booking.open-match.leave', ['match' => $booking->openMatch->id]) : route('booking.leave', ['booking' => $booking->id]),
+                'disabled' => $booking->openMatch && $booking->starts_at->copy()->subHours($cutOff)->isPast(),
+                'hint' => "You can't leave within " . $cutOff . ' hours of the start.',
+            ];
+        }
+
         $confirm = new \Illuminate\View\ComponentAttributeBag();
 
         if ($booking->status === 'pending' && $isOwner) {
@@ -36,6 +47,7 @@
             'main' => $main,
             'confirm' => $confirm,
             'canChange' => $canChange,
+            'leave' => $leave,
             'reschedule' => route('booking.manage', ['booking' => $booking->id]),
         ];
     }
@@ -94,11 +106,22 @@
                             <p class="small text-body-secondary mt-1 mb-0"><i class="bi bi-qr-code me-1" aria-hidden="true"></i>Show this QR at the counter to check in.</p>
                         @endif
                     </div>
-                    <div class="m3-actions">
-                        <a href="{{ $card['main'][1] }}" {{ $card['confirm']->merge(['class' => 'btn btn-secondary']) }}>{{ $card['main'][0] }}</a>
-                        @if ($card['canChange'])
-                            <a href="{{ $card['reschedule'] }}" class="btn btn-link text-body fw-semibold text-decoration-none">Reschedule</a>
-                            <button type="button" class="btn btn-link link-danger fw-semibold text-decoration-none" data-bs-toggle="modal" data-bs-target="#cancel-{{ $card['booking']->id }}">Cancel</button>
+                    <div class="d-flex flex-column align-items-end gap-1 ms-auto">
+                        <div class="d-flex justify-content-end gap-2">
+                            <a href="{{ $card['main'][1] }}" {{ $card['confirm']->merge(['class' => 'btn btn-secondary']) }}>{{ $card['main'][0] }}</a>
+                            @if ($card['canChange'])
+                                <a href="{{ $card['reschedule'] }}" class="btn btn-secondary">Reschedule</a>
+                                <button type="button" class="btn btn-outline-danger" data-bs-toggle="modal" data-bs-target="#cancel-{{ $card['booking']->id }}">Cancel</button>
+                            @endif
+                            @if ($card['leave'])
+                                <form action="{{ $card['leave']['action'] }}" method="post" data-confirm-title="Leave {{ $card['name'] }}, {{ $card['booking']->starts_at->format('D j M H:i') }}?" data-confirm="Your place opens for others." data-confirm-ok="Leave match">
+                                    @csrf
+                                    <button type="submit" class="btn btn-outline-danger" @disabled($card['leave']['disabled']) aria-describedby="leave-hint-{{ $card['booking']->id }}">Leave match</button>
+                                </form>
+                            @endif
+                        </div>
+                        @if ($card['leave'] && $card['leave']['disabled'])
+                            <p class="small text-body-secondary mb-0" id="leave-hint-{{ $card['booking']->id }}">{{ $card['leave']['hint'] }}</p>
                         @endif
                     </div>
                 </div>
@@ -116,9 +139,8 @@
             @endif
             <div class="d-flex flex-wrap gap-2 mb-3">
                 <a href="{{ $cards[0]['main'][1] }}" {{ $cards[0]['confirm']->merge(['class' => 'btn btn-secondary flex-grow-1']) }}>{{ $cards[0]['main'][0] === 'Show QR' ? 'Open ticket' : $cards[0]['main'][0] }}</a>
-                @if ($cards[0]['canChange'])
-                    <a href="{{ $cards[0]['reschedule'] }}" class="btn btn-secondary flex-grow-1">Reschedule</a>
-                    <button type="button" class="btn btn-outline-danger flex-grow-1" data-bs-toggle="modal" data-bs-target="#cancel-{{ $next->id }}">Cancel</button>
+                @if ($cards[0]['canChange'] || $cards[0]['leave'])
+                    <x-booking-menu :card="$cards[0]" />
                 @endif
             </div>
         @endif
@@ -138,11 +160,10 @@
                     <x-status-badge :type="$card['status']" :data-booking-status="$card['booking']->id" />
                 </a>
                 @if ($filter === 'upcoming')
-                    <div class="d-flex flex-wrap gap-2">
+                    <div class="d-flex justify-content-end gap-2">
                         <a href="{{ $card['main'][1] }}" {{ $card['confirm']->merge(['class' => 'btn btn-secondary btn-sm']) }}>{{ $card['main'][0] }}</a>
-                        @if ($card['canChange'])
-                            <a href="{{ $card['reschedule'] }}" class="btn btn-secondary btn-sm">Reschedule</a>
-                            <button type="button" class="btn btn-outline-danger btn-sm" data-bs-toggle="modal" data-bs-target="#cancel-{{ $card['booking']->id }}">Cancel</button>
+                        @if ($card['canChange'] || $card['leave'])
+                            <x-booking-menu :card="$card" class="btn-sm" />
                         @endif
                     </div>
                 @endif
