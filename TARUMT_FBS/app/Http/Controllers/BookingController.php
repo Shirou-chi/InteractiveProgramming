@@ -565,6 +565,10 @@ class BookingController extends Controller
                 return false;
             }
 
+            if ($fresh->hasShareFor($memberId)) {
+                return 'split';
+            }
+
             $removed = BookingParticipant::where('booking_id', $fresh->id)->where('member_id', $memberId)->delete();
 
             if ($removed) {
@@ -573,6 +577,10 @@ class BookingController extends Controller
 
             return (bool) $removed;
         });
+
+        if ($left === 'split') {
+            return back()->withErrors(['booking' => "You're in a split bill for this booking. Pay your share or ask the booker to cancel."]);
+        }
 
         if (! $left) {
             return back()->withErrors(['booking' => 'You are not a player on this booking, or it has already started.']);

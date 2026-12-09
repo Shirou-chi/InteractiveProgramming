@@ -47,7 +47,9 @@
             @endif
         </div>
         <div class="card-footer bg-transparent border-dark border-opacity-10 px-4 py-3">
-            <a href="{{ $receipt['printUrl'] }}" target="_blank" rel="noopener" class="btn btn-outline-dark w-100"><i class="bi bi-printer me-2" aria-hidden="true"></i>Print or save PDF</a>
+            @if (! empty($receipt['printUrl']))
+                <a href="{{ $receipt['printUrl'] }}" target="_blank" rel="noopener" class="btn btn-outline-dark w-100"><i class="bi bi-printer me-2" aria-hidden="true"></i>Print or save PDF</a>
+            @endif
             <p class="small mt-2 mb-0">TAR UMT, Jalan Genting Kelang, 53300 KL</p>
         </div>
     </section>

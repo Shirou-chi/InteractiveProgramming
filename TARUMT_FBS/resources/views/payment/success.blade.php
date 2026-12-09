@@ -67,7 +67,7 @@
         'total' => 'RM' . number_format($payment->amount, 2),
         'paidWith' => $paidWith,
         'reference' => $payment->method !== 'split' ? $payment->reference : null,
-        'printUrl' => route('payment.receipt', ['payment' => $payment, 'print' => 1]),
+        'printUrl' => empty($slotTaken) ? route('payment.receipt', ['payment' => $payment, 'print' => 1]) : null,
     ];
 @endphp
 

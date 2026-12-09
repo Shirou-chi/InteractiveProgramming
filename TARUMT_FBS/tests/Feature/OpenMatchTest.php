@@ -8,6 +8,7 @@ use App\Models\Category;
 use App\Models\Facility;
 use App\Models\Member;
 use App\Models\OpenMatch;
+use App\Models\Payment;
 use App\Models\Penalty;
 use App\Models\Unit;
 use App\Models\User;
@@ -187,6 +188,46 @@ class OpenMatchTest extends TestCase
         $this->actingAs(User::where('email', 'demo.alumni@example.com')->first());
         $this->get('/matches')->assertDontSee('Badminton Court 4');
         $this->post('/matches/' . $match->id . '/join')->assertNotFound();
+    }
+
+    private function splitBill(OpenMatch $match, Member $member): void
+    {
+        $payment = Payment::create([
+            'booking_id' => $match->booking_id,
+            'type' => 'booking',
+            'status' => 'pending',
+            'subtotal' => 10.00,
+            'discount' => 0,
+            'sst' => 0.60,
+            'fee' => 2.00,
+            'amount' => 12.60,
+        ]);
+        $payment->shares()->create(['member_id' => $member->user_id, 'amount' => 6.30, 'status' => 'pending']);
+    }
+
+    public function test_split_booking_refuses_new_players_and_leaves_the_listing(): void
+    {
+        $match = $this->seededMatch();
+        $this->splitBill($match, $this->thirdMember());
+
+        $this->post('/matches/' . $match->id . '/join')
+            ->assertSessionHasErrors(['match' => "This booking's bill is already split, so no new players can join."]);
+
+        $this->assertSame(0, $match->booking->bookingParticipants()->count());
+        $this->get('/matches')->assertDontSee('Badminton Court 4');
+    }
+
+    public function test_player_with_a_share_cannot_leave(): void
+    {
+        $match = $this->seededMatch();
+        $this->post('/matches/' . $match->id . '/join');
+        $this->splitBill($match, $this->demoMember());
+        $message = "You're in a split bill for this booking. Pay your share or ask the booker to cancel.";
+
+        $this->post('/matches/' . $match->id . '/leave')->assertSessionHasErrors(['match' => $message]);
+        $this->post('/bookings/' . $match->booking_id . '/leave')->assertSessionHasErrors(['booking' => $message]);
+
+        $this->assertSame(1, $match->booking->bookingParticipants()->count());
     }
 
     public function test_matches_page_has_no_post_button(): void
