@@ -50,6 +50,17 @@
             $statusWords = ['pending' => 'waiting for payment', 'checked_in' => 'checked in', 'no_show' => 'no-show'];
             $serviceStatus = $service['status'] ?? '-';
             $partName = isset($part) ? ucfirst($part->type) : null;
+            $isEquipment = isset($part) && $part->type === 'equipment';
+            $heading = 'Check and pay';
+            $totalLabel = 'Total to pay';
+
+            if ($isEquipment) {
+                $heading = 'Pay for equipment rental';
+                $totalLabel = 'Equipment total';
+            } elseif ($partName) {
+                $heading = 'Pay the ' . strtolower($partName);
+                $totalLabel = $partName . ' to pay';
+            }
             $methods = [
                 ['id' => 'card', 'name' => 'Card', 'sub' => 'Visa, Mastercard'],
                 ['id' => 'fpx', 'name' => 'FPX online banking', 'sub' => 'Maybank2u, CIMB Clicks, RHB...'],
@@ -58,9 +69,11 @@
         @endphp
 
         <header class="mb-4 mb-md-5">
-            <h1 class="mb-2">{{ $partName ? 'Pay the ' . strtolower($partName) : 'Check and pay' }}</h1>
+            <h1 class="mb-2">{{ $heading }}</h1>
             <p class="text-body-secondary mb-3">{{ $place }} · {{ $booking->starts_at->format('D j M, H:i') }}-{{ $booking->ends_at->format('H:i') }}{{ $partName ? '' : ' · ' . $breakdown['day_type'] . ' rate' }}</p>
-            @if ($partName)
+            @if ($isEquipment)
+                <p class="text-body-secondary mb-0">Extra equipment for your booking. Pay within 15 minutes to keep it.</p>
+            @elseif ($partName)
                 <p class="text-body-secondary mb-0">{{ $partName }} for {{ $booking->purpose }}, due {{ $part->due_at->format('D j M, H:i') }}.</p>
             @else
             @if ($service)
@@ -143,6 +156,15 @@
                     <div class="card-body d-flex flex-column">
                         <h2 id="summary-title" class="h3 mb-3">Summary</h2>
                         <dl class="mb-0 flex-grow-1 d-flex flex-column">
+                            @if ($isEquipment)
+                                @foreach ($part->rentalItems->whereNull('return_status') as $rental)
+                                    <div class="money-row py-2">
+                                        <dt class="fw-normal text-body-secondary">{{ $rental->quantity }} × {{ $rental->equipment->name }}</dt>
+                                        <dd class="money-row-amount mb-0">RM{{ number_format($rental->quantity * $rental->unitPrice(), 2) }}</dd>
+                                    </div>
+                                @endforeach
+                                <div class="flex-grow-1"></div>
+                            @else
                             <div class="money-row py-2">
                                 <dt class="fw-normal text-body-secondary">{{ $place }} · {{ $partName ? $partName . ($part->type === 'deposit' ? ' (50%)' : '') : $breakdown['hours'] . ' h · ' . ucfirst($booking->booking_as) }}</dt>
                                 <dd class="money-row-amount mb-0">RM{{ number_format($breakdown['subtotal'], 2) }}</dd>
@@ -161,15 +183,18 @@
                                 <dt class="fw-normal text-body-secondary">Platform fee <button type="button" class="btn btn-link p-0 align-baseline text-body-secondary" data-bs-toggle="popover" data-bs-trigger="focus" data-bs-placement="top" data-bs-content="A small fixed charge that covers online payment processing." aria-label="What is the platform fee?"><i class="bi bi-question-circle" aria-hidden="true"></i></button></dt>
                                 <dd class="money-row-amount mb-0">RM{{ number_format($breakdown['fee'], 2) }}</dd>
                             </div>
+                            @endif
                             <div class="money-row pt-3 mt-auto border-top">
-                                <dt class="fw-semibold">{{ $partName ? $partName . ' to pay' : 'Total to pay' }}</dt>
+                                <dt class="fw-semibold">{{ $totalLabel }}</dt>
                                 <dd class="money-row-amount fs-3 mb-0">{{ $total }}</dd>
                             </div>
                         </dl>
                     </div>
                     <div class="card-footer px-4 py-3">
                         <button type="submit" class="btn btn-primary w-100 mb-2" data-busy-label="Starting payment…">{{ $breakdown['amount'] > 0 ? 'Pay ' . $total : 'Confirm booking with promo code' }}</button>
-                        @if ($partName)
+                        @if ($isEquipment)
+                            <a href="{{ route('facility.equipment', ['booking' => $booking->id]) }}" class="btn btn-secondary w-100 mb-2">Back to equipment</a>
+                        @elseif ($partName)
                             <a href="{{ route('payment.event-deposit', ['booking' => $booking->id]) }}" class="btn btn-secondary w-100 mb-2">Back to payment plan</a>
                         @elseif ($breakdown['amount'] > 0 && $splitPlayers >= 2 && $splitEach >= 2)
                             <p class="small text-body-secondary mt-3 mb-2">Playing with friends? Split it: {{ $splitPlayers }} players pay RM{{ number_format($splitEach, 2) }} each.</p>
