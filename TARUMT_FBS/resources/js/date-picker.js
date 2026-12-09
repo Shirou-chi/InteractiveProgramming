@@ -278,8 +278,8 @@ function setupDateRange(picker) {
     }
 
     toggle.addEventListener('show.bs.dropdown', () => {
-        start = fromInput.value;
-        end = toInput.value;
+        start = isNaN(parseIso(fromInput.value)) ? '' : fromInput.value;
+        end = isNaN(parseIso(toInput.value)) ? '' : toInput.value;
         shownMonth = parseIso(start || end || today);
         shownMonth.setDate(1);
         render();

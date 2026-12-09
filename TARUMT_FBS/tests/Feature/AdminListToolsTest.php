@@ -13,6 +13,7 @@ use App\Models\Unit;
 use App\Models\User;
 use Database\Seeders\DemoSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Tests\TestCase;
 
@@ -285,6 +286,112 @@ class AdminListToolsTest extends TestCase
         PromoCode::create(['code' => 'SCHED1', 'discount_type' => 'fixed', 'discount_value' => 3, 'starts_at' => now()->addMonth(), 'ends_at' => now()->addMonths(2)]);
         PromoCode::create(['code' => 'ENDED1', 'discount_type' => 'fixed', 'discount_value' => 3, 'starts_at' => now()->subMonths(2), 'ends_at' => now()->subMonth()]);
         PromoCode::create(['code' => 'OFF1', 'discount_type' => 'fixed', 'discount_value' => 3, 'starts_at' => now()->addDay(), 'ends_at' => now()->addDay()]);
+    }
+
+    public function test_refund_reject_and_approve_keep_the_filters(): void
+    {
+        $this->makeRefunds();
+        $pending = Refund::where('status', 'pending')->firstOrFail();
+        $filters = ['q' => '0', 'status' => 'pending', 'venue' => 'Sports Complex', 'from' => '2026-11-01', 'to' => '2026-12-31', 'sort' => 'newest'];
+
+        $this->post('/admin/refunds/' . $pending->id . '/reject', ['page' => 1] + $filters)
+            ->assertRedirect(route('payment.admin.refunds', ['page' => 1, 'refund' => $pending->id] + $filters));
+
+        $pending->payment->update(['status' => 'failed']);
+        $second = $this->refund($this->payment($this->booking(Unit::where('name', 'Court 1')->firstOrFail(), '2026-12-23 10:00:00', '2026-12-23 11:00:00'), 10.00), 'pending', '2026-12-02 10:00:00');
+        $second->payment->update(['status' => 'failed']);
+
+        $this->post('/admin/refunds/' . $second->id . '/approve', ['page' => 1, 'q' => '0', 'status' => 'pending'])
+            ->assertRedirect(route('payment.admin.refunds', ['page' => 1, 'refund' => $second->id, 'q' => '0', 'status' => 'pending']));
+    }
+
+    public function test_refund_forms_post_the_current_filters(): void
+    {
+        $this->makeRefunds();
+
+        $this->get('/admin/refunds?status=pending&sort=newest')
+            ->assertSee('<input type="hidden" name="status" value="pending">', false)
+            ->assertSee('<input type="hidden" name="sort" value="newest">', false);
+    }
+
+    public function test_promo_actions_keep_the_filters(): void
+    {
+        $this->makePromoCodes();
+        $filters = ['q' => '0', 'status' => 'scheduled', 'sort' => 'code'];
+        $sched = PromoCode::where('code', 'SCHED1')->firstOrFail();
+
+        $this->post('/admin/promo-codes/' . $sched->id . '/deactivate', ['page' => 1] + $filters)
+            ->assertRedirect(route('payment.admin.promo-codes', ['page' => 1] + $filters));
+
+        $this->post('/admin/promo-codes/' . $sched->id . '/reactivate', ['page' => 1] + $filters)
+            ->assertRedirect(route('payment.admin.promo-codes', ['page' => 1] + $filters));
+
+        $this->put('/admin/promo-codes/' . $sched->id, [
+            'page' => 1,
+            'code' => 'SCHED1',
+            'discount_type' => 'fixed',
+            'discount_value' => 3,
+            'starts_date' => '2027-01-01',
+            'starts_time' => '00:00',
+            'ends_date' => '2027-01-31',
+            'ends_time' => '23:59',
+        ] + $filters)->assertRedirect(route('payment.admin.promo-codes', ['page' => 1] + $filters));
+
+        $this->assertSame('2027-01-31 23:59:00', $sched->fresh()->ends_at->format('Y-m-d H:i:s'));
+    }
+
+    public function test_promo_forms_post_the_current_filters_and_end_time_can_be_one_minute_steps(): void
+    {
+        $this->makePromoCodes();
+
+        $this->get('/admin/promo-codes?status=scheduled&sort=code')
+            ->assertSee('<input type="hidden" name="status" value="scheduled">', false)
+            ->assertSee('<input type="hidden" name="sort" value="code">', false)
+            ->assertSee('data-minute="59"', false);
+    }
+
+    public function test_promo_status_filter_counts_uses_with_one_query_per_page(): void
+    {
+        $this->makePromoCodes();
+        $promo = PromoCode::where('code', 'WELCOME10')->firstOrFail();
+        $promo->update(['starts_at' => now()->subDay(), 'ends_at' => now()->addMonth(), 'max_uses' => 1]);
+        $booking = $this->booking(Unit::where('name', 'Court 1')->firstOrFail(), '2026-12-20 10:00:00', '2026-12-20 11:00:00');
+        $this->payment($booking, 10.00)->update(['promo_code_id' => $promo->id]);
+
+        $this->get('/admin/promo-codes?status=ended')->assertOk();
+
+        DB::enableQueryLog();
+        $this->get('/admin/promo-codes?status=ended')->assertOk();
+        $few = count(DB::getQueryLog());
+
+        for ($i = 1; $i <= 8; $i++) {
+            PromoCode::create(['code' => 'MORE' . $i, 'discount_type' => 'fixed', 'discount_value' => 1, 'starts_at' => now()->subDay(), 'ends_at' => now()->addMonth()]);
+        }
+
+        DB::flushQueryLog();
+        $this->get('/admin/promo-codes?status=ended')->assertOk();
+        $this->assertSame($few, count(DB::getQueryLog()));
+        $this->assertSame(1, PromoCode::withUseCount()->find($promo->id)->usesCount());
+    }
+
+    public function test_search_of_zero_counts_as_a_filter_in_the_admin_lists(): void
+    {
+        $this->makeRefunds();
+
+        $this->get('/admin/refunds?q=0')->assertOk()->assertViewHas('hasFilters', true)->assertSee('refunds/export.csv?q=0', false);
+        $this->get('/admin/promo-codes?q=0')->assertOk()->assertViewHas('hasFilters', true)->assertSee('promo-codes/export.csv?q=0', false);
+    }
+
+    public function test_report_with_invalid_dates_renders_blank_fields_and_the_error(): void
+    {
+        $this->get('/admin/reports?from=garbage&to=also-bad')
+            ->assertOk()
+            ->assertSee('Pick a real from date.')
+            ->assertSee('name="from" value=""', false)
+            ->assertSee('name="to" value=""', false)
+            ->assertDontSee('garbage');
+
+        $this->get('/admin/reports?from[]=1&to[]=2')->assertOk();
     }
 
     public function test_promo_search_status_and_sort(): void

@@ -15,6 +15,8 @@ class PromoCodeController extends Controller
 
     const SORTS = ['newest' => 'Newest', 'oldest' => 'Oldest', 'code' => 'Code A to Z', 'ends-soon' => 'Ends soonest'];
 
+    const FILTER_KEYS = ['q', 'status', 'sort'];
+
     public function index(Request $request)
     {
         abort_unless(Admin::current(), 403);
@@ -29,7 +31,7 @@ class PromoCodeController extends Controller
 
         $activeCount = PromoCode::where('starts_at', '<=', now())->where('ends_at', '>', now())->count();
         $editing = PromoCode::find($request->integer('edit'));
-        $hasFilters = $filters['q'] || $filters['status'];
+        $hasFilters = $filters['q'] !== '' || $filters['status'] !== '';
 
         return ListTools::listView($request, 'payment.admin.promo-codes', 'payment.admin.partials.promo-list', compact('codes', 'activeCount', 'editing', 'filters', 'hasFilters'));
     }
@@ -78,7 +80,7 @@ class PromoCodeController extends Controller
 
         $promoCode->update($data);
 
-        return redirect()->route('payment.admin.promo-codes', ['page' => max(1, $request->integer('page'))])->with('status', 'Promo code ' . $promoCode->code . ' updated.');
+        return redirect()->route('payment.admin.promo-codes', $this->back($request))->with('status', 'Promo code ' . $promoCode->code . ' updated.');
     }
 
     public function deactivate(Request $request, PromoCode $promoCode)
@@ -88,24 +90,29 @@ class PromoCodeController extends Controller
         $promoCode->starts_at = $promoCode->ends_at;
         $promoCode->save();
 
-        return redirect()->route('payment.admin.promo-codes', ['page' => max(1, $request->integer('page'))])->with('status', 'Promo code ' . $promoCode->code . ' deactivated.');
+        return redirect()->route('payment.admin.promo-codes', $this->back($request))->with('status', 'Promo code ' . $promoCode->code . ' deactivated.');
     }
 
     public function reactivate(Request $request, PromoCode $promoCode)
     {
         abort_unless(Admin::current(), 403);
 
-        $page = max(1, $request->integer('page'));
-
         if ($promoCode->status() !== 'Deactivated' || $promoCode->ends_at->isPast()) {
-            return redirect()->route('payment.admin.promo-codes', ['page' => $page, 'edit' => $promoCode->id])
+            return redirect()->route('payment.admin.promo-codes', $this->back($request, ['edit' => $promoCode->id]))
                 ->withErrors(['code' => 'Set a new start and end date, then save to bring this code back.']);
         }
 
         $promoCode->starts_at = now();
         $promoCode->save();
 
-        return redirect()->route('payment.admin.promo-codes', ['page' => $page])->with('status', 'Promo code ' . $promoCode->code . ' reactivated.');
+        return redirect()->route('payment.admin.promo-codes', $this->back($request))->with('status', 'Promo code ' . $promoCode->code . ' reactivated.');
+    }
+
+    private function back(Request $request, array $extra = [])
+    {
+        $filters = array_filter($request->only(self::FILTER_KEYS), fn ($value) => $value !== null && $value !== '');
+
+        return ['page' => max(1, $request->integer('page'))] + $extra + $filters;
     }
 
     private function filters(Request $request)
@@ -119,14 +126,14 @@ class PromoCodeController extends Controller
 
     private function listQuery(array $filters)
     {
-        $query = PromoCode::query();
+        $query = PromoCode::withUseCount();
 
         if ($filters['q'] !== '') {
             $query->where('code', 'like', '%' . $filters['q'] . '%');
         }
 
         if ($filters['status'] !== '') {
-            $ids = PromoCode::all()
+            $ids = PromoCode::withUseCount()->get()
                 ->filter(function ($code) use ($filters) {
                     $status = $code->status();
 

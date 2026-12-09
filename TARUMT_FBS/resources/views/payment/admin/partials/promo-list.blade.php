@@ -29,6 +29,9 @@
                                       data-confirm-title="Deactivate {{ $code->code }}?" data-confirm="Members can't use it from now." data-confirm-ok="Deactivate">
                                     @csrf
                                     <input type="hidden" name="page" value="{{ $codes->currentPage() }}">
+                                    @foreach (\App\Http\Controllers\PromoCodeController::FILTER_KEYS as $key)
+                                        <input type="hidden" name="{{ $key }}" value="{{ $filters[$key] }}">
+                                    @endforeach
                                     <button type="submit" class="btn btn-sm btn-secondary">Deactivate</button>
                                 </form>
                             @endif
@@ -36,6 +39,9 @@
                                 <form action="{{ route('payment.admin.promo-codes.reactivate', $code) }}" method="post">
                                     @csrf
                                     <input type="hidden" name="page" value="{{ $codes->currentPage() }}">
+                                    @foreach (\App\Http\Controllers\PromoCodeController::FILTER_KEYS as $key)
+                                        <input type="hidden" name="{{ $key }}" value="{{ $filters[$key] }}">
+                                    @endforeach
                                     <button type="submit" class="btn btn-sm btn-secondary">Reactivate</button>
                                 </form>
                             @endif

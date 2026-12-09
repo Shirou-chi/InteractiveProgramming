@@ -179,6 +179,9 @@
                                   data-confirm="{{ $rejectText }}" data-confirm-cancel="Keep pending" data-confirm-ok="Reject refund" data-confirm-ok-class="btn-outline-danger">
                                 @csrf
                                 <input type="hidden" name="page" value="{{ $refunds->currentPage() }}">
+                                @foreach (\App\Http\Controllers\RefundController::FILTER_KEYS as $key)
+                                    <input type="hidden" name="{{ $key }}" value="{{ $filters[$key] }}">
+                                @endforeach
                                 <button type="submit" class="btn btn-secondary w-100">Reject</button>
                             </form>
                             <form action="{{ route('payment.admin.refunds.approve', $selected) }}" method="post" class="flex-fill"
@@ -186,6 +189,9 @@
                                   data-confirm="{{ $approveText }}" data-confirm-rows="{{ json_encode($approveRows) }}" data-confirm-cancel="Keep pending" data-confirm-ok="Approve {{ $amount }}">
                                 @csrf
                                 <input type="hidden" name="page" value="{{ $refunds->currentPage() }}">
+                                @foreach (\App\Http\Controllers\RefundController::FILTER_KEYS as $key)
+                                    <input type="hidden" name="{{ $key }}" value="{{ $filters[$key] }}">
+                                @endforeach
                                 <button type="submit" class="btn btn-primary w-100 text-nowrap">Approve {{ $amount }}</button>
                             </form>
                         </div>

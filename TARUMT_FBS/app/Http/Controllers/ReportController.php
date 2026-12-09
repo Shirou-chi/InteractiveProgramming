@@ -21,8 +21,8 @@ class ReportController extends Controller
         $validator = $this->checkDates($request, []);
 
         $range = [
-            'from' => is_string($request->input('from')) ? $request->input('from') : '',
-            'to' => is_string($request->input('to')) ? $request->input('to') : '',
+            'from' => ListTools::date($request->input('from')),
+            'to' => ListTools::date($request->input('to')),
         ];
         $filters = $this->filters($request);
 

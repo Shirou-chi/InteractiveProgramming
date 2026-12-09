@@ -24,6 +24,8 @@ class RefundController extends Controller
 
     const ADMIN_SORTS = ['pending-first' => 'Pending first', 'newest' => 'Newest', 'oldest' => 'Oldest', 'amount-high' => 'Amount: high to low', 'amount-low' => 'Amount: low to high'];
 
+    const FILTER_KEYS = ['q', 'status', 'venue', 'facility', 'from', 'to', 'sort'];
+
     public function create(Request $request)
     {
         if (! $request->filled('payment')) {
@@ -224,7 +226,7 @@ class RefundController extends Controller
         $approvedTotal = Refund::where('status', 'approved')->sum('amount');
         $rejectedCount = Refund::where('status', 'rejected')->count();
         $anyRefunds = Refund::exists();
-        $hasFilters = $filters['q'] || $filters['status'] || $filters['venue'] || $filters['facility'] || $filters['from'] || $filters['to'];
+        $hasFilters = $filters['q'] !== '' || $filters['status'] !== '' || $filters['venue'] !== '' || $filters['facility'] !== '' || $filters['from'] !== '' || $filters['to'] !== '';
         $showDetail = $request->filled('refund');
 
         return ListTools::listView($request, 'payment.admin.refunds', 'payment.admin.partials.refunds-list', compact('refunds', 'pendingCount', 'selected', 'approvedTotal', 'rejectedCount', 'anyRefunds', 'filters', 'hasFilters', 'showDetail'));
@@ -365,14 +367,14 @@ class RefundController extends Controller
             && $refund->payment->shares()->where('status', 'paid')->exists();
 
         if ($refund->payment->status !== 'paid' && ! $unfinishedSplit) {
-            return redirect()->route('payment.admin.refunds', ['page' => max(1, $request->integer('page')), 'refund' => $refund->id])
+            return redirect()->route('payment.admin.refunds', $this->adminBack($request, $refund))
                 ->withErrors(['refund' => 'This payment is no longer paid, so it cannot be refunded.']);
         }
 
         $result = RefundService::refundPayment($refund->payment);
 
         if (! $result['ok']) {
-            return redirect()->route('payment.admin.refunds', ['page' => max(1, $request->integer('page')), 'refund' => $refund->id])
+            return redirect()->route('payment.admin.refunds', $this->adminBack($request, $refund))
                 ->withErrors(['stripe' => $result['message']]);
         }
 
@@ -400,7 +402,7 @@ class RefundController extends Controller
             RefundService::refundBooking($cancelled, 'Booking cancelled after an approved refund');
         }
 
-        return redirect()->route('payment.admin.refunds', ['page' => max(1, $request->integer('page')), 'refund' => $refund->id])
+        return redirect()->route('payment.admin.refunds', $this->adminBack($request, $refund))
             ->with('status', 'Refund of RM' . number_format($refund->amount, 2) . ' approved.');
     }
 
@@ -420,8 +422,15 @@ class RefundController extends Controller
 
         $refund->update(['status' => 'rejected', 'reviewed_by' => $admin->user_id]);
 
-        return redirect()->route('payment.admin.refunds', ['page' => max(1, $request->integer('page')), 'refund' => $refund->id])
+        return redirect()->route('payment.admin.refunds', $this->adminBack($request, $refund))
             ->with('status', 'Refund request rejected.');
+    }
+
+    private function adminBack(Request $request, Refund $refund)
+    {
+        $filters = array_filter($request->only(self::FILTER_KEYS), fn ($value) => $value !== null && $value !== '');
+
+        return ['page' => max(1, $request->integer('page')), 'refund' => $refund->id] + $filters;
     }
 
     private function findPaidPayment($id)

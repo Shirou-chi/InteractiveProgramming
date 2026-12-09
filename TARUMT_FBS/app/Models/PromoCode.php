@@ -30,14 +30,28 @@ class PromoCode extends Model
         return $this->hasMany(Payment::class);
     }
 
-    public function usesCount($exceptBookingId = null)
+    public function scopeWithUseCount($query)
     {
-        $query = $this->payments()->where(function ($query) {
+        return $query->withCount(['payments as uses_count' => fn ($payments) => self::countsAsUse($payments)]);
+    }
+
+    private static function countsAsUse($payments)
+    {
+        return $payments->where(function ($query) {
             $query->where('status', 'paid')
                 ->orWhere(function ($query) {
                     $query->where('status', 'pending')->where('due_at', '>', now());
                 });
         });
+    }
+
+    public function usesCount($exceptBookingId = null)
+    {
+        if (! $exceptBookingId && isset($this->attributes['uses_count'])) {
+            return $this->attributes['uses_count'];
+        }
+
+        $query = self::countsAsUse($this->payments());
 
         if ($exceptBookingId) {
             $query->where('booking_id', '!=', $exceptBookingId);

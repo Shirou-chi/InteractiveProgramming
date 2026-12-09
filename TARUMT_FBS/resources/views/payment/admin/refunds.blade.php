@@ -23,8 +23,8 @@
         </div>
         <div class="d-none d-md-block">
             @include('payment.admin.partials.export-menu', [
-                'csv' => route('payment.admin.refunds.export', array_filter($filters)),
-                'pdf' => route('payment.admin.refunds.print', array_filter($filters)),
+                'csv' => route('payment.admin.refunds.export', array_filter($filters, fn ($value) => $value !== '')),
+                'pdf' => route('payment.admin.refunds.print', array_filter($filters, fn ($value) => $value !== '')),
                 'csvBase' => route('payment.admin.refunds.export'),
                 'pdfBase' => route('payment.admin.refunds.print'),
                 'disabled' => ! $anyRefunds,
@@ -60,7 +60,7 @@
                         $on = $filters['status'] === $chip['status'];
                         $chipQuery = array_merge($filters, ['status' => $on ? '' : $chip['status']]);
                     @endphp
-                    <a href="{{ route('payment.admin.refunds', array_filter($chipQuery)) }}" class="status-chip {{ $on ? 'active' : '' }}"
+                    <a href="{{ route('payment.admin.refunds', array_filter($chipQuery, fn ($value) => $value !== '')) }}" class="status-chip {{ $on ? 'active' : '' }}"
                        data-chip-for="status" data-chip-value="{{ $chip['status'] }}" @if ($on) aria-current="true" @endif>
                         <span class="dot {{ $chip['colour'] }}"></span> {{ $chip['label'] }} <span class="status-chip-value">{{ $chip['value'] }}</span>
                     </a>

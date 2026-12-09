@@ -15,8 +15,8 @@
             <p class="text-body-secondary mb-0">{{ $activeCount }} codes live. Codes take money off the base price before SST; members see a discount line at checkout.</p>
         </div>
         @include('payment.admin.partials.export-menu', [
-            'csv' => route('payment.admin.promo-codes.export', array_filter($filters)),
-            'pdf' => route('payment.admin.promo-codes.print', array_filter($filters)),
+            'csv' => route('payment.admin.promo-codes.export', array_filter($filters, fn ($value) => $value !== '')),
+            'pdf' => route('payment.admin.promo-codes.print', array_filter($filters, fn ($value) => $value !== '')),
             'csvBase' => route('payment.admin.promo-codes.export'),
             'pdfBase' => route('payment.admin.promo-codes.print'),
         ])
@@ -57,6 +57,9 @@
                     @csrf
                     @method('PUT')
                     <input type="hidden" name="page" value="{{ $codes->currentPage() }}">
+                    @foreach (\App\Http\Controllers\PromoCodeController::FILTER_KEYS as $key)
+                        <input type="hidden" name="{{ $key }}" value="{{ $filters[$key] }}">
+                    @endforeach
             @else
                 <form action="{{ route('payment.admin.promo-codes.store') }}" method="post" class="card h-100" aria-labelledby="new-title">
                     @csrf
@@ -89,11 +92,11 @@
                     </div>
                     <div class="row g-3 mb-3">
                         <x-date-picker name="starts_date" id="starts" label="Starts on" :value="old('starts_date', $editing?->starts_at->format('Y-m-d'))" :error="$errors->first('starts_date') ?: $errors->first('starts_at')" class="col-7" />
-                        <x-time-picker name="starts_time" id="starts-time" label="At" mode="admin" :value="old('starts_time', $editing?->starts_at->format('H:i'))" :error="$errors->first('starts_time')" class="col-5" />
+                        <x-time-picker name="starts_time" id="starts-time" label="At" mode="admin" :step="1" :value="old('starts_time', $editing?->starts_at->format('H:i'))" :error="$errors->first('starts_time')" class="col-5" />
                     </div>
                     <div class="row g-3 mb-3">
                         <x-date-picker name="ends_date" id="ends" label="Ends on" :value="old('ends_date', $editing?->ends_at->format('Y-m-d'))" :error="$errors->first('ends_date') ?: $errors->first('ends_at')" class="col-7" />
-                        <x-time-picker name="ends_time" id="ends-time" label="At" mode="admin" :value="old('ends_time', $editing?->ends_at->format('H:i'))" :error="$errors->first('ends_time')" class="col-5" />
+                        <x-time-picker name="ends_time" id="ends-time" label="At" mode="admin" :step="1" :value="old('ends_time', $editing?->ends_at->format('H:i'))" :error="$errors->first('ends_time')" class="col-5" />
                     </div>
                     <div class="mb-3">
                         <label for="max-uses" class="form-label">Max uses (leave empty for no limit)</label>
