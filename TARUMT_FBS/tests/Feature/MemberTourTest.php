@@ -72,6 +72,17 @@ class MemberTourTest extends TestCase
         $this->assertMatchesRegularExpression('/bottom-nav d-md-none.*?' . preg_quote(route('payment.history'), '/') . '/s', $html);
     }
 
+    public function test_bottom_nav_has_no_refunds_tab_and_keeps_payments_active_on_refunds(): void
+    {
+        $member = User::where('email', 'demo@student.tarc.edu.my')->firstOrFail();
+
+        $html = $this->actingAs($member)->get(route('payment.refunds'))->assertOk()->getContent();
+        preg_match('/bottom-nav d-md-none.*?<\/nav>/s', $html, $nav);
+
+        $this->assertStringNotContainsString(route('payment.refunds'), $nav[0]);
+        $this->assertMatchesRegularExpression('/href="' . preg_quote(route('payment.history'), '/') . '" class="rail-link active"/', $nav[0]);
+    }
+
     public function test_other_member_pages_do_not_load_the_tour(): void
     {
         $member = User::where('email', 'demo@student.tarc.edu.my')->firstOrFail();

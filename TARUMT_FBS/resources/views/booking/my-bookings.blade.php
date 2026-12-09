@@ -226,9 +226,13 @@
 
     @foreach ($cards as $card)
         @if ($card['canChange'])
+            @php
+                $isSplit = $card['booking']->payments->contains(fn ($payment) => $payment->shares->isNotEmpty());
+                $refundText = 'RM' . number_format($card['refund'], 2) . ($isSplit ? ' (your share) goes back to your card. Each player\'s share goes back to the card they paid with.' : ' goes back to your card.');
+            @endphp
             <x-cancel-modal :id="'cancel-' . $card['booking']->id" :action="route('booking.cancel', ['booking' => $card['booking']->id])"
                             :title="'Cancel ' . $card['name'] . ', ' . $card['booking']->starts_at->format('D j M H:i') . '?'"
-                            :text="$card['refund'] > 0 ? 'The court goes back to other members. RM' . number_format($card['refund'], 2) . ' goes back to your card.' : 'The court goes back to other members. If you paid, we refund you automatically.'" />
+                            :text="$card['refund'] > 0 ? 'The court goes back to other members. ' . $refundText : 'The court goes back to other members. If you paid, we refund you automatically.'" />
         @endif
     @endforeach
 
