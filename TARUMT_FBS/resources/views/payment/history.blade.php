@@ -59,7 +59,7 @@
                     @foreach ($rows as $payment)
                         @php
                             $openRefund = $payment->refunds->whereIn('status', ['pending', 'approved'])->first();
-                            $type = $payment->shares->isNotEmpty() ? 'Split' : ucfirst($payment->type);
+                            $type = $payment->shares->isNotEmpty() ? 'Split' : ($payment->type === 'equipment' ? 'Equipment rental' : ucfirst($payment->type));
                         @endphp
                         <div class="money-row money-row-3 py-3 {{ $loop->last ? '' : 'border-bottom' }}">
                             <div>
