@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Facility;
+use App\Services\BookingRules;
 use App\Services\PenaltyService;
 use Illuminate\Http\Request;
 
@@ -14,13 +15,39 @@ class HomeController extends Controller
         $member = $user->member;
 
         $bookings = $member->bookings()
-            ->with('unit.facility')
+            ->with('unit.facility', 'payments.shares')
             ->whereNull('purpose')
             ->whereNotIn('status', ['cancelled', 'no_show', 'rejected'])
             ->where('ends_at', '>', now())
             ->orderBy('starts_at')
-            ->limit(3)
             ->get();
+
+        $unpaid = [];
+
+        foreach ($bookings as $booking) {
+            if ($booking->status !== 'pending' || $booking->payments->where('status', 'paid')->isNotEmpty()) {
+                continue;
+            }
+
+            $pending = $booking->payments->where('status', 'pending')->first();
+            $payBy = $pending?->due_at ?? $booking->created_at->copy()->addMinutes(BookingRules::PENDING_HOLD_MINUTES);
+
+            if ($payBy->isPast()) {
+                continue;
+            }
+
+            $unpaid[$booking->id] = [
+                'booking' => $booking,
+                'by' => $payBy,
+                'url' => $pending && $pending->shares->isNotEmpty()
+                    ? route('payment.split-status', ['payment' => $pending->id])
+                    : route('payment.checkout', ['booking' => $booking->id]),
+            ];
+        }
+
+        $bookings = $bookings->filter(fn ($booking) => $booking->status !== 'pending' || isset($unpaid[$booking->id]) || $booking->payments->where('status', 'paid')->isNotEmpty())
+            ->take(3)
+            ->values();
 
         $shares = $member->paymentShares()
             ->with('payment.booking.unit.facility', 'payment.booking.member.user')
@@ -47,6 +74,7 @@ class HomeController extends Controller
 
         return view('shared.home', [
             'bookings' => $bookings,
+            'unpaid' => $unpaid,
             'shares' => $shares,
             'notifications' => $notifications,
             'ban' => PenaltyService::activeBan($member),

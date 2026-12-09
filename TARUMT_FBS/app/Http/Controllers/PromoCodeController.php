@@ -13,7 +13,7 @@ class PromoCodeController extends Controller
     {
         abort_unless(Admin::current(), 403);
 
-        $codes = PromoCode::withCount('payments')->orderByDesc('id')->paginate(10)->withQueryString();
+        $codes = PromoCode::orderByDesc('id')->paginate(10)->withQueryString();
         $activeCount = PromoCode::where('starts_at', '<=', now())->where('ends_at', '>', now())->count();
         $editing = PromoCode::find($request->integer('edit'));
 
@@ -46,14 +46,27 @@ class PromoCodeController extends Controller
     {
         abort_unless(Admin::current(), 403);
 
-        if ($promoCode->starts_at > now()) {
-            $promoCode->starts_at = now();
-        }
-
-        $promoCode->ends_at = now();
+        $promoCode->starts_at = $promoCode->ends_at;
         $promoCode->save();
 
         return redirect()->route('payment.admin.promo-codes', ['page' => max(1, $request->integer('page'))])->with('status', 'Promo code ' . $promoCode->code . ' deactivated.');
+    }
+
+    public function reactivate(Request $request, PromoCode $promoCode)
+    {
+        abort_unless(Admin::current(), 403);
+
+        $page = max(1, $request->integer('page'));
+
+        if ($promoCode->status() !== 'Deactivated' || $promoCode->ends_at->isPast()) {
+            return redirect()->route('payment.admin.promo-codes', ['page' => $page, 'edit' => $promoCode->id])
+                ->withErrors(['code' => 'Set a new start and end date, then save to bring this code back.']);
+        }
+
+        $promoCode->starts_at = now();
+        $promoCode->save();
+
+        return redirect()->route('payment.admin.promo-codes', ['page' => $page])->with('status', 'Promo code ' . $promoCode->code . ' reactivated.');
     }
 
     private function rules(Request $request, $id = null)

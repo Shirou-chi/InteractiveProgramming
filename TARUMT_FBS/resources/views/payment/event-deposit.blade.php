@@ -23,6 +23,7 @@
             ['label' => 'SST 6%', 'amount' => (float) $deposit->sst + (float) $balance->sst],
             ['label' => 'Platform fee', 'amount' => (float) $deposit->fee + (float) $balance->fee],
         ];
+        $sameDue = $deposit->due_at->format('Y-m-d H:i') === $balance->due_at->format('Y-m-d H:i');
     @endphp
 
     @if (session('warning'))
@@ -46,21 +47,27 @@
             <section class="card h-100" aria-labelledby="plan-title">
                 <div class="card-body">
                     <h2 id="plan-title" class="h3 mb-3">Payment plan</h2>
+                    @if ($sameDue)
+                        <p class="fw-semibold mb-0">Due {{ $deposit->due_at->format('D j M, H:i') }}</p>
+                        <p class="small text-body-secondary mb-2">The deposit and the balance are both due then.</p>
+                    @endif
                     @foreach ($parts as $part)
                         <div class="py-3 {{ $loop->last ? '' : 'border-bottom' }}">
                             <div class="money-row money-row-3">
                                 <div>
                                     <p class="fw-semibold mb-0">{{ $part['title'] }}</p>
-                                    <p class="small mb-0 {{ $part['overdue'] ? 'text-danger' : ($part['canPay'] ? 'text-warning' : 'text-body-secondary') }}">
-                                        Due {{ $part['payment']->due_at->format('D j M, H:i') }}{{ $part['payment']->type === 'balance' ? ', 7 days before the event' : '' }}
-                                    </p>
+                                    @unless ($sameDue)
+                                        <p class="small mb-0 {{ $part['overdue'] ? 'text-danger' : ($part['canPay'] ? 'text-warning' : 'text-body-secondary') }}">
+                                            Due {{ $part['payment']->due_at->format('D j M, H:i') }}{{ $part['payment']->type === 'balance' ? ', 7 days before the event' : '' }}
+                                        </p>
+                                    @endunless
                                 </div>
                                 <span class="money-row-amount fs-5">RM{{ number_format($part['payment']->amount, 2) }}</span>
                                 <x-status-badge :type="$part['pill'][0]" :label="$part['pill'][1]" />
                             </div>
                             @if ($part['canPay'])
                                 <p class="small text-body-secondary mt-2 mb-3">Pay by then to keep the date.</p>
-                                <a href="{{ route('payment.gateway', ['payment' => $part['payment']->id]) }}" class="btn btn-primary">Pay {{ strtolower($part['payment']->type) }} RM{{ number_format($part['payment']->amount, 2) }}</a>
+                                <a href="{{ route('payment.checkout', ['payment' => $part['payment']->id]) }}" class="btn btn-primary">Pay {{ strtolower($part['payment']->type) }} RM{{ number_format($part['payment']->amount, 2) }}</a>
                             @elseif ($part['overdue'])
                                 <p class="small text-danger mt-2 mb-0">This part is overdue. Please contact the sports office.</p>
                             @endif

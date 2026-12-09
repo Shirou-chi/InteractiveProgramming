@@ -109,12 +109,47 @@ class ReportTest extends TestCase
     public function test_revenue_per_category_is_paid_minus_approved_refunds(): void
     {
         $this->assertSame([
-            'Category,"Paid (RM)","Refunded (RM)","Revenue (RM)"',
-            'Fitness,0.00,0.00,0.00',
-            'Recreation,20.00,0.00,20.00',
-            'Sports,80.00,30.00,50.00',
-            'Total,100.00,30.00,70.00',
+            'Category,"Paid (RM)","Refunded (RM)","Gross (RM)","SST (RM)","Fee (RM)","Net (RM)"',
+            'Fitness,0.00,0.00,0.00,0.00,0.00,0.00',
+            'Recreation,20.00,0.00,20.00,0.00,0.00,20.00',
+            'Sports,80.00,30.00,50.00,0.00,0.00,50.00',
+            'Total,100.00,30.00,70.00,0.00,0.00,70.00',
         ], $this->csv('revenue'));
+    }
+
+    public function test_revenue_splits_gross_into_sst_fee_and_net(): void
+    {
+        $booking = $this->booking(Unit::where('name', 'Room 1')->first(), '2026-11-10 10:00:00', '2026-11-10 11:00:00', 'confirmed');
+        $payment = $this->payment($booking, 'paid', 10.60, '2026-11-10 09:00:00');
+        $payment->update(['subtotal' => 8.00, 'sst' => 0.60, 'fee' => 2.00]);
+
+        $this->assertContains('Recreation,30.60,0.00,30.60,0.60,2.00,28.00', $this->csv('revenue'));
+
+        $this->get('/admin/reports?' . $this->range)
+            ->assertSee('Revenue by payment date')
+            ->assertSee('Bookings by booking date')
+            ->assertSee('Less SST (6%)')
+            ->assertSee('RM80.60')
+            ->assertSee('RM78.00');
+    }
+
+    public function test_usage_csv_lists_each_facility_name_once(): void
+    {
+        $twin = Facility::create([
+            'category_id' => Category::first()->id,
+            'name' => 'Karaoke',
+            'building' => 'Library',
+            'booking_mode' => 'unit',
+            'opens_at' => '10:00',
+            'closes_at' => '22:00',
+        ]);
+        $room = Unit::create(['facility_id' => $twin->id, 'name' => 'Room 9', 'floor' => '1', 'min_pax' => 1, 'max_pax' => 8]);
+        $this->booking($room, '2026-11-06 10:00:00', '2026-11-06 11:00:00', 'confirmed');
+
+        $lines = $this->csv('usage');
+
+        $this->assertSame(1, count(preg_grep('/^Karaoke,/', $lines)));
+        $this->assertContains('Karaoke,2,2.5', $lines);
     }
 
     public function test_usage_counts_bookings_and_hours_per_facility(): void
@@ -177,8 +212,8 @@ class ReportTest extends TestCase
 
         $rows = $this->csv('revenue');
 
-        $this->assertContains("'=1+2,0.00,0.00,0.00", $rows);
-        $this->assertNotContains('=1+2,0.00,0.00,0.00', $rows);
+        $this->assertContains("'=1+2,0.00,0.00,0.00,0.00,0.00,0.00", $rows);
+        $this->assertNotContains('=1+2,0.00,0.00,0.00,0.00,0.00,0.00', $rows);
     }
 
     public function test_cells_starting_with_a_tab_are_escaped(): void

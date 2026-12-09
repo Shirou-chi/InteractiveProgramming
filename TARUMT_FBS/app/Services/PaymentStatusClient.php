@@ -16,7 +16,7 @@ class PaymentStatusClient
         self::$message = 'Payment service unavailable';
 
         try {
-            $response = Http::timeout(5)->get($url, [
+            $response = Http::timeout(5)->withHeaders(['X-Module-Key' => (string) config('services.module_api.key')])->get($url, [
                 'requestID' => 'M3-' . Str::uuid(),
                 'timeStamp' => now()->format('Y-m-d H:i:s'),
                 'bookingID' => $bookingId,

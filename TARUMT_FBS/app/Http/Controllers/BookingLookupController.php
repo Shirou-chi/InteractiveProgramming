@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Admin;
+use App\Models\Member;
 use App\Services\BookingServiceClient;
 use Illuminate\Http\Request;
 
@@ -15,7 +17,9 @@ class BookingLookupController extends Controller
         $booking = null;
         $message = null;
 
-        if ($bookingID) {
+        if ($bookingID && ! $this->canSee($bookingID)) {
+            $message = 'No booking found';
+        } elseif ($bookingID) {
             $booking = BookingServiceClient::details($bookingID);
 
             if (! $booking) {
@@ -24,5 +28,17 @@ class BookingLookupController extends Controller
         }
 
         return view('payment.booking-lookup', compact('bookingID', 'booking', 'message'));
+    }
+
+    private function canSee($bookingID)
+    {
+        if (Admin::current()) {
+            return true;
+        }
+
+        $member = Member::current();
+
+        return $member->bookings()->where('id', $bookingID)->exists()
+            || $member->bookingParticipants()->where('booking_id', $bookingID)->exists();
     }
 }

@@ -7,6 +7,8 @@ import { live } from './live';
 
 window.bootstrap = bootstrap;
 
+document.querySelectorAll('[data-bs-toggle="popover"]').forEach((trigger) => new bootstrap.Popover(trigger));
+
 initDatePickers();
 initTimePickers();
 
@@ -290,6 +292,35 @@ if (eventVenue) {
         }
     });
     venueMenu.addEventListener('click', showHours);
+
+    const form = eventVenue.closest('form');
+    const estimate = form.querySelector('[data-event-estimate]');
+
+    function showEstimate() {
+        const picked = venueMenu.querySelector('.dropdown-item[data-value="' + venueInput.value + '"]');
+        const date = form.elements.date.value;
+        const hours = Number(form.elements.to.value.slice(0, 2)) - Number(form.elements.from.value.slice(0, 2));
+
+        if (!picked || !/^\d{4}-\d{2}-\d{2}$/.test(date) || !(hours > 0)) {
+            estimate.hidden = true;
+            return;
+        }
+
+        const day = new Date(date + 'T00:00:00').getDay();
+        const rate = Number(day === 0 || day === 6 ? picked.dataset.rateWeekend : picked.dataset.rateWeekday);
+        const total = rate * hours;
+
+        estimate.querySelector('[data-estimate-total]').textContent = 'RM' + total.toFixed(2);
+        estimate.querySelector('[data-estimate-hours]').textContent = hours;
+        estimate.querySelector('[data-estimate-rate]').textContent = rate.toFixed(2);
+        estimate.querySelector('[data-estimate-deposit]').textContent = 'RM' + (total / 2).toFixed(2);
+        estimate.hidden = false;
+    }
+
+    form.addEventListener('input', showEstimate);
+    form.addEventListener('change', showEstimate);
+    venueMenu.addEventListener('click', showEstimate);
+    showEstimate();
 }
 
 const firstInvalid = document.querySelector('[data-focus-error] .is-invalid');

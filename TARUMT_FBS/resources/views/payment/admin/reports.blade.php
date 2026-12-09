@@ -41,8 +41,8 @@
             }
 
             $stats = [
-                ['label' => 'Revenue', 'number' => 'RM' . number_format($total, 2), 'sub' => 'RM' . number_format($refundedTotal, 2) . ' refunded', 'subColour' => 'text-body-secondary'],
-                ['label' => 'Bookings', 'number' => number_format($bookings->count()), 'sub' => number_format($hoursTotal, 1) . ' booked hours', 'subColour' => 'text-body-secondary'],
+                ['label' => 'Revenue by payment date', 'number' => 'RM' . number_format($total, 2), 'sub' => 'RM' . number_format($refundedTotal, 2) . ' refunded', 'subColour' => 'text-body-secondary'],
+                ['label' => 'Bookings by booking date', 'number' => number_format($bookings->count()), 'sub' => number_format($hoursTotal, 1) . ' booked hours', 'subColour' => 'text-body-secondary'],
                 ['label' => 'No-show rate', 'number' => number_format($noShowRate, 1) . '%', 'sub' => $noShowCount . ' ' . Str::plural('no-show', $noShowCount), 'subColour' => $noShowCount > 0 ? 'text-danger' : 'text-body-secondary'],
                 ['label' => 'Busiest hour', 'number' => $busiestHour === null ? '-' : sprintf('%02d:00', $busiestHour), 'sub' => $busiestText, 'subColour' => 'text-body-secondary'],
             ];
@@ -100,14 +100,26 @@
                                         </div>
                                     @endforeach
                                     <div class="money-row pt-2">
-                                        <dt>Total</dt>
+                                        <dt>Gross total</dt>
                                         <dd class="money-row-amount mb-0">RM{{ number_format($total, 2) }}</dd>
+                                    </div>
+                                    <div class="money-row pt-2 small text-body-secondary">
+                                        <dt class="fw-normal">Less SST (6%)</dt>
+                                        <dd class="money-row-amount mb-0">RM{{ number_format($sstTotal, 2) }}</dd>
+                                    </div>
+                                    <div class="money-row pt-1 small text-body-secondary">
+                                        <dt class="fw-normal">Less platform fees</dt>
+                                        <dd class="money-row-amount mb-0">RM{{ number_format($feeTotal, 2) }}</dd>
+                                    </div>
+                                    <div class="money-row pt-2">
+                                        <dt>Net</dt>
+                                        <dd class="money-row-amount mb-0">RM{{ number_format($total - $sstTotal - $feeTotal, 2) }}</dd>
                                     </div>
                                 </dl>
                             </div>
                         </div>
                     </div>
-                    <div class="card-footer small text-body-secondary px-4 py-3">Paid payments in this range, minus approved refunds.</div>
+                    <div class="card-footer small text-body-secondary px-4 py-3">Revenue counts payments by the date they were paid, minus approved refunds. Bookings count by the date of the booking. Net is gross minus SST and platform fees.</div>
                 </section>
             </div>
 

@@ -29,7 +29,10 @@ class EventRequestController extends Controller
 
         foreach ($this->venueUnits() as $unit) {
             $venues[$unit->id] = $unit->name;
-            $hours[$unit->id] = $this->hoursFor($unit);
+            $hours[$unit->id] = $this->hoursFor($unit) + [
+                'rateWeekday' => (float) $unit->facility->prices()->where('day_type', 'weekday')->max('amount'),
+                'rateWeekend' => (float) $unit->facility->prices()->where('day_type', 'weekend')->max('amount'),
+            ];
             $facilities[$unit->facility_id] = $unit->facility->name;
             $venueFacilities[$unit->id] = $unit->facility_id;
         }

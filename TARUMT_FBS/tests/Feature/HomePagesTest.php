@@ -119,6 +119,45 @@ class HomePagesTest extends TestCase
             ->assertDontSee('payment=' . $payment->id, false);
     }
 
+    public function test_member_home_shows_an_unpaid_booking_as_a_to_do_without_a_ticket(): void
+    {
+        $member = $this->newMember('Unpaid Player', 'unpaid@student.tarc.edu.my', 'M7010');
+        $booking = $this->booking($member, today()->addDay()->setTime(9, 0), ['status' => 'pending', 'booking_as' => 'alumni']);
+        $code = 'BK-' . str_pad($booking->id, 5, '0', STR_PAD_LEFT);
+        $payBy = $booking->created_at->copy()->addMinutes(15)->format('H:i');
+
+        $this->actingAs($member->user)
+            ->get(route('home'))
+            ->assertOk()
+            ->assertSee('Not paid. Pay by ' . $payBy . ' or the court is released.')
+            ->assertSee('Pay now')
+            ->assertSee(route('payment.checkout', ['booking' => $booking->id]))
+            ->assertSee('Pay for ')
+            ->assertDontSee($code)
+            ->assertDontSee(route('booking.show-ticket', ['booking' => $booking->id]))
+            ->assertDontSee('Nothing to do right now.');
+    }
+
+    public function test_unpaid_booking_uses_the_payment_due_time_and_hides_once_released(): void
+    {
+        $member = $this->newMember('Unpaid Player', 'unpaid@student.tarc.edu.my', 'M7010');
+        $held = $this->booking($member, today()->addDay()->setTime(9, 0), ['status' => 'pending']);
+        $payment = $this->pendingPayment($held);
+        $payment->update(['due_at' => now()->addMinutes(7)]);
+
+        $this->actingAs($member->user)
+            ->get(route('home'))
+            ->assertSee('Pay by ' . $payment->due_at->format('H:i') . ' or the court is released.');
+
+        $held->forceFill(['created_at' => now()->subMinutes(20)])->save();
+        $payment->update(['due_at' => now()->subMinute()]);
+
+        $this->get(route('home'))
+            ->assertOk()
+            ->assertDontSee('or the court is released.')
+            ->assertDontSee('BK-' . str_pad($held->id, 5, '0', STR_PAD_LEFT));
+    }
+
     public function test_member_home_shows_an_active_ban(): void
     {
         $member = $this->demoMember();

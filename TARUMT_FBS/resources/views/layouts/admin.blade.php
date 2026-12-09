@@ -3,6 +3,10 @@
         'Overview' => [
             ['route' => 'payment.admin.reports', 'icon' => 'bi-bar-chart', 'label' => 'Reports', 'patterns' => ['admin/reports*']],
         ],
+        'Payments' => [
+            ['route' => 'payment.admin.promo-codes', 'icon' => 'bi-ticket-perforated', 'label' => 'Promo codes', 'patterns' => ['admin/promo-codes*']],
+            ['route' => 'payment.admin.refunds', 'icon' => 'bi-arrow-counterclockwise', 'label' => 'Refunds', 'patterns' => ['admin/refunds*']],
+        ],
         'Members' => [
             ['route' => 'member.admin.users', 'icon' => 'bi-people', 'label' => 'Users', 'patterns' => ['admin/users*']],
             ...(auth()->user()?->admin?->isSuperAdmin() ? [
@@ -22,10 +26,6 @@
         'Bookings' => [
             ['route' => 'booking.admin.check-in', 'icon' => 'bi-qr-code-scan', 'label' => 'QR check-in', 'patterns' => ['admin/check-in*']],
             ['route' => 'booking.admin.event-approval', 'icon' => 'bi-calendar-event', 'label' => 'Event requests', 'patterns' => ['admin/events*']],
-        ],
-        'Payments' => [
-            ['route' => 'payment.admin.promo-codes', 'icon' => 'bi-ticket-perforated', 'label' => 'Promo codes', 'patterns' => ['admin/promo-codes*']],
-            ['route' => 'payment.admin.refunds', 'icon' => 'bi-arrow-counterclockwise', 'label' => 'Refunds', 'patterns' => ['admin/refunds*']],
         ],
     ];
 

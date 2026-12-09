@@ -2,7 +2,9 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Admin;
 use App\Models\Booking;
+use App\Models\Member;
 use App\Models\Payment;
 use App\Models\Price;
 use Illuminate\Http\Request;
@@ -12,9 +14,19 @@ class PaymentApiController extends Controller
     public function status(Request $request)
     {
         $requestID = $request->query('requestID');
+        $admin = Admin::current();
+        $member = Member::current();
+
+        if (! $admin && ! $member && ! $this->hasModuleKey($request)) {
+            return $this->response(401, 'Unauthorized', null, $requestID);
+        }
 
         if (! $request->filled(['requestID', 'timeStamp', 'bookingID']) || filter_var($request->query('bookingID'), FILTER_VALIDATE_INT) === false) {
             return $this->response(400, 'Invalid Request', null, $requestID);
+        }
+
+        if (! $admin && $member && ! Booking::where('id', $request->query('bookingID'))->where('member_id', $member->user_id)->exists()) {
+            return $this->response(200, 'Payment Not Found', null, $requestID);
         }
 
         $payment = Payment::where('booking_id', $request->query('bookingID'))->latest('id')->first();
@@ -65,6 +77,13 @@ class PaymentApiController extends Controller
         }
 
         return $this->response(200, 'Payment Found', $data, $requestID);
+    }
+
+    private function hasModuleKey(Request $request)
+    {
+        $key = (string) config('services.module_api.key');
+
+        return $key !== '' && hash_equals($key, (string) $request->header('X-Module-Key'));
     }
 
     private function isFree(Booking $booking)

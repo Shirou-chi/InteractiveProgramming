@@ -77,6 +77,18 @@ class EventPaymentTest extends TestCase
         $this->assertSame(2, $booking->payments()->count());
     }
 
+    public function test_one_due_line_when_deposit_and_balance_are_due_together(): void
+    {
+        $booking = $this->event('2026-12-10 09:00:00', '2026-12-10 10:00:00');
+
+        $response = $this->get('/events/payment?booking=' . $booking->id)->assertOk();
+        [$deposit, $balance] = $this->parts($booking);
+
+        $this->assertSame($deposit->due_at->format('Y-m-d H:i'), $balance->due_at->format('Y-m-d H:i'));
+        $this->assertSame(1, substr_count($response->getContent(), 'Due ' . $deposit->due_at->format('D j M, H:i')));
+        $response->assertSee('both due then');
+    }
+
     public function test_student_event_pays_the_highest_rate(): void
     {
         $booking = $this->event();
@@ -133,7 +145,7 @@ class EventPaymentTest extends TestCase
         $this->assertSame('2026-12-09 09:00:00', $balance->due_at->format('Y-m-d H:i:s'));
     }
 
-    public function test_deadlines_come_from_when_the_parts_are_made_not_updated_at(): void
+    public function test_late_page_visit_counts_from_approval_and_still_gives_a_day(): void
     {
         $this->travelTo('2026-11-01 10:00:00');
         $booking = $this->event();
@@ -145,7 +157,7 @@ class EventPaymentTest extends TestCase
             ->assertDontSee('request approved');
         [$deposit, $balance] = $this->parts($booking);
 
-        $this->assertSame('2026-12-21 10:00:00', $deposit->due_at->format('Y-m-d H:i:s'));
+        $this->assertSame('2026-12-08 10:00:00', $deposit->due_at->format('Y-m-d H:i:s'));
         $this->assertSame('2026-12-30 09:00:00', $balance->due_at->format('Y-m-d H:i:s'));
     }
 
@@ -194,14 +206,21 @@ class EventPaymentTest extends TestCase
             ->assertSessionHas('warning', 'Please pay the deposit first.');
         $this->post('/checkout/gateway', ['payment_id' => $balance->id, 'method' => 'card'])
             ->assertRedirect(route('payment.event-deposit', ['booking' => $booking->id]));
-        $this->get('/checkout/gateway?payment=' . $deposit->id)->assertOk()->assertSee('Pay RM32.80');
+        $this->get('/checkout/gateway?payment=' . $deposit->id)->assertRedirect(route('payment.checkout', ['payment' => $deposit->id]));
+        $this->get('/checkout?payment=' . $deposit->id)
+            ->assertOk()
+            ->assertSee('Pay the deposit')
+            ->assertSee('Deposit to pay')
+            ->assertSee('Pay RM32.80')
+            ->assertSee('name="method"', false)
+            ->assertSee('name="payment_id" value="' . $deposit->id . '"', false);
 
         $deposit->update(['status' => 'paid', 'paid_at' => now()]);
 
         $this->get('/events/payment?booking=' . $booking->id)
             ->assertSee('Pay balance RM32.80')
             ->assertDontSee('Pay deposit');
-        $this->get('/checkout/gateway?payment=' . $balance->id)->assertOk();
+        $this->get('/checkout?payment=' . $balance->id)->assertOk()->assertSee('Pay the balance')->assertSee('Balance to pay');
     }
 
     public function test_overdue_part_sends_the_member_back_with_a_message(): void
@@ -286,5 +305,18 @@ class EventPaymentTest extends TestCase
         $cancelled = $this->event();
         $cancelled->update(['status' => 'cancelled']);
         $this->get('/events/payment?booking=' . $cancelled->id)->assertNotFound();
+    }
+
+    public function test_deposit_success_page_says_when_the_balance_is_due(): void
+    {
+        $booking = $this->event();
+        $this->get('/events/payment?booking=' . $booking->id);
+        [$deposit, $balance] = $this->parts($booking);
+        $deposit->update(['status' => 'paid', 'method' => 'card', 'card_last4' => '4242', 'receipt_no' => 'RCP-20261207-00005', 'paid_at' => now()]);
+
+        $this->view('payment.success', ['payment' => $deposit->fresh()])
+            ->assertSee('Deposit paid. RM32.80 balance due ' . $balance->due_at->format('D j M') . '.')
+            ->assertSee('Pay balance')
+            ->assertSee(route('payment.checkout', ['payment' => $balance->id]));
     }
 }

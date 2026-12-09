@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Http\Controllers\CheckoutController;
 use App\Models\Booking;
 use App\Models\Member;
 use App\Models\Payment;
@@ -81,23 +82,6 @@ class CheckoutTest extends TestCase
             ->assertSee('RM17.90');
     }
 
-    public function test_fully_discounted_booking_is_free_and_creates_no_payment(): void
-    {
-        $booking = $this->alumniBooking();
-        PromoCode::create([
-            'code' => 'FREE100',
-            'discount_type' => 'percent',
-            'discount_value' => 100,
-            'starts_at' => now()->subDay(),
-            'ends_at' => now()->addMonth(),
-        ]);
-
-        $this->post('/checkout', ['booking_id' => $booking->id, 'promo_code' => 'FREE100'])
-            ->assertRedirect(route('payment.checkout', ['booking' => $booking->id]));
-
-        $this->assertSame(0, Payment::count());
-    }
-
     public function test_gateway_and_split_refuse_a_zero_amount_payment(): void
     {
         config(['services.stripe.secret' => null]);
@@ -149,17 +133,145 @@ class CheckoutTest extends TestCase
             ->assertSee('RM16.31');
     }
 
-    public function test_checkout_has_no_pay_with_or_split_controls(): void
+    public function test_checkout_is_one_page_with_methods_split_and_a_single_pay_button(): void
     {
         $booking = $this->alumniBooking();
+        $each = number_format(intdiv(1790, $booking->unit->max_pax) / 100, 2);
 
         $this->get('/checkout?booking=' . $booking->id)
             ->assertOk()
-            ->assertDontSee('name="method"', false)
-            ->assertDontSee('name="split"', false)
+            ->assertSee('action="' . route('payment.gateway.pay') . '"', false)
+            ->assertSee('name="method"', false)
+            ->assertSee('FPX online banking')
+            ->assertSee('Pay RM17.90')
+            ->assertSee('name="split"', false)
+            ->assertSee($booking->unit->max_pax . ' players pay RM' . $each . ' each')
             ->assertDontSee("Touch 'n Go")
             ->assertDontSee('<dt class="fw-normal text-body-secondary">Promo</dt>', false)
             ->assertSee('action="' . route('payment.checkout') . '#promo-title"', false);
+    }
+
+    public function test_split_button_creates_the_payment_and_opens_the_split_page(): void
+    {
+        $booking = $this->alumniBooking();
+
+        $this->post('/checkout', ['booking_id' => $booking->id, 'split' => 1])
+            ->assertRedirect(route('payment.split-pick', ['payment' => Payment::first()->id]));
+    }
+
+    public function test_pay_button_creates_the_payment_from_the_booking_and_comes_back_on_a_stripe_error(): void
+    {
+        config(['services.stripe.secret' => null]);
+        $booking = $this->alumniBooking();
+
+        $this->post('/checkout/gateway', ['booking_id' => $booking->id, 'promo_code' => 'WELCOME10', 'method' => 'card'])
+            ->assertRedirect(route('payment.checkout', ['booking' => $booking->id, 'promo' => 'WELCOME10']))
+            ->assertSessionHasErrors(['stripe' => CheckoutController::PAYMENT_START_FAILED_MESSAGE]);
+
+        $payment = Payment::first();
+        $this->assertSame('16.31', $payment->amount);
+        $this->assertSame('pending', $payment->status);
+        $this->assertNull($payment->method);
+    }
+
+    public function test_pay_without_a_method_asks_for_one(): void
+    {
+        $booking = $this->alumniBooking();
+
+        $this->post('/checkout/gateway', ['booking_id' => $booking->id])
+            ->assertSessionHasErrors(['method' => 'Pick how you want to pay.']);
+    }
+
+    public function test_old_gateway_page_redirects_to_the_merged_page(): void
+    {
+        $booking = $this->alumniBooking();
+        $payment = Payment::create([
+            'booking_id' => $booking->id,
+            'type' => 'booking',
+            'status' => 'pending',
+            'subtotal' => 15.00,
+            'discount' => 0,
+            'sst' => 0.90,
+            'fee' => 2.00,
+            'amount' => 17.90,
+            'due_at' => now()->addMinutes(15),
+        ]);
+
+        $this->get('/checkout/gateway?payment=' . $payment->id)
+            ->assertRedirect(route('payment.checkout', ['booking' => $booking->id]));
+    }
+
+    public function test_a_paid_payment_opened_again_goes_to_its_receipt_without_charging(): void
+    {
+        $booking = $this->alumniBooking();
+        $payment = Payment::create([
+            'booking_id' => $booking->id,
+            'type' => 'booking',
+            'status' => 'paid',
+            'method' => 'card',
+            'card_last4' => '4242',
+            'subtotal' => 15.00,
+            'discount' => 0,
+            'sst' => 0.90,
+            'fee' => 2.00,
+            'amount' => 17.90,
+            'receipt_no' => 'RCP-20261207-00001',
+            'paid_at' => now(),
+        ]);
+        $receipt = route('payment.receipt', ['payment' => $payment->id]);
+        $message = 'Already paid. You were not charged again.';
+
+        $this->get('/checkout/gateway?payment=' . $payment->id)->assertRedirect($receipt)->assertSessionHas('status', $message);
+        $this->get('/checkout?payment=' . $payment->id)->assertRedirect($receipt)->assertSessionHas('status', $message);
+        $this->post('/checkout/gateway', ['payment_id' => $payment->id, 'method' => 'card'])->assertRedirect($receipt)->assertSessionHas('status', $message);
+        $this->get('/checkout/cancelled?payment_id=' . $payment->id)->assertRedirect($receipt)->assertSessionHas('status', $message);
+
+        $this->followingRedirects()->get('/checkout/gateway?payment=' . $payment->id)->assertOk()->assertSee($message);
+    }
+
+    public function test_stripe_cancel_page_offers_pay_now_and_cancel_booking(): void
+    {
+        $booking = $this->alumniBooking();
+        $payment = Payment::create([
+            'booking_id' => $booking->id,
+            'type' => 'booking',
+            'status' => 'pending',
+            'subtotal' => 15.00,
+            'discount' => 0,
+            'sst' => 0.90,
+            'fee' => 2.00,
+            'amount' => 17.90,
+            'due_at' => now()->addMinutes(15),
+        ]);
+
+        $this->get('/checkout/cancelled?payment_id=' . $payment->id)
+            ->assertOk()
+            ->assertSee('Payment cancelled. You have not been charged.')
+            ->assertSee('We hold the court for 15 minutes.')
+            ->assertSee('Pay now')
+            ->assertSee('href="' . route('payment.checkout', ['booking' => $booking->id]) . '"', false)
+            ->assertSee('Cancel booking')
+            ->assertSee('action="' . route('booking.cancel', ['booking' => $booking->id]) . '"', false);
+    }
+
+    public function test_someone_elses_cancel_page_returns_404(): void
+    {
+        $user = User::create(['name' => 'Other Student', 'email' => 'other@student.tarc.edu.my', 'password' => 'password', 'status' => 'active']);
+        $other = Member::create(['user_id' => $user->id, 'member_no' => 'M0002', 'joined_at' => now(), 'email' => $user->email]);
+        $booking = $this->alumniBooking();
+        $booking->update(['member_id' => $other->user_id]);
+        $payment = Payment::create([
+            'booking_id' => $booking->id,
+            'type' => 'booking',
+            'status' => 'pending',
+            'subtotal' => 15.00,
+            'discount' => 0,
+            'sst' => 0.90,
+            'fee' => 2.00,
+            'amount' => 17.90,
+        ]);
+
+        $this->get('/checkout/cancelled?payment_id=' . $payment->id)->assertNotFound();
     }
 
     public function test_applied_promo_says_how_much_it_takes_off_and_can_be_removed(): void
@@ -203,7 +315,7 @@ class CheckoutTest extends TestCase
         }
     }
 
-    public function test_store_creates_a_pending_payment_and_goes_to_the_gateway(): void
+    public function test_store_creates_a_pending_payment_and_goes_back_to_the_pay_page(): void
     {
         $booking = $this->alumniBooking();
 
@@ -214,7 +326,7 @@ class CheckoutTest extends TestCase
         ]);
 
         $payment = Payment::first();
-        $response->assertRedirect('/checkout/gateway?payment=' . $payment->id);
+        $response->assertRedirect(route('payment.checkout', ['booking' => $booking->id, 'promo' => 'WELCOME10']));
 
         $this->assertSame(1, Payment::count());
         $this->assertSame('booking', $payment->type);

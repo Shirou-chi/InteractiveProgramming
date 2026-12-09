@@ -31,7 +31,7 @@ class EventPaymentController extends CheckoutController
             Booking::lockForUpdate()->find($booking->id);
 
             if (! $booking->payments()->whereIn('type', ['deposit', 'balance'])->exists()) {
-                $this->createParts($booking);
+                $this->createParts($booking, $booking->updated_at);
             }
         });
 
@@ -85,10 +85,10 @@ class EventPaymentController extends CheckoutController
         ];
     }
 
-    public function createParts(Booking $booking)
+    public function createParts(Booking $booking, $approvedAt = null)
     {
         $full = $this->breakdown($booking, null);
-        $due = $this->dueDates($booking, now());
+        $due = $this->dueDates($booking, $approvedAt ?? now());
         $deposit = ['type' => 'deposit', 'status' => 'pending', 'due_at' => $due['deposit']];
         $balance = ['type' => 'balance', 'status' => 'pending', 'due_at' => $due['balance']];
 

@@ -35,24 +35,14 @@
                             <tbody>
                                 @foreach ($codes as $code)
                                     @php
-                                        $endedEarly = $code->updated_at && abs($code->updated_at->diffInSeconds($code->ends_at)) < 60;
-
-                                        if ($code->ends_at->isPast() && $endedEarly) {
-                                            $status = 'Deactivated';
-                                        } elseif ($code->ends_at->isPast()) {
-                                            $status = 'Expired';
-                                        } elseif ($code->starts_at->isFuture()) {
-                                            $status = 'Scheduled';
-                                        } else {
-                                            $status = 'Active';
-                                        }
+                                        $status = $code->status();
 
                                         $isEditing = $editing?->id === $code->id;
                                     @endphp
                                     <tr @class(['table-active' => $isEditing]) @if ($isEditing) aria-current="true" @endif>
                                         <td>
-                                            <span class="d-block font-monospace fw-medium {{ in_array($status, ['Expired', 'Deactivated']) ? 'text-body-secondary' : '' }}">{{ $code->code }}</span>
-                                            <small class="d-block text-body-secondary text-nowrap">Used <span class="font-monospace">{{ $code->payments_count }} / {{ $code->max_uses ?? '∞' }}</span></small>
+                                            <span class="d-block font-monospace fw-medium {{ in_array($status, ['Expired', 'Deactivated', 'Used up']) ? 'text-body-secondary' : '' }}">{{ $code->code }}</span>
+                                            <small class="d-block text-body-secondary text-nowrap">Used <span class="font-monospace">{{ $code->usesCount() }} / {{ $code->max_uses ?? '∞' }}</span></small>
                                             <div class="d-flex flex-wrap gap-2 mt-2">
                                                 <a href="{{ route('payment.admin.promo-codes', ['page' => $codes->currentPage(), 'edit' => $code->id]) }}#new-title" class="btn btn-sm btn-secondary">Edit</a>
                                                 @if (in_array($status, ['Active', 'Scheduled']))
@@ -61,6 +51,13 @@
                                                         @csrf
                                                         <input type="hidden" name="page" value="{{ $codes->currentPage() }}">
                                                         <button type="submit" class="btn btn-sm btn-secondary">Deactivate</button>
+                                                    </form>
+                                                @endif
+                                                @if ($status === 'Deactivated' && $code->ends_at->isFuture())
+                                                    <form action="{{ route('payment.admin.promo-codes.reactivate', $code) }}" method="post">
+                                                        @csrf
+                                                        <input type="hidden" name="page" value="{{ $codes->currentPage() }}">
+                                                        <button type="submit" class="btn btn-sm btn-secondary">Reactivate</button>
                                                     </form>
                                                 @endif
                                             </div>

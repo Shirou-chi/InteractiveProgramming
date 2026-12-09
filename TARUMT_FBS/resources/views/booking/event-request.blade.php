@@ -40,7 +40,7 @@
 
     $venueData = [];
     foreach ($hours as $unitId => $venue) {
-        $venueData[$unitId] = ['opens' => $venue['opens'], 'closes' => $venue['closes'], 'hours-text' => $venue['text']];
+        $venueData[$unitId] = ['opens' => $venue['opens'], 'closes' => $venue['closes'], 'hours-text' => $venue['text'], 'rate-weekday' => $venue['rateWeekday'] ?? 0, 'rate-weekend' => $venue['rateWeekend'] ?? 0];
     }
 @endphp
 
@@ -110,6 +110,12 @@
                         <span data-hours-text>{{ $venueHours['text'] ?? 'Whole hours only.' }}</span>
                         We check closures and other bookings when you send it.
                     </p>
+                    @unless ($event)
+                        <p class="mt-3 mb-0" data-event-estimate hidden aria-live="polite">
+                            Estimate: <strong data-estimate-total></strong> (<span data-estimate-hours></span> h at RM<span data-estimate-rate></span> an hour, before SST and fees).
+                            50% deposit: <strong data-estimate-deposit></strong>.
+                        </p>
+                    @endunless
                 </div>
                 <div class="card-footer d-flex flex-wrap gap-2 px-4 py-3">
                     @if ($event)

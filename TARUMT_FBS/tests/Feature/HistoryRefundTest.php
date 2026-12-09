@@ -147,6 +147,35 @@ class HistoryRefundTest extends TestCase
             ->assertSee('RM17.90');
     }
 
+    public function test_receipt_puts_the_reference_in_a_detail_line_and_shows_what_was_paid_for(): void
+    {
+        $payment = $this->paidPayment();
+        $place = $payment->booking->unit->facility->name . ' ' . $payment->booking->unit->name;
+
+        $this->get('/payments/' . $payment->id . '/receipt')
+            ->assertSee('Card ending 4242')
+            ->assertDontSee('Card ending 4242 · pi_test_123')
+            ->assertSee('Reference: pi_test_123')
+            ->assertSee('Payment for')
+            ->assertSee($place)
+            ->assertSee('Post spare places');
+
+        $payment->booking->update(['purpose' => 'Club tournament']);
+
+        $this->get('/payments/' . $payment->id . '/receipt')->assertDontSee('Post spare places');
+    }
+
+    public function test_history_hides_the_refund_link_on_a_free_promo_payment(): void
+    {
+        $payment = $this->paidPayment();
+
+        $this->get('/payments')->assertSee('Ask for a refund');
+
+        $payment->update(['amount' => 0, 'method' => 'promo', 'card_last4' => null, 'reference' => null]);
+
+        $this->get('/payments')->assertDontSee('Ask for a refund');
+    }
+
     public function test_receipt_is_404_for_others_and_unpaid(): void
     {
         $unpaid = $this->paidPayment();
@@ -250,7 +279,40 @@ class HistoryRefundTest extends TestCase
         $this->get('/admin/refunds')
             ->assertOk()
             ->assertSee("Reject this RM17.90 refund for " . $name . "?", false)
-            ->assertSee("Send RM17.90 back to " . $name . " through Stripe?", false);
+            ->assertSee('Approve refund of RM17.90 and cancel this booking?', false)
+            ->assertSee('Refund request: RM17.90 to ' . $name);
+    }
+
+    public function test_admin_refund_heading_and_badge_follow_the_status(): void
+    {
+        $this->signInAsAdmin();
+        $refund = $this->pendingRefund($this->paidPayment());
+        $refund->update(['status' => 'rejected']);
+
+        $this->get('/admin/refunds')
+            ->assertSee('Rejected: RM17.90 to')
+            ->assertSee('pill-danger', false);
+
+        $refund->update(['status' => 'approved']);
+
+        $this->get('/admin/refunds')
+            ->assertSee('Approved: RM17.90 to')
+            ->assertSee('pill-success', false);
+    }
+
+    public function test_admin_refund_shows_who_paid_each_share(): void
+    {
+        $this->signInAsAdmin();
+        $payment = $this->paidPayment();
+        $payment->update(['method' => 'split']);
+        $payment->shares()->create(['member_id' => $this->demoMember()->user_id, 'amount' => 8.95, 'status' => 'paid', 'reference' => 'pi_share_1']);
+        $payment->shares()->create(['member_id' => $this->otherMember()->user_id, 'amount' => 8.95, 'status' => 'paid', 'reference' => 'pi_share_2']);
+        $this->pendingRefund($payment);
+
+        $this->get('/admin/refunds')
+            ->assertSee('Who paid')
+            ->assertSee('Other Student')
+            ->assertSee('RM8.95');
     }
 
     public function test_admin_list_explains_where_requests_come_from_when_empty(): void
