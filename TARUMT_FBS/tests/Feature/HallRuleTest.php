@@ -88,7 +88,7 @@ class HallRuleTest extends TestCase
             ->assertSessionHasErrors(['unit_id' => BookingRules::HALL_FACILITY . ' is for events only. Send an event request instead.']);
         $this->assertSame($count, Booking::count());
 
-        $this->get('/events/new')->assertSee(BookingRules::HALL_FACILITY . ' · Whole hall');
+        $this->get('/events/new')->assertSee(BookingRules::HALL_FACILITY)->assertSee('Whole hall');
         $this->requestHall()->assertRedirect(route('booking.event-status'));
         $this->assertSame($count + 1, Booking::count());
     }

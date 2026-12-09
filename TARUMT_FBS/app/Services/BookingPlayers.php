@@ -8,7 +8,7 @@ use App\Models\Facility;
 use App\Models\Member;
 use App\Models\OpenMatch;
 use App\Models\Unit;
-use Illuminate\Support\Str;
+use Illuminate\Support\Carbon;
 
 class BookingPlayers
 {
@@ -31,7 +31,7 @@ class BookingPlayers
             ->first();
     }
 
-    public static function problem($player, Member $booker, Facility $facility)
+    public static function problem($player, Member $booker, Facility $facility, ?Carbon $day = null)
     {
         if (! $player) {
             return 'No member has this student or staff ID.';
@@ -49,10 +49,14 @@ class BookingPlayers
             return $player->user->name . ' cannot book ' . $facility->name . '.';
         }
 
+        if ($day && BookingRules::bookingOnDay($player, $day)) {
+            return $player->user->name . ' already has a booking on ' . $day->format('D j M') . '.';
+        }
+
         return null;
     }
 
-    public static function check(array $data, Unit $unit, Member $booker)
+    public static function check(array $data, Unit $unit, Member $booker, ?Carbon $day = null)
     {
         if (! isset($data['players'])) {
             return [[], [], 0];
@@ -62,6 +66,10 @@ class BookingPlayers
 
         if ($players > $unit->max_pax) {
             return [['players' => $unit->name . ' takes up to ' . $unit->max_pax . ' players.'], [], 0];
+        }
+
+        if ($players < $unit->min_pax) {
+            return [['players' => $unit->facility->name . ' needs at least ' . $unit->min_pax . ' players.'], [], 0];
         }
 
         $ids = array_slice(array_values($data['player_ids'] ?? []), 0, max(0, $players - 1));
@@ -74,7 +82,7 @@ class BookingPlayers
             }
 
             $player = self::find($id);
-            $problem = self::problem($player, $booker, $unit->facility);
+            $problem = self::problem($player, $booker, $unit->facility, $day);
 
             if (! $problem && isset($members[$player->user_id])) {
                 $problem = 'You already added this player.';
@@ -91,19 +99,7 @@ class BookingPlayers
             return [$errors, [], 0];
         }
 
-        $known = 1 + count($members);
-        $open = (int) ($data['open_places'] ?? 0);
-        $room = $unit->max_pax - $known;
-
-        if ($open > $room) {
-            return [['open_places' => 'You can open up to ' . $room . ' ' . Str::plural('place', $room) . '. ' . $unit->name . ' takes up to ' . $unit->max_pax . ' players.'], [], 0];
-        }
-
-        if (max($players, $known + $open) < $unit->min_pax) {
-            $short = $unit->min_pax - max($players, $known + $open);
-
-            return [['open_places' => $unit->facility->name . ' needs at least ' . $unit->min_pax . ' players. Add more players or open ' . $short . ' ' . Str::plural('place', $short) . ' for others to join.'], [], 0];
-        }
+        $open = $players - 1 - count($members);
 
         return [[], $members, $open];
     }

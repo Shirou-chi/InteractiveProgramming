@@ -15,22 +15,8 @@
             </div>
         </div>
         <form method="get" action="{{ route('payment.admin.reports') }}" class="row g-3 align-items-end">
-            <div class="col-sm-6 col-lg-3">
-                <label for="from" class="form-label">From</label>
-                <input type="date" id="from" name="from" class="form-control @error('from') is-invalid @enderror" value="{{ $range['from'] }}" required
-                       @error('from') aria-invalid="true" aria-describedby="from-error" @enderror>
-                @error('from')
-                    <div id="from-error" class="invalid-feedback">{{ $message }}</div>
-                @enderror
-            </div>
-            <div class="col-sm-6 col-lg-3">
-                <label for="to" class="form-label">To</label>
-                <input type="date" id="to" name="to" class="form-control @error('to') is-invalid @enderror" value="{{ $range['to'] }}" required
-                       @error('to') aria-invalid="true" aria-describedby="to-error" @enderror>
-                @error('to')
-                    <div id="to-error" class="invalid-feedback">{{ $message }}</div>
-                @enderror
-            </div>
+            <x-date-picker name="from" label="From" :value="$range['from']" :error="$errors->first('from')" required class="col-sm-6 col-lg-3" />
+            <x-date-picker name="to" label="To" :value="$range['to']" :error="$errors->first('to')" required class="col-sm-6 col-lg-3" />
             <div class="col-auto">
                 <button type="submit" class="btn btn-primary">Show</button>
             </div>

@@ -1,110 +1,14 @@
 import 'bootstrap-icons/font/bootstrap-icons.css';
 import * as bootstrap from 'bootstrap';
+import './live-validate';
+import { initDatePickers } from './date-picker';
+import { initTimePickers } from './time-picker';
 import { live } from './live';
 
 window.bootstrap = bootstrap;
 
-document.querySelectorAll('[data-facility-photo-scope]').forEach((scope) => {
-    const viewer = scope.querySelector('[data-facility-photo-viewer]');
-    const enlargedPhoto = viewer.querySelector('img');
-    const label = viewer.querySelector('[data-facility-photo-label]');
-
-    scope.addEventListener('click', (event) => {
-        const thumbnail = event.target.closest('[data-facility-photo]');
-        if (!thumbnail) return;
-
-        const photo = thumbnail.querySelector('img');
-        enlargedPhoto.src = photo.src;
-        enlargedPhoto.alt = photo.alt;
-        label.textContent = photo.alt;
-        viewer.showModal();
-    });
-
-    viewer.querySelector('[data-facility-photo-close]').addEventListener('click', () => viewer.close());
-    viewer.addEventListener('close', () => enlargedPhoto.removeAttribute('src'));
-    viewer.addEventListener('keydown', (event) => {
-        if (event.key === 'Escape') event.stopPropagation();
-    });
-
-    const input = scope.querySelector('[data-facility-photo-input]');
-    if (!input) return;
-
-    const previews = scope.querySelector('[data-facility-photo-previews]');
-    const template = scope.querySelector('[data-facility-photo-template]');
-    const error = scope.querySelector('[data-facility-photo-error]');
-    const coverInput = scope.querySelector('[data-facility-cover-input]');
-    const firstPhotoCover = input.hasAttribute('data-first-photo-cover');
-    const maxPhotos = Number(input.dataset.facilityPhotoInput);
-    const maxBytes = Number(input.dataset.maxBytes);
-    let selectedPhotos = [];
-    let previewUrls = [];
-
-    function syncFiles() {
-        const transfer = new DataTransfer();
-        for (const photo of selectedPhotos) transfer.items.add(photo);
-        input.files = transfer.files;
-    }
-
-    function renderPreviews() {
-        for (const url of previewUrls) URL.revokeObjectURL(url);
-        previewUrls = [];
-        previews.replaceChildren();
-
-        selectedPhotos.forEach((file, index) => {
-            const isCover = index === 0 && firstPhotoCover && !coverInput?.files.length;
-            const preview = template.content.firstElementChild.cloneNode(true);
-            const thumbnail = preview.querySelector('[data-facility-photo]');
-            const photo = thumbnail.querySelector('img');
-            const url = URL.createObjectURL(file);
-            previewUrls.push(url);
-            photo.src = url;
-            photo.alt = isCover ? `${file.name} (cover)` : file.name;
-            thumbnail.setAttribute('aria-label', `Enlarge ${photo.alt}`);
-            preview.querySelector('[data-facility-cover-label]').hidden = !isCover;
-
-            const remove = preview.querySelector('[data-remove-facility-photo]');
-            remove.setAttribute('aria-label', `Remove ${file.name}`);
-            remove.addEventListener('click', () => {
-                selectedPhotos.splice(index, 1);
-                syncFiles();
-                renderPreviews();
-                error.textContent = '';
-                const nextRemove = previews.children[Math.min(index, selectedPhotos.length - 1)]?.querySelector('[data-remove-facility-photo]');
-                (nextRemove ?? input).focus();
-            });
-            previews.append(preview);
-        });
-    }
-
-    coverInput?.addEventListener('change', renderPreviews);
-
-    input.addEventListener('change', () => {
-        const files = [...selectedPhotos];
-        for (const candidate of input.files) {
-            const alreadySelected = files.some((file) => file.name === candidate.name
-                && file.size === candidate.size && file.lastModified === candidate.lastModified);
-            if (!alreadySelected) files.push(candidate);
-        }
-
-        let message = '';
-        if (files.length > maxPhotos) {
-            message = `Select up to ${maxPhotos} photos.`;
-        } else if (files.some((file) => file.size > maxBytes)) {
-            message = 'Each photo must be 2 MB or smaller.';
-        } else if (files.some((file) => !/\.(jpe?g|png|webp)$/i.test(file.name))) {
-            message = 'Select JPG, PNG or WebP photos.';
-        }
-
-        error.textContent = message;
-        input.classList.remove('is-invalid');
-        input.removeAttribute('aria-invalid');
-        if (!message) {
-            selectedPhotos = files;
-            renderPreviews();
-        }
-        syncFiles();
-    });
-});
+initDatePickers();
+initTimePickers();
 
 document.querySelectorAll('[data-password-requirements]').forEach((list) => {
     const input = document.getElementById(list.dataset.passwordInput);
@@ -224,6 +128,36 @@ document.querySelectorAll('.form-dropdown[data-filter-by]').forEach((dropdown) =
     source.querySelector('.dropdown-menu').addEventListener('click', applyFilter);
     applyFilter();
 });
+
+const eventVenue = document.querySelector('.form-dropdown[data-event-venue]');
+
+if (eventVenue) {
+    const venueInput = eventVenue.querySelector('input[type="hidden"]');
+    const venueMenu = eventVenue.querySelector('.dropdown-menu');
+    const facilityMenu = document.getElementById('event-facility').closest('.form-dropdown').querySelector('.dropdown-menu');
+
+    function showHours() {
+        const picked = venueMenu.querySelector('.dropdown-item[data-value="' + venueInput.value + '"]');
+
+        if (!picked || !picked.dataset.opens) {
+            return;
+        }
+
+        document.querySelectorAll('[data-time-picker]').forEach((picker) => {
+            picker.dispatchEvent(new CustomEvent('hours-change', { detail: { opens: picked.dataset.opens, closes: picked.dataset.closes } }));
+        });
+        document.querySelector('[data-hours-text]').textContent = picked.dataset.hoursText;
+    }
+
+    facilityMenu.addEventListener('click', () => {
+        const first = venueMenu.querySelector('li:not([hidden]) .dropdown-item');
+
+        if (!venueInput.value && first) {
+            first.click();
+        }
+    });
+    venueMenu.addEventListener('click', showHours);
+}
 
 const firstInvalid = document.querySelector('[data-focus-error] .is-invalid');
 if (firstInvalid) {
@@ -363,13 +297,16 @@ function slotElement(old, cell) {
 }
 
 function showSlots(grid, panel, data) {
-    data.cells.forEach((cell) => {
+    (data.cells || []).forEach((cell) => {
         const old = panel.querySelector('[data-time="' + cell.time + '"]');
         if (!old) {
             return;
         }
         if (old.dataset.state === cell.state) {
-            old.querySelector('.slot-label').textContent = cell.label;
+            const oldLabel = old.querySelector('.slot-label');
+            if (oldLabel) {
+                oldLabel.textContent = cell.label;
+            }
             return;
         }
         if (old.classList.contains('slot-selected')) {
@@ -405,7 +342,7 @@ if (liveGrid) {
 const liveSchedule = document.querySelector('[data-live-schedule]');
 if (liveSchedule) {
     live(liveSchedule.dataset.liveSchedule, 30000, (data) => {
-        data.rows.forEach((row) => {
+        (data.rows || []).forEach((row) => {
             row.cells.forEach((cell) => {
                 const td = liveSchedule.querySelector('[data-unit="' + row.unitID + '"][data-hour="' + cell.hour + '"]');
                 if (!td) {

@@ -250,9 +250,104 @@ class DamageReportTest extends TestCase
         $this->put('/admin/damage-reports/' . $report->id . '/assign', ['assigned_to' => ''])
             ->assertSessionHasErrors(['assigned_to' => 'Pick an admin to assign.']);
         $this->assertSame(DamageReport::OPEN, $report->fresh()->status);
+    }
 
-        $this->put('/admin/damage-reports/' . $report->id . '/dismiss')->assertSessionHasNoErrors();
-        $this->assertSame(DamageReport::DISMISSED, $report->fresh()->status);
-        $this->assertSame(0, Closure::where('unit_id', $this->court->id)->where('reason', 'Under repair')->count());
+    public function test_booking_mode_lists_only_my_bookings_and_locks_facility_and_unit(): void
+    {
+        $squashCourt = Facility::where('name', 'Squash')->firstOrFail()->units()->firstOrFail();
+        $mine = $this->bookingFor($this->student->id, $squashCourt, today()->addDays(2)->setTime(10, 0));
+        $theirs = $this->bookingFor($this->otherMember()->user_id, $squashCourt, today()->addDays(3)->setTime(15, 0));
+        $cancelled = $this->bookingFor($this->student->id, $squashCourt, today()->addDays(4)->setTime(16, 0), 'cancelled');
+
+        $this->actingAs($this->student)->get('/facilities/report-damage?booking=' . $mine->id)
+            ->assertOk()
+            ->assertSee('Report for my booking')
+            ->assertSee('Spotted damage')
+            ->assertSee('<input type="hidden" name="mode" value="booking">', false)
+            ->assertSee('<input type="hidden" name="mode" value="spotted">', false)
+            ->assertSee('<input type="hidden" name="booking_id" value="' . $mine->id . '">', false)
+            ->assertSee('Squash · ' . $squashCourt->name . ' · ' . $mine->starts_at->format('D j M H:i'))
+            ->assertSee('value="' . $squashCourt->name . '" readonly', false)
+            ->assertDontSee('Squash · ' . $squashCourt->name . ' · ' . $theirs->starts_at->format('D j M H:i'))
+            ->assertDontSee('Squash · ' . $squashCourt->name . ' · ' . $cancelled->starts_at->format('D j M H:i'))
+            ->assertDontSee('<select', false);
+    }
+
+    public function test_ticket_report_link_opens_the_form_on_that_booking(): void
+    {
+        $squashCourt = Facility::where('name', 'Squash')->firstOrFail()->units()->firstOrFail();
+        $mine = $this->bookingFor($this->student->id, $squashCourt, today()->addDays(2)->setTime(10, 0));
+        $link = route('facility.report-damage', ['booking' => $mine->id]);
+
+        $this->actingAs($this->student)->get('/bookings/' . $mine->id . '/ticket')
+            ->assertOk()
+            ->assertSee('href="' . $link . '"', false);
+
+        $this->get($link)
+            ->assertSee('<input type="hidden" name="booking_id" value="' . $mine->id . '">', false)
+            ->assertSee('id="mode-booking-tab" class="btn btn-sm chip active"', false);
+    }
+
+    public function test_booking_mode_takes_the_unit_from_my_booking(): void
+    {
+        $squashCourt = Facility::where('name', 'Squash')->firstOrFail()->units()->firstOrFail();
+        $mine = $this->bookingFor($this->student->id, $squashCourt, now()->subHour());
+        $mine->update(['status' => 'checked_in']);
+
+        $this->actingAs($this->student)->post('/facilities/report-damage', [
+            'mode' => 'booking',
+            'booking_id' => $mine->id,
+            'facility_id' => $this->badminton->id,
+            'unit_id' => $this->court->id,
+            'description' => 'Wall panel is cracked.',
+        ])->assertRedirect('/facilities/report-damage')->assertSessionHasNoErrors();
+
+        $report = DamageReport::firstOrFail();
+        $this->assertSame($squashCourt->id, $report->unit_id);
+        $this->assertEquals($this->student->id, $report->reported_by);
+    }
+
+    public function test_booking_mode_rejects_bookings_that_are_not_mine(): void
+    {
+        $squashCourt = Facility::where('name', 'Squash')->firstOrFail()->units()->firstOrFail();
+        $theirs = $this->bookingFor($this->otherMember()->user_id, $squashCourt, today()->addDay()->setTime(10, 0));
+        $cancelled = $this->bookingFor($this->student->id, $squashCourt, today()->addDay()->setTime(11, 0), 'cancelled');
+        $old = $this->bookingFor($this->student->id, $squashCourt, today()->subDays(10)->setTime(11, 0));
+        $fields = ['mode' => 'booking', 'description' => 'Wall panel is cracked.'];
+
+        $this->actingAs($this->student)->post('/facilities/report-damage', $fields + ['booking_id' => $theirs->id])->assertForbidden();
+        $this->post('/facilities/report-damage', $fields + ['booking_id' => $cancelled->id])->assertSessionHasErrors('booking_id');
+        $this->post('/facilities/report-damage', $fields + ['booking_id' => $old->id])->assertSessionHasErrors('booking_id');
+        $this->post('/facilities/report-damage', $fields + ['booking_id' => 999999])->assertSessionHasErrors('booking_id');
+        $this->post('/facilities/report-damage', $fields)->assertSessionHasErrors(['booking_id' => 'Pick one of your bookings.']);
+
+        $this->assertSame(0, DamageReport::count());
+    }
+
+    public function test_mode_must_be_booking_or_spotted(): void
+    {
+        $this->report(['mode' => 'admin'])->assertSessionHasErrors('mode');
+        $this->actingAs($this->student)->post('/facilities/report-damage', [
+            'facility_id' => $this->badminton->id,
+            'unit_id' => $this->court->id,
+            'description' => 'Net is torn.',
+        ])->assertSessionHasErrors(['mode' => 'Pick how you want to report.']);
+
+        $this->assertSame(0, DamageReport::count());
+    }
+
+    public function test_booking_mode_errors_show_in_the_booking_form_only(): void
+    {
+        $squashCourt = Facility::where('name', 'Squash')->firstOrFail()->units()->firstOrFail();
+        $mine = $this->bookingFor($this->student->id, $squashCourt, today()->addDay()->setTime(10, 0));
+
+        $this->actingAs($this->student)->from('/facilities/report-damage')->followingRedirects()
+            ->post('/facilities/report-damage', ['mode' => 'booking', 'booking_id' => $mine->id, 'description' => ''])
+            ->assertOk()
+            ->assertSee('Describe the damage.')
+            ->assertSee('aria-describedby="booking-description-error"', false)
+            ->assertDontSee('aria-describedby="description-error"', false)
+            ->assertSee('id="mode-booking" class="tab-pane active"', false)
+            ->assertSee('value="' . $squashCourt->name . '" readonly', false);
     }
 }

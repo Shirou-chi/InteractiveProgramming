@@ -136,18 +136,18 @@ class EventRequestChangeTest extends TestCase
         $html = $this->get('/events/new')
             ->assertOk()
             ->assertSee('Whole hours only, from 8:00 AM to 10:00 PM.')
-            ->assertDontSee('<option value="07:00"', false)
+            ->assertDontSee('data-value="07:00"', false)
             ->getContent();
 
         $this->assertMatchesRegularExpression('/data-opens="08:00"\s+data-closes="22:00"/', $html);
-        $this->assertMatchesRegularExpression('/<option value="08:00"\s*>8:00 AM<\/option>/', $html);
-        $this->assertMatchesRegularExpression('/<option value="22:00"\s*>10:00 PM<\/option>/', $html);
+        $this->assertStringContainsString('data-value="08:00" aria-current="false">8:00 AM', $html);
+        $this->assertStringContainsString('data-value="22:00" aria-current="false">10:00 PM', $html);
 
         $this->assertLessThan(strpos($html, 'aria-labelledby="form-title"'), strpos($html, '>My requests</a>'));
         $this->assertStringContainsString('within 3 working days.</p>', substr($html, 0, strpos($html, '>My requests</a>')));
     }
 
-    public function test_hours_outside_the_picked_venue_are_disabled(): void
+    public function test_hours_outside_the_picked_venue_are_not_listed(): void
     {
         $hall = Facility::create([
             'category_id' => Category::first()->id,
@@ -161,15 +161,80 @@ class EventRequestChangeTest extends TestCase
 
         $html = $this->get('/events/new')->assertOk()->getContent();
 
-        $this->assertMatchesRegularExpression('/<option value="07:00"\s+disabled>7:00 AM<\/option>/', $html);
-        $this->assertMatchesRegularExpression('/<option value="08:00"\s*>8:00 AM<\/option>/', $html);
-        $this->assertMatchesRegularExpression('/<option value="23:00"\s+disabled>11:00 PM<\/option>/', $html);
+        $this->assertStringNotContainsString('data-value="07:00" aria-current', $html);
+        $this->assertStringContainsString('data-value="08:00" aria-current="false">8:00 AM', $html);
+        $this->assertStringNotContainsString('data-value="23:00" aria-current', $html);
         $this->assertMatchesRegularExpression('/data-opens="07:00"\s+data-closes="23:00"/', $html);
 
         $html = $this->withSession(['_old_input' => ['unit_id' => $hallUnit->id]])->get('/events/new')->getContent();
 
-        $this->assertMatchesRegularExpression('/<option value="07:00"\s*>7:00 AM<\/option>/', $html);
-        $this->assertMatchesRegularExpression('/<option value="23:00"\s*>11:00 PM<\/option>/', $html);
+        $this->assertStringContainsString('data-value="07:00" aria-current="false">7:00 AM', $html);
+        $this->assertStringContainsString('data-value="23:00" aria-current="false">11:00 PM', $html);
+    }
+
+    private function mainHall(): Unit
+    {
+        $hall = Facility::create([
+            'category_id' => Category::first()->id,
+            'name' => 'Main Hall',
+            'building' => 'Sports Complex',
+            'booking_mode' => 'unit',
+            'opens_at' => '07:00',
+            'closes_at' => '23:00',
+        ]);
+
+        return Unit::create(['facility_id' => $hall->id, 'name' => 'Whole hall', 'floor' => 'GF', 'min_pax' => 1, 'max_pax' => 200, 'is_active' => true]);
+    }
+
+    public function test_facility_link_picks_that_facility_and_its_first_court(): void
+    {
+        $hallUnit = $this->mainHall();
+
+        $this->get('/events/new?facility=' . $hallUnit->facility_id)
+            ->assertOk()
+            ->assertSee('<input type="hidden" name="facility_id" value="' . $hallUnit->facility_id . '">', false)
+            ->assertSee('<input type="hidden" name="unit_id" value="' . $hallUnit->id . '">', false);
+
+        $this->get('/events/new?facility=999')
+            ->assertSee('<input type="hidden" name="facility_id" value="' . $this->court(1)->facility_id . '">', false)
+            ->assertSee('<input type="hidden" name="unit_id" value="' . $this->court(1)->id . '">', false);
+    }
+
+    public function test_court_list_carries_the_facility_each_court_belongs_to(): void
+    {
+        $hallUnit = $this->mainHall();
+
+        $html = $this->get('/events/new')->assertOk()->getContent();
+
+        $this->assertMatchesRegularExpression('/data-value="' . $this->court(1)->id . '"[^>]*data-filter="' . $this->court(1)->facility_id . '"/', $html);
+        $this->assertMatchesRegularExpression('/data-value="' . $hallUnit->id . '"[^>]*data-filter="' . $hallUnit->facility_id . '"/', $html);
+        $this->assertStringContainsString('data-filter-by="event-facility"', $html);
+    }
+
+    public function test_old_court_and_its_facility_come_back_after_an_error(): void
+    {
+        $hallUnit = $this->mainHall();
+
+        $this->get('/events/new?facility=' . $this->court(1)->facility_id)
+            ->assertSee('<input type="hidden" name="unit_id" value="' . $this->court(1)->id . '">', false);
+
+        $this->withSession(['_old_input' => ['unit_id' => $hallUnit->id]])->get('/events/new?facility=' . $this->court(1)->facility_id)
+            ->assertSee('<input type="hidden" name="facility_id" value="' . $hallUnit->facility_id . '">', false)
+            ->assertSee('<input type="hidden" name="unit_id" value="' . $hallUnit->id . '">', false);
+
+        $this->send(['unit_id' => $hallUnit->id, 'purpose' => ''])->assertSessionHasErrors('purpose')->assertSessionHasInput('unit_id', $hallUnit->id);
+    }
+
+    public function test_moving_an_event_keeps_its_venue_fixed(): void
+    {
+        $this->mainHall();
+        $event = $this->myRequest();
+
+        $this->get('/events/' . $event->id . '/reschedule')
+            ->assertOk()
+            ->assertSee('value="Badminton · Court 2" readonly', false)
+            ->assertDontSee('name="unit_id"', false)
+            ->assertDontSee('name="facility_id"', false);
     }
 
     public function test_time_errors_use_the_input_format_and_land_on_their_own_field(): void
@@ -187,8 +252,8 @@ class EventRequestChangeTest extends TestCase
             'unit_id' => $this->court(1)->id, 'date' => '2026-12-19', 'from' => '20:00', 'to' => '23:00', 'purpose' => 'Late game',
         ])->assertOk()->getContent();
 
-        $this->assertStringContainsString('<div id="to-error" class="invalid-feedback">Badminton closes at 10:00 PM. Pick an end time by then.</div>', $html);
-        $this->assertStringNotContainsString('id="from-error"', $html);
+        $this->assertStringContainsString('<div id="time-to-error" class="invalid-feedback">Badminton closes at 10:00 PM. Pick an end time by then.</div>', $html);
+        $this->assertStringNotContainsString('id="time-from-error"', $html);
         $this->assertSame($count, Booking::count());
     }
 

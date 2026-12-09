@@ -20,17 +20,23 @@ use Illuminate\Validation\Rule;
 
 class EventRequestController extends Controller
 {
-    public function create()
+    public function create(Request $request)
     {
         $venues = [];
         $hours = [];
+        $facilities = [];
+        $venueFacilities = [];
 
         foreach ($this->venueUnits() as $unit) {
-            $venues[$unit->id] = $unit->facility->name . ' · ' . $unit->name;
+            $venues[$unit->id] = $unit->name;
             $hours[$unit->id] = $this->hoursFor($unit);
+            $facilities[$unit->facility_id] = $unit->facility->name;
+            $venueFacilities[$unit->id] = $unit->facility_id;
         }
 
-        return view('booking.event-request', compact('venues', 'hours'));
+        $facilityId = array_key_exists($request->integer('facility'), $facilities) ? $request->integer('facility') : array_key_first($facilities);
+
+        return view('booking.event-request', compact('venues', 'hours', 'facilities', 'venueFacilities', 'facilityId'));
     }
 
     public function store(Request $request)

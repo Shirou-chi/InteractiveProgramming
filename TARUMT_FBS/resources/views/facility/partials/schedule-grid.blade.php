@@ -1,6 +1,6 @@
 @php $day = date('D j M', strtotime($grid['date'])); @endphp
 @if (empty($grid['rows']))
-    <p class="text-body-secondary mb-0">No times left on this day.</p>
+    <p class="text-body-secondary mb-0" role="status">{{ $facility->units->where('is_active', true)->isEmpty() ? 'This facility has no units to book right now.' : 'No times left on this day, or the facility is closed. Pick another day.' }}</p>
 @else
     <div class="m2-grid" role="region" aria-label="Times on {{ $day }}" tabindex="0">
         <table class="m2-grid-table mb-0">

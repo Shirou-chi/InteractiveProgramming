@@ -204,7 +204,7 @@ class DemoSeeder extends Seeder
         $pending->qr_token ??= Str::random(32);
         $pending->save();
 
-        $matchStartsAt = today()->addDays(2)->setTime(20, 0);
+        $matchStartsAt = today()->addDays(4)->setTime(20, 0);
 
         $matchBooking = Booking::firstOrNew(
             ['member_id' => $secondMember->user_id, 'unit_id' => $units[3]->id]

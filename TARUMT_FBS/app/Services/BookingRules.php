@@ -159,7 +159,10 @@ class BookingRules
     {
         return self::activeBookings()
             ->with('unit.facility')
-            ->where('member_id', $member->user_id)
+            ->where(function ($query) use ($member) {
+                $query->where('member_id', $member->user_id)
+                    ->orWhereHas('bookingParticipants', fn ($query) => $query->where('member_id', $member->user_id));
+            })
             ->whereNull('purpose')
             ->where('starts_at', '>=', today())
             ->when($ignoreId, fn ($query) => $query->where('id', '!=', $ignoreId))

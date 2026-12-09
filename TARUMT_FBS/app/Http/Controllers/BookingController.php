@@ -139,7 +139,6 @@ class BookingController extends Controller
             'starts_at' => ['required', 'date_format:Y-m-d H:i', 'regex:/:00$/', 'after:now'],
             'hours' => ['nullable', 'integer', 'in:1,2'],
             'players' => ['nullable', 'integer', 'min:1'],
-            'open_places' => ['nullable', 'integer', 'min:0'],
             'player_ids' => ['nullable', 'array', 'max:20'],
             'player_ids.*' => ['nullable', 'string', 'max:32'],
         ], $this->timeMessages());
@@ -180,7 +179,7 @@ class BookingController extends Controller
             return back()->withErrors(['starts_at' => $this->notOpenMessage($startsAt)]);
         }
 
-        [$playerErrors, $players, $openPlaces] = $this->isShared($facility) ? [[], [], 0] : BookingPlayers::check($data, $unit, $member);
+        [$playerErrors, $players, $openPlaces] = $this->isShared($facility) ? [[], [], 0] : BookingPlayers::check($data, $unit, $member, $startsAt);
 
         if ($playerErrors) {
             return back()->withInput()->withErrors($playerErrors);
@@ -281,11 +280,13 @@ class BookingController extends Controller
         $data = $request->validate([
             'id' => ['required', 'string', 'max:32'],
             'facility' => ['required', 'integer'],
+            'date' => ['nullable', 'date_format:Y-m-d'],
         ]);
 
         $facility = Facility::findOrFail($data['facility']);
         $player = BookingPlayers::find($data['id']);
-        $problem = BookingPlayers::problem($player, $this->member(), $facility);
+        $day = isset($data['date']) ? Carbon::parse($data['date']) : null;
+        $problem = BookingPlayers::problem($player, $this->member(), $facility, $day);
 
         if ($problem) {
             return response()->json(['ok' => false, 'message' => $problem]);

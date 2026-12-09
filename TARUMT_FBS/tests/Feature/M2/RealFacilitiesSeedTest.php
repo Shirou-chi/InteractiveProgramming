@@ -84,25 +84,29 @@ class RealFacilitiesSeedTest extends TestCase
         $citc = Facility::where('building', 'CITC')->sole();
         $arena = Facility::where('building', 'Skyfield Arena')->sole();
 
-        $this->assertSame(36, $library->units()->count());
-        $this->assertSame(11, $citc->units()->count());
-        $this->assertSame(36, $arena->units()->count());
-        $this->assertSame(11, $citc->units()->where('is_active', true)->count());
-        $this->assertDatabaseHas('units', ['facility_id' => $library->id, 'name' => 'A1', 'min_pax' => 4, 'max_pax' => 6]);
-        $this->assertDatabaseMissing('units', ['facility_id' => $library->id, 'name' => 'A10']);
-        $this->assertDatabaseHas('units', ['facility_id' => $arena->id, 'name' => 'TA/264 (5/5A)', 'min_pax' => 6, 'max_pax' => 8]);
-        $this->assertDatabaseHas('units', ['facility_id' => $arena->id, 'name' => 'TA/263 (12)', 'is_active' => true]);
+        $this->assertSame($before, [Facility::count(), Unit::count(), Price::count(), Category::count()]);
+        $this->assertSame(19, Facility::count());
+        $this->assertSame(0, User::count());
+    }
 
-        $unit = $citc->units()->where('name', 'CC108')->sole();
-        $citc->update(['is_active' => true, 'closes_at' => '19:00']);
-        $unit->update(['floor' => 'Level 1', 'max_pax' => 7, 'is_active' => true]);
-        $this->seed(DiscussionRoomSeeder::class);
+    public function test_whole_hall_is_an_events_only_venue(): void
+    {
+        $this->seed(DatabaseSeeder::class);
 
-        $this->assertTrue($citc->fresh()->is_active);
-        $this->assertStringStartsWith('19:00', $citc->fresh()->closes_at);
-        $this->assertSame('Level 1', $unit->fresh()->floor);
-        $this->assertSame(7, $unit->fresh()->max_pax);
-        $this->assertTrue($unit->fresh()->is_active);
-        $this->assertSame(83, Unit::count());
+        $hall = Facility::with(['units', 'prices'])->where('name', 'Sports Complex (Whole Hall)')->where('building', 'Sports Complex')->firstOrFail();
+        $badminton = Facility::where('name', 'Badminton')->where('building', 'Sports Complex')->firstOrFail();
+
+        $this->assertSame('unit', $hall->booking_mode);
+        $this->assertSame($badminton->category_id, $hall->category_id);
+        $this->assertSame(['09:00', '21:00'], [substr($hall->opens_at, 0, 5), substr($hall->closes_at, 0, 5)]);
+        $this->assertFalse($hall->allow_alumni);
+        $this->assertFalse($hall->allow_public);
+        $this->assertTrue($hall->prices->isEmpty());
+        $this->assertEquals([['Whole hall', 'Ground Floor', 1, 200]], $hall->units->map(fn ($unit) => [$unit->name, $unit->floor, $unit->min_pax, $unit->max_pax])->all());
+
+        $student = User::where('email', 'demo@student.tarc.edu.my')->firstOrFail();
+
+        $this->actingAs($student)->get('/events/new')->assertOk()->assertSee('Sports Complex (Whole Hall)')->assertSee('Whole hall');
+        $this->get('/facilities?q=Whole+Hall')->assertOk()->assertSee('Events only')->assertDontSee('href="' . route('facility.detail', $hall) . '"', false);
     }
 }
