@@ -31,7 +31,8 @@ class BookingController extends Controller
 
         BookingRules::expireOverdueEvents();
 
-        $facility = $facility ?? Facility::where('booking_mode', '!=', 'shared')->firstOrFail();
+        $facility ??= Facility::active()->where('booking_mode', '!=', 'shared')->firstOrFail();
+        abort_unless($facility->is_active, 404);
 
         if ($this->isShared($facility)) {
             return redirect()->route('booking.book-shared', ['facility' => $facility->id]);
@@ -58,7 +59,8 @@ class BookingController extends Controller
             'time' => ['required', 'date_format:H:i'],
         ]);
 
-        $facility = $facility ?? Facility::where('booking_mode', '!=', 'shared')->firstOrFail();
+        $facility ??= Facility::active()->where('booking_mode', '!=', 'shared')->firstOrFail();
+        abort_unless($facility->is_active, 404);
 
         if ($this->isShared($facility)) {
             return redirect()->route('booking.book-shared', ['facility' => $facility->id]);
@@ -86,7 +88,8 @@ class BookingController extends Controller
     {
         $request->validate(['date' => ['nullable', 'date_format:Y-m-d']]);
 
-        $facility = $facility ?? Facility::where('booking_mode', 'shared')->firstOrFail();
+        $facility ??= Facility::active()->where('booking_mode', 'shared')->firstOrFail();
+        abort_unless($facility->is_active, 404);
 
         if (! $this->isShared($facility)) {
             return redirect()->route('booking.grid', ['facility' => $facility->id]);
@@ -120,7 +123,7 @@ class BookingController extends Controller
         BookingRules::expireOverdueEvents();
 
         $member = $this->member();
-        $unit = Unit::with('facility')->where('is_active', true)->find($data['unit_id']);
+        $unit = Unit::bookable()->with('facility')->find($data['unit_id']);
 
         if (! $unit) {
             abort(404);
@@ -221,7 +224,7 @@ class BookingController extends Controller
             'hours' => ['required', 'integer', 'in:1,2'],
         ]);
 
-        $unit = Unit::with('facility')->find($data['unit']);
+        $unit = Unit::bookable()->with('facility')->find($data['unit']);
 
         if (! $unit) {
             abort(404);
@@ -260,7 +263,8 @@ class BookingController extends Controller
             return redirect()->route('booking.my-bookings');
         }
 
-        $facility = Facility::find($request->integer('facility')) ?? Facility::where('booking_mode', '!=', 'shared')->first();
+        $facility = Facility::active()->find($request->integer('facility'))
+            ?? Facility::active()->where('booking_mode', '!=', 'shared')->first();
         $nextHour = now()->addHour()->startOfHour();
         $courts = [];
 

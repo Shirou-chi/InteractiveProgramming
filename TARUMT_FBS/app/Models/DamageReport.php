@@ -12,19 +12,22 @@ class DamageReport extends Model
     const ASSIGNED = 'assigned';
 
     const RESOLVED = 'resolved';
+    const DISMISSED = 'dismissed';
 
-    const STATUSES = [self::OPEN, self::ASSIGNED, self::RESOLVED];
+    const STATUSES = [self::OPEN, self::ASSIGNED, self::RESOLVED, self::DISMISSED];
 
     const BADGES = [
-        self::OPEN => ['danger', 'Open · blocking'],
-        self::ASSIGNED => ['warning', 'Assigned · blocking'],
+        self::OPEN => ['neutral', 'Pending review'],
+        self::ASSIGNED => ['warning', 'Under repair'],
         self::RESOLVED => ['success', 'Resolved'],
+        self::DISMISSED => ['neutral', 'Dismissed'],
     ];
 
     protected $fillable = [
         'unit_id',
         'reported_by',
         'assigned_to',
+        'closure_id',
         'description',
         'status',
         'photo',
@@ -43,6 +46,11 @@ class DamageReport extends Model
     public function assignee(): BelongsTo
     {
         return $this->belongsTo(Admin::class, 'assigned_to', 'user_id');
+    }
+
+    public function closure(): BelongsTo
+    {
+        return $this->belongsTo(Closure::class);
     }
 
     public function code(): string

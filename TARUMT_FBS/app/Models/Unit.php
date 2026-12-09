@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -22,6 +23,12 @@ class Unit extends Model
         return [
             'is_active' => 'boolean',
         ];
+    }
+
+    public function scopeBookable(Builder $query): Builder
+    {
+        return $query->where('is_active', true)
+            ->whereHas('facility', fn (Builder $facility) => $facility->active());
     }
 
     public function facility(): BelongsTo

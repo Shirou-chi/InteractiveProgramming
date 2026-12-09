@@ -16,6 +16,11 @@ class EquipmentController extends Controller
 {
     public function index(Request $request)
     {
+        $tab = match ($request->query('view')) {
+            'current' => 'current',
+            'history' => 'history',
+            default => 'stock',
+        };
         $equipment = Equipment::with('facility')
             ->withSum(['rentals as out_now' => function ($query) {
                 $query->whereNull('return_status')->whereHas('booking', function ($query) {
@@ -27,24 +32,26 @@ class EquipmentController extends Controller
             ->get();
         $freeNow = $equipment->mapWithKeys(fn ($item) => [$item->id => max(0, $item->stock - (int) $item->out_now)]);
 
-        $rentals = Rental::with('booking.member.user', 'booking.unit', 'equipment')
-            ->whereHas('booking', function ($query) {
-                $query->whereNotIn('status', AvailabilityService::NOT_TAKEN_STATUSES)
-                    ->where('starts_at', '<', today()->addDay());
-            })
-            ->where(function ($query) {
-                $query->whereNull('return_status')->orWhere('updated_at', '>=', today());
-            })
-            ->get()
-            ->sortBy('booking.starts_at');
+        $rentals = match ($tab) {
+            'current' => Rental::with('booking.member.user', 'booking.unit', 'equipment.facility')
+                ->whereNull('return_status')
+                ->whereHas('booking', fn ($query) => AvailabilityService::onlyTaken($query)->where('starts_at', '<=', now()))
+                ->get()->sortBy(fn (Rental $rental) => $rental->dueAt()),
+            'history' => Rental::with('booking.member.user', 'booking.unit', 'equipment.facility')
+                ->whereNotNull('return_status')->latest('updated_at')->latest('id')->get(),
+            default => collect(),
+        };
+
+        $facilities = Facility::orderBy('building')->orderBy('id')->get();
 
         return view('facility.admin.equipment', [
             'equipment' => $equipment,
             'editing' => $equipment->firstWhere('id', $request->integer('equipment')),
             'rentals' => $rentals,
-            'facilityOptions' => Facility::orderBy('building')->orderBy('id')->get()
-                ->mapWithKeys(fn ($facility) => [$facility->id => $facility->name . ' · ' . $facility->building])
-                ->all(),
+            'tab' => $tab,
+            'facilities' => $facilities,
+            'venueOptions' => $facilities->pluck('building')->merge(Facility::VENUES)->filter()->unique()
+                ->sort(SORT_NATURAL | SORT_FLAG_CASE)->mapWithKeys(fn ($venue) => [$venue => $venue])->all(),
             'freeNow' => $freeNow,
             'outNow' => $equipment->sum(fn ($item) => $item->stock - $freeNow[$item->id]),
             'lateToday' => Rental::where('return_status', 'late')->where('updated_at', '>=', today())->count(),
@@ -86,12 +93,13 @@ class EquipmentController extends Controller
 
     public function markReturn(Request $request, Rental $rental)
     {
+        $view = $request->query('view') === 'history' ? 'history' : 'current';
         $data = $request->validate([
             'return_status' => ['required', Rule::in(Rental::RETURN_STATUSES)],
         ]);
 
         if ($rental->booking->starts_at->gt(now())) {
-            return redirect()->route('facility.admin.equipment')
+            return redirect()->route('facility.admin.equipment', ['view' => $view])
                 ->withErrors(['return_status' => 'This booking has not started yet, so nothing can be returned.']);
         }
 
@@ -121,7 +129,7 @@ class EquipmentController extends Controller
         }
 
         $name = $rental->booking->member->user->name;
-        $redirect = redirect()->route('facility.admin.equipment')
+        $redirect = redirect()->route('facility.admin.equipment', ['view' => $view])
             ->with('status', $name . ': ' . $rental->equipment->name . ' marked ' . $rental->return_status . '.');
 
         if ($penalty) {

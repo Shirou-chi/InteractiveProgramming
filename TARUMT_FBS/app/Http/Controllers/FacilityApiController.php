@@ -32,6 +32,10 @@ class FacilityApiController extends Controller
             return $this->response(200, 'Facility Not Found', null, $requestID);
         }
 
+        if (! $facility->is_active) {
+            return $this->response(200, 'Facility Inactive', null, $requestID);
+        }
+
         $date = $request->query('date');
         $role = $request->query('role');
         $dayType = AvailabilityService::dayType($date);

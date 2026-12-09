@@ -5,21 +5,29 @@ namespace App\Http\Controllers;
 use App\Models\Facility;
 use App\Models\Unit;
 use App\Services\AvailabilityService;
+use App\Services\BookingRules;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 
 class UnitController extends Controller
 {
-    private const ATTRIBUTES = ['min_pax' => 'min players', 'max_pax' => 'max players'];
+    private const ATTRIBUTES = ['min_pax' => 'minimum people', 'max_pax' => 'maximum people'];
 
     public function store(Request $request, Facility $facility)
     {
         $data = $request->validateWithBag('unit', $this->rules($facility->id), [], self::ATTRIBUTES);
         $data['is_active'] = $request->boolean('is_active');
 
-        $facility->units()->create($data);
+        $unit = $facility->units()->create($data);
 
-        return redirect()->route('facility.admin.facilities', ['facility' => $facility->id])
+        $sortParams = $this->sortParams($request);
+        $position = $sortParams
+            ? (int) $facility->unitsInNameOrder()->search(fn ($candidate) => $candidate->is($unit)) + 1
+            : $facility->units()->count();
+        $page = (int) ceil($position / FacilityAdminController::UNITS_PER_PAGE);
+
+        return redirect()->route('facility.admin.facilities', ['facility' => $facility->id, 'page' => $page] + $sortParams)
             ->with('status', 'Unit ' . $data['name'] . ' added.');
     }
 
@@ -27,44 +35,67 @@ class UnitController extends Controller
     {
         $data = $request->validateWithBag('unit', $this->rules($unit->facility_id, $unit->id), [], self::ATTRIBUTES);
         $data['is_active'] = $request->boolean('is_active');
+        $list = ['facility' => $unit->facility_id, 'page' => max(1, $request->integer('page', 1))] + $this->sortParams($request);
 
-        $upcoming = AvailabilityService::onlyTaken($unit->bookings())
-            ->where('starts_at', '>', now())
-            ->withCount('bookingParticipants')
-            ->get();
-
-        $back = redirect()->route('facility.admin.facilities', ['facility' => $unit->facility_id, 'unit' => $unit->id]);
-
-        if (! $data['is_active'] && $upcoming->isNotEmpty()) {
-            return $back->with('error', $unit->name . ' has ' . $upcoming->count() . ' upcoming booking(s), so it cannot be made inactive. Move or cancel them first.');
+        if ($error = $this->saveUnit($unit, $data)) {
+            return redirect()->route('facility.admin.facilities', $list + ['unit' => $unit->id])
+                ->with('error', $error);
         }
 
-        $players = $unit->facility->booking_mode === 'shared'
-            ? $upcoming->countBy(fn ($booking) => $booking->starts_at->format('Y-m-d H:i'))->max()
-            : $upcoming->max(fn ($booking) => $booking->booking_participants_count + 1);
-
-        if ($data['max_pax'] < ($players ?? 0)) {
-            return $back->with('error', 'An upcoming booking on ' . $unit->name . ' has ' . $players . ' players, so max players must be at least ' . $players . '.');
-        }
-
-        $unit->update($data);
-
-        return redirect()->route('facility.admin.facilities', ['facility' => $unit->facility_id])
+        return redirect()->route('facility.admin.facilities', $list)
             ->with('status', 'Unit ' . $unit->name . ' saved.');
     }
 
-    public function destroy(Unit $unit)
+    public function updateStatus(Request $request, Unit $unit)
     {
-        if ($unit->bookings()->exists() || $unit->damageReports()->exists()) {
-            return redirect()->route('facility.admin.facilities', ['facility' => $unit->facility_id])
-                ->with('error', $unit->name . ' has bookings or damage reports, so it cannot be deleted. Mark it inactive instead.');
+        $request->validate(['is_active' => ['required', 'boolean']]);
+        $active = $request->boolean('is_active');
+
+        $redirect = redirect()->route('facility.admin.facilities', [
+            'facility' => $unit->facility_id,
+            'page' => max(1, $request->integer('page', 1)),
+        ] + $this->sortParams($request));
+        if ($error = $this->saveUnit($unit, ['is_active' => $active])) {
+            return $redirect->with('error', $error);
         }
 
-        $unit->closures()->delete();
-        $unit->delete();
+        return $redirect->with('status', $unit->name . ($active ? ' is now active.' : ' is now inactive.'));
+    }
 
-        return redirect()->route('facility.admin.facilities', ['facility' => $unit->facility_id])
-            ->with('status', 'Unit ' . $unit->name . ' deleted.');
+    private function sortParams(Request $request): array
+    {
+        return $request->query('sort') === 'name' ? ['sort' => 'name'] : [];
+    }
+
+    private function saveUnit(Unit $unit, array $data): ?string
+    {
+        return DB::transaction(function () use ($unit, $data) {
+            $facility = Facility::sharedLock()->findOrFail($unit->facility_id);
+            $current = Unit::lockForUpdate()->findOrFail($unit->id);
+
+            if ($current->is_active && ! $data['is_active'] && BookingRules::bookingsBlockingDeactivation()
+                ->where('unit_id', $current->id)->exists()) {
+                return 'Resolve current or upcoming bookings before deactivating ' . $current->name . '.';
+            }
+
+            if (isset($data['max_pax'])) {
+                $upcoming = AvailabilityService::onlyTaken($current->bookings())
+                    ->where('starts_at', '>', now())
+                    ->withCount('bookingParticipants')
+                    ->get();
+                $attendeeCount = $facility->booking_mode === 'shared'
+                    ? $upcoming->countBy(fn ($booking) => $booking->starts_at->format('Y-m-d H:i'))->max()
+                    : $upcoming->max(fn ($booking) => $booking->booking_participants_count + 1);
+
+                if ($data['max_pax'] < ($attendeeCount ?? 0)) {
+                    return 'An upcoming booking on ' . $current->name . ' has ' . $attendeeCount . ' people, so the capacity must be at least ' . $attendeeCount . '.';
+                }
+            }
+
+            $current->update($data);
+
+            return null;
+        });
     }
 
     private function rules($facilityId, $unitId = null): array

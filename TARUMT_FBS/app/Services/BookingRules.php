@@ -21,10 +21,19 @@ class BookingRules
 
     public static function hasRoom(Unit $unit, Carbon $startsAt, Carbon $endsAt, $ignoreId = null)
     {
-        Unit::lockForUpdate()->find($unit->id);
+        $facility = Facility::sharedLock()->find($unit->facility_id);
+        if (! $facility?->is_active) {
+            return false;
+        }
 
-        $bookings = self::bookingsBetween($unit->facility, $startsAt, $endsAt)->where('id', '!=', $ignoreId);
-        $closures = self::closuresBetween($unit->facility, $startsAt, $endsAt);
+        $unit = Unit::lockForUpdate()->find($unit->id);
+        if (! $unit?->is_active) {
+            return false;
+        }
+
+        $unit->setRelation('facility', $facility);
+        $bookings = self::bookingsBetween($facility, $startsAt, $endsAt)->where('id', '!=', $ignoreId);
+        $closures = self::closuresBetween($facility, $startsAt, $endsAt);
 
         return self::slotState($unit, $startsAt, $endsAt, $bookings, $closures)['state'] === 'free';
     }
@@ -74,6 +83,13 @@ class BookingRules
                     ->orWhereNotNull('purpose')
                     ->orWhere('created_at', '>', now()->subMinutes(self::PENDING_HOLD_MINUTES));
             });
+    }
+
+    public static function bookingsBlockingDeactivation()
+    {
+        return self::activeBookings()
+            ->where('status', '!=', 'rejected')
+            ->where('ends_at', '>', now());
     }
 
     public static function unpaidHolds(Member $member)
@@ -157,6 +173,10 @@ class BookingRules
 
     public static function canBook(Facility $facility, $role)
     {
+        if (! $facility->is_active) {
+            return false;
+        }
+
         if ($role === 'alumni') {
             return $facility->allow_alumni;
         } elseif ($role === 'public') {
@@ -173,6 +193,10 @@ class BookingRules
 
     public static function priceFor(Facility $facility, $role, Carbon $date)
     {
+        if (in_array($role, ['student', 'staff'], true)) {
+            return '0.00';
+        }
+
         return Price::where('facility_id', $facility->id)
             ->where('role', $role)
             ->where('day_type', $date->isWeekend() ? 'weekend' : 'weekday')

@@ -4,7 +4,6 @@ namespace App\Services;
 
 use App\Models\Booking;
 use App\Models\Closure;
-use App\Models\DamageReport;
 use App\Models\Facility;
 use App\Patterns\Facility\FacilityTypeService;
 use Illuminate\Support\Carbon;
@@ -23,7 +22,7 @@ class AvailabilityService
     public static function priceFor(Facility $facility, string $role, string $dayType): ?string
     {
         if (in_array($role, ['student', 'staff'])) {
-            return $facility->hasPriceFor($role) ? '0.00' : null;
+            return '0.00';
         }
 
         if (! in_array($role, $facility->outsiderRoles())) {
@@ -54,13 +53,12 @@ class AvailabilityService
 
         $closures = self::closuresFor($facility, $date);
         $bookings = self::takenBookings($unitIds, $from, $from->copy()->addDay());
-        $brokenUnitIds = DamageReport::whereIn('unit_id', $unitIds)->where('status', '!=', 'resolved')->pluck('unit_id')->all();
         $shared = $facility->booking_mode === 'shared';
 
         $slots = [];
 
         foreach (FacilityTypeService::creatorFor($facility)->slotsFor($facility, $date) as $slot) {
-            $slots[] = self::checkSlot($slot, $closures, $bookings, $brokenUnitIds, $shared);
+            $slots[] = self::checkSlot($slot, $closures, $bookings, $shared);
         }
 
         return $slots;
@@ -83,7 +81,7 @@ class AvailabilityService
             ->get();
     }
 
-    private static function checkSlot(array $slot, $closures, $bookings, array $brokenUnitIds, bool $shared): array
+    private static function checkSlot(array $slot, $closures, $bookings, bool $shared): array
     {
         $unitId = $slot['unit_id'];
         $startsAt = $slot['starts_at'];
@@ -106,8 +104,6 @@ class AvailabilityService
             $reason = 'Past';
         } elseif ($closure) {
             $reason = $closure->reason;
-        } elseif (in_array($unitId, $brokenUnitIds)) {
-            $reason = 'Under repair';
         } elseif ($taken >= $room) {
             $reason = 'Booked';
         }

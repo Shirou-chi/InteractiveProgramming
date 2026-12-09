@@ -284,11 +284,15 @@ class EquipmentRentalTest extends TestCase
 
     public function test_pages_show_equipment_and_rentals_from_the_database(): void
     {
-        $booking = $this->booking($this->student->member, 'Court 1');
-        $booking->update(['starts_at' => today()->setTime(0, 1), 'ends_at' => today()->setTime(0, 2)]);
-        $this->rental($booking, 2);
+        $rental = $this->rental($this->start($this->booking($this->student->member, 'Court 1')), 2);
 
-        $this->actingAs($this->admin)->get('/admin/equipment')->assertOk()->assertSee('Yonex racket')->assertSee('2 × Yonex racket', false)->assertSee('1 of 3 free')->assertSee('Demo Student');
+        $this->actingAs($this->admin)->get('/admin/equipment')->assertOk()->assertSee('Yonex racket')
+            ->assertViewHas('freeNow', fn ($free) => $free[$this->racket->id] === 1);
+        $this->get('/admin/equipment?view=current')->assertOk()->assertSee('2 × Yonex racket')->assertSee('Demo Student');
+
+        $rental->forceFill(['return_status' => 'returned', 'updated_at' => now()->subDays(2)])->save();
+        $this->get('/admin/equipment?view=current')->assertOk()->assertDontSee('2 × Yonex racket');
+        $this->get('/admin/equipment?view=history')->assertOk()->assertSee('2 × Yonex racket')->assertSee('Demo Student');
         $this->actingAs($this->student)->get('/facilities/equipment')->assertOk()->assertSee('Yonex racket')->assertSee('Shuttle tube (6)')->assertDontSee('<select', false);
     }
 
@@ -320,7 +324,9 @@ class EquipmentRentalTest extends TestCase
         $queries = function () {
             DB::flushQueryLog();
             DB::enableQueryLog();
-            $this->actingAs($this->admin)->get('/admin/equipment')->assertOk()->assertSee('1 of 3 free')->assertSee('2 items out now');
+            $this->actingAs($this->admin)->get('/admin/equipment')->assertOk()
+                ->assertViewHas('freeNow', fn ($free) => $free[$this->racket->id] === 1)
+                ->assertSee('2 items out now');
             DB::disableQueryLog();
 
             return count(DB::getQueryLog());

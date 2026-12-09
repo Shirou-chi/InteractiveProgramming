@@ -3,20 +3,11 @@
 @section('title', $facility->name)
 
 @php
-    $lowest = $facility->lowestPaidPrice();
-    $per = $facility->booking_mode === 'shared' ? 'session' : 'hour';
     $activeUnits = $facility->units->where('is_active', true);
     $slotsByUnit = collect($slots)->groupBy('unit');
     $isToday = $date === today()->toDateString();
     $banned = $eligibility && ! empty($eligibility['banned']);
 
-    if ($yourPrice === null) {
-        $yourPriceLabel = 'Not open to your role';
-    } elseif ($yourPrice > 0) {
-        $yourPriceLabel = 'RM' . $yourPrice . ' per ' . $per;
-    } else {
-        $yourPriceLabel = 'Free';
-    }
 @endphp
 
 @section('content')
@@ -47,14 +38,25 @@
         </div>
     @endif
 
-    <div class="row g-2 g-md-3 mb-4 mb-md-5">
+    <div class="row g-2 g-md-3 mb-4 mb-md-5" data-facility-photo-scope>
         <div class="col-12">
-            @if ($facility->photoUrl())
-                <img src="{{ $facility->photoUrl() }}" alt="{{ $facility->name }}, {{ $facility->building }}" class="m2-photo-lg rounded-4">
+            @if ($cover = $facility->photoUrl())
+                <x-facility-photo-thumbnail :src="$cover" :alt="$facility->name . ' cover photo'" image-class="m2-photo-lg" class="w-100" />
             @else
                 <div class="m2-photo-lg rounded-4 photo-tile-placeholder m2-dashed" role="img" aria-label="No photo yet"></div>
             @endif
         </div>
+        @if ($gallery = $facility->galleryPhotoUrls())
+            <div class="col-12">
+                <h2 class="h5 mb-2">Photo gallery</h2>
+                <div class="d-flex flex-wrap gap-2">
+                    @foreach ($gallery as $url)
+                        <x-facility-photo-thumbnail :src="$url" :alt="$facility->name . ' gallery photo ' . $loop->iteration" />
+                    @endforeach
+                </div>
+            </div>
+        @endif
+        <x-facility-photo-viewer />
     </div>
 
     <div class="row g-4 g-xl-5">
@@ -120,33 +122,7 @@
             <section class="card" aria-labelledby="price-title">
                 <div class="card-body">
                     <h2 id="price-title" class="h3 mb-3">Price</h2>
-                    @if ($eligibility)
-                        <p class="fs-5 fw-semibold mb-3">Your price: {{ $yourPriceLabel }}</p>
-                    @elseif (auth()->guest())
-                        <p class="small text-body-secondary mb-3"><a href="{{ route('login') }}">Log in</a> to see your own price. See all prices below.</p>
-                    @else
-                        <p class="small text-body-secondary mb-3">We can't load your price right now. See all prices below.</p>
-                    @endif
-                    <div class="money-row">
-                        <span>Students and staff</span>
-                        <span class="money-row-amount fs-3">Free</span>
-                    </div>
-                    @if ($facility->prices->isEmpty())
-                        <p class="mt-2 mb-0">Events only. Request an event for a quote.</p>
-                    @elseif ($lowest)
-                        <div class="money-row">
-                            <span>Alumni and public, from</span>
-                            <span class="money-row-amount fs-3">RM{{ $lowest }} <span class="fs-6 text-body-secondary">/ {{ $per }}</span></span>
-                        </div>
-                    @endif
-                    <p class="small text-body-secondary mt-2 mb-3">Before SST 6% and the RM2.00 platform fee. Checkout shows the full total first.</p>
-
-                    <button class="btn btn-link p-0 text-body text-decoration-underline" type="button"
-                            data-bs-toggle="collapse" data-bs-target="#all-prices" aria-expanded="{{ $eligibility ? 'false' : 'true' }}" aria-controls="all-prices">
-                        All prices
-                    </button>
-                    <div id="all-prices" class="collapse {{ $eligibility ? '' : 'show' }}">
-                        <div class="table-responsive mt-3">
+                    <div class="table-responsive">
                             <table class="table align-middle text-nowrap mb-0">
                                 <thead>
                                     <tr class="overline">
@@ -168,8 +144,8 @@
                                     @endforeach
                                 </tbody>
                             </table>
-                        </div>
                     </div>
+                    <p class="small text-body-secondary mt-3 mb-0">Rates are per {{ $facility->booking_mode === 'shared' ? 'session' : 'hour' }}, before 6% SST and the RM2.00 platform fee. Checkout shows the full total first.</p>
                 </div>
             </section>
 
@@ -193,3 +169,4 @@
         </div>
     </div>
 @endsection
+

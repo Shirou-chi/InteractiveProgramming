@@ -3,12 +3,15 @@
 namespace Tests\Feature\M2;
 
 use App\Models\Admin;
+use App\Models\Booking;
+use App\Models\Closure;
 use App\Models\DamageReport;
 use App\Models\Facility;
 use App\Models\Member;
 use App\Models\Unit;
 use App\Models\User;
 use App\Services\AvailabilityService;
+use App\Services\BookingRules;
 use Database\Seeders\DemoSeeder;
 use Database\Seeders\FacilitySeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -112,27 +115,38 @@ class DamageReportTest extends TestCase
         $this->assertSame(0, DamageReport::count());
     }
 
-    public function test_report_blocks_the_unit_until_it_is_resolved(): void
+    public function test_confirmed_report_closes_the_unit_until_resolved(): void
     {
         $this->assertNotContains('Under repair', $this->courtReasons());
 
         $this->report()->assertSessionHasNoErrors();
         $report = DamageReport::firstOrFail();
-        $this->assertSame(['Under repair'], $this->courtReasons());
+        $this->assertSame([null], $this->courtReasons());
 
         $this->actingAs($this->admin)->put('/admin/damage-reports/' . $report->id . '/assign', ['assigned_to' => $this->student->id])->assertSessionHasErrors('assigned_to');
         $this->assertSame(DamageReport::OPEN, $report->fresh()->status);
 
         $adminId = $this->admin->id;
+        $this->put('/admin/damage-reports/' . $report->id . '/assign', ['assigned_to' => $adminId])->assertSessionHas('error');
+        $this->assertSame(DamageReport::OPEN, $report->fresh()->status);
+        Booking::where('unit_id', $this->court->id)->update(['status' => 'cancelled']);
         $this->put('/admin/damage-reports/' . $report->id . '/assign', ['assigned_to' => $adminId])->assertSessionHasNoErrors();
         $this->assertSame(DamageReport::ASSIGNED, $report->fresh()->status);
         $this->assertEquals($adminId, $report->fresh()->assigned_to);
         $this->assertSame(['Under repair'], $this->courtReasons());
+        $closure = $report->fresh()->closure;
+        $this->assertSame($this->court->id, $closure->unit_id);
+        $this->assertFalse(BookingRules::hasRoom($this->court, today()->addDay()->setTime(10, 0), today()->addDay()->setTime(11, 0)));
+        $this->get('/admin/closures')->assertOk()->assertSee('View report')->assertSee('Until resolved');
+        $this->delete('/admin/closures/' . $closure->id)->assertSessionHas('error');
+        $this->assertNotNull($closure->fresh());
 
         $this->put('/admin/damage-reports/' . $report->id . '/resolve')->assertRedirect();
         $this->assertSame(DamageReport::RESOLVED, $report->fresh()->status);
         $this->assertNotContains('Under repair', $this->courtReasons());
         $this->assertContains(null, $this->courtReasons());
+        $this->assertTrue(BookingRules::hasRoom($this->court, today()->addDay()->setTime(10, 0), today()->addDay()->setTime(11, 0)));
+        $this->assertTrue($closure->fresh()->ends_at->lte(now()));
 
         $this->put('/admin/damage-reports/' . $report->id . '/assign', ['assigned_to' => $adminId])->assertSessionHas('error');
         $this->assertSame(DamageReport::RESOLVED, $report->fresh()->status);
@@ -224,17 +238,21 @@ class DamageReportTest extends TestCase
             ->assertSee('<input type="hidden" name="facility_id" value="">', false);
     }
 
-    public function test_assign_needs_an_admin_and_assign_is_the_first_button(): void
+    public function test_confirm_damage_needs_an_admin_and_dismiss_is_available(): void
     {
         $report = DamageReport::create(['unit_id' => $this->court->id, 'reported_by' => $this->student->id, 'description' => 'Light is flickering', 'status' => DamageReport::OPEN]);
 
         $this->actingAs($this->admin)->get('/admin/damage-reports')
             ->assertOk()
             ->assertSee('<input type="hidden" name="assigned_to" value="">', false)
-            ->assertSeeInOrder(['>Assign</button>', 'Mark resolved'], false);
+            ->assertSeeInOrder(['Confirm damage and close unit', 'Dismiss report'], false);
 
         $this->put('/admin/damage-reports/' . $report->id . '/assign', ['assigned_to' => ''])
             ->assertSessionHasErrors(['assigned_to' => 'Pick an admin to assign.']);
         $this->assertSame(DamageReport::OPEN, $report->fresh()->status);
+
+        $this->put('/admin/damage-reports/' . $report->id . '/dismiss')->assertSessionHasNoErrors();
+        $this->assertSame(DamageReport::DISMISSED, $report->fresh()->status);
+        $this->assertSame(0, Closure::where('unit_id', $this->court->id)->where('reason', 'Under repair')->count());
     }
 }

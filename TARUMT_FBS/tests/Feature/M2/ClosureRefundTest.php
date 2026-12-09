@@ -144,7 +144,7 @@ class ClosureRefundTest extends TestCase
 
         $this->close()->assertSessionHas('status', 'Closure added. 2 bookings cancelled, 1 refund started, 1 refund failed.');
 
-        $this->assertSame(1, Closure::count());
+        $this->assertSame($this->tennis->units()->count(), Closure::count());
         $this->assertSame('cancelled', $failing->fresh()->status);
         $this->assertSame('cancelled', $working->fresh()->status);
         $this->assertSame(['pi_fail', 'pi_ok'], $this->stripe->refunded());
@@ -227,7 +227,7 @@ class ClosureRefundTest extends TestCase
         $this->close()->assertSessionHas('status', 'Closure added. 1 booking cancelled, 1 refund started.');
         $this->close()->assertSessionHas('status', 'This closure already exists.');
 
-        $this->assertSame(1, Closure::count());
+        $this->assertSame($this->tennis->units()->count(), Closure::count());
         $this->assertSame(['pi_ok'], $this->stripe->refunded());
         $this->assertSame(1, Refund::count());
     }

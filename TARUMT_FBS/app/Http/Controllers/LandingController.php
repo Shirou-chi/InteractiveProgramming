@@ -8,7 +8,7 @@ class LandingController extends Controller
 {
     public function index()
     {
-        $facilities = Facility::with('units')->orderBy('id')->get();
+        $facilities = Facility::active()->with('units')->orderBy('id')->get();
 
         return view('shared.landing', [
             'venues' => $facilities->groupBy('building'),

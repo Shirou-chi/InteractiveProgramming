@@ -26,7 +26,7 @@ class FacilityController extends Controller
         $category = $data['category'] ?? null;
         $mine = (bool) ($data['mine'] ?? false);
 
-        $facilities = Facility::with(['units', 'prices'])
+        $facilities = Facility::active()->with(['units', 'prices'])
             ->when($q, function ($query) use ($q) {
                 $query->where('name', 'like', '%' . $q . '%');
             })
@@ -62,6 +62,8 @@ class FacilityController extends Controller
 
     public function show(Request $request, Facility $facility)
     {
+        abort_unless($facility->is_active, 404);
+
         $validator = Validator::make($request->query(), [
             'date' => 'required|date_format:Y-m-d|after_or_equal:today|before_or_equal:' . today()->addDays(7)->toDateString(),
         ]);
@@ -74,27 +76,20 @@ class FacilityController extends Controller
 
         $member = $request->user() ? Member::current() : null;
         $eligibility = $member ? EligibilityClient::check($member->user_id) : null;
-        $yourPrice = null;
-
-        if ($eligibility) {
-            $yourPrice = AvailabilityService::priceFor($facility, $eligibility['role'] ?? '', AvailabilityService::dayType($date));
-        }
-
         return view('facility.detail', [
             'facility' => $facility,
             'bookingLabel' => $bookingLabel,
             'date' => $date,
             'slots' => AvailabilityService::slotsFor($facility, $date),
             'eligibility' => $eligibility,
-            'yourPrice' => $yourPrice,
             'prices' => $this->priceRows($facility),
             'rules' => $this->rules($facility, $bookingLabel),
         ]);
     }
 
-    public function photo(Facility $facility)
+    public function photo(Facility $facility, ?string $photoIndex = null)
     {
-        $path = $facility->photo;
+        $path = $photoIndex === null ? $facility->photo : ($facility->gallery_photos[$photoIndex] ?? null);
 
         if ($path === null || ! str_starts_with($path, 'facility-photos/') || ! Storage::disk('local')->exists($path)) {
             abort(404);

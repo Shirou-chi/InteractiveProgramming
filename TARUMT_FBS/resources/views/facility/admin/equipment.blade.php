@@ -25,120 +25,162 @@
         <div class="alert alert-danger" role="alert">{{ session('error') }}</div>
     @endif
 
-    <div class="row g-4 g-xl-5">
-        <div class="col-xl-8">
-            <section class="card h-100" aria-labelledby="due-title">
-                <div class="card-body">
-                    <h2 id="due-title" class="h3 mb-2">Due back today</h2>
-                    @forelse ($rentals as $rental)
-                        @php
-                            $name = $rental->booking->member->user->name;
-                            $initials = collect(explode(' ', $name))->map(fn ($word) => substr($word, 0, 1))->take(2)->join('');
-                            $late = $rental->return_status === null && $rental->dueAt()->lt(now());
-                        @endphp
-                        <form method="post" action="{{ route('facility.admin.rentals.return', $rental) }}" class="d-flex flex-wrap align-items-center gap-3 py-3 border-bottom">
-                            @csrf
-                            @method('PUT')
-                            <span class="avatar">{{ strtoupper($initials) }}</span>
-                            <div class="flex-grow-1">
-                                <p class="fw-medium mb-0">{{ $name }}</p>
-                                <p class="small text-body-secondary mb-0">{{ $rental->quantity }} × {{ $rental->equipment->name }} · {{ $rental->booking->unit->name }}</p>
-                            </div>
-                            <span class="small {{ $late ? 'text-warning' : 'text-body-secondary' }}">Due <span class="font-monospace">{{ $rental->dueAt()->format('H:i') }}</span></span>
-                            <div class="btn-group btn-group-sm" role="group" aria-label="Return for {{ $name }}">
-                                @foreach ($marks as $key => $label)
-                                    <button type="submit" name="return_status" value="{{ $key }}" class="btn btn-secondary m2-mark-{{ $key }} {{ $rental->return_status === $key ? 'active' : '' }}"
-                                            aria-pressed="{{ $rental->return_status === $key ? 'true' : 'false' }}"
-                                            @if ($key !== 'returned') onclick="return confirm('Mark {{ $label }} and add a penalty?')" @endif>{{ $label }}</button>
-                                @endforeach
-                            </div>
-                        </form>
-                    @empty
-                        <p class="text-body-secondary mb-0">Nothing is due back today.</p>
-                    @endforelse
+    @php
+        $tabs = ['stock' => 'Equipment stock', 'current' => 'Current rentals', 'history' => 'Rental history'];
+    @endphp
 
-                    @error('return_status')
-                        <div class="text-danger small mt-2">{{ $message }}</div>
-                    @enderror
+    <nav class="nav nav-pills gap-2 mb-4" aria-label="Equipment views">
+        @foreach ($tabs as $key => $label)
+            <a href="{{ route('facility.admin.equipment', ['view' => $key]) }}" @class(['nav-link', 'active' => $tab === $key]) @if ($tab === $key) aria-current="page" @endif>{{ $label }}</a>
+        @endforeach
+    </nav>
 
-                    @if (session('penalty'))
-                        <div class="alert alert-danger d-flex gap-3 mt-4 mb-0" role="status">
-                            <i class="bi bi-slash-circle fs-5" aria-hidden="true"></i>
-                            <div>
-                                <p class="fw-semibold mb-0">{{ session('penalty')['title'] }}</p>
-                                <p class="text-body mb-0">{{ session('penalty')['text'] }}</p>
-                            </div>
-                        </div>
+    @error('return_status')
+        <div class="alert alert-danger" role="alert">{{ $message }}</div>
+    @enderror
+    @if (session('penalty'))
+        <div class="alert alert-danger" role="status">
+            <strong>{{ session('penalty')['title'] }}</strong>
+            <div>{{ session('penalty')['text'] }}</div>
+        </div>
+    @endif
+
+    <section class="card" aria-labelledby="equipment-table-title">
+        <div class="card-body">
+            <h2 id="equipment-table-title" class="h3 mb-3">{{ $tabs[$tab] }}</h2>
+            <div class="row g-3">
+                <div class="col-sm">
+                    <label for="equipment-search" class="form-label">Search</label>
+                    <input type="search" id="equipment-search" class="form-control" placeholder="{{ $tab === 'stock' ? 'Item, facility or building' : 'Item, borrower or facility' }}">
+                </div>
+                <div class="col-sm">
+                    <x-dropdown label="Venue" name="filter_venue" id="equipment-filter" :options="['' => 'Any venue'] + $venueOptions" />
+                </div>
+            </div>
+        </div>
+
+        <div class="table-responsive">
+            <table class="table align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th scope="col" class="ps-4">Item</th>
+                        <th scope="col">Facility</th>
+                        @if ($tab === 'stock')
+                            <th scope="col" class="text-end">Stock</th>
+                            <th scope="col" class="text-end">Available now</th>
+                            <th scope="col" class="text-end">Rental price</th>
+                        @else
+                            <th scope="col">Borrower</th>
+                            <th scope="col">Due</th>
+                            <th scope="col">{{ $tab === 'history' ? 'Return recorded' : 'Status' }}</th>
+                        @endif
+                        <th scope="col" class="pe-4 text-end">Actions</th>
+                    </tr>
+                </thead>
+                <tbody id="equipment-rows">
+                    @if ($tab === 'stock')
+                        @foreach ($equipment as $item)
+                            <tr data-venue="{{ $item->facility->building }}" data-search="{{ $item->name }} {{ $item->facility->name }} {{ $item->facility->building }}">
+                                <th scope="row" class="ps-4">{{ $item->name }}</th>
+                                <td>{{ $item->facility->name }}<span class="d-block small text-body-secondary">{{ $item->facility->building }}</span></td>
+                                <td class="text-end">{{ $item->stock }}</td>
+                                <td class="text-end">{{ $freeNow[$item->id] }}</td>
+                                <td class="text-end text-nowrap">RM{{ number_format($item->rental_price, 2) }}</td>
+                                <td class="pe-4 text-end"><a href="{{ route('facility.admin.equipment', ['equipment' => $item->id]) }}#equipment-edit" class="btn btn-sm btn-secondary">Edit<span class="visually-hidden"> {{ $item->name }}</span></a></td>
+                            </tr>
+                        @endforeach
+                    @else
+                        @foreach ($rentals as $rental)
+                            @php
+                                $name = $rental->booking->member->user->name;
+                                $facility = $rental->equipment->facility;
+                                $overdue = $rental->return_status === null && $rental->dueAt()->lt(now());
+                            @endphp
+                            <tr data-venue="{{ $facility->building }}" data-search="{{ $rental->equipment->name }} {{ $name }} {{ $facility->name }} {{ $facility->building }} {{ $rental->booking->unit->name }} {{ $rental->return_status }}">
+                                <th scope="row" class="ps-4">{{ $rental->quantity }} × {{ $rental->equipment->name }}</th>
+                                <td>{{ $facility->name }}<span class="d-block small text-body-secondary">{{ $rental->booking->unit->name }}</span></td>
+                                <td>{{ $name }}</td>
+                                <td class="text-nowrap">{{ $rental->dueAt()->format('d M Y, H:i') }}</td>
+                                <td class="text-nowrap">
+                                    @if ($tab === 'history')
+                                        <span class="d-block">{{ $marks[$rental->return_status] }}</span>
+                                        <span class="small text-body-secondary">{{ $rental->updated_at->format('d M Y, H:i') }}</span>
+                                    @else
+                                        <x-status-badge :type="$overdue ? 'warning' : 'info'" :label="$overdue ? 'Overdue' : 'On loan'" />
+                                    @endif
+                                </td>
+                                <td class="pe-4 text-end">
+                                    <form method="post" action="{{ route('facility.admin.rentals.return', ['rental' => $rental, 'view' => $tab]) }}">
+                                        @csrf
+                                        @method('PUT')
+                                        <div class="btn-group btn-group-sm" role="group" aria-label="Return for {{ $name }}">
+                                            @foreach ($marks as $key => $label)
+                                                <button type="submit" name="return_status" value="{{ $key }}" @class(['btn btn-secondary m2-mark-' . $key, 'active' => $rental->return_status === $key])
+                                                        aria-pressed="{{ $rental->return_status === $key ? 'true' : 'false' }}"
+                                                        @if ($key !== 'returned') onclick="return confirm('Mark {{ $label }} and add a penalty?')" @endif>{{ $label }}</button>
+                                            @endforeach
+                                        </div>
+                                    </form>
+                                </td>
+                            </tr>
+                        @endforeach
                     @endif
-                </div>
-            </section>
+                    <tr id="equipment-empty" @if (($tab === 'stock' ? $equipment : $rentals)->isNotEmpty()) hidden @endif>
+                        <td colspan="6" class="px-4 py-4 text-body-secondary" role="status">
+                            {{ ($tab === 'stock' ? $equipment : $rentals)->isNotEmpty() ? 'No results match your filters.' : match ($tab) {
+                                'current' => 'No current rentals.',
+                                'history' => 'No rental history yet.',
+                                default => 'No equipment yet. Use Add item.',
+                            } }}
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
         </div>
 
-        <div class="col-xl-4">
-            <section class="card h-100" aria-labelledby="stock-title">
-                <div class="card-body">
-                    <h2 id="stock-title" class="h3 mb-2">Stock</h2>
-                    @forelse ($equipment as $item)
-                        @php $free = $freeNow[$item->id]; @endphp
-                        <div class="money-row m2-stock-row py-3 {{ $loop->last ? '' : 'border-bottom' }}">
-                            <div>
-                                <span class="d-block">{{ $item->name }}</span>
-                                <span class="small text-body-secondary">{{ $item->facility->name }} ·</span>
-                                <span class="small {{ $free <= 2 ? 'text-warning' : 'text-body-secondary' }}">{{ $free }} of {{ $item->stock }} free</span>
-                            </div>
-                            <span class="money-row-amount">RM{{ number_format($item->rental_price, 2) }}</span>
-                            <a href="{{ route('facility.admin.equipment', ['equipment' => $item->id]) }}" class="btn btn-sm btn-secondary">Edit<span class="visually-hidden"> {{ $item->name }}</span></a>
-                        </div>
-                    @empty
-                        <p class="text-body-secondary mb-0">No equipment yet. Use Add item.</p>
-                    @endforelse
-                </div>
-
-                @if ($editing)
-                    <div class="card-footer px-4 py-3">
-                        <h3 class="h4 mb-3">Edit {{ $editing->name }}</h3>
-                        <form method="post" action="{{ route('facility.admin.equipment.update', $editing) }}" class="row g-3" data-focus-error>
-                            @csrf
-                            @method('PUT')
-                            <div class="col-12">
-                                <label for="edit-name" class="form-label">Item name</label>
-                                <input id="edit-name" name="name" class="form-control @error('name') is-invalid @enderror" value="{{ $fromEdit ? old('name') : $editing->name }}" maxlength="150" @error('name') aria-invalid="true" aria-describedby="edit-name-error" @enderror>
-                                @error('name')
-                                    <div id="edit-name-error" class="invalid-feedback">{{ $message }}</div>
-                                @enderror
-                            </div>
-                            <div class="col-6">
-                                <label for="edit-stock" class="form-label">Stock count</label>
-                                <input type="number" id="edit-stock" name="stock" class="form-control @error('stock') is-invalid @enderror" value="{{ $fromEdit ? old('stock') : $editing->stock }}" min="0" max="999" @error('stock') aria-invalid="true" aria-describedby="edit-stock-error" @enderror>
-                                @error('stock')
-                                    <div id="edit-stock-error" class="invalid-feedback">{{ $message }}</div>
-                                @enderror
-                            </div>
-                            <div class="col-6">
-                                <label for="edit-price" class="form-label">Rental price</label>
-                                <div class="input-group has-validation">
-                                    <span class="input-group-text">RM</span>
-                                    <input type="number" id="edit-price" name="rental_price" class="form-control @error('rental_price') is-invalid @enderror" value="{{ $fromEdit ? old('rental_price') : $editing->rental_price }}" min="0" max="9999.99" step="0.01" @error('rental_price') aria-invalid="true" aria-describedby="edit-price-error" @enderror>
-                                    @error('rental_price')
-                                        <div id="edit-price-error" class="invalid-feedback">{{ $message }}</div>
-                                    @enderror
-                                </div>
-                            </div>
-                            <div class="col-12 d-flex gap-2">
-                                <button type="submit" class="btn btn-secondary btn-sm">Save item</button>
-                                <a href="{{ route('facility.admin.equipment') }}" class="btn btn-link btn-sm">Cancel</a>
-                                <button type="submit" form="equipment-delete-form" class="btn btn-outline-danger btn-sm ms-auto">Delete</button>
-                            </div>
-                        </form>
-                        <form id="equipment-delete-form" method="post" action="{{ route('facility.admin.equipment.destroy', $editing) }}" onsubmit="return confirm('Delete this item?')">
-                            @csrf
-                            @method('DELETE')
-                        </form>
+        @if ($editing)
+            <div id="equipment-edit" class="card-footer px-4 py-3">
+                <h3 class="h4 mb-3">Edit {{ $editing->name }}</h3>
+                <form method="post" action="{{ route('facility.admin.equipment.update', $editing) }}" class="row g-3" data-focus-error>
+                    @csrf
+                    @method('PUT')
+                    <div class="col-12">
+                        <label for="edit-name" class="form-label">Item name</label>
+                        <input id="edit-name" name="name" class="form-control @error('name') is-invalid @enderror" value="{{ $fromEdit ? old('name') : $editing->name }}" maxlength="150" @error('name') aria-invalid="true" aria-describedby="edit-name-error" @enderror>
+                        @error('name')
+                            <div id="edit-name-error" class="invalid-feedback">{{ $message }}</div>
+                        @enderror
                     </div>
-                @endif
-            </section>
-        </div>
-    </div>
+                    <div class="col-6">
+                        <label for="edit-stock" class="form-label">Stock count</label>
+                        <input type="number" id="edit-stock" name="stock" class="form-control @error('stock') is-invalid @enderror" value="{{ $fromEdit ? old('stock') : $editing->stock }}" min="0" max="999" @error('stock') aria-invalid="true" aria-describedby="edit-stock-error" @enderror>
+                        @error('stock')
+                            <div id="edit-stock-error" class="invalid-feedback">{{ $message }}</div>
+                        @enderror
+                    </div>
+                    <div class="col-6">
+                        <label for="edit-price" class="form-label">Rental price</label>
+                        <div class="input-group has-validation">
+                            <span class="input-group-text">RM</span>
+                            <input type="number" id="edit-price" name="rental_price" class="form-control @error('rental_price') is-invalid @enderror" value="{{ $fromEdit ? old('rental_price') : $editing->rental_price }}" min="0" max="9999.99" step="0.01" @error('rental_price') aria-invalid="true" aria-describedby="edit-price-error" @enderror>
+                            @error('rental_price')
+                                <div id="edit-price-error" class="invalid-feedback">{{ $message }}</div>
+                            @enderror
+                        </div>
+                    </div>
+                    <div class="col-12 d-flex gap-2">
+                        <button type="submit" class="btn btn-secondary btn-sm">Save item</button>
+                        <a href="{{ route('facility.admin.equipment') }}" class="btn btn-link btn-sm">Cancel</a>
+                        <button type="submit" form="equipment-delete-form" class="btn btn-outline-danger btn-sm ms-auto">Delete</button>
+                    </div>
+                </form>
+                <form id="equipment-delete-form" method="post" action="{{ route('facility.admin.equipment.destroy', $editing) }}" onsubmit="return confirm('Delete this item?')">
+                    @csrf
+                    @method('DELETE')
+                </form>
+            </div>
+        @endif
+    </section>
 
     <div class="modal fade" id="item-modal" tabindex="-1" aria-labelledby="item-modal-title" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered">
@@ -157,9 +199,9 @@
                                 <div id="item-name-error" class="invalid-feedback">{{ $message }}</div>
                             @enderror
                         </div>
-                        <div class="col-sm-6">
-                            <x-dropdown label="Facility" name="facility_id" id="item-facility" :options="$facilityOptions" :selected="$fromNew ? old('facility_id') : null"
-                                        placeholder="Pick a facility" :error="$errors->newItem->first('facility_id')" />
+                        <div class="col-12">
+                            <x-facility-picker id="item-facility" :facilities="$facilities" :selected="$fromNew ? old('facility_id') : null"
+                                               :error="$errors->newItem->first('facility_id')" />
                         </div>
                         <div class="col-sm-6">
                             <label for="item-stock" class="form-label">Stock count</label>
@@ -188,6 +230,33 @@
         </div>
     </div>
 @endsection
+
+@push('scripts')
+    <script>
+        const equipmentSearch = document.getElementById('equipment-search');
+        const equipmentFilter = document.getElementById('equipment-filter').closest('.form-dropdown');
+        const equipmentRows = [...document.querySelectorAll('#equipment-rows tr[data-venue]')];
+        const equipmentEmpty = document.getElementById('equipment-empty');
+
+        function filterEquipment() {
+            const venue = equipmentFilter.querySelector('input').value;
+            const terms = equipmentSearch.value.toLowerCase().trim().split(/\s+/);
+            let hasMatch = false;
+
+            for (const row of equipmentRows) {
+                const matches = (!venue || row.dataset.venue === venue)
+                    && terms.every((term) => row.dataset.search.toLowerCase().includes(term));
+                row.hidden = !matches;
+                hasMatch ||= matches;
+            }
+            equipmentEmpty.hidden = hasMatch;
+        }
+
+        equipmentSearch.addEventListener('input', filterEquipment);
+        equipmentFilter.addEventListener('click', filterEquipment);
+        filterEquipment();
+    </script>
+@endpush
 
 @if ($fromNew)
     @push('scripts')

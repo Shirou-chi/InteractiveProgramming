@@ -3,6 +3,108 @@ import * as bootstrap from 'bootstrap';
 
 window.bootstrap = bootstrap;
 
+document.querySelectorAll('[data-facility-photo-scope]').forEach((scope) => {
+    const viewer = scope.querySelector('[data-facility-photo-viewer]');
+    const enlargedPhoto = viewer.querySelector('img');
+    const label = viewer.querySelector('[data-facility-photo-label]');
+
+    scope.addEventListener('click', (event) => {
+        const thumbnail = event.target.closest('[data-facility-photo]');
+        if (!thumbnail) return;
+
+        const photo = thumbnail.querySelector('img');
+        enlargedPhoto.src = photo.src;
+        enlargedPhoto.alt = photo.alt;
+        label.textContent = photo.alt;
+        viewer.showModal();
+    });
+
+    viewer.querySelector('[data-facility-photo-close]').addEventListener('click', () => viewer.close());
+    viewer.addEventListener('close', () => enlargedPhoto.removeAttribute('src'));
+    viewer.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape') event.stopPropagation();
+    });
+
+    const input = scope.querySelector('[data-facility-photo-input]');
+    if (!input) return;
+
+    const previews = scope.querySelector('[data-facility-photo-previews]');
+    const template = scope.querySelector('[data-facility-photo-template]');
+    const error = scope.querySelector('[data-facility-photo-error]');
+    const coverInput = scope.querySelector('[data-facility-cover-input]');
+    const firstPhotoCover = input.hasAttribute('data-first-photo-cover');
+    const maxPhotos = Number(input.dataset.facilityPhotoInput);
+    const maxBytes = Number(input.dataset.maxBytes);
+    let selectedPhotos = [];
+    let previewUrls = [];
+
+    function syncFiles() {
+        const transfer = new DataTransfer();
+        for (const photo of selectedPhotos) transfer.items.add(photo);
+        input.files = transfer.files;
+    }
+
+    function renderPreviews() {
+        for (const url of previewUrls) URL.revokeObjectURL(url);
+        previewUrls = [];
+        previews.replaceChildren();
+
+        selectedPhotos.forEach((file, index) => {
+            const isCover = index === 0 && firstPhotoCover && !coverInput?.files.length;
+            const preview = template.content.firstElementChild.cloneNode(true);
+            const thumbnail = preview.querySelector('[data-facility-photo]');
+            const photo = thumbnail.querySelector('img');
+            const url = URL.createObjectURL(file);
+            previewUrls.push(url);
+            photo.src = url;
+            photo.alt = isCover ? `${file.name} (cover)` : file.name;
+            thumbnail.setAttribute('aria-label', `Enlarge ${photo.alt}`);
+            preview.querySelector('[data-facility-cover-label]').hidden = !isCover;
+
+            const remove = preview.querySelector('[data-remove-facility-photo]');
+            remove.setAttribute('aria-label', `Remove ${file.name}`);
+            remove.addEventListener('click', () => {
+                selectedPhotos.splice(index, 1);
+                syncFiles();
+                renderPreviews();
+                error.textContent = '';
+                const nextRemove = previews.children[Math.min(index, selectedPhotos.length - 1)]?.querySelector('[data-remove-facility-photo]');
+                (nextRemove ?? input).focus();
+            });
+            previews.append(preview);
+        });
+    }
+
+    coverInput?.addEventListener('change', renderPreviews);
+
+    input.addEventListener('change', () => {
+        const files = [...selectedPhotos];
+        for (const candidate of input.files) {
+            const alreadySelected = files.some((file) => file.name === candidate.name
+                && file.size === candidate.size && file.lastModified === candidate.lastModified);
+            if (!alreadySelected) files.push(candidate);
+        }
+
+        let message = '';
+        if (files.length > maxPhotos) {
+            message = `Select up to ${maxPhotos} photos.`;
+        } else if (files.some((file) => file.size > maxBytes)) {
+            message = 'Each photo must be 2 MB or smaller.';
+        } else if (files.some((file) => !/\.(jpe?g|png|webp)$/i.test(file.name))) {
+            message = 'Select JPG, PNG or WebP photos.';
+        }
+
+        error.textContent = message;
+        input.classList.remove('is-invalid');
+        input.removeAttribute('aria-invalid');
+        if (!message) {
+            selectedPhotos = files;
+            renderPreviews();
+        }
+        syncFiles();
+    });
+});
+
 document.querySelectorAll('[data-password-requirements]').forEach((list) => {
     const input = document.getElementById(list.dataset.passwordInput);
     if (!input) return;

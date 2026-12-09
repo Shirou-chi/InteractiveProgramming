@@ -43,7 +43,7 @@ class HomeController extends Controller
             ->limit(5)
             ->get();
 
-        $facilities = Facility::with('units')->orderBy('id')->limit(4)->get();
+        $facilities = Facility::active()->with('units')->orderBy('id')->limit(4)->get();
 
         return view('shared.home', [
             'bookings' => $bookings,

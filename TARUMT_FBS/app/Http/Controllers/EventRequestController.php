@@ -339,8 +339,7 @@ class EventRequestController extends Controller
 
     private function venueUnits()
     {
-        return Unit::with('facility')
-            ->where('is_active', true)
+        return Unit::bookable()->with('facility')
             ->whereHas('facility', function ($query) {
                 $query->where('booking_mode', '!=', 'shared');
             })

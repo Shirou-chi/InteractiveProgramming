@@ -57,7 +57,7 @@ class DamageReportController extends Controller
             'photo' => $photo,
         ]);
 
-        return redirect()->route('facility.report-damage')->with('status', 'Report sent. The unit is blocked until the Sports Office marks it fixed.');
+        return redirect()->route('facility.report-damage')->with('status', 'Report sent for admin review. The unit remains bookable until damage is confirmed.');
     }
 
     private function member(): Member

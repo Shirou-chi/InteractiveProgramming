@@ -701,6 +701,10 @@ a:focus-visible,
 .m2-thumb { flex-shrink: 0; width: 5.5rem; height: 3.75rem; object-fit: cover; }
 .m2-photo-lg { width: 100%; height: 12rem; object-fit: cover; }
 .m2-photo-sm { width: 100%; height: 9rem; object-fit: cover; }
+.facility-photo-thumbnail { cursor: zoom-in; }
+.facility-photo-dialog { width: min(92vw, 68rem); max-height: 90dvh; }
+.facility-photo-dialog::backdrop { background: rgba(0, 0, 0, .78); }
+.facility-photo-dialog img { max-height: 75dvh; object-fit: contain; }
 @include media-breakpoint-up(md) { .m2-photo-lg { height: 18.75rem; } .m2-photo-sm { height: calc((18.75rem - 1rem) / 2); } }
 .m2-file { width: 10rem; height: 6.5rem; }
 .m2-qty { width: 7rem; }

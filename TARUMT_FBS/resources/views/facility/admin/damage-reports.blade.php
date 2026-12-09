@@ -4,13 +4,13 @@
 
 @php
     $badges = \App\Models\DamageReport::BADGES;
-    $filters = ['' => 'All', 'open' => 'Open', 'assigned' => 'Assigned', 'resolved' => 'Resolved'];
+    $filters = ['' => 'All', 'open' => 'Pending', 'assigned' => 'Under repair', 'resolved' => 'Resolved', 'dismissed' => 'Dismissed'];
 @endphp
 
 @section('content')
     <header class="mb-4 mb-md-5">
         <h1 class="mb-2">Damage reports</h1>
-        <p class="text-body-secondary mb-0">{{ $counts['open'] ?? 0 }} open · {{ $counts['assigned'] ?? 0 }} assigned · {{ $counts['resolved'] ?? 0 }} resolved. Units with an open or assigned report can't be booked until you mark them resolved.</p>
+        <p class="text-body-secondary mb-0">{{ $counts['open'] ?? 0 }} pending · {{ $counts['assigned'] ?? 0 }} under repair · {{ $counts['resolved'] ?? 0 }} resolved. Confirmed reports create unit closures.</p>
     </header>
 
     @if (session('status'))
@@ -80,18 +80,33 @@
                             <dd class="col-7 col-sm-8 mb-0 py-2">{{ $selected->assignee?->user->name ?? 'Nobody yet' }}</dd>
                         </dl>
 
-                        @if ($selected->status !== 'resolved')
+                        @if ($selected->status === 'open' && $affectedBookings->isNotEmpty())
+                            <div class="alert alert-warning" role="alert">
+                                <strong>{{ $affectedBookings->count() }} upcoming booking(s) use this unit.</strong>
+                                Move or cancel them before confirming damage.
+                                <ul class="mb-0 mt-2">
+                                    @foreach ($affectedBookings as $booking)
+                                        <li>Booking #{{ $booking->id }} · {{ $booking->starts_at->format('d M Y, H:i') }}</li>
+                                    @endforeach
+                                </ul>
+                            </div>
+                        @endif
+
+                        @if ($selected->status === 'open')
                             <div class="col-md-8">
-                                <x-dropdown label="Assign to" name="assigned_to" id="assign" :options="$adminOptions" :selected="old('assigned_to', $selected->assigned_to)"
+                                <x-dropdown label="Assign repair to" name="assigned_to" id="assign" :options="$adminOptions" :selected="old('assigned_to', $selected->assigned_to)"
                                             placeholder="Pick an admin" :error="$errors->first('assigned_to')" />
                             </div>
                         @endif
                     </div>
-                    @if ($selected->status !== 'resolved')
+                    @if (in_array($selected->status, ['open', 'assigned']))
                         <div class="card-footer d-flex flex-wrap gap-2 px-4 py-3">
-                            <button type="submit" class="btn btn-primary">Assign</button>
-                            <button type="submit" class="btn btn-secondary" formaction="{{ route('facility.admin.damage-reports.resolve', $selected) }}"
-                                    onclick="return confirm(@js('Mark ' . $selected->code() . ' resolved? ' . $selected->unit->name . ' can be booked again.'))">Mark resolved</button>
+                            @if ($selected->status === 'open')
+                                <button type="submit" class="btn btn-primary" @disabled($affectedBookings->isNotEmpty())>Confirm damage and close unit</button>
+                                <button type="submit" class="btn btn-secondary" formaction="{{ route('facility.admin.damage-reports.dismiss', $selected) }}" formnovalidate>Dismiss report</button>
+                            @else
+                                <button type="submit" class="btn btn-primary" formaction="{{ route('facility.admin.damage-reports.resolve', $selected) }}" formnovalidate>Mark repaired and reopen</button>
+                            @endif
                         </div>
                     @endif
                 </form>

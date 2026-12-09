@@ -256,13 +256,13 @@ class AvailabilityApiTest extends TestCase
         $this->assertSame(['Court 1', 'Court 2'], $units);
     }
 
-    public function test_detail_page_shows_your_price(): void
+    public function test_detail_page_shows_role_prices(): void
     {
         $this->fakeMember(['userID' => 1, 'role' => 'alumni', 'accountStatus' => 'active', 'banned' => false, 'banUntil' => null]);
 
         $this->actingAs($this->member)->get('/facilities/' . $this->tennis->id)
             ->assertOk()
-            ->assertSee('Your price: RM20.00 per hour')
+            ->assertSee('RM20.00')
             ->assertSee(route('booking.grid', $this->tennis))
             ->assertDontSee("We can't load your price right now.", false);
     }
@@ -278,7 +278,7 @@ class AvailabilityApiTest extends TestCase
 
         $this->actingAs($this->member)->get('/facilities/' . $this->tennis->id)
             ->assertOk()
-            ->assertSee('Your price: Free')
+            ->assertSee('Free')
             ->assertSee('You are banned from booking')
             ->assertSee('until ' . $ban->ends_at->format('j M Y, H:i') . '.');
 
@@ -289,7 +289,7 @@ class AvailabilityApiTest extends TestCase
     {
         $this->fakeMember(['userID' => 1, 'role' => 'student', 'accountStatus' => 'active', 'banned' => false, 'banUntil' => null]);
 
-        $this->actingAs($this->member)->get('/facilities/' . $this->tennis->id)->assertSee('Your price: Free');
+        $this->actingAs($this->member)->get('/facilities/' . $this->tennis->id)->assertSee('Free');
     }
 
     public function test_detail_page_shows_ban_notice_and_disables_booking_links(): void
@@ -313,23 +313,22 @@ class AvailabilityApiTest extends TestCase
 
         $this->actingAs($this->member)->get('/facilities/' . $this->tennis->id)
             ->assertOk()
-            ->assertSee("We can't load your price right now.", false)
-            ->assertSee('id="all-prices" class="collapse show"', false)
+            ->assertSee('Role')
+            ->assertDontSee('id="all-prices"', false)
             ->assertSee('RM20.00')
             ->assertSee('RM30.00')
             ->assertSee(route('booking.grid', $this->tennis))
             ->assertDontSee('Your price:');
     }
 
-    public function test_guest_sees_all_prices_and_a_login_link_on_the_detail_page(): void
+    public function test_guest_sees_all_prices_on_the_detail_page(): void
     {
         Http::fake();
 
         $this->get('/facilities/' . $this->tennis->id)
             ->assertOk()
-            ->assertSee('to see your own price')
-            ->assertSee('href="' . route('login') . '"', false)
-            ->assertSee('id="all-prices" class="collapse show"', false)
+            ->assertSee('Role')
+            ->assertDontSee('id="all-prices"', false)
             ->assertSee('RM20.00')
             ->assertSee('RM30.00')
             ->assertDontSee('Your price:')

@@ -8,6 +8,8 @@ use Illuminate\Support\Str;
 
 class PhotoUpload
 {
+    public const MAX_KILOBYTES = 2048;
+
     public static function rules(): array
     {
         return [
@@ -16,7 +18,7 @@ class PhotoUpload
             'file',
             'image',
             'mimes:jpg,jpeg,png,webp',
-            'max:2048',
+            'max:' . self::MAX_KILOBYTES,
             function ($attribute, $value, $fail) {
                 if (! PhotoUpload::isRealImage($value)) {
                     $fail('The photo must be a real JPG, PNG or WebP image.');
