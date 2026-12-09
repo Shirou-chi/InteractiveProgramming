@@ -22,6 +22,7 @@
         ],
         'total' => $amount,
         'paidWith' => $paidWith,
+        'printUrl' => route('payment.share-receipt', ['share' => $share, 'print' => 1]),
     ];
 @endphp
 

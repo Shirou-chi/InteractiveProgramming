@@ -158,11 +158,12 @@ class HistoryRefundTest extends TestCase
             ->assertSee('Reference: pi_test_123')
             ->assertSee('Payment for')
             ->assertSee($place)
-            ->assertSee('Post spare places');
+            ->assertSee('Find players for spare spots')
+            ->assertSee('Post your empty spots in Open matches.');
 
         $payment->booking->update(['purpose' => 'Club tournament']);
 
-        $this->get('/payments/' . $payment->id . '/receipt')->assertDontSee('Post spare places');
+        $this->get('/payments/' . $payment->id . '/receipt')->assertDontSee('Find players for spare spots');
     }
 
     public function test_history_hides_the_refund_link_on_a_free_promo_payment(): void

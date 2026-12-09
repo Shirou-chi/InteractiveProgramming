@@ -134,6 +134,20 @@ class PaymentHistoryController extends Controller
         ]);
     }
 
+    public static function googleCalendarUrl($booking)
+    {
+        $facility = $booking->unit->facility;
+        $start = $booking->starts_at->copy()->shiftTimezone('Asia/Kuala_Lumpur')->utc()->format('Ymd\THis\Z');
+        $end = $booking->ends_at->copy()->shiftTimezone('Asia/Kuala_Lumpur')->utc()->format('Ymd\THis\Z');
+
+        return 'https://calendar.google.com/calendar/render?' . http_build_query([
+            'action' => 'TEMPLATE',
+            'text' => $facility->name . ' ' . $booking->unit->name . ' booking',
+            'dates' => $start . '/' . $end,
+            'location' => $facility->building,
+        ]);
+    }
+
     private function icsText($text)
     {
         return str_replace(['\\', ',', ';', "\r\n", "\n"], ['\\\\', '\,', '\;', '\n', '\n'], $text);
