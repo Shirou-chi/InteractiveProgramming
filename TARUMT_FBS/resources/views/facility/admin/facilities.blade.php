@@ -8,7 +8,11 @@
     $fromEdit = $errors->any();
     $fromNew = $errors->newFacility->any();
     $fromUnit = $errors->unit->any();
-    $lastUnit = $selected?->units->last();
+    $sortParams = $sortByName ? ['sort' => 'name'] : [];
+    $pageParams = ['facility' => $selected?->id, 'page' => $units?->currentPage()] + $sortParams;
+    $newPhotoError = $errors->newFacility->first('photos') ?: $errors->newFacility->first('photos.*');
+    $editPhotoError = $errors->first('photos') ?: $errors->first('photos.*');
+    $pickerOptions = $tree->flatten()->mapWithKeys(fn ($facility) => [$facility->id => $facility->name . ' · ' . $facility->building])->all();
 @endphp
 
 @section('content')
@@ -60,11 +64,14 @@
                                                 @foreach ($facilities as $facility)
                                                     @php $active = $facility->id === $selected->id; @endphp
                                                     <li>
-                                                        <a href="{{ route('facility.admin.facilities', ['facility' => $facility->id, 'page' => $facilityPages->currentPage()]) }}#facility-form" class="d-flex align-items-center gap-2 py-1 px-2 lh-sm text-body text-decoration-none rounded-2 border {{ $active ? 'border-primary' : 'border-0' }}"
+                                                        <a href="{{ route('facility.admin.facilities', ['facility' => $facility->id]) }}#facility-form" class="d-flex align-items-center gap-2 py-1 px-2 lh-sm text-body text-decoration-none rounded-2 border {{ $active ? 'border-primary' : 'border-0' }}"
                                                            @if ($active) aria-current="true" @endif>
                                                             <i class="bi bi-grid {{ $active ? 'text-primary' : 'text-body-secondary' }}" aria-hidden="true"></i>
                                                             <span class="flex-grow-1">{{ $facility->name }}</span>
-                                                            <span class="small text-body-secondary">{{ $facility->units->count() }}<span class="visually-hidden"> units</span></span>
+                                                            @unless ($facility->is_active)
+                                                                <x-status-badge type="neutral" label="Inactive" />
+                                                            @endunless
+                                                            <span class="small text-body-secondary">{{ $facility->units_count }}<span class="visually-hidden"> units</span></span>
                                                         </a>
                                                     </li>
                                                 @endforeach
@@ -75,7 +82,6 @@
                             </li>
                         @endforeach
                     </ul>
-                    @include('facility.partials.pager', ['items' => $facilityPages, 'label' => 'Facility pages'])
                 </div>
             </nav>
         </div>
@@ -86,8 +92,11 @@
                     @csrf
                     @method('PUT')
                     <div class="card-body">
-                        <h2 id="facility-title" class="h3 mb-1">{{ $selected->name }}</h2>
-                        <p class="small text-body-secondary mb-3">{{ $selected->building }} › {{ $selected->floorName() ?: 'No units yet' }}</p>
+                        <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+                            <h2 id="facility-title" class="h3 mb-0">{{ $selected->name }}</h2>
+                            <x-status-badge :type="$selected->is_active ? 'success' : 'neutral'" :label="$selected->is_active ? 'Active' : 'Inactive'" />
+                        </div>
+                        <p class="small text-body-secondary mb-3">{{ $selected->building }} › {{ $floors->get($selected->id) ?: 'No units yet' }}</p>
                         <div class="row g-3 mb-3">
                             <div class="col-md-6">
                                 <label for="name" class="form-label">Facility name</label>
@@ -109,16 +118,34 @@
                                 <x-dropdown label="Booking mode" name="booking_mode" :options="$modes" :selected="$fromEdit ? old('booking_mode') : $selected->booking_mode"
                                             placeholder="Pick a booking mode" :error="$errors->first('booking_mode')" />
                             </div>
-                            <div class="col-12">
-                                <label for="photo" class="form-label">Photo (JPG, PNG or WebP, up to 2 MB)</label>
+                            <div class="col-12" data-facility-photo-scope>
+                                <label for="photo" class="form-label">Replace cover photo (optional)</label>
                                 <input type="file" id="photo" name="photo" accept=".jpg,.jpeg,.png,.webp" class="form-control @error('photo') is-invalid @enderror"
+                                       data-facility-cover-input
                                        @error('photo') aria-invalid="true" aria-describedby="photo-error" @enderror>
                                 @error('photo')
                                     <div id="photo-error" class="invalid-feedback">{{ $message }}</div>
                                 @enderror
-                                @if ($selected->photoUrl())
-                                    <img src="{{ $selected->photoUrl() }}" alt="Current photo of {{ $selected->name }}" class="rounded-2 mt-2" height="80">
+                                @if ($cover = $selected->photoUrl())
+                                    <div class="mt-2">
+                                        <x-facility-photo-thumbnail :src="$cover" :alt="$selected->name . ' cover photo'" />
+                                    </div>
                                 @endif
+                                <div class="mt-3">
+                                    <x-facility-photo-upload id="edit-photos" label="Add photos (optional)" :error="$editPhotoError" :first-photo-cover="$cover === null">
+                                        <x-slot:savedPhotos>
+                                            @foreach ($selected->galleryPhotoUrls() as $url)
+                                                <x-facility-photo-thumbnail :src="$url" :alt="$selected->name . ' gallery photo ' . $loop->iteration" />
+                                            @endforeach
+                                        </x-slot:savedPhotos>
+                                        @if ($cover === null)
+                                            The first photo becomes the cover if you leave the cover field empty.
+                                        @else
+                                            New photos go into the gallery.
+                                        @endif
+                                    </x-facility-photo-upload>
+                                </div>
+                                <x-facility-photo-viewer />
                             </div>
                         </div>
                         <fieldset>
@@ -145,64 +172,30 @@
                     </div>
                     <div class="card-footer d-flex flex-wrap gap-2 px-4 py-3">
                         <button type="submit" class="btn btn-primary">Save facility</button>
-                        <button type="submit" form="facility-delete-form" class="btn btn-outline-danger ms-auto">Delete facility</button>
+                        <button type="submit" form="facility-status-form" @class(['btn ms-auto', 'btn-outline-danger' => $selected->is_active, 'btn-secondary' => ! $selected->is_active])>
+                            {{ $selected->is_active ? 'Deactivate facility' : 'Reactivate facility' }}
+                        </button>
                     </div>
                 </form>
-                <form id="facility-delete-form" method="post" action="{{ route('facility.admin.facilities.destroy', $selected) }}" onsubmit="return confirm('Delete this facility and its units?')">
+                <form id="facility-status-form" method="post" action="{{ route('facility.admin.facilities.status', $selected) }}">
                     @csrf
-                    @method('DELETE')
+                    @method('PATCH')
+                    <input type="hidden" name="is_active" value="{{ $selected->is_active ? '0' : '1' }}">
                 </form>
 
-                <section class="card" aria-labelledby="units-title">
-                    <div class="card-body">
-                        <h2 id="units-title" class="h3 mb-2">Units <span class="text-body-secondary fw-normal">· {{ $selected->units->count() }}</span></h2>
-                        <div class="table-responsive position-relative">
-                            <table class="table align-middle text-nowrap mb-0">
-                                <thead>
-                                    <tr class="overline">
-                                        <th scope="col">Unit</th>
-                                        <th scope="col">Status</th>
-                                        <th scope="col" class="text-end">Players</th>
-                                        <th scope="col"><span class="visually-hidden">Actions</span></th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    @foreach ($selected->units as $unit)
-                                        <tr>
-                                            <th scope="row" class="fw-medium">{{ $unit->name }} <span class="small text-body-secondary fw-normal">{{ $unit->floor }}</span></th>
-                                            <td>
-                                                @if ($unit->is_active)
-                                                    <x-status-badge type="success" label="Bookable" />
-                                                @else
-                                                    <x-status-badge type="warning" label="Inactive" />
-                                                @endif
-                                            </td>
-                                            <td class="text-end font-monospace">{{ $unit->min_pax }}-{{ $unit->max_pax }}</td>
-                                            <td class="text-end">
-                                                <a href="{{ route('facility.admin.facilities', ['facility' => $selected->id, 'unit' => $unit->id]) }}" class="btn btn-sm btn-secondary">Edit<span class="visually-hidden"> {{ $unit->name }}</span></a>
-                                                <form action="{{ route('facility.admin.units.destroy', $unit) }}" method="post" class="d-inline" onsubmit="return confirm('Delete this unit?')">
-                                                    @csrf
-                                                    @method('DELETE')
-                                                    <button type="submit" class="btn btn-sm btn-outline-danger">Delete<span class="visually-hidden"> {{ $unit->name }}</span></button>
-                                                </form>
-                                            </td>
-                                        </tr>
-                                    @endforeach
-                                </tbody>
-                            </table>
-                        </div>
+                <section id="facility-units" class="card" aria-labelledby="units-title">
+                    <div class="card-body pb-2">
+                        <h2 id="units-title" class="h3 mb-1">Units</h2>
+                        <p class="small text-body-secondary mb-0">{{ $units->total() }} {{ Str::plural('unit', $units->total()) }}</p>
                     </div>
-
-                    <div class="card-footer px-4 py-3">
-                        <h3 class="h4 mb-3">{{ $editingUnit ? 'Edit ' . $editingUnit->name : 'Add a unit' }}</h3>
-                        @if ($editingUnit)
-                            <form method="post" action="{{ route('facility.admin.units.update', $editingUnit) }}" class="row g-3 align-items-start" data-focus-error>
-                                @method('PUT')
-                        @else
-                            <form method="post" action="{{ route('facility.admin.units.store', $selected) }}" class="row g-3 align-items-start" data-focus-error>
-                        @endif
+                    <div id="unit-form" class="card-body pt-3 border-bottom">
+                        <h2 id="unit-form-title" class="h3 mb-3">{{ $editingUnit ? 'Edit ' . $editingUnit->name : 'Add a unit' }}</h2>
+                        <form method="post" action="{{ $editingUnit ? route('facility.admin.units.update', ['unit' => $editingUnit, 'page' => $units->currentPage()] + $sortParams) : route('facility.admin.units.store', ['facility' => $selected] + $sortParams) }}" class="row g-3" data-focus-error>
                             @csrf
-                            <div class="col-md-4">
+                            @if ($editingUnit)
+                                @method('PUT')
+                            @endif
+                            <div class="col-12">
                                 <label for="unit-name" class="form-label">Unit name</label>
                                 <input id="unit-name" name="name" class="form-control @error('name', 'unit') is-invalid @enderror" value="{{ $fromUnit ? old('name') : $editingUnit?->name }}"
                                        @error('name', 'unit') aria-invalid="true" aria-describedby="unit-name-error" @enderror>
@@ -210,23 +203,23 @@
                                     <div id="unit-name-error" class="invalid-feedback">{{ $message }}</div>
                                 @enderror
                             </div>
-                            <div class="col-md-2">
+                            <div class="col-12">
                                 <label for="unit-floor" class="form-label">Floor</label>
-                                <input id="unit-floor" name="floor" class="form-control @error('floor', 'unit') is-invalid @enderror" value="{{ $fromUnit ? old('floor') : ($editingUnit ?? $lastUnit)?->floor }}" @error('floor', 'unit') aria-invalid="true" aria-describedby="unit-floor-error" @enderror>
+                                <input id="unit-floor" name="floor" class="form-control @error('floor', 'unit') is-invalid @enderror" value="{{ $fromUnit ? old('floor') : $unitDefaults?->floor }}" @error('floor', 'unit') aria-invalid="true" aria-describedby="unit-floor-error" @enderror>
                                 @error('floor', 'unit')
                                     <div id="unit-floor-error" class="invalid-feedback">{{ $message }}</div>
                                 @enderror
                             </div>
-                            <div class="col-6 col-md-3">
-                                <label for="unit-min" class="form-label">Min players</label>
-                                <input type="number" id="unit-min" name="min_pax" min="1" class="form-control @error('min_pax', 'unit') is-invalid @enderror" value="{{ $fromUnit ? old('min_pax') : ($editingUnit ?? $lastUnit)?->min_pax }}" @error('min_pax', 'unit') aria-invalid="true" aria-describedby="unit-min-error" @enderror>
+                            <div class="col-6">
+                                <label for="unit-min" class="form-label">Minimum people</label>
+                                <input type="number" id="unit-min" name="min_pax" min="1" class="form-control @error('min_pax', 'unit') is-invalid @enderror" value="{{ $fromUnit ? old('min_pax') : $unitDefaults?->min_pax }}" @error('min_pax', 'unit') aria-invalid="true" aria-describedby="unit-min-error" @enderror>
                                 @error('min_pax', 'unit')
                                     <div id="unit-min-error" class="invalid-feedback">{{ $message }}</div>
                                 @enderror
                             </div>
-                            <div class="col-6 col-md-3">
-                                <label for="unit-max" class="form-label">Max players</label>
-                                <input type="number" id="unit-max" name="max_pax" min="1" class="form-control @error('max_pax', 'unit') is-invalid @enderror" value="{{ $fromUnit ? old('max_pax') : ($editingUnit ?? $lastUnit)?->max_pax }}" @error('max_pax', 'unit') aria-invalid="true" aria-describedby="unit-max-error" @enderror>
+                            <div class="col-6">
+                                <label for="unit-max" class="form-label">Maximum people</label>
+                                <input type="number" id="unit-max" name="max_pax" min="1" class="form-control @error('max_pax', 'unit') is-invalid @enderror" value="{{ $fromUnit ? old('max_pax') : $unitDefaults?->max_pax }}" @error('max_pax', 'unit') aria-invalid="true" aria-describedby="unit-max-error" @enderror>
                                 @error('max_pax', 'unit')
                                     <div id="unit-max-error" class="invalid-feedback">{{ $message }}</div>
                                 @enderror
@@ -240,11 +233,78 @@
                             <div class="col-12 d-flex gap-2">
                                 <button type="submit" class="btn btn-secondary">{{ $editingUnit ? 'Save unit' : 'Add unit' }}</button>
                                 @if ($editingUnit)
-                                    <a href="{{ route('facility.admin.facilities', ['facility' => $selected->id]) }}" class="btn btn-link">Cancel</a>
+                                    <a href="{{ route('facility.admin.facilities', $pageParams) }}#facility-units" class="btn btn-link">Cancel</a>
+                                @else
+                                    <button type="button" class="btn btn-secondary" id="clear-unit-form">
+                                        <i class="bi bi-arrow-counterclockwise me-1" aria-hidden="true"></i>Clear
+                                    </button>
                                 @endif
                             </div>
                         </form>
                     </div>
+                    <form action="{{ route('facility.admin.facilities') }}#facility-units" method="get" class="d-flex align-items-center justify-content-end gap-2 px-4 py-3">
+                        <input type="hidden" name="facility" value="{{ $selected->id }}">
+                        <label for="unit-sort" class="small text-nowrap">Sort by</label>
+                        <select id="unit-sort" name="sort" class="form-select form-select-sm w-auto" onchange="this.form.requestSubmit()">
+                            <option value="name" @selected($sortByName)>Name</option>
+                            <option value="id" @selected(! $sortByName)>Unit ID</option>
+                        </select>
+                        <noscript><button type="submit" class="btn btn-sm btn-secondary">Apply</button></noscript>
+                    </form>
+                    <div class="table-responsive">
+                        <table class="table align-middle mb-0">
+                            <thead>
+                                <tr>
+                                    <th scope="col" class="ps-4">Unit ID</th>
+                                    <th scope="col">Unit</th>
+                                    <th scope="col">Floor</th>
+                                    <th scope="col">Status</th>
+                                    <th scope="col" class="text-end">Capacity</th>
+                                    <th scope="col" class="text-end pe-4">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @forelse ($units as $unit)
+                                    <tr @class(['table-active' => $editingUnit?->id === $unit->id])>
+                                        <td class="ps-4 font-monospace">{{ $unit->id }}</td>
+                                        <th scope="row" class="fw-medium text-nowrap">{{ $unit->name }}</th>
+                                        <td class="text-body-secondary text-nowrap">{{ $unit->floor }}</td>
+                                        <td class="text-nowrap">
+                                            @if (! $unit->is_active)
+                                                <x-status-badge type="warning" label="Inactive" />
+                                            @elseif (! $selected->is_active)
+                                                <x-status-badge type="neutral" label="Facility inactive" />
+                                            @else
+                                                <x-status-badge type="success" label="Bookable" />
+                                            @endif
+                                        </td>
+                                        <td class="text-end font-monospace text-nowrap">{{ $unit->min_pax }}–{{ $unit->max_pax }}</td>
+                                        <td class="text-end pe-4">
+                                            <div class="d-flex justify-content-end gap-2">
+                                                <a href="{{ route('facility.admin.facilities', $pageParams + ['unit' => $unit->id]) }}#unit-form" class="btn btn-sm btn-secondary">
+                                                    Edit<span class="visually-hidden"> {{ $unit->name }}</span>
+                                                </a>
+                                                <form action="{{ route('facility.admin.units.status', ['unit' => $unit, 'page' => $units->currentPage()] + $sortParams) }}" method="post">
+                                                    @csrf
+                                                    @method('PATCH')
+                                                    <button type="submit" name="is_active" value="{{ $unit->is_active ? '0' : '1' }}" @class(['btn btn-sm', 'btn-outline-danger' => $unit->is_active, 'btn-secondary' => ! $unit->is_active])>
+                                                        {{ $unit->is_active ? 'Deactivate' : 'Reactivate' }}<span class="visually-hidden"> {{ $unit->name }}</span>
+                                                    </button>
+                                                </form>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                @empty
+                                    <tr><td colspan="6" class="px-4 py-4 text-body-secondary">{{ $units->total() ? 'No units on this page.' : 'No units yet.' }}</td></tr>
+                                @endforelse
+                            </tbody>
+                        </table>
+                    </div>
+                    @if ($units->hasPages())
+                        <div class="px-4 pt-3">
+                            {{ $units->onEachSide(1)->links('pagination::bootstrap-5') }}
+                        </div>
+                    @endif
                 </section>
             @else
                 <p class="text-body-secondary">No facilities yet. Use Add facility to create the first one.</p>
@@ -306,14 +366,25 @@
                             <x-dropdown label="Booking mode" name="booking_mode" id="new-mode" :options="$modes" :selected="$fromNew ? old('booking_mode') : null"
                                         placeholder="Pick a booking mode" :error="$errors->newFacility->first('booking_mode')" />
                         </div>
-                        <x-time-picker name="opens_at" id="new-opens" label="Opens" mode="admin" required :value="$fromNew ? old('opens_at') : '09:00'" :error="$errors->newFacility->first('opens_at')" class="col-6 col-md-3" />
-                        <x-time-picker name="closes_at" id="new-closes" label="Closes" mode="admin" required :value="$fromNew ? old('closes_at') : '21:00'" :error="$errors->newFacility->first('closes_at')" class="col-6 col-md-3" />
-                        <div class="col-md-6">
-                            <label for="new-photo" class="form-label">Photo (optional)</label>
-                            <input type="file" id="new-photo" name="photo" accept=".jpg,.jpeg,.png,.webp" class="form-control @error('photo', 'newFacility') is-invalid @enderror" @error('photo', 'newFacility') aria-invalid="true" aria-describedby="new-photo-error" @enderror>
-                            @error('photo', 'newFacility')
-                                <div id="new-photo-error" class="invalid-feedback">{{ $message }}</div>
+                        <div class="col-6 col-md-3">
+                            <label for="new-opens" class="form-label">Opens</label>
+                            <input type="time" id="new-opens" name="opens_at" class="form-control @error('opens_at', 'newFacility') is-invalid @enderror" value="{{ $fromNew ? old('opens_at') : '09:00' }}" @error('opens_at', 'newFacility') aria-invalid="true" aria-describedby="new-opens-error" @enderror>
+                            @error('opens_at', 'newFacility')
+                                <div id="new-opens-error" class="invalid-feedback">{{ $message }}</div>
                             @enderror
+                        </div>
+                        <div class="col-6 col-md-3">
+                            <label for="new-closes" class="form-label">Closes</label>
+                            <input type="time" id="new-closes" name="closes_at" class="form-control @error('closes_at', 'newFacility') is-invalid @enderror" value="{{ $fromNew ? old('closes_at') : '21:00' }}" @error('closes_at', 'newFacility') aria-invalid="true" aria-describedby="new-closes-error" @enderror>
+                            @error('closes_at', 'newFacility')
+                                <div id="new-closes-error" class="invalid-feedback">{{ $message }}</div>
+                            @enderror
+                        </div>
+                        <div class="col-12" data-facility-photo-scope>
+                            <x-facility-photo-upload id="new-photos" label="Facility photos (optional)" :error="$newPhotoError" :first-photo-cover="true">
+                                The first photo is the cover.
+                            </x-facility-photo-upload>
+                            <x-facility-photo-viewer />
                         </div>
                         <fieldset class="col-12">
                             <legend class="form-label fs-6">Who can book (students and staff always can)</legend>
@@ -338,6 +409,24 @@
         </div>
     </div>
 @endsection
+
+@push('scripts')
+    <script>
+        document.getElementById('clear-unit-form')?.addEventListener('click', (event) => {
+            const form = event.currentTarget.form;
+            for (const name of ['name', 'floor', 'min_pax', 'max_pax']) {
+                form.elements[name].value = '';
+            }
+            form.elements.is_active.checked = true;
+            for (const field of form.querySelectorAll('.is-invalid')) {
+                field.classList.remove('is-invalid');
+                field.removeAttribute('aria-invalid');
+                field.removeAttribute('aria-describedby');
+            }
+            form.elements.name.focus();
+        });
+    </script>
+@endpush
 
 @if ($fromNew)
     @push('scripts')
