@@ -33,6 +33,10 @@ return [
         'secret' => env('STRIPE_SECRET'),
     ],
 
+    'module_api' => [
+        'key' => env('MODULE_API_KEY'),
+    ],
+
     'facility_service' => [
         'url' => env('FACILITY_SERVICE_URL'),
     ],

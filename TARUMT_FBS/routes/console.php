@@ -2,7 +2,9 @@
 
 use App\Models\Admin;
 use App\Models\AuditLog;
+use App\Http\Controllers\CheckoutController;
 use App\Models\Payment;
+use App\Models\PaymentShare;
 use App\Models\User;
 use App\Services\EmailService;
 use App\Services\NoShowProcessor;
@@ -10,9 +12,12 @@ use App\Support\PasswordPolicy;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schedule;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
+use Stripe\Exception\ApiErrorException;
+use Stripe\StripeClient;
 
 Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
@@ -171,6 +176,50 @@ Artisan::command('payments:remind', function () {
 })->purpose('Email members about payments that are due soon');
 
 Schedule::command('payments:remind')->hourly();
+
+Artisan::command('payments:sync-stripe', function () {
+    if (! config('services.stripe.secret')) {
+        $this->warn('Stripe secret key is not set, so nothing was checked.');
+
+        return;
+    }
+
+    $stripe = new StripeClient(config('services.stripe.secret'));
+    $checkout = app(CheckoutController::class);
+    $done = 0;
+
+    $payments = Payment::where('status', 'pending')->where('reference', 'like', 'cs_%')->doesntHave('shares')->get();
+    $shares = PaymentShare::where('status', 'pending')->where('reference', 'like', 'cs_%')->get();
+
+    foreach ($payments->concat($shares) as $item) {
+        try {
+            $session = $stripe->checkout->sessions->retrieve($item->reference, ['expand' => ['payment_intent.latest_charge']]);
+
+            if ($session->status !== 'complete' || $session->payment_status !== 'paid') {
+                continue;
+            }
+
+            if ($item instanceof Payment) {
+                [$outcome] = $checkout->completePayment($item, $session);
+            } else {
+                [$outcome] = $checkout->completeShare($item, $session);
+            }
+
+            if ($outcome === 'refund') {
+                $checkout->refundOldSession($session);
+            }
+
+            $this->line(class_basename($item) . ' #' . $item->id . ': ' . $outcome);
+            $done++;
+        } catch (ApiErrorException $e) {
+            Log::warning('Stripe sync failed for ' . class_basename($item) . ' ' . $item->id . ': ' . $e->getMessage());
+        }
+    }
+
+    $this->info('Checked ' . $payments->count() . ' payment(s) and ' . $shares->count() . ' share(s), finished ' . $done . '.');
+})->purpose('Record Stripe payments that were paid but never reached the success page');
+
+Schedule::command('payments:sync-stripe')->everyFiveMinutes();
 
 Artisan::command('bookings:process-no-shows', function (): void {
     $result = NoShowProcessor::run();
