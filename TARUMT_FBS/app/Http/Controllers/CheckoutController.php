@@ -365,10 +365,7 @@ class CheckoutController extends Controller
         $context = new PaymentContext($this->strategyFor($data['method']));
 
         try {
-            $description = $payment->type === 'equipment'
-                ? $this->lineItemName($payment)
-                : 'Booking #' . $payment->booking_id;
-            $session = $context->executePayment((float) $payment->amount, $description, ['payment_id' => $payment->id]);
+            $session = $context->executePayment((float) $payment->amount, $this->lineItemName($payment), ['payment_id' => $payment->id]);
         } catch (ApiErrorException $e) {
             Log::warning('Stripe could not start payment ' . $payment->id . ': ' . $e->getMessage());
 
