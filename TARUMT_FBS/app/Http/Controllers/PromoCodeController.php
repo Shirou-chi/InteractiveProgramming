@@ -31,9 +31,7 @@ class PromoCodeController extends Controller
         $editing = PromoCode::find($request->integer('edit'));
         $hasFilters = $filters['q'] || $filters['status'];
 
-        $view = $request->ajax() ? 'payment.admin.partials.promo-list' : 'payment.admin.promo-codes';
-
-        return view($view, compact('codes', 'activeCount', 'editing', 'filters', 'hasFilters'));
+        return ListTools::listView($request, 'payment.admin.promo-codes', 'payment.admin.partials.promo-list', compact('codes', 'activeCount', 'editing', 'filters', 'hasFilters'));
     }
 
     public function export(Request $request)

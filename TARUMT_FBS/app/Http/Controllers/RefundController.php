@@ -227,9 +227,7 @@ class RefundController extends Controller
         $hasFilters = $filters['q'] || $filters['status'] || $filters['venue'] || $filters['facility'] || $filters['from'] || $filters['to'];
         $showDetail = $request->filled('refund');
 
-        $view = $request->ajax() ? 'payment.admin.partials.refunds-list' : 'payment.admin.refunds';
-
-        return view($view, compact('refunds', 'pendingCount', 'selected', 'approvedTotal', 'rejectedCount', 'anyRefunds', 'filters', 'hasFilters', 'showDetail'));
+        return ListTools::listView($request, 'payment.admin.refunds', 'payment.admin.partials.refunds-list', compact('refunds', 'pendingCount', 'selected', 'approvedTotal', 'rejectedCount', 'anyRefunds', 'filters', 'hasFilters', 'showDetail'));
     }
 
     public function exportAdmin(Request $request)
