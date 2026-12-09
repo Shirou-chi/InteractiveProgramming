@@ -21,8 +21,8 @@
             <div class="col-auto d-flex flex-wrap align-items-center gap-2">
                 <noscript><button type="submit" class="btn btn-primary">Apply</button></noscript>
                 <a href="{{ route('payment.refunds') }}" class="btn btn-secondary">Reset</a>
-                <a href="{{ route('payment.refunds.export', array_filter($filters)) }}" data-export="{{ route('payment.refunds.export') }}" class="btn btn-secondary">Export CSV</a>
-                <a href="{{ route('payment.refunds.print', array_filter($filters)) }}" data-export="{{ route('payment.refunds.print') }}" target="_blank" rel="noopener" class="btn btn-secondary">Export PDF</a>
+                <a href="{{ route('payment.refunds.export', array_filter($filters, fn ($value) => $value !== null && $value !== '')) }}" data-export="{{ route('payment.refunds.export') }}" class="btn btn-secondary">Export CSV</a>
+                <a href="{{ route('payment.refunds.print', array_filter($filters, fn ($value) => $value !== null && $value !== '')) }}" data-export="{{ route('payment.refunds.print') }}" target="_blank" rel="noopener" class="btn btn-secondary">Export PDF</a>
             </div>
         </form>
     @endif

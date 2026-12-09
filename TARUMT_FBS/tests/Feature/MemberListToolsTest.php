@@ -6,6 +6,7 @@ use App\Models\Booking;
 use App\Models\Facility;
 use App\Models\Member;
 use App\Models\Payment;
+use App\Models\PaymentShare;
 use App\Models\Refund;
 use App\Models\Unit;
 use App\Models\User;
@@ -216,5 +217,77 @@ class MemberListToolsTest extends TestCase
             ->assertSee('Badminton')
             ->assertDontSee('Gymnasium')
             ->assertSee('window.print()', false);
+    }
+
+    public function test_amount_sort_shows_one_list_without_month_headings(): void
+    {
+        $first = $this->payment($this->booking('Court 1'), 'RCP-A', 10.00);
+        $second = $this->payment($this->booking('Gym floor 1'), 'RCP-B', 50.00);
+        $third = $this->payment($this->booking('Court 2'), 'RCP-C', 90.00);
+        $first->forceFill(['created_at' => '2026-12-05 10:00:00'])->save();
+        $second->forceFill(['created_at' => '2026-10-05 10:00:00'])->save();
+        $third->forceFill(['created_at' => '2026-12-06 10:00:00'])->save();
+
+        $this->get('/payments')->assertSee('October 2026');
+
+        $this->get('/payments?sort=amount-high')
+            ->assertDontSee('October 2026')
+            ->assertDontSee('December 2026')
+            ->assertSeeInOrder(['RM90.00', 'RM50.00', 'RM10.00']);
+    }
+
+    public function test_search_for_zero_is_kept_and_reaches_export_links(): void
+    {
+        $this->payment($this->booking('Court 1'), 'RCP-10', 10.00);
+        $this->payment($this->booking('Gym floor 1'), 'RCP-77', 20.00);
+
+        $this->get('/payments?q=0')
+            ->assertSee('Court 1')
+            ->assertDontSee('Gym floor 1')
+            ->assertSee('export.csv?q=0', false);
+
+        $this->get('/payments?q=0&status=refunded')->assertSee('No payments match these filters');
+    }
+
+    public function test_payment_csv_sorts_share_rows_with_payment_rows(): void
+    {
+        $this->payment($this->booking('Court 1'), 'RCP-SMALL', 10.00);
+        $this->payment($this->booking('Gym floor 1'), 'RCP-BIG', 90.00);
+        $friend = $this->payment($this->booking('Court 2', $this->otherMember()), 'RCP-FRIEND', 100.00);
+        PaymentShare::create(['payment_id' => $friend->id, 'member_id' => $this->demoMember()->user_id, 'amount' => 50.00, 'status' => 'paid']);
+
+        $csv = $this->get('/payments/export.csv?sort=amount-high')->streamedContent();
+        $this->assertSame(['90.00', '50.00', '10.00'], $this->csvAmounts($csv));
+
+        $csv = $this->get('/payments/export.csv?sort=amount-low')->streamedContent();
+        $this->assertSame(['10.00', '50.00', '90.00'], $this->csvAmounts($csv));
+    }
+
+    private function csvAmounts(string $csv): array
+    {
+        $lines = array_slice(array_filter(explode("\n", trim($csv))), 1);
+
+        return array_map(fn ($line) => str_getcsv($line)[7], $lines);
+    }
+
+    public function test_refund_amount_sort_uses_the_amount_the_member_sees(): void
+    {
+        $own = $this->payment($this->booking('Court 1'), 'RCP-OWN', 20.00);
+        $this->refund($own, 'pending', 20.00);
+        $friend = $this->payment($this->booking('Gym floor 1', $this->otherMember()), 'RCP-FRIEND', 100.00);
+        PaymentShare::create(['payment_id' => $friend->id, 'member_id' => $this->demoMember()->user_id, 'amount' => 5.00, 'status' => 'paid']);
+        $this->refund($friend, 'pending', 100.00);
+
+        $this->get('/payments/refunds?sort=amount-low')->assertSeeInOrder(['RM5.00', 'RM20.00']);
+        $this->get('/payments/refunds?sort=amount-high')->assertSeeInOrder(['RM20.00', 'RM5.00']);
+    }
+
+    public function test_list_responses_vary_on_ajax_and_partials_are_not_cached(): void
+    {
+        $this->get('/payments')->assertHeader('Vary', 'X-Requested-With');
+        $this->get('/payments/refunds')->assertHeader('Vary', 'X-Requested-With');
+
+        $partial = $this->get('/payments', $this->ajax)->assertHeader('Vary', 'X-Requested-With');
+        $this->assertStringContainsString('no-store', $partial->headers->get('Cache-Control'));
     }
 }

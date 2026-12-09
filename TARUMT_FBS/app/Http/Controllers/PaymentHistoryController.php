@@ -46,15 +46,15 @@ class PaymentHistoryController extends Controller
 
         $friendShares = $this->shareQuery($filters)->get();
 
-        $months = $payments->getCollection()->groupBy(function ($payment) {
-            return $payment->created_at->format('F Y');
+        $byAmount = in_array($filters['sort'], ['amount-high', 'amount-low']);
+
+        $months = $payments->getCollection()->groupBy(function ($payment) use ($byAmount) {
+            return $byAmount ? '' : $payment->created_at->format('F Y');
         });
 
-        $hasFilters = $filters['q'] || $filters['type'] || $filters['status'] || $filters['from'] || $filters['to'];
+        $hasFilters = $filters['q'] !== '' || $filters['type'] || $filters['status'] || $filters['from'] || $filters['to'];
 
-        $view = $request->ajax() ? 'payment.partials.history-list' : 'payment.history';
-
-        return view($view, compact('payments', 'months', 'paidThisYear', 'friendShares', 'filters', 'hasFilters'));
+        return ListTools::listView($request, 'payment.history', 'payment.partials.history-list', compact('payments', 'months', 'paidThisYear', 'friendShares', 'filters', 'hasFilters'));
     }
 
     public function exportCsv(Request $request)
@@ -180,14 +180,26 @@ class PaymentHistoryController extends Controller
         $headings = ['Date', 'Receipt no', 'Facility', 'Unit', 'Type', 'Status', 'Method', 'Amount (RM)'];
         $rows = [];
 
-        foreach ($this->paymentQuery($filters)->get() as $payment) {
-            $unit = $payment->booking->unit;
-            $rows[] = [$payment->created_at->format('Y-m-d'), $payment->receipt_no, $unit->facility->name, $unit->name, $payment->typeLabel(), ucfirst($payment->status), $payment->methodLabel(), number_format($payment->amount, 2, '.', '')];
+        $items = $this->paymentQuery($filters)->get()->concat($this->shareQuery($filters)->get());
+
+        if ($filters['sort'] === 'amount-high') {
+            $items = $items->sortByDesc('amount');
+        } elseif ($filters['sort'] === 'amount-low') {
+            $items = $items->sortBy('amount');
+        } elseif ($filters['sort'] === 'oldest') {
+            $items = $items->sortBy(fn ($item) => $item->created_at->timestamp);
+        } else {
+            $items = $items->sortByDesc(fn ($item) => $item->created_at->timestamp);
         }
 
-        foreach ($this->shareQuery($filters)->get() as $share) {
-            $unit = $share->payment->booking->unit;
-            $rows[] = [$share->created_at->format('Y-m-d'), '', $unit->facility->name, $unit->name, 'Split share', ucfirst($share->status), '', number_format($share->amount, 2, '.', '')];
+        foreach ($items as $item) {
+            if ($item instanceof Payment) {
+                $unit = $item->booking->unit;
+                $rows[] = [$item->created_at->format('Y-m-d'), $item->receipt_no, $unit->facility->name, $unit->name, $item->typeLabel(), ucfirst($item->status), $item->methodLabel(), number_format($item->amount, 2, '.', '')];
+            } else {
+                $unit = $item->payment->booking->unit;
+                $rows[] = [$item->created_at->format('Y-m-d'), '', $unit->facility->name, $unit->name, 'Split share', ucfirst($item->status), '', number_format($item->amount, 2, '.', '')];
+            }
         }
 
         return [$headings, $rows];

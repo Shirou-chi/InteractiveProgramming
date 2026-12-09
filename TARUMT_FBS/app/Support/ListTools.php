@@ -42,6 +42,15 @@ final class ListTools
         };
     }
 
+    public static function listView($request, string $view, string $partial, array $data)
+    {
+        if ($request->ajax()) {
+            return response()->view($partial, $data)->header('Vary', 'X-Requested-With')->header('Cache-Control', 'no-store');
+        }
+
+        return response()->view($view, $data)->header('Vary', 'X-Requested-With');
+    }
+
     public static function filterLines(array $filters): array
     {
         $lines = [];

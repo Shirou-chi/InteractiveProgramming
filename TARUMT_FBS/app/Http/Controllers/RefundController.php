@@ -100,11 +100,9 @@ class RefundController extends Controller
             return redirect()->route('payment.refunds', array_merge($request->query(), ['page' => $refunds->lastPage()]));
         }
 
-        $hasFilters = $filters['q'] || $filters['status'] || $filters['from'] || $filters['to'];
+        $hasFilters = $filters['q'] !== '' || $filters['status'] || $filters['from'] || $filters['to'];
 
-        $view = $request->ajax() ? 'payment.partials.refunds-list' : 'payment.refunds';
-
-        return view($view, compact('refunds', 'memberId', 'filters', 'hasFilters'));
+        return ListTools::listView($request, 'payment.refunds', 'payment.partials.refunds-list', compact('refunds', 'memberId', 'filters', 'hasFilters'));
     }
 
     public function exportMine(Request $request)
@@ -168,12 +166,14 @@ class RefundController extends Controller
             $query->whereDate('requested_at', '<=', $filters['to']);
         }
 
+        $shownAmount = 'case when (select bookings.member_id from payments join bookings on bookings.id = payments.booking_id where payments.id = refunds.payment_id) = ? then refunds.amount else (select payment_shares.amount from payment_shares where payment_shares.payment_id = refunds.payment_id and payment_shares.member_id = ? limit 1) end';
+
         if ($filters['sort'] === 'oldest') {
             $query->orderBy('requested_at')->orderBy('id');
         } elseif ($filters['sort'] === 'amount-high') {
-            $query->orderByDesc('amount')->orderByDesc('id');
+            $query->orderByRaw($shownAmount . ' desc', [$memberId, $memberId])->orderByDesc('id');
         } elseif ($filters['sort'] === 'amount-low') {
-            $query->orderBy('amount')->orderByDesc('id');
+            $query->orderByRaw($shownAmount . ' asc', [$memberId, $memberId])->orderByDesc('id');
         } else {
             $query->orderByDesc('requested_at')->orderByDesc('id');
         }
