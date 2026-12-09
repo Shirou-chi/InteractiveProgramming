@@ -92,6 +92,30 @@ class MyRefundsTest extends TestCase
             ->assertSee('No refunds yet');
     }
 
+    public function test_friend_sees_only_their_share_of_a_split_refund(): void
+    {
+        $payment = $this->paidPayment();
+        $this->refundFor($payment, 'approved');
+
+        $user = User::create(['name' => 'Other Student', 'email' => 'other@student.tarc.edu.my', 'password' => 'password', 'status' => 'active']);
+        Member::create(['user_id' => $user->id, 'member_no' => 'M0002', 'joined_at' => now(), 'email' => $user->email]);
+        $user->update(['email_verified_at' => now()]);
+        $payment->shares()->create(['member_id' => $this->demoMember()->user_id, 'amount' => 12.90, 'status' => 'refunded']);
+        $payment->shares()->create(['member_id' => $user->id, 'amount' => 5.00, 'status' => 'refunded']);
+
+        $this->get('/payments/refunds')
+            ->assertOk()
+            ->assertSee('other@student.tarc.edu.my')
+            ->assertSee('RM17.90');
+
+        $this->actingAs($user)->get('/payments/refunds')
+            ->assertOk()
+            ->assertSee('Your share')
+            ->assertSee('RM5.00')
+            ->assertDontSee('RM17.90')
+            ->assertDontSee('RM12.90');
+    }
+
     public function test_empty_state_links_to_my_payments(): void
     {
         $this->get('/payments/refunds')

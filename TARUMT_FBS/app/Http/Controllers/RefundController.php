@@ -66,19 +66,19 @@ class RefundController extends Controller
     {
         $memberId = Member::current()?->user_id;
 
-        $refunds = Refund::with('payment.booking.unit.facility')
+        $refunds = Refund::with('payment.booking.unit.facility', 'payment.shares.member.user')
             ->where(function ($query) use ($memberId) {
                 $query->whereHas('payment.booking', function ($query) use ($memberId) {
                     $query->where('member_id', $memberId);
-                })->orWhereHas('paymentShare', function ($query) use ($memberId) {
-                    $query->where('member_id', $memberId);
+                })->orWhereHas('payment.shares', function ($query) use ($memberId) {
+                    $query->where('member_id', $memberId)->whereIn('status', ['paid', 'refunded']);
                 });
             })
             ->orderByDesc('requested_at')
             ->orderByDesc('id')
             ->get();
 
-        return view('payment.refunds', compact('refunds'));
+        return view('payment.refunds', compact('refunds', 'memberId'));
     }
 
     public function index(Request $request)

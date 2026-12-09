@@ -18,12 +18,15 @@
                 @foreach ($refunds as $refund)
                     @php
                         $booking = $refund->payment->booking;
+                        $isBooker = $booking->member_id == $memberId;
+                        $myShare = $refund->payment->shares->where('member_id', $memberId)->first();
+                        $amount = $isBooker ? $refund->amount : $myShare->amount;
                     @endphp
                     <div class="money-row money-row-3 py-3 {{ $loop->last ? '' : 'border-bottom' }}">
                         <div>
                             <span class="d-block fw-medium">{{ $booking->unit->facility->name }} {{ $booking->unit->name }}</span>
                             <small class="text-body-secondary">
-                                @if ($refund->payment_share_id)
+                                @if (! $isBooker)
                                     Your share ·
                                 @endif
                                 <span class="font-monospace">{{ $booking->starts_at->format('D j M, H:i') }}-{{ $booking->ends_at->format('H:i') }}</span>
@@ -32,8 +35,15 @@
                                     · Refunded {{ $refund->updated_at->format('j M Y') }}
                                 @endif
                             </small>
+                            @if ($isBooker)
+                                @foreach ($refund->payment->shares as $share)
+                                    <small class="d-block text-body-secondary">
+                                        {{ $share->member->user->name }} ({{ $share->member->user->email }}) · RM{{ number_format($share->amount, 2) }} · {{ ucfirst($share->status) }}
+                                    </small>
+                                @endforeach
+                            @endif
                         </div>
-                        <span class="money-row-amount">RM{{ number_format($refund->amount, 2) }}</span>
+                        <span class="money-row-amount">RM{{ number_format($amount, 2) }}</span>
                         <x-status-badge :type="$refund->status" />
                     </div>
                 @endforeach
