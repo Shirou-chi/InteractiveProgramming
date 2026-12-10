@@ -18,7 +18,9 @@
                     <tr>
                         <th scope="row" class="m2-grid-unit fw-medium">{{ $row['unit'] }}</th>
                         @foreach ($row['cells'] as $cell)
-                            @if ($cell['free'])
+                            @if ($cell['reason'] === 'Past')
+                                <td data-unit="{{ $row['unitID'] }}" data-hour="{{ $cell['hour'] }}" class="m2-cell m2-cell-past" aria-disabled="true" title="Past">Past<span class="visually-hidden"> at {{ $cell['hour'] }}</span></td>
+                            @elseif ($cell['free'])
                                 <td data-unit="{{ $row['unitID'] }}" data-hour="{{ $cell['hour'] }}" class="m2-cell m2-cell-free">{{ $grid['shared'] ? $cell['spotsLeft'] . ' left' : 'Free' }}<span class="visually-hidden"> at {{ $cell['hour'] }}</span></td>
                             @elseif ($cell['reason'] === 'Full')
                                 <td data-unit="{{ $row['unitID'] }}" data-hour="{{ $cell['hour'] }}" class="m2-cell m2-cell-taken" title="Full">Full<span class="visually-hidden"> at {{ $cell['hour'] }}</span></td>

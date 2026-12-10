@@ -60,7 +60,7 @@ class NoShowProcessor
                         .' on '.$booking->starts_at->format('d M Y');
 
                     try {
-                        PenaltyService::create($booking->member, 'ban', Str::limit($reason, 250), 0, 3, $booking->id);
+                        PenaltyService::create($booking->member, 'ban', Str::limit($reason, 250), 0, null, $booking->id);
                         $banned++;
                     } catch (UniqueConstraintViolationException) {
                         // Another scheduler or admin request created this booking's penalty.

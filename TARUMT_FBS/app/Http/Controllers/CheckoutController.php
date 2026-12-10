@@ -148,7 +148,7 @@ class CheckoutController extends Controller
 
         $breakdown = [
             'day_type' => $booking->starts_at->isWeekend() ? 'weekend' : 'weekday',
-            'hours' => $booking->starts_at->diffInHours($booking->ends_at),
+            'hours' => $booking->totalHours(),
             'subtotal' => (float) $payment->subtotal,
             'discount' => (float) $payment->discount,
             'sst' => (float) $payment->sst,
@@ -1133,18 +1133,25 @@ class CheckoutController extends Controller
     protected function breakdown(Booking $booking, $promo)
     {
         $dayType = $booking->starts_at->isWeekend() ? 'weekend' : 'weekday';
-        $hours = $booking->starts_at->diffInHours($booking->ends_at);
-
-        $prices = Price::where('facility_id', $booking->unit->facility_id)
-            ->where('day_type', $dayType);
+        $hours = $booking->totalHours();
 
         if ($booking->purpose) {
-            $price = $prices->orderByDesc('amount')->firstOrFail();
-        } else {
-            $price = $prices->where('role', $booking->booking_as)->firstOrFail();
-        }
+            $subtotal = 0;
 
-        $subtotal = round((float) $price->amount * $hours, 2);
+            foreach ($booking->windows() as [$from, $to]) {
+                $rate = BookingRules::eventRate($booking->unit->facility, $from->isWeekend() ? 'weekend' : 'weekday', $booking->booking_as);
+                $subtotal += $rate * $from->diffInHours($to);
+            }
+
+            $subtotal = round($subtotal, 2);
+        } else {
+            $price = Price::where('facility_id', $booking->unit->facility_id)
+                ->where('day_type', $dayType)
+                ->where('role', $booking->booking_as)
+                ->firstOrFail();
+
+            $subtotal = round((float) $price->amount * $hours, 2);
+        }
 
         $discount = 0;
 

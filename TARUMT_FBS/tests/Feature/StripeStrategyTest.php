@@ -611,7 +611,7 @@ class StripeStrategyTest extends TestCase
         $this->assertSame('confirmed', $booking->fresh()->status);
 
         $this->actingAs(User::where('email', 'admin@tarc.edu.my')->firstOrFail());
-        $this->travelTo($booking->starts_at->copy()->subMinutes(10));
+        $this->travelTo($booking->starts_at->copy()->addMinutes(5));
 
         $this->post('/admin/check-in', ['qr_token' => $booking->qr_token])
             ->assertRedirect(route('booking.admin.check-in'));

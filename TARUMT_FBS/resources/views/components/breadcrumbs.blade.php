@@ -3,6 +3,7 @@
     $routeName = request()->route()?->getName();
     $params = request()->route()?->parameters() ?? [];
     $crumbs = [];
+    $fromFacility = $routeName === 'booking.event-request' && request('from') === 'facility' ? \App\Models\Facility::find(request('facility')) : null;
 
     while ($routeName && isset($map[$routeName]) && count($crumbs) < 10) {
         [$label, $parent] = $map[$routeName];
@@ -19,6 +20,15 @@
 
         array_unshift($crumbs, ['label' => $label, 'url' => $url]);
         $routeName = $parent;
+    }
+
+    if ($fromFacility) {
+        $crumbs = [
+            ['label' => 'Home', 'url' => route('home')],
+            ['label' => 'Facilities', 'url' => route('facility.browse')],
+            ['label' => $fromFacility->name, 'url' => route('facility.detail', $fromFacility)],
+            ['label' => 'Event request', 'url' => null],
+        ];
     }
 
     $pageTitle = trim(html_entity_decode(View::yieldContent('title'), ENT_QUOTES));

@@ -34,7 +34,7 @@ class MemberTourTest extends TestCase
             ->assertSee('data-tour-auto', false)
             ->assertSee('Step 1 of 4')
             ->assertSee('Book a court')
-            ->assertSee('15 minutes before to 15 minutes after your start time')
+            ->assertSee('from your start time until 15 minutes after')
             ->assertSee('up to 2 hours before the start time')
             ->assertSee('>Skip</button>', false)
             ->assertSee('>Next</button>', false);

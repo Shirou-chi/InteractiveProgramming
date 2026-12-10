@@ -4,7 +4,7 @@
 
 @php
     $facts = [
-        ['When', $event->starts_at->format('D j M Y') . ' · ' . $event->starts_at->format('H:i') . '-' . $event->ends_at->format('H:i')],
+        ['When', $event->dateText() . ' · ' . $event->starts_at->format('H:i') . '-' . $event->ends_at->format('H:i')],
         ['Where', $event->unit->facility->name . ' · ' . $event->unit->name],
         ['Who', $event->member->user->name . ' · ' . ucfirst($event->booking_as)],
         ['Email', $event->member->user->email],

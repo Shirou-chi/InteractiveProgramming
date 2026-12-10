@@ -774,7 +774,7 @@ class BookingTest extends TestCase
 
         $this->assertStringContainsString('href="' . route('booking.manage', ['booking' => $booking->id]) . '" class="btn btn-secondary">Reschedule</a>', $html);
         $this->assertStringContainsString('href="' . route('booking.show-ticket', ['booking' => $booking->id]) . '" class="btn btn-secondary">Show QR</a>', $html);
-        $this->assertSame(3, substr_count($html, 'class="modal fade" id="cancel-'));
+        $this->assertSame(3, preg_match_all('/class="modal fade" id="cancel-\d+"/', $html));
 
         $booking->update(['starts_at' => '2026-12-07 11:00:00', 'ends_at' => '2026-12-07 12:00:00']);
         $this->get('/bookings')->assertOk()->assertDontSee('data-bs-target="#cancel-' . $booking->id . '"', false);

@@ -15,6 +15,7 @@ class CheckInController extends Controller
 {
     const WINDOW_MINUTES = NoShowProcessor::CHECK_IN_GRACE_MINUTES;
 
+
     public function index()
     {
         $this->admin();
@@ -69,11 +70,15 @@ class CheckInController extends Controller
             return back()->withInput()->withErrors(['qr_token' => 'No booking matches this code.']);
         }
 
-        $opens = $booking->starts_at->copy()->subMinutes(self::WINDOW_MINUTES);
         $closes = $booking->starts_at->copy()->addMinutes(self::WINDOW_MINUTES);
+        $day = $booking->starts_at->format('D j M, H:i');
 
-        if (now()->lt($opens) || now()->gt($closes)) {
-            return back()->withInput()->withErrors(['qr_token' => 'Wrong time: ' . $this->code($booking) . ' is for ' . $booking->starts_at->format('D j M, H:i') . '. Check-in opens 15 minutes before the start and closes 15 minutes after.']);
+        if (now()->lt($booking->starts_at)) {
+            return back()->withInput()->withErrors(['qr_token' => 'Too early: ' . $this->code($booking) . ' starts ' . $day . '. Check-in opens at ' . $booking->starts_at->format('H:i') . ' and closes at ' . $closes->format('H:i') . '.']);
+        }
+
+        if (now()->gt($closes)) {
+            return back()->withInput()->withErrors(['qr_token' => 'Too late: ' . $this->code($booking) . ' started ' . $day . '. Check-in closed at ' . $closes->format('H:i') . '.']);
         }
 
         try {

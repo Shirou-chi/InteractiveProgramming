@@ -7,7 +7,6 @@ use App\Models\Penalty;
 use App\Models\PenaltyAppeal;
 use App\Observers\NotificationCenter;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
 use InvalidArgumentException;
 
 class PenaltyService
@@ -41,7 +40,7 @@ class PenaltyService
         $endsAt = null;
 
         if ($type === 'ban') {
-            $endsAt = now()->addDays($days ?? 3);
+            $endsAt = $days ? now()->addDays($days) : now()->addHours(self::banHours($member));
         } elseif ($days) {
             $endsAt = now()->addDays($days);
         }
@@ -58,14 +57,14 @@ class PenaltyService
         ]);
 
         if ($type === 'ban') {
-            $message = 'You have a ' . $penalty->days() . '-day booking ban: ' . $reason . '. Ends ' . $endsAt->format('d M Y H:i') . '.';
+            $message = 'You have a ' . $penalty->length() . ' booking ban: ' . $reason . '. Ends ' . $endsAt->format('d M Y H:i') . '.';
             $options = [
                 'heading' => 'Your bookings are paused',
                 'badge' => 'Booking paused',
                 'badgeTone' => 'warning',
                 'details' => [
                     'Reason' => $reason,
-                    'Length' => $penalty->days() . ' ' . Str::plural('day', $penalty->days()),
+                    'Length' => $penalty->length(),
                     'Ends' => $endsAt->format('D j M Y, H:i'),
                 ],
             ];
@@ -85,6 +84,13 @@ class PenaltyService
         self::notify($penalty, $message, $options);
 
         return $penalty;
+    }
+
+    public static function banHours($member)
+    {
+        $previous = Penalty::where('member_id', $member->user_id)->where('type', 'ban')->count();
+
+        return [12, 24, 48][min($previous, 2)];
     }
 
     public static function activeBan($member)

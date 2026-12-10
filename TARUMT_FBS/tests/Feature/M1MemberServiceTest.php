@@ -178,7 +178,7 @@ class M1MemberServiceTest extends TestCase
         $this->assertSame('ban', $penalty->type);
         $this->assertSame('active', $penalty->status);
         $this->assertSame('No-show: Badminton ' . $booking->unit->name . ' on 05 Dec 2026', $penalty->reason);
-        $this->assertSame(3, $penalty->days());
+        $this->assertSame('12-hour', $penalty->length());
         $this->assertDatabaseHas('notifications', ['user_id' => $member->user_id, 'type' => 'ban']);
 
         $this->actingAs($admin)->post('/admin/appeals/import-no-shows')->assertSessionHas('status', "No new no-shows. 1 was already imported. 2 didn't match a no-show booking here, so they were skipped.");

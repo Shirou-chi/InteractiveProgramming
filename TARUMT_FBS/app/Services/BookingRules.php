@@ -95,10 +95,29 @@ class BookingRules
     {
         self::lockUnits($unit);
 
-        $bookings = self::bookingsBetween($unit->facility, $startsAt, $endsAt)->where('id', '!=', $ignoreId);
-        $closures = self::closuresBetween($unit->facility, $startsAt, $endsAt);
+        foreach (self::dailyWindows($startsAt, $endsAt) as [$from, $to]) {
+            $bookings = self::bookingsBetween($unit->facility, $from, $to)->where('id', '!=', $ignoreId);
+            $closures = self::closuresBetween($unit->facility, $from, $to);
 
-        return self::slotState($unit, $startsAt, $endsAt, $bookings, $closures)['state'] === 'free';
+            if (self::slotState($unit, $from, $to, $bookings, $closures)['state'] !== 'free') {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    public static function dailyWindows(Carbon $startsAt, Carbon $endsAt)
+    {
+        $windows = [];
+        $days = (int) $startsAt->copy()->startOfDay()->diffInDays($endsAt->copy()->startOfDay());
+
+        for ($i = 0; $i <= $days; $i++) {
+            $day = $startsAt->copy()->startOfDay()->addDays($i)->toDateString();
+            $windows[] = [Carbon::parse($day . ' ' . $startsAt->format('H:i:s')), Carbon::parse($day . ' ' . $endsAt->format('H:i:s'))];
+        }
+
+        return $windows;
     }
 
     public static function slotState(Unit $unit, Carbon $startsAt, Carbon $endsAt, $bookings, $closures)
@@ -116,7 +135,7 @@ class BookingRules
         }
 
         $hallClash = $bookings->contains(function ($booking) use ($unit, $startsAt, $endsAt) {
-            return $booking->unit->facility_id != $unit->facility_id && $booking->starts_at < $endsAt && $booking->ends_at > $startsAt;
+            return $booking->unit->facility_id != $unit->facility_id && $booking->overlaps($startsAt, $endsAt);
         });
 
         if ($hallClash) {
@@ -124,7 +143,7 @@ class BookingRules
         }
 
         $taken = $bookings->filter(function ($booking) use ($unit, $startsAt, $endsAt) {
-            return $booking->unit_id == $unit->id && $booking->starts_at < $endsAt && $booking->ends_at > $startsAt;
+            return $booking->unit_id == $unit->id && $booking->overlaps($startsAt, $endsAt);
         })->count();
 
         $room = $unit->facility->booking_mode === 'shared' ? $unit->max_pax : 1;
@@ -143,7 +162,8 @@ class BookingRules
             ->whereIn('unit_id', Unit::whereIn('facility_id', self::linkedFacilityIds($facility))->pluck('id'))
             ->where('starts_at', '<', $to)
             ->where('ends_at', '>', $from)
-            ->get();
+            ->get()
+            ->filter(fn ($booking) => $booking->overlaps($from, $to));
     }
 
     public static function activeBookings()
@@ -289,6 +309,27 @@ class BookingRules
     public static function activeBan(Member $member)
     {
         return PenaltyService::activeBan($member);
+    }
+
+    public static function eventRate(Facility $facility, $dayType, $role = null)
+    {
+        $prices = Price::where('facility_id', $facility->id)->where('day_type', $dayType)->get();
+
+        if ($prices->isEmpty()) {
+            $prices = Price::whereIn('facility_id', self::linkedFacilityIds($facility))->where('day_type', $dayType)->get();
+        }
+
+        if ($role === 'alumni') {
+            foreach (['alumni', 'staff', 'public'] as $name) {
+                $row = $prices->firstWhere('role', $name);
+
+                if ($row && (float) $row->amount > 0) {
+                    return (float) $row->amount;
+                }
+            }
+        }
+
+        return (float) $prices->max('amount');
     }
 
     public static function priceFor(Facility $facility, $role, Carbon $date)

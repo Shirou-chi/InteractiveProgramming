@@ -49,7 +49,7 @@
                                             RM{{ number_format($penalty->amount, 2) }} ·
                                         @endif
                                         @if ($penalty->type === 'ban' && $penalty->ends_at)
-                                            {{ $penalty->days() }}-day ban · ends {{ $penalty->ends_at->format('d M Y H:i') }} ·
+                                            {{ $penalty->length() }} ban · ends {{ $penalty->ends_at->format('d M Y H:i') }} ·
                                         @endif
                                         @if ($penalty->booking)
                                             {{ $penalty->booking->unit->facility->name }} {{ $penalty->booking->unit->name }} · {{ $penalty->booking->starts_at->format('D d M, H:i') }} ·

@@ -5,7 +5,7 @@
 @php
     if ($picked) {
         $facts = [
-            ['When', $picked->starts_at->format('D j M Y') . ' · ' . $picked->starts_at->format('H:i') . '-' . $picked->ends_at->format('H:i')],
+            ['When', $picked->dateText() . ' · ' . $picked->starts_at->format('H:i') . '-' . $picked->ends_at->format('H:i')],
             ['Where', $picked->unit->facility->name . ' · ' . $picked->unit->name],
             ['Who', $picked->member->user->name . ' · ' . ucfirst($picked->booking_as)],
         ];

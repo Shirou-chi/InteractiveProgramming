@@ -179,8 +179,8 @@ class EmailDesignTest extends TestCase
                 && $mail->options['badgeTone'] === 'warning'
                 && $mail->options['details'] === [
                     'Reason' => 'No-show at Badminton Court 3',
-                    'Length' => '3 days',
-                    'Ends' => 'Thu 10 Dec 2026, 10:00',
+                    'Length' => '12-hour',
+                    'Ends' => 'Mon 7 Dec 2026, 22:00',
                 ];
         });
     }

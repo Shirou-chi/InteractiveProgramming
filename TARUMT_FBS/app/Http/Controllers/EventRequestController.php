@@ -20,18 +20,21 @@ use Illuminate\Validation\Rule;
 
 class EventRequestController extends Controller
 {
+    private const MAX_DAYS = 7;
+
     public function create(Request $request)
     {
         $venues = [];
         $hours = [];
         $facilities = [];
         $venueFacilities = [];
+        $role = BookingRules::roleOf($this->member());
 
         foreach ($this->venueUnits() as $unit) {
             $venues[$unit->id] = $unit->name;
             $hours[$unit->id] = $this->hoursFor($unit) + [
-                'rateWeekday' => (float) $unit->facility->prices()->where('day_type', 'weekday')->max('amount'),
-                'rateWeekend' => (float) $unit->facility->prices()->where('day_type', 'weekend')->max('amount'),
+                'rateWeekday' => BookingRules::eventRate($unit->facility, 'weekday', $role),
+                'rateWeekend' => BookingRules::eventRate($unit->facility, 'weekend', $role),
             ];
             $facilities[$unit->facility_id] = $unit->facility->name;
             $venueFacilities[$unit->id] = $unit->facility_id;
@@ -47,6 +50,7 @@ class EventRequestController extends Controller
         $data = $request->validate([
             'unit_id' => ['required', 'integer'],
             'date' => $this->dateRules(),
+            'end_date' => $this->endDateRules(),
             'from' => ['required', 'date_format:H:i', 'regex:/:00$/'],
             'to' => ['required', 'date_format:H:i', 'regex:/:00$/', 'after:from'],
             'purpose' => ['required', 'string', 'max:255'],
@@ -66,7 +70,7 @@ class EventRequestController extends Controller
 
         $role = BookingRules::roleOf($member);
 
-        if (! BookingRules::canBook($unit->facility, $role)) {
+        if ($role !== 'alumni' && ! BookingRules::canBook($unit->facility, $role)) {
             return back()->withInput()->withErrors(['unit_id' => ucfirst($role) . ' members cannot book ' . $unit->facility->name . '.']);
         }
 
@@ -75,9 +79,9 @@ class EventRequestController extends Controller
         }
 
         $startsAt = Carbon::parse($data['date'] . ' ' . $data['from']);
-        $endsAt = Carbon::parse($data['date'] . ' ' . $data['to']);
+        $endsAt = Carbon::parse(($data['end_date'] ?? $data['date']) . ' ' . $data['to']);
 
-        $timeError = $this->timeError($unit, $data['from'], $data['to']);
+        $timeError = $this->rangeError($startsAt, $endsAt) ?? $this->timeError($unit, $data['from'], $data['to']);
 
         if ($timeError) {
             return back()->withInput()->withErrors($timeError);
@@ -154,6 +158,7 @@ class EventRequestController extends Controller
 
         $data = $request->validate([
             'date' => $this->dateRules(),
+            'end_date' => $this->endDateRules(),
             'from' => ['required', 'date_format:H:i', 'regex:/:00$/'],
             'to' => ['required', 'date_format:H:i', 'regex:/:00$/', 'after:from'],
         ], $this->timeMessages());
@@ -165,14 +170,14 @@ class EventRequestController extends Controller
             return redirect()->route('booking.event-status')->withErrors(['event' => 'This event can no longer be moved.']);
         }
 
-        $timeError = $this->timeError($event->unit, $data['from'], $data['to']);
+        $startsAt = Carbon::parse($data['date'] . ' ' . $data['from']);
+        $endsAt = Carbon::parse(($data['end_date'] ?? $data['date']) . ' ' . $data['to']);
+
+        $timeError = $this->rangeError($startsAt, $endsAt) ?? $this->timeError($event->unit, $data['from'], $data['to']);
 
         if ($timeError) {
             return back()->withInput()->withErrors($timeError);
         }
-
-        $startsAt = Carbon::parse($data['date'] . ' ' . $data['from']);
-        $endsAt = Carbon::parse($data['date'] . ' ' . $data['to']);
 
         if ($startsAt->eq($event->starts_at) && $endsAt->eq($event->ends_at)) {
             return back()->withInput()->withErrors(['date' => 'That is the time you already have. Pick a different one.']);
@@ -186,10 +191,11 @@ class EventRequestController extends Controller
                 return ['from' => 'This event can no longer be moved.'];
             }
 
-            $sameLength = $startsAt->diffInHours($endsAt) == $fresh->starts_at->diffInHours($fresh->ends_at);
+            $moved = new Booking(['purpose' => $fresh->purpose, 'starts_at' => $startsAt, 'ends_at' => $endsAt]);
+            $samePrice = $moved->totalHours() == $fresh->totalHours() && $this->weekendDays($moved) == $this->weekendDays($fresh);
 
-            if ($fresh->approved_by && (! $sameLength || $startsAt->isWeekend() !== $fresh->starts_at->isWeekend())) {
-                return ['date' => 'An approved event keeps its price, so it must stay ' . $fresh->starts_at->diffInHours($fresh->ends_at) . ' hours long and on a ' . ($fresh->starts_at->isWeekend() ? 'weekend' : 'weekday') . '. Cancel it and send a new request instead.'];
+            if ($fresh->approved_by && ! $samePrice) {
+                return ['date' => 'An approved event keeps its price, so it must stay ' . (int) $fresh->totalHours() . ' hours long in total and keep ' . $this->weekendDays($fresh) . ' weekend ' . Str::plural('day', $this->weekendDays($fresh)) . '. Cancel it and send a new request instead.'];
             }
 
             if (! BookingRules::hasRoom($event->unit, $startsAt, $endsAt, $fresh->id)) {
@@ -657,6 +663,25 @@ class EventRequestController extends Controller
         return Carbon::parse($time)->format('g:i A');
     }
 
+    private function endDateRules()
+    {
+        return ['nullable', 'date_format:Y-m-d', 'after_or_equal:date', 'before_or_equal:' . today()->addYear()->toDateString()];
+    }
+
+    private function rangeError(Carbon $startsAt, Carbon $endsAt)
+    {
+        if ($startsAt->copy()->startOfDay()->diffInDays($endsAt->copy()->startOfDay()) >= self::MAX_DAYS) {
+            return ['end_date' => 'An event can last up to ' . self::MAX_DAYS . ' days. Pick an end date within ' . self::MAX_DAYS . ' days of the start.'];
+        }
+
+        return null;
+    }
+
+    private function weekendDays(Booking $booking)
+    {
+        return collect($booking->windows())->filter(fn ($window) => $window[0]->isWeekend())->count();
+    }
+
     private function dateRules()
     {
         return ['required', 'date_format:Y-m-d', 'after:today', 'before_or_equal:' . today()->addYear()->toDateString()];
@@ -668,6 +693,9 @@ class EventRequestController extends Controller
             'date.required' => 'Pick the event date.',
             'date.after' => 'Pick a date from tomorrow onwards.',
             'date.before_or_equal' => 'Pick a date within the next 12 months.',
+            'end_date.date_format' => 'Pick the end date from the calendar.',
+            'end_date.after_or_equal' => 'Pick an end date on or after the start date.',
+            'end_date.before_or_equal' => 'Pick a date within the next 12 months.',
             'from.required' => 'Pick a start time.',
             'to.required' => 'Pick an end time.',
             'from.date_format' => 'Use whole hours, like 9:00 AM.',
@@ -680,7 +708,7 @@ class EventRequestController extends Controller
 
     private function when(Booking $booking)
     {
-        return $booking->starts_at->format('D j M Y, H:i') . '-' . $booking->ends_at->format('H:i');
+        return $booking->dateText() . ', ' . $booking->starts_at->format('H:i') . '-' . $booking->ends_at->format('H:i');
     }
 
     private function member()

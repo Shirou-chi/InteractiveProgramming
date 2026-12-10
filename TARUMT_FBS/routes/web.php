@@ -94,6 +94,7 @@ Route::middleware(['auth', 'can:access-super-admin'])->group(function (): void {
 
 Route::get('/facilities', [\App\Http\Controllers\FacilityController::class, 'index'])->name('facility.browse');
 Route::middleware(['auth', 'can:access-member'])->group(function () {
+    Route::get('/facilities/search', [\App\Http\Controllers\FacilityController::class, 'search'])->middleware('throttle:60,1')->name('facility.search');
     Route::get('/facilities/report-damage', [\App\Http\Controllers\DamageReportController::class, 'create'])->name('facility.report-damage');
     Route::post('/facilities/report-damage', [\App\Http\Controllers\DamageReportController::class, 'store'])->name('facility.report-damage.store');
     Route::get('/facilities/equipment', [\App\Http\Controllers\RentalController::class, 'index'])->name('facility.equipment');
