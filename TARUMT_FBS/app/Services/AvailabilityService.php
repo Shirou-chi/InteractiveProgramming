@@ -113,7 +113,8 @@ class AvailabilityService
                 $query->where('status', '!=', 'pending')
                     ->orWhereNotNull('approved_by')
                     ->orWhereNotNull('purpose')
-                    ->orWhere('created_at', '>', now()->subMinutes(self::PENDING_HOLD_MINUTES));
+                    ->orWhere('created_at', '>', now()->subMinutes(self::PENDING_HOLD_MINUTES))
+                    ->orWhere(fn ($query) => $query->heldOpenMatch());
             });
     }
 

@@ -53,6 +53,12 @@
             $isEquipment = isset($part) && $part->type === 'equipment';
             $heading = 'Check and pay';
             $totalLabel = 'Total to pay';
+            $seat = $seat ?? null;
+            $payAmount = $seat ? 'RM' . number_format($seat['mine'], 2) : $total;
+
+            if ($seat) {
+                $totalLabel = 'Court total';
+            }
 
             if ($isEquipment) {
                 $heading = 'Pay for equipment rental';
@@ -186,16 +192,25 @@
                             @endif
                             <div class="money-row pt-3 mt-auto border-top">
                                 <dt class="fw-semibold">{{ $totalLabel }}</dt>
-                                <dd class="money-row-amount fs-3 mb-0">{{ $total }}</dd>
+                                <dd class="money-row-amount {{ $seat ? '' : 'fs-3' }} mb-0">{{ $total }}</dd>
                             </div>
+                            @if ($seat)
+                                <div class="money-row pt-3">
+                                    <dt class="fw-semibold">You pay for your seat</dt>
+                                    <dd class="money-row-amount fs-3 mb-0">{{ $payAmount }}</dd>
+                                </div>
+                            @endif
                         </dl>
                     </div>
                     <div class="card-footer px-4 py-3">
-                        <button type="submit" class="btn btn-primary w-100 mb-2" data-busy-label="Starting payment…">{{ $breakdown['amount'] > 0 ? 'Pay ' . $total : 'Confirm booking with promo code' }}</button>
+                        <button type="submit" class="btn btn-primary w-100 mb-2" data-busy-label="Starting payment…">{{ $breakdown['amount'] > 0 ? 'Pay ' . $payAmount : 'Confirm booking with promo code' }}</button>
                         @if ($isEquipment)
                             <a href="{{ route('facility.equipment', ['booking' => $booking->id]) }}" class="btn btn-secondary w-100 mb-2">Back to equipment</a>
                         @elseif ($partName)
                             <a href="{{ route('payment.event-deposit', ['booking' => $booking->id]) }}" class="btn btn-secondary w-100 mb-2">Back to payment plan</a>
+                        @elseif ($seat)
+                            <p class="small mt-3 mb-2">You pay for your seat: {{ $payAmount }} (court {{ $total }} for {{ $seat['players'] }} players)</p>
+                            <p class="small text-body-secondary mb-2">If your match isn't full 2 hours before start, you pay for the empty seats. If fewer than {{ $seat['min'] }} players join, it's cancelled and refunded.</p>
                         @elseif ($breakdown['amount'] > 0 && $splitPlayers >= 2 && $splitEach >= 2)
                             <p class="small text-body-secondary mt-3 mb-2">Playing with friends? Split it: {{ $splitPlayers }} players pay RM{{ number_format($splitEach, 2) }} each.</p>
                             <button type="submit" name="split" value="1" formaction="{{ route('payment.checkout.store') }}" class="btn btn-secondary w-100 mb-2">Split the bill</button>

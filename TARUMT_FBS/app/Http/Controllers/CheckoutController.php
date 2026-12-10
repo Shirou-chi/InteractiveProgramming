@@ -14,6 +14,7 @@ use App\Services\BookingServiceClient;
 use App\Services\EligibilityClient;
 use App\Services\EmailService;
 use App\Services\AvailabilityService;
+use App\Services\OpenMatchSeats;
 use App\Services\RefundService;
 use App\States\BookingContext;
 use App\Strategies\PaymentContext;
@@ -104,8 +105,17 @@ class CheckoutController extends Controller
         $splitPlayers = $booking->bookingParticipants()->count() + 1;
         $splitEach = intdiv((int) round($breakdown['amount'] * 100), $splitPlayers) / 100;
         $players = max($service['players'] ?? 1, $booking->openMatch?->target_pax ?? 0);
+        $seat = null;
 
-        return view('payment.checkout', compact('booking', 'breakdown', 'promo', 'code', 'promoError', 'service', 'players', 'splitPlayers', 'splitEach'));
+        if (OpenMatchSeats::applies($booking, $breakdown['amount'])) {
+            $seat = [
+                'mine' => OpenMatchSeats::hostSen($breakdown['amount'], $booking->openMatch->target_pax) / 100,
+                'players' => $booking->openMatch->target_pax,
+                'min' => $booking->unit->min_pax,
+            ];
+        }
+
+        return view('payment.checkout', compact('booking', 'breakdown', 'promo', 'code', 'promoError', 'service', 'players', 'splitPlayers', 'splitEach', 'seat'));
     }
 
     private function showPart($id)
@@ -197,7 +207,7 @@ class CheckoutController extends Controller
 
         $split = $booking->payments()->where('status', 'pending')->has('shares')->first();
 
-        if ($split) {
+        if ($split && (! $booking->openMatch || $booking->isHeldOpenMatch())) {
             return redirect()->route('payment.split-status', ['payment' => $split->id]);
         }
 
@@ -211,6 +221,13 @@ class CheckoutController extends Controller
             return redirect()->route('payment.checkout', ['booking' => $booking->id])->with('error', self::PROMO_TOO_SMALL);
         }
 
+        $seatMode = OpenMatchSeats::applies($booking, $breakdown['amount']);
+
+        if ($seatMode && Booking::heldOpenMatch()->where('member_id', $booking->member_id)->where('id', '!=', $booking->id)->count() >= BookingRules::MAX_UNPAID_HOLDS) {
+            return redirect()->route('payment.checkout', ['booking' => $booking->id])
+                ->with('error', 'You already have ' . BookingRules::MAX_UNPAID_HOLDS . ' open matches waiting for players. Wait for one to fill up or cancel one first.');
+        }
+
         $old = $booking->payments()->where('type', 'booking')->where('status', 'pending')->first();
         $stop = $this->expireSession($old?->reference);
 
@@ -218,7 +235,7 @@ class CheckoutController extends Controller
             return $stop;
         }
 
-        $payment = DB::transaction(function () use ($booking, $breakdown, $promo) {
+        $payment = DB::transaction(function () use ($booking, $breakdown, $promo, $seatMode) {
             if ($promo && $this->promoUsedUp(PromoCode::lockForUpdate()->find($promo->id), $booking->id)) {
                 return null;
             }
@@ -232,9 +249,16 @@ class CheckoutController extends Controller
                     'fee' => $breakdown['fee'],
                     'amount' => $breakdown['amount'],
                     'promo_code_id' => $promo?->id,
-                    'due_at' => now()->addMinutes(15),
+                    'due_at' => $seatMode ? $booking->starts_at->copy()->subHours(OpenMatchSeats::DEADLINE_HOURS) : now()->addMinutes(15),
                 ]
             );
+
+            if ($seatMode) {
+                $payment->shares()->updateOrCreate(
+                    ['member_id' => $booking->member_id, 'status' => 'pending'],
+                    ['amount' => OpenMatchSeats::hostSen($breakdown['amount'], $booking->openMatch->target_pax) / 100]
+                );
+            }
 
             if ($breakdown['amount'] <= 0) {
                 $payment->update([
@@ -316,6 +340,12 @@ class CheckoutController extends Controller
 
         if ($payment->status !== 'pending') {
             abort(404);
+        }
+
+        $mySeat = $payment->booking->openMatch ? $payment->shares()->where('member_id', $payment->booking->member_id)->where('status', 'pending')->first() : null;
+
+        if ($mySeat) {
+            return app(SplitPaymentController::class)->payShare($request, $mySeat->id);
         }
 
         if ($payment->shares()->exists()) {
@@ -668,7 +698,9 @@ class CheckoutController extends Controller
 
     protected function markSplitPaid(Payment $payment)
     {
-        if ($payment->status === 'pending' && ! $payment->shares()->where('status', 'pending')->exists()) {
+        $seatsOpen = $payment->booking->openMatch && (int) round($payment->shares()->where('status', 'paid')->sum('amount') * 100) < (int) round($payment->amount * 100);
+
+        if ($payment->status === 'pending' && ! $seatsOpen && ! $payment->shares()->where('status', 'pending')->exists()) {
             $payment->update([
                 'status' => 'paid',
                 'method' => 'split',
@@ -678,6 +710,8 @@ class CheckoutController extends Controller
         }
 
         if ($payment->status === 'paid') {
+            $payment->booking->openMatch?->update(['status' => 'closed']);
+
             return $this->confirmBooking($payment->booking);
         }
 

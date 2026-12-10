@@ -37,6 +37,8 @@
                     $joined = $booking->bookingParticipants->contains('member_id', $member->user_id);
                     $court = $booking->unit->facility->name . ' ' . $booking->unit->name;
                     $initials = $names->map(fn ($name) => collect(explode(' ', $name))->take(2)->map(fn ($word) => strtoupper(substr($word, 0, 1)))->implode(''));
+                    $heldPayment = $booking->status === 'pending' ? $booking->payments->firstWhere('status', 'pending') : null;
+                    $seatPrice = $heldPayment ? 'RM' . number_format(\App\Services\OpenMatchSeats::seatSen($heldPayment->amount, $match->target_pax) / 100, 2) : null;
                 @endphp
                 <article class="m3-match py-4 {{ $loop->last ? '' : 'border-bottom' }}">
                     <div>
@@ -59,7 +61,11 @@
                         <span class="font-monospace small text-body-secondary">{{ $names->count() }} of {{ $match->target_pax }} players</span>
                         <span class="visually-hidden">: {{ $names->implode(', ') }}</span>
                     </div>
-                    <span class="money-row-amount text-start text-xl-end">{{ $match->target_pax - $names->count() }} left</span>
+                    <span class="money-row-amount text-start text-xl-end">{{ $match->target_pax - $names->count() }} left
+                        @if ($seatPrice)
+                            <small class="d-block fw-normal text-body-secondary">{{ $seatPrice }} per seat</small>
+                        @endif
+                    </span>
                     @if ($isMine)
                         <span class="btn btn-secondary btn-sm disabled" aria-disabled="true">Your match</span>
                     @elseif ($joined)
@@ -68,7 +74,7 @@
                             <button type="submit" class="btn btn-outline-danger btn-sm" data-busy-label="Leaving…" aria-label="Leave {{ $court }}, {{ $booking->starts_at->format('D j M H:i') }}">Leave</button>
                         </form>
                     @else
-                        <form action="{{ route('booking.open-match.join', ['match' => $match->id]) }}" method="post" data-confirm-title="Join {{ $court }}, {{ $booking->starts_at->format('D j M H:i') }}?" data-confirm="You play with {{ $booking->member->user->name }}. It goes into My bookings, and you can't leave within 2 hours of the start." data-confirm-ok="Join match">
+                        <form action="{{ route('booking.open-match.join', ['match' => $match->id]) }}" method="post" data-confirm-title="Join {{ $court }}, {{ $booking->starts_at->format('D j M H:i') }}?" @if ($seatPrice) data-confirm="You play with {{ $booking->member->user->name }}. You have 15 minutes to pay for your seat, then you can leave until 2 hours before the start." data-confirm-ok="Pay {{ $seatPrice }} for your seat" @else data-confirm="You play with {{ $booking->member->user->name }}. It goes into My bookings, and you can't leave within 2 hours of the start." data-confirm-ok="Join match" @endif>
                             @csrf
                             <button type="submit" class="btn btn-secondary btn-sm" data-busy-label="Joining…" aria-label="Join {{ $court }}, {{ $booking->starts_at->format('D j M H:i') }}">Join</button>
                         </form>

@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\Booking;
 use App\Models\Member;
 use App\Models\Payment;
+use App\Models\PaymentShare;
 use App\Models\Refund;
 use Illuminate\Support\Facades\Log;
 use Stripe\Exception\ApiErrorException;
@@ -68,6 +69,29 @@ class RefundService
         return ['ok' => true, 'shares' => $refundedShares];
     }
 
+    public static function refundShare(PaymentShare $share, string $reason)
+    {
+        if (! config('services.stripe.secret')) {
+            Log::warning('Refund not sent: STRIPE_SECRET is empty.');
+
+            return false;
+        }
+
+        try {
+            (new StripeClient(config('services.stripe.secret')))->refunds->create(['payment_intent' => $share->reference]);
+        } catch (ApiErrorException $e) {
+            report($e);
+
+            return false;
+        }
+
+        $share->update(['status' => 'refunded']);
+        self::createRefund($share->payment, $share->amount, $reason, 'approved', $share->id);
+        self::emailMember($share->payment->booking, $share->member, $share->amount);
+
+        return true;
+    }
+
     public static function refundBooking(Booking $booking, string $reason)
     {
         $refunded = 0;
@@ -124,13 +148,14 @@ class RefundService
 
     public static function hasOpenRefund(Payment $payment)
     {
-        return $payment->refunds()->whereIn('status', ['pending', 'approved'])->exists();
+        return $payment->refunds()->whereNull('payment_share_id')->whereIn('status', ['pending', 'approved'])->exists();
     }
 
-    private static function createRefund(Payment $payment, $amount, $reason, $status)
+    private static function createRefund(Payment $payment, $amount, $reason, $status, $shareId = null)
     {
         Refund::create([
             'payment_id' => $payment->id,
+            'payment_share_id' => $shareId,
             'amount' => $amount,
             'reason' => substr('Automatic: ' . $reason, 0, 255),
             'status' => $status,

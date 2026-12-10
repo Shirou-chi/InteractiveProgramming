@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Services\EmailService;
 use App\Services\ClosureConflictProcessor;
 use App\Services\NoShowProcessor;
+use App\Services\OpenMatchSeats;
 use App\Support\PasswordPolicy;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
@@ -237,3 +238,11 @@ Artisan::command('closures:process-conflicts', function (): void {
 })->purpose('Cancel bookings affected by facility closures 10 minutes before they start');
 
 Schedule::command('closures:process-conflicts')->everyMinute();
+
+Artisan::command('payments:open-matches', function (): void {
+    $result = OpenMatchSeats::processDeadlines();
+
+    $this->info('Cancelled ' . $result['cancelled'] . ' open match(es) and asked ' . $result['asked'] . ' host(s) to pay for empty seats.');
+})->purpose('Free unpaid seats, then cancel or finish open matches that passed their deadline');
+
+Schedule::command('payments:open-matches')->everyFiveMinutes();
