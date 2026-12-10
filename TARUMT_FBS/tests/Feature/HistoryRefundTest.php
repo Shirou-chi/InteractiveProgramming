@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Member;
+use App\Models\OpenMatch;
 use App\Models\Payment;
 use App\Models\Refund;
 use App\Models\User;
@@ -161,6 +162,13 @@ class HistoryRefundTest extends TestCase
             ->assertSee('Find players for spare spots')
             ->assertSee('Post your empty spots in Open matches.');
 
+        OpenMatch::create(['booking_id' => $payment->booking_id, 'status' => 'open', 'target_pax' => 4]);
+
+        $this->get('/payments/' . $payment->id . '/receipt')
+            ->assertSee('View your open match')
+            ->assertSee('Your spare spots are already listed in Open matches.')
+            ->assertDontSee('Find players for spare spots');
+
         $payment->booking->update(['purpose' => 'Club tournament']);
 
         $this->get('/payments/' . $payment->id . '/receipt')->assertDontSee('Find players for spare spots');
@@ -196,7 +204,9 @@ class HistoryRefundTest extends TestCase
         $this->get('/payments/refund?payment=' . $payment->id)
             ->assertOk()
             ->assertSee('Ask for RM17.90 back')
-            ->assertSee('name="confirm"', false);
+            ->assertSee('name="confirm"', false)
+            ->assertSee('id="send-refund" class="btn btn-primary" data-busy-label="Sending…" disabled', false)
+            ->assertDontSee('is-invalid', false);
     }
 
     public function test_refund_request_needs_confirm_and_reason(): void

@@ -66,9 +66,23 @@
                 </div>
                 <div class="card-footer d-flex flex-column-reverse flex-sm-row justify-content-sm-end gap-2 px-4 py-3">
                     <a href="{{ route('payment.history') }}" class="btn btn-secondary">Cancel</a>
-                    <button type="submit" class="btn btn-primary" data-busy-label="Sending…">Send refund request</button>
+                    <button type="submit" id="send-refund" class="btn btn-primary" data-busy-label="Sending…" disabled>Send refund request</button>
                 </div>
             </form>
         </div>
     </div>
 @endsection
+
+@push('scripts')
+    <script>
+        const confirmBox = document.getElementById('confirm');
+        const sendButton = document.getElementById('send-refund');
+
+        function updateSendButton() {
+            sendButton.disabled = !confirmBox.checked;
+        }
+
+        confirmBox.addEventListener('change', updateSendButton);
+        updateSendButton();
+    </script>
+@endpush
