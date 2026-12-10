@@ -234,7 +234,7 @@ Artisan::command('bookings:process-no-shows', function (): void {
     $result = NoShowProcessor::run();
 
     $this->info('Marked '.$result['marked'].' no-show(s) and created '.$result['banned'].' booking ban(s).');
-})->purpose('Mark missed check-ins and create three-day booking bans');
+})->purpose('Mark missed check-ins and create booking bans');
 
 Schedule::command('bookings:process-no-shows')->everyMinute();
 

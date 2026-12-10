@@ -28,14 +28,28 @@ class M1PenaltyTest extends TestCase
         Mail::fake();
     }
 
-    public function test_ban_lasts_three_days_and_notifies_the_member(): void
+    public function test_bans_escalate_to_12_hours_24_hours_then_2_days(): void
+    {
+        $member = $this->member();
+        $lengths = [];
+
+        foreach (range(1, 4) as $i) {
+            $lengths[] = PenaltyService::create($member, 'ban', 'No-show ' . $i)->length();
+        }
+
+        $this->assertSame(['12-hour', '24-hour', '2-day', '2-day'], $lengths);
+        $this->assertSame('5-day', PenaltyService::create($member, 'ban', 'Admin ban', 0, 5)->length());
+        Mail::assertSent(BasicMail::class, fn ($mail) => ($mail->options['details']['Length'] ?? null) === '24-hour');
+    }
+
+    public function test_ban_starts_at_12_hours_and_notifies_the_member(): void
     {
         $member = $this->member();
 
         $penalty = PenaltyService::create($member, 'ban', 'No-show at Badminton Court 3');
 
         $this->assertSame('active', $penalty->status);
-        $this->assertSame(3, $penalty->days());
+        $this->assertSame('12-hour', $penalty->length());
         $this->assertSame('0.00', $penalty->amount);
         $this->assertTrue(PenaltyService::activeBan($member)->is($penalty));
         $this->assertDatabaseHas('notifications', ['user_id' => $member->user_id, 'type' => 'ban']);

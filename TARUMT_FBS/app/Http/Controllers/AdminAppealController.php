@@ -79,7 +79,7 @@ class AdminAppealController extends Controller
             $reason = 'No-show: ' . $record['facility'] . ' ' . $record['unit'] . ' on ' . Carbon::parse($record['startsAt'])->format('d M Y');
 
             try {
-                PenaltyService::create($booking->member, 'ban', Str::limit($reason, 250), 0, 3, $booking->id);
+                PenaltyService::create($booking->member, 'ban', Str::limit($reason, 250), 0, null, $booking->id);
                 $imported++;
             } catch (UniqueConstraintViolationException $e) {
                 $already++;
