@@ -249,7 +249,7 @@ class CheckoutController extends Controller
                     'fee' => $breakdown['fee'],
                     'amount' => $breakdown['amount'],
                     'promo_code_id' => $promo?->id,
-                    'due_at' => $seatMode ? $booking->starts_at->copy()->subHours(OpenMatchSeats::DEADLINE_HOURS) : now()->addMinutes(15),
+                    'due_at' => now()->addMinutes(15),
                 ]
             );
 
@@ -258,6 +258,8 @@ class CheckoutController extends Controller
                     ['member_id' => $booking->member_id, 'status' => 'pending'],
                     ['amount' => OpenMatchSeats::hostSen($breakdown['amount'], $booking->openMatch->target_pax) / 100]
                 );
+            } else {
+                $payment->shares()->where('member_id', $booking->member_id)->where('status', 'pending')->delete();
             }
 
             if ($breakdown['amount'] <= 0) {
@@ -343,6 +345,11 @@ class CheckoutController extends Controller
         }
 
         $mySeat = $payment->booking->openMatch ? $payment->shares()->where('member_id', $payment->booking->member_id)->where('status', 'pending')->first() : null;
+
+        if ($mySeat && ! OpenMatchSeats::applies($payment->booking, $payment->amount) && $payment->shares()->where('status', 'paid')->doesntExist()) {
+            $mySeat->delete();
+            $mySeat = null;
+        }
 
         if ($mySeat) {
             return app(SplitPaymentController::class)->payShare($request, $mySeat->id);
@@ -693,21 +700,82 @@ class CheckoutController extends Controller
             return ['closed', null];
         }
 
+        if ($justPaid && $this->isFirstHostSeat($share)) {
+            $problem = $this->holdOpenMatch($share->payment->booking);
+
+            if ($problem) {
+                return ['paid', $problem];
+            }
+        }
+
         return ['paid', $this->markSplitPaid($share->payment)];
+    }
+
+    private function isFirstHostSeat(PaymentShare $share)
+    {
+        $booking = $share->payment->booking;
+
+        return $booking->openMatch
+            && $share->member_id === $booking->member_id
+            && $share->payment->shares()->where('member_id', $booking->member_id)->where('status', 'paid')->where('id', '!=', $share->id)->doesntExist();
+    }
+
+    private function holdOpenMatch(Booking $booking)
+    {
+        BookingRules::hallFacilities();
+
+        $problem = DB::transaction(function () use ($booking) {
+            $fresh = Booking::lockForUpdate()->find($booking->id);
+
+            if (! $fresh || $fresh->status !== 'pending') {
+                return null;
+            }
+
+            $member = Member::lockForUpdate()->find($fresh->member_id);
+            BookingRules::lockUnits($booking->unit);
+
+            if (BookingRules::clashFor($member, $fresh->starts_at, $fresh->ends_at, $fresh->id) || BookingRules::dayLimitReached($member, $fresh->starts_at, $fresh->id)) {
+                $problem = 'You already have a booking at that time or 3 bookings that day, so this booking is not confirmed. Your payment is being refunded.';
+            } elseif (! BookingRules::hasRoom($fresh->unit, $fresh->starts_at, $fresh->ends_at, $fresh->id)) {
+                $problem = 'Sorry, this time slot was taken while you were paying, so your booking is not confirmed. Your payment is being refunded.';
+            } elseif (Booking::heldOpenMatch()->where('member_id', $fresh->member_id)->where('id', '!=', $fresh->id)->count() >= BookingRules::MAX_UNPAID_HOLDS) {
+                $problem = 'You already have ' . BookingRules::MAX_UNPAID_HOLDS . ' open matches waiting for players, so this booking is not confirmed. Your payment is being refunded.';
+            } else {
+                Payment::where('booking_id', $fresh->id)->where('type', 'booking')->where('status', 'pending')
+                    ->update(['due_at' => $fresh->starts_at->copy()->subHours(OpenMatchSeats::DEADLINE_HOURS)]);
+
+                return null;
+            }
+
+            (new BookingContext($fresh))->cancel();
+
+            return $problem;
+        });
+
+        if ($problem) {
+            RefundService::refundBooking($booking, 'The open match could not be held');
+        }
+
+        return $problem;
     }
 
     protected function markSplitPaid(Payment $payment)
     {
-        $seatsOpen = $payment->booking->openMatch && (int) round($payment->shares()->where('status', 'paid')->sum('amount') * 100) < (int) round($payment->amount * 100);
+        DB::transaction(function () use ($payment) {
+            $fresh = Payment::lockForUpdate()->find($payment->id);
+            $seatsOpen = $payment->booking->openMatch && (int) round($fresh->shares()->where('status', 'paid')->sum('amount') * 100) < (int) round($fresh->amount * 100);
 
-        if ($payment->status === 'pending' && ! $seatsOpen && ! $payment->shares()->where('status', 'pending')->exists()) {
-            $payment->update([
-                'status' => 'paid',
-                'method' => 'split',
-                'receipt_no' => 'RCP-' . date('Ymd') . '-' . str_pad($payment->id, 5, '0', STR_PAD_LEFT),
-                'paid_at' => now(),
-            ]);
-        }
+            if ($fresh->status === 'pending' && ! $seatsOpen && ! $fresh->shares()->where('status', 'pending')->exists()) {
+                $fresh->update([
+                    'status' => 'paid',
+                    'method' => 'split',
+                    'receipt_no' => 'RCP-' . date('Ymd') . '-' . str_pad($fresh->id, 5, '0', STR_PAD_LEFT),
+                    'paid_at' => now(),
+                ]);
+            }
+        });
+
+        $payment->refresh();
 
         if ($payment->status === 'paid') {
             $payment->booking->openMatch?->update(['status' => 'closed']);

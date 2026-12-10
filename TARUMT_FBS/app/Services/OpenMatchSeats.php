@@ -117,10 +117,6 @@ class OpenMatchSeats
                 continue;
             }
 
-            foreach ($payment->shares()->where('status', 'pending')->get() as $share) {
-                self::release($share);
-            }
-
             if ($payment->shares()->where('status', 'pending')->exists()) {
                 continue;
             }
@@ -135,12 +131,30 @@ class OpenMatchSeats
                 continue;
             }
 
-            $restSen = (int) round($payment->amount * 100) - (int) round($paid->sum('amount') * 100);
-            $empty = $booking->openMatch->target_pax - $paid->count();
-            $payment->shares()->create(['member_id' => $booking->member_id, 'amount' => $restSen / 100, 'status' => 'pending']);
-            $totals['asked']++;
+            $asked = DB::transaction(function () use ($payment, $booking) {
+                $fresh = Payment::lockForUpdate()->find($payment->id);
 
-            self::askHost($payment, $empty, $restSen / 100);
+                if ($fresh->status !== 'pending' || $fresh->shares()->where('status', 'pending')->exists()) {
+                    return null;
+                }
+
+                $paid = $fresh->shares()->where('status', 'paid');
+
+                if ($paid->count() < $booking->unit->min_pax) {
+                    return null;
+                }
+
+                $restSen = (int) round($fresh->amount * 100) - (int) round($paid->sum('amount') * 100);
+                $empty = $booking->openMatch->target_pax - $paid->count();
+                $fresh->shares()->create(['member_id' => $booking->member_id, 'amount' => $restSen / 100, 'status' => 'pending']);
+
+                return [$empty, $restSen / 100];
+            });
+
+            if ($asked) {
+                $totals['asked']++;
+                self::askHost($payment, $asked[0], $asked[1]);
+            }
         }
 
         return $totals;

@@ -167,7 +167,7 @@ class SplitPaymentController extends CheckoutController
         $deadlinePassed = $payment->due_at && $payment->due_at->isPast();
         $myShare = $payment->shares->where('member_id', $memberId)->firstWhere('status', 'pending');
 
-        if ($payment->status !== 'pending' || ($deadlinePassed && ! $isBooker)) {
+        if ($payment->status !== 'pending' || ($deadlinePassed && ! $isBooker && ! $payment->booking->openMatch)) {
             $myShare = null;
         }
 
@@ -193,7 +193,7 @@ class SplitPaymentController extends CheckoutController
         $data = $request->validate(['method' => ['required', 'in:card,fpx,grabpay']]);
         $payment = $share->payment;
 
-        if ($payment->due_at && $payment->due_at->isPast() && $share->member_id !== $payment->booking->member_id) {
+        if (! $payment->booking->openMatch && $payment->due_at && $payment->due_at->isPast() && $share->member_id !== $payment->booking->member_id) {
             return redirect()->route('payment.split-status', ['payment' => $payment->id])
                 ->with('warning', 'The deadline has passed, so the booker pays the rest.');
         }

@@ -23,7 +23,7 @@
                 @if ($payment->status === 'paid')
                     <span class="text-success">full, booking confirmed</span>
                 @else
-                    <span class="text-warning">Waiting for players: {{ $paidShares->count() }} of {{ $match->target_pax }} paid · deadline {{ $payment->due_at->format('D j M, H:i') }}</span>
+                    <span class="text-warning">Waiting for players: {{ $paidShares->count() }} of {{ $match->target_pax }} paid · deadline {{ $booking->starts_at->copy()->subHours(\App\Services\OpenMatchSeats::DEADLINE_HOURS)->format('D j M, H:i') }}</span>
                 @endif
             @else
             {{ $booking->starts_at->format('D j M, H:i') }} · {{ $isBooker ? 'You' : $booker }} split the bill ·

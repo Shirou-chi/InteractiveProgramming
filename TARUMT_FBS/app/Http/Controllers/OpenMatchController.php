@@ -7,6 +7,7 @@ use App\Models\BookingParticipant;
 use App\Models\Facility;
 use App\Models\Member;
 use App\Models\OpenMatch;
+use App\Models\Payment;
 use App\Models\PaymentShare;
 use App\Observers\NotificationCenter;
 use App\Services\BookingRules;
@@ -71,6 +72,7 @@ class OpenMatchController extends Controller
 
             $booking = $match->booking;
             $held = $booking->isHeldOpenMatch();
+            $payment = $held ? Payment::lockForUpdate()->find($booking->payments()->where('status', 'pending')->value('id')) : null;
             $players = 1 + $booking->bookingParticipants()->count();
 
             if ($booking->member_id == $member->user_id || $booking->bookingParticipants()->where('member_id', $member->user_id)->exists()) {
@@ -81,7 +83,7 @@ class OpenMatchController extends Controller
                 return 'This match is for students and staff only.';
             }
 
-            if ($held && $booking->starts_at->lte(now()->addHours(OpenMatchSeats::DEADLINE_HOURS))) {
+            if ($held && $payment->due_at->lte(now())) {
                 return 'The deadline to join this match has passed.';
             }
 
@@ -112,7 +114,6 @@ class OpenMatchController extends Controller
             $share = null;
 
             if ($held) {
-                $payment = $booking->payments()->where('status', 'pending')->first();
                 $share = $payment->shares()->create([
                     'member_id' => $member->user_id,
                     'amount' => OpenMatchSeats::seatSen($payment->amount, $match->target_pax) / 100,
@@ -168,6 +169,7 @@ class OpenMatchController extends Controller
             }
 
             $booking = Booking::lockForUpdate()->find($match->booking_id);
+            $booking->payments()->lockForUpdate()->get();
             $player = BookingParticipant::where('booking_id', $booking->id)->where('member_id', $member->user_id);
 
             if (! $player->exists()) {
@@ -190,8 +192,14 @@ class OpenMatchController extends Controller
                 return 'Your payment is still being checked. Please try again in a few minutes.';
             }
 
-            if ($share?->status === 'paid' && ! RefundService::refundShare($share->load('payment.booking', 'member.user'), 'Left the open match')) {
-                return "We couldn't refund your seat right now. Please try again in a few minutes.";
+            if ($share?->status === 'paid') {
+                $share->update(['status' => 'refunded']);
+
+                if (! RefundService::refundShare($share->load('payment.booking', 'member.user'), 'Left the open match')) {
+                    $share->update(['status' => 'paid']);
+
+                    return "We couldn't refund your seat right now. Please try again in a few minutes.";
+                }
             }
 
             $player->delete();

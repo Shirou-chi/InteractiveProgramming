@@ -142,7 +142,7 @@ Artisan::command('payments:remind', function () {
         ->where('due_at', '>', now())
         ->where('due_at', '<=', now()->addHours(12))
         ->whereHas('booking', function ($query) {
-            $query->where('status', '!=', 'cancelled');
+            $query->where('status', '!=', 'cancelled')->whereDoesntHave('openMatch');
         })
         ->get();
 
@@ -192,8 +192,9 @@ Artisan::command('payments:sync-stripe', function () {
 
     $payments = Payment::where('status', 'pending')->where('reference', 'like', 'cs_%')->doesntHave('shares')->get();
     $shares = PaymentShare::where('status', 'pending')->where('reference', 'like', 'cs_%')->get();
+    $expired = PaymentShare::where('status', 'expired')->where('reference', 'like', 'cs_%')->where('updated_at', '>', now()->subDay())->get();
 
-    foreach ($payments->concat($shares) as $item) {
+    foreach ($payments->concat($shares)->concat($expired) as $item) {
         try {
             $session = $stripe->checkout->sessions->retrieve($item->reference, ['expand' => ['payment_intent.latest_charge']]);
 
@@ -201,14 +202,20 @@ Artisan::command('payments:sync-stripe', function () {
                 continue;
             }
 
-            if ($item instanceof Payment) {
-                [$outcome] = $checkout->completePayment($item, $session);
+            if ($item->status === 'expired') {
+                $stripe->refunds->create(['payment_intent' => $session->payment_intent->id], ['idempotency_key' => 'refund-' . $session->id]);
+                $item->update(['status' => 'refunded', 'reference' => $session->payment_intent->id]);
+                $outcome = 'refunded late payment';
             } else {
-                [$outcome] = $checkout->completeShare($item, $session);
-            }
+                if ($item instanceof Payment) {
+                    [$outcome] = $checkout->completePayment($item, $session);
+                } else {
+                    [$outcome] = $checkout->completeShare($item, $session);
+                }
 
-            if ($outcome === 'refund') {
-                $checkout->refundOldSession($session);
+                if ($outcome === 'refund') {
+                    $checkout->refundOldSession($session);
+                }
             }
 
             $this->line(class_basename($item) . ' #' . $item->id . ': ' . $outcome);
@@ -245,4 +252,4 @@ Artisan::command('payments:open-matches', function (): void {
     $this->info('Cancelled ' . $result['cancelled'] . ' open match(es) and asked ' . $result['asked'] . ' host(s) to pay for empty seats.');
 })->purpose('Free unpaid seats, then cancel or finish open matches that passed their deadline');
 
-Schedule::command('payments:open-matches')->everyFiveMinutes();
+Schedule::command('payments:open-matches')->everyFiveMinutes()->withoutOverlapping();
