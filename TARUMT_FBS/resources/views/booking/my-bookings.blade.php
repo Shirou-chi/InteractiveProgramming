@@ -80,9 +80,12 @@
     <header class="d-flex flex-wrap align-items-end justify-content-between gap-3 mb-4 mb-md-5">
         <div>
             <h1 class="mb-2">My bookings</h1>
-            <p class="text-body-secondary mb-0">{{ $groups['upcoming']->count() }} coming up. Show the QR at the counter within 15 minutes of your start time.</p>
+            <p class="text-body-secondary mb-0">{{ $groups['upcoming']->count() }} coming up. Check in at the counter from your start time until 15 minutes after.</p>
         </div>
-        <a href="{{ route('facility.browse') }}" class="btn btn-primary">Book a court</a>
+        <div class="d-flex flex-wrap gap-2">
+            <a href="{{ route('facility.browse') }}" class="btn btn-primary">Book a court</a>
+            <a href="{{ route('booking.event-request') }}" class="btn btn-secondary">Book event</a>
+        </div>
     </header>
 
     @if (session('status'))
@@ -219,12 +222,28 @@
         <div class="card">
             <div class="card-body py-2">
                 @forelse ($events as $event)
+                    @php
+                        $eventPaid = $event->payments->contains(fn ($payment) => $payment->status === 'paid' || $payment->shares->contains('status', 'paid'));
+                        $eventUpcoming = $event->starts_at->isFuture();
+                        $eventCanMove = $eventUpcoming && $event->status === 'pending' && ! $eventPaid;
+                        $eventCanCancel = $eventUpcoming && in_array($event->status, ['pending', 'confirmed']);
+                    @endphp
                     <div class="money-row money-row-3 py-3 {{ $loop->last ? '' : 'border-bottom' }}">
                         <div>
                             <p class="fw-semibold mb-0">{{ $event->purpose }}</p>
-                            <p class="small text-body-secondary mb-0">{{ $event->unit->facility->name }} · {{ $event->starts_at->format('D j M') }}</p>
+                            <p class="small text-body-secondary mb-0">{{ $event->unit->facility->name }} · {{ $event->dateText() }}</p>
                             @if ($event->approved_by && $event->status === 'pending')
                                 <a href="{{ route('payment.event-deposit', ['booking' => $event->id]) }}" class="btn btn-primary btn-sm mt-2" data-confirm-title="Pay the deposit for {{ $event->purpose }}?" data-confirm="You check the amount and pay on the next page." data-confirm-ok="Go to payment">Pay deposit</a>
+                            @endif
+                            @if ($eventCanMove || $eventCanCancel)
+                                <div class="d-flex justify-content-end gap-2 mt-2">
+                                    @if ($eventCanMove)
+                                        <a href="{{ route('booking.event-reschedule', ['booking' => $event->id]) }}" class="btn btn-secondary btn-sm">Reschedule</a>
+                                    @endif
+                                    @if ($eventCanCancel)
+                                        <button type="button" class="btn btn-outline-danger btn-sm" data-bs-toggle="modal" data-bs-target="#cancel-event-{{ $event->id }}">Cancel</button>
+                                    @endif
+                                </div>
                             @endif
                         </div>
                         <span class="money-row-amount"></span>
@@ -257,6 +276,15 @@
             <x-cancel-modal :id="'cancel-' . $card['booking']->id" :action="route('booking.cancel', ['booking' => $card['booking']->id])"
                             :title="'Cancel ' . $card['name'] . ', ' . $card['booking']->starts_at->format('D j M H:i') . '?'"
                             :text="$card['refund'] > 0 ? 'The court goes back to other members. ' . $refundText : 'The court goes back to other members. If you paid, we refund you automatically.'" />
+        @endif
+    @endforeach
+
+    @foreach ($events as $event)
+        @if ($event->starts_at->isFuture() && in_array($event->status, ['pending', 'confirmed']))
+            <x-cancel-modal :id="'cancel-event-' . $event->id" :action="route('booking.event-cancel', ['booking' => $event->id])"
+                            :title="'Cancel ' . $event->purpose . '?'"
+                            :text="$event->payments->contains('status', 'paid') ? 'The venue goes back to other members and we refund what you paid.' : 'The venue goes back to other members. Any unpaid deposit or balance is called off.'"
+                            keep="Keep event" confirm="Cancel event" />
         @endif
     @endforeach
 

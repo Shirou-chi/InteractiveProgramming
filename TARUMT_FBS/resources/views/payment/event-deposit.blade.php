@@ -9,7 +9,7 @@
 @section('content')
     <header class="mb-4 mb-md-5">
         <h1 class="mb-2">Pay for {{ $booking->purpose }}</h1>
-        <p class="text-body-secondary mb-0">{{ $place }} · {{ $booking->starts_at->format('D j M, H:i') }}-{{ $booking->ends_at->format('H:i') }}</p>
+        <p class="text-body-secondary mb-0">{{ $place }} · {{ $booking->dateText() }}, {{ $booking->starts_at->format('H:i') }}-{{ $booking->ends_at->format('H:i') }}</p>
     </header>
 
     @if (! $parts)

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\BookingRules;
 use App\Services\OpenMatchSeats;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -30,6 +31,46 @@ class Booking extends Model
             'ends_at' => 'datetime',
             'checked_in_at' => 'datetime',
         ];
+    }
+
+    public function windows()
+    {
+        if ($this->purpose && ! $this->ends_at->isSameDay($this->starts_at)) {
+            return BookingRules::dailyWindows($this->starts_at, $this->ends_at);
+        }
+
+        return [[$this->starts_at, $this->ends_at]];
+    }
+
+    public function overlaps($from, $to)
+    {
+        foreach ($this->windows() as [$start, $end]) {
+            if ($start < $to && $end > $from) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    public function totalHours()
+    {
+        $hours = 0;
+
+        foreach ($this->windows() as [$start, $end]) {
+            $hours += $start->diffInHours($end);
+        }
+
+        return $hours;
+    }
+
+    public function dateText()
+    {
+        if ($this->ends_at->isSameDay($this->starts_at)) {
+            return $this->starts_at->format('D j M Y');
+        }
+
+        return $this->starts_at->format('D j M') . ' to ' . $this->ends_at->format('D j M Y');
     }
 
     public function member(): BelongsTo

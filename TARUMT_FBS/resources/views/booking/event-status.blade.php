@@ -40,7 +40,7 @@
                         <div class="d-flex flex-wrap align-items-start gap-2 mb-2">
                             <div class="me-auto">
                                 <h2 id="event-{{ $event->id }}-title" class="h3 mb-1">{{ $event->purpose }}</h2>
-                                <p class="text-body-secondary mb-0">{{ $event->unit->facility->name }} {{ $event->unit->name }} · {{ $event->starts_at->format('D j M Y') }} · <span class="font-monospace text-nowrap">{{ $event->starts_at->format('H:i') }}-{{ $event->ends_at->format('H:i') }}</span></p>
+                                <p class="text-body-secondary mb-0">{{ $event->unit->facility->name }} {{ $event->unit->name }} · {{ $event->dateText() }} · <span class="font-monospace text-nowrap">{{ $event->starts_at->format('H:i') }}-{{ $event->ends_at->format('H:i') }}</span></p>
                             </div>
                             <x-event-badge :event="$event" />
                         </div>

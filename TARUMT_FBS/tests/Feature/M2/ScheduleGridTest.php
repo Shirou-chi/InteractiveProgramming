@@ -67,24 +67,28 @@ class ScheduleGridTest extends TestCase
         return $this->getJson('/facilities/' . $facility->id . '/schedule?date=' . $date);
     }
 
-    public function test_today_starts_at_the_current_hour_and_hides_past_hours(): void
+    public function test_today_shows_every_slot_and_marks_past_ones_disabled(): void
     {
         $grid = $this->schedule($this->tennis, '2027-01-04')->assertOk()->json();
 
-        $this->assertSame('10:00', $grid['hours'][0]);
+        $this->assertSame('08:00', $grid['hours'][0]);
         $this->assertSame('21:00', end($grid['hours']));
-        $this->assertCount(12, $grid['hours']);
-        $this->assertSame(['hour' => '10:00', 'free' => false, 'spotsLeft' => null, 'reason' => 'Already started'], $grid['rows'][0]['cells'][0]);
-        $this->assertTrue($grid['rows'][0]['cells'][1]['free']);
+        $this->assertCount(14, $grid['hours']);
+        $this->assertSame(['hour' => '08:00', 'free' => false, 'spotsLeft' => null, 'reason' => 'Past'], $grid['rows'][0]['cells'][0]);
+        $this->assertSame('Past', collect($grid['rows'][0]['cells'])->firstWhere('hour', '10:00')['reason']);
+        $this->assertTrue(collect($grid['rows'][0]['cells'])->firstWhere('hour', '11:00')['free']);
 
-        $this->get('/facilities/' . $this->tennis->id . '?date=2027-01-04')
+        $html = $this->get('/facilities/' . $this->tennis->id . '?date=2027-01-04')
             ->assertOk()
             ->assertSee("Today's times")
-            ->assertSee('>10:00</th>', false)
-            ->assertDontSee('>09:00</th>', false)
-            ->assertDontSee('>08:00</th>', false)
-            ->assertDontSee('Past')
-            ->assertSee('Book a time on Mon 4 Jan');
+            ->assertSee('>08:00</th>', false)
+            ->assertSee('Book a time on Mon 4 Jan')
+            ->getContent();
+
+        $this->assertStringContainsString('data-hour="08:00" class="m2-cell m2-cell-past" aria-disabled="true" title="Past">Past', $html);
+        $this->assertStringContainsString('data-hour="10:00" class="m2-cell m2-cell-past" aria-disabled="true"', $html);
+        $this->assertStringContainsString('class="m2-cell m2-cell-free">Free<span class="visually-hidden"> at 11:00</span>', $html);
+        $this->assertDoesNotMatchRegularExpression('/m2-cell-past[^>]*>(?:(?!<\/td>).)*<a /s', $html);
     }
 
     public function test_a_future_date_shows_the_whole_day(): void

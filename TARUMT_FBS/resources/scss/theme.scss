@@ -432,6 +432,7 @@ html:has(.bottom-nav) { scroll-padding-bottom: calc(5rem + env(safe-area-inset-b
     text-transform: none;
 }
 .strip-search { width: 11rem; font-family: $font-family-sans-serif; letter-spacing: normal; text-transform: none; }
+.strip-search-list { top: 100%; right: 0; min-width: 18rem; max-height: 20rem; margin-top: .25rem; overflow-y: auto; z-index: 1030; }
 @include media-breakpoint-up(xl) {
     .strip-search { width: 15rem; }
 }
@@ -761,6 +762,7 @@ a:focus-visible,
 .m2-cell { min-width: 3.75rem; padding: .375rem .25rem; border-radius: .5rem; font-size: .75rem; text-align: center; white-space: nowrap; }
 .m2-cell-free { background: var(--fbs-success-soft); color: var(--fbs-success); }
 .m2-cell-taken { background: var(--fbs-slot-booked); color: var(--fbs-subtle); }
+.m2-cell-past { background: var(--fbs-slot-booked); color: var(--fbs-subtle); opacity: .55; cursor: not-allowed; }
 
 .m3-pick { --bs-btn-active-bg: var(--fbs-lime); --bs-btn-active-color: var(--fbs-on-lime); --bs-btn-active-border-color: var(--fbs-lime); }
 .m3-day { flex-shrink: 0; min-width: 5.5rem; border-radius: .75rem; line-height: 1.3; }

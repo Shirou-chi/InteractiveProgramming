@@ -83,10 +83,12 @@
             <span class="ms-auto d-none d-lg-inline">Next release · {{ \App\Services\BookingRules::nextRelease()->format('D j M, H:i') }}</span>
             <span class="countdown-chip ms-auto ms-lg-0" data-countdown="{{ \App\Services\BookingRules::RELEASE_TIME }}" aria-label="Time until next slot release">--:--:--</span>
 
-            <form class="strip-search position-relative d-none d-lg-block" role="search" action="{{ route('facility.browse') }}">
+            <form class="strip-search position-relative d-none d-lg-block" role="search" action="{{ route('facility.browse') }}" @can('access-member') data-search="{{ route('facility.search') }}" @endcan>
                 <label for="strip-search" class="visually-hidden">Search a sport or court</label>
                 <i class="bi bi-search position-absolute top-50 translate-middle-y ms-3 text-body-secondary" aria-hidden="true"></i>
-                <input id="strip-search" type="search" name="q" class="form-control form-control-sm ps-5 bg-transparent border-secondary-subtle" placeholder="Search a sport or court">
+                <input id="strip-search" type="search" name="q" class="form-control form-control-sm ps-5 bg-transparent border-secondary-subtle" placeholder="Search a sport or court" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="strip-search-list">
+                <ul id="strip-search-list" class="strip-search-list list-group position-absolute shadow" role="listbox" aria-label="Matching facilities and courts" hidden></ul>
+                <span class="visually-hidden" role="status" data-search-status></span>
             </form>
         </header>
 
