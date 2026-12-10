@@ -53,7 +53,48 @@ document.querySelectorAll('form[data-live-list]').forEach((form) => {
         }
     }
 
+    function markChips() {
+        form.querySelectorAll('[data-chip-for]').forEach((chip) => {
+            const input = form.querySelector('input[name="' + chip.dataset.chipFor + '"]');
+            const on = input.value === chip.dataset.chipValue;
+
+            chip.classList.toggle('active', on);
+            if (on) {
+                chip.setAttribute('aria-current', 'true');
+            } else {
+                chip.removeAttribute('aria-current');
+            }
+        });
+    }
+
+    form.querySelectorAll('[data-chip-for]').forEach((chip) => {
+        chip.addEventListener('click', (event) => {
+            event.preventDefault();
+            const input = form.querySelector('input[name="' + chip.dataset.chipFor + '"]');
+            const value = input.value === chip.dataset.chipValue ? '' : chip.dataset.chipValue;
+            input.closest('.form-dropdown').querySelector('.dropdown-item[data-value="' + value + '"]').click();
+        });
+    });
+
+    function markFilters() {
+        const params = new URLSearchParams(filters());
+        params.delete('sort');
+        form.querySelectorAll('[data-clear-filters]').forEach((link) => {
+            link.hidden = params.toString() === '';
+        });
+
+        form.querySelectorAll('[data-filter-count]').forEach((counter) => {
+            const panel = form.querySelector(counter.dataset.filterCount);
+            const names = Array.from(panel.querySelectorAll('input[name]'))
+                .filter((input) => input.value !== '')
+                .map((input) => (input.name === 'to' ? 'from' : input.name));
+            counter.textContent = new Set(names).size + ' on';
+        });
+    }
+
     function reload() {
+        markChips();
+        markFilters();
         const query = filters();
         load(form.getAttribute('action') + (query ? '?' + query : ''));
     }
@@ -83,7 +124,7 @@ document.querySelectorAll('form[data-live-list]').forEach((form) => {
     });
 
     results.addEventListener('click', (event) => {
-        const link = event.target.closest('nav a[href]');
+        const link = event.target.closest('nav a[href], a[data-live-link]');
 
         if (link && event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) {
             event.preventDefault();

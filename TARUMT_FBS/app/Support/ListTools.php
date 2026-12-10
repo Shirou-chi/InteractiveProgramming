@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Models\Facility;
 use Illuminate\Support\Carbon;
 
 final class ListTools
@@ -19,6 +20,16 @@ final class ListTools
     public static function date($value): string
     {
         return is_string($value) && Carbon::canBeCreatedFromFormat($value, 'Y-m-d') ? $value : '';
+    }
+
+    public static function venueOptions()
+    {
+        return ['' => 'All venues'] + array_combine(Facility::VENUES, Facility::VENUES);
+    }
+
+    public static function facilityOptions()
+    {
+        return ['' => 'All facilities'] + Facility::orderBy('name')->pluck('name', 'id')->all();
     }
 
     public static function unitLike(string $text)
@@ -79,6 +90,11 @@ final class ListTools
 
     public static function printPage(string $title, array $filters, array $headings, array $rows)
     {
-        return view('print-table', compact('title', 'filters', 'headings', 'rows'));
+        return self::printTables($title, $filters, [['title' => '', 'headings' => $headings, 'rows' => $rows]]);
+    }
+
+    public static function printTables(string $title, array $filters, array $tables)
+    {
+        return view('print-table', compact('title', 'filters', 'tables'));
     }
 }

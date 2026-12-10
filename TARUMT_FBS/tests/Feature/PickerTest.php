@@ -157,10 +157,11 @@ class PickerTest extends TestCase
     {
         $html = $this->asAdmin()->get('/admin/reports?from=2026-12-07&to=2026-11-01')->assertOk()->getContent();
 
-        $this->assertStringContainsString('id="from" name="from" value="2026-12-07"', $html);
-        $this->assertStringContainsString('id="to" name="to" value="2026-11-01"', $html);
+        $this->assertStringContainsString('data-date-range', $html);
+        $this->assertStringContainsString('name="from" value="2026-12-07"', $html);
+        $this->assertStringContainsString('name="to" value="2026-11-01"', $html);
         $this->assertStringNotContainsString('data-min=', $html);
-        $this->assertStringContainsString('aria-invalid="true" aria-describedby="to-error"', $html);
+        $this->assertStringContainsString('aria-invalid="true" aria-describedby="report-dates-error"', $html);
     }
 
     public function test_schedule_hours_use_the_admin_time_picker_and_keep_the_error(): void

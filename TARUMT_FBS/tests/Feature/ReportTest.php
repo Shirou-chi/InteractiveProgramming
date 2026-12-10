@@ -244,7 +244,7 @@ class ReportTest extends TestCase
             ->assertSee('The end date must be on or after the start date.')
             ->assertSee('value="2026-12-07"', false)
             ->assertSee('value="2026-11-01"', false)
-            ->assertSee('aria-invalid="true" aria-describedby="to-error"', false)
+            ->assertSee('aria-invalid="true" aria-describedby="report-dates-error"', false)
             ->assertDontSee('Revenue per category')
             ->assertDontSee('category-chart');
     }
@@ -272,7 +272,7 @@ class ReportTest extends TestCase
         $this->get('/admin/reports?' . $this->range)
             ->assertSee('Download revenue CSV')
             ->assertSee('Download usage CSV')
-            ->assertSee('Download peak hours CSV')
+            ->assertSee('Download busiest hours CSV')
             ->assertSee('Download no-shows CSV')
             ->assertDontSee('>Download CSV<', false);
     }

@@ -8,6 +8,7 @@
     <style>
         body { font-family: Arial, Helvetica, sans-serif; color: #1a1a1a; background: #fff; margin: 24px; font-size: 13px; }
         h1 { font-size: 20px; margin: 0 0 4px; }
+        h2 { font-size: 15px; margin: 20px 0 0; }
         p { margin: 0 0 4px; color: #555; }
         table { width: 100%; border-collapse: collapse; margin-top: 16px; }
         th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid #ddd; vertical-align: top; }
@@ -24,26 +25,31 @@
     @endforeach
     <a href="#" class="back" onclick="window.print(); return false;">Print this page</a>
 
-    <table>
-        <thead>
-            <tr>
-                @foreach ($headings as $heading)
-                    <th scope="col">{{ $heading }}</th>
-                @endforeach
-            </tr>
-        </thead>
-        <tbody>
-            @forelse ($rows as $row)
+    @foreach ($tables as $table)
+        @if ($table['title'] !== '')
+            <h2>{{ $table['title'] }}</h2>
+        @endif
+        <table>
+            <thead>
                 <tr>
-                    @foreach ($row as $cell)
-                        <td>{{ $cell }}</td>
+                    @foreach ($table['headings'] as $heading)
+                        <th scope="col">{{ $heading }}</th>
                     @endforeach
                 </tr>
-            @empty
-                <tr><td colspan="{{ count($headings) }}">Nothing matches these filters.</td></tr>
-            @endforelse
-        </tbody>
-    </table>
+            </thead>
+            <tbody>
+                @forelse ($table['rows'] as $row)
+                    <tr>
+                        @foreach ($row as $cell)
+                            <td>{{ $cell }}</td>
+                        @endforeach
+                    </tr>
+                @empty
+                    <tr><td colspan="{{ count($table['headings']) }}">Nothing matches these filters.</td></tr>
+                @endforelse
+            </tbody>
+        </table>
+    @endforeach
 
     <script>
         window.addEventListener('load', function () {
