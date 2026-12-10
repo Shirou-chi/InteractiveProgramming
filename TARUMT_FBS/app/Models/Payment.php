@@ -77,6 +77,15 @@ class Payment extends Model
         return $this->refunds->where('status', 'rejected')->contains(fn ($refund) => ! str_starts_with($refund->reason, 'Automatic:'));
     }
 
+    public function typeLabel()
+    {
+        if ($this->shares->isNotEmpty()) {
+            return 'Split';
+        }
+
+        return $this->type === 'equipment' ? 'Equipment rental' : ucfirst($this->type);
+    }
+
     public function methodLabel()
     {
         if ($this->method === 'card' && $this->card_last4) {

@@ -8,46 +8,26 @@
         <p class="text-body-secondary mb-0">Every refund you have asked for, newest first.</p>
     </header>
 
-    @if ($refunds->isEmpty())
-        <p class="text-body-secondary mb-3">No refunds yet. You can ask for one from your payments.</p>
-        <a href="{{ route('payment.history') }}" class="btn btn-primary">My payments</a>
-    @else
-        <section class="card" aria-labelledby="refund-list">
-            <div class="card-body">
-                <h2 id="refund-list" class="h3 mb-2">Refund requests</h2>
-                @foreach ($refunds as $refund)
-                    @php
-                        $booking = $refund->payment->booking;
-                        $isBooker = $booking->member_id == $memberId;
-                        $myShare = $refund->payment->shares->where('member_id', $memberId)->first();
-                        $amount = $isBooker ? $refund->amount : $myShare->amount;
-                    @endphp
-                    <div class="money-row money-row-3 py-3 {{ $loop->last ? '' : 'border-bottom' }}">
-                        <div>
-                            <span class="d-block fw-medium">{{ $booking->unit->facility->name }} {{ $booking->unit->name }}</span>
-                            <small class="text-body-secondary">
-                                @if (! $isBooker)
-                                    Your share ·
-                                @endif
-                                <span class="font-monospace">{{ $booking->starts_at->format('D j M, H:i') }}-{{ $booking->ends_at->format('H:i') }}</span>
-                                · Requested {{ $refund->requested_at->format('j M Y') }}
-                                @if ($refund->status === 'approved')
-                                    · Refunded {{ $refund->updated_at->format('j M Y') }}
-                                @endif
-                            </small>
-                            @if ($isBooker)
-                                @foreach ($refund->payment->shares as $share)
-                                    <small class="d-block text-body-secondary">
-                                        {{ $share->member->user->name }} ({{ $share->member->user->email }}) · RM{{ number_format($share->amount, 2) }} · {{ ucfirst($share->status) }}
-                                    </small>
-                                @endforeach
-                            @endif
-                        </div>
-                        <span class="money-row-amount">RM{{ number_format($amount, 2) }}</span>
-                        <x-status-badge :type="$refund->status" />
-                    </div>
-                @endforeach
+    @if ($hasFilters || $refunds->total() > 0)
+        <form method="get" action="{{ route('payment.refunds') }}" class="row g-3 align-items-end mb-4" data-live-list="#refund-results">
+            <div class="col-lg-4">
+                <label for="refund-search" class="form-label">Search</label>
+                <input type="search" id="refund-search" name="q" value="{{ $filters['q'] }}" class="form-control" placeholder="Facility or unit" maxlength="100" autocomplete="off">
             </div>
-        </section>
+            <x-dropdown label="Status" name="status" id="refund-status" :options="\App\Http\Controllers\RefundController::STATUSES" :selected="$filters['status']" class="col-sm-6 col-lg-2" />
+            <x-date-picker name="from" id="refund-from" label="From" :value="$filters['from']" class="col-sm-6 col-lg-2" />
+            <x-date-picker name="to" id="refund-to" label="To" :value="$filters['to']" class="col-sm-6 col-lg-2" />
+            <x-dropdown label="Sort by" name="sort" id="refund-sort" :options="\App\Http\Controllers\RefundController::SORTS" :selected="$filters['sort']" class="col-sm-6 col-lg-2" />
+            <div class="col-auto d-flex flex-wrap align-items-center gap-2">
+                <noscript><button type="submit" class="btn btn-primary">Apply</button></noscript>
+                <a href="{{ route('payment.refunds') }}" class="btn btn-secondary">Reset</a>
+                <a href="{{ route('payment.refunds.export', array_filter($filters, fn ($value) => $value !== null && $value !== '')) }}" data-export="{{ route('payment.refunds.export') }}" class="btn btn-secondary">Export CSV</a>
+                <a href="{{ route('payment.refunds.print', array_filter($filters, fn ($value) => $value !== null && $value !== '')) }}" data-export="{{ route('payment.refunds.print') }}" target="_blank" rel="noopener" class="btn btn-secondary">Export PDF</a>
+            </div>
+        </form>
     @endif
+
+    <div id="refund-results">
+        @include('payment.partials.refunds-list')
+    </div>
 @endsection

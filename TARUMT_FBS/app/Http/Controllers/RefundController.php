@@ -8,6 +8,7 @@ use App\Models\Member;
 use App\Models\Payment;
 use App\Models\Refund;
 use App\Services\RefundService;
+use App\Support\ListTools;
 use App\States\BookingContext;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -15,6 +16,10 @@ use Illuminate\Support\Facades\DB;
 class RefundController extends Controller
 {
     const REJECTED_MESSAGE = 'Your refund for this payment was rejected. Please contact the sports office.';
+
+    const STATUSES = ['' => 'All statuses', 'pending' => 'Pending', 'approved' => 'Approved', 'rejected' => 'Rejected'];
+
+    const SORTS = ['newest' => 'Newest', 'oldest' => 'Oldest', 'amount-high' => 'Amount high-low', 'amount-low' => 'Amount low-high'];
 
     public function create(Request $request)
     {
@@ -79,23 +84,122 @@ class RefundController extends Controller
         return redirect()->route('payment.history')->with('status', 'Refund request sent. An admin will review it.');
     }
 
-    public function mine()
+    public function mine(Request $request)
     {
         $memberId = Member::current()?->user_id;
+        $filters = $this->mineFilters($request);
 
-        $refunds = Refund::with('payment.booking.unit.facility', 'payment.shares.member.user')
+        $refunds = $this->mineQuery($memberId, $filters)
+            ->paginate(10)
+            ->withQueryString();
+
+        if ($refunds->currentPage() > $refunds->lastPage() && $refunds->total() > 0) {
+            return redirect()->route('payment.refunds', array_merge($request->query(), ['page' => $refunds->lastPage()]));
+        }
+
+        $hasFilters = $filters['q'] !== '' || $filters['status'] || $filters['from'] || $filters['to'];
+
+        return ListTools::listView($request, 'payment.refunds', 'payment.partials.refunds-list', compact('refunds', 'memberId', 'filters', 'hasFilters'));
+    }
+
+    public function exportMine(Request $request)
+    {
+        [$headings, $rows] = $this->mineRows(Member::current()?->user_id, $this->mineFilters($request));
+
+        return ListTools::csv('my-refunds-' . today()->toDateString() . '.csv', array_merge([$headings], $rows));
+    }
+
+    public function printMine(Request $request)
+    {
+        $filters = $this->mineFilters($request);
+        [$headings, $rows] = $this->mineRows(Member::current()?->user_id, $filters);
+
+        $lines = ListTools::filterLines([
+            'Search' => $filters['q'],
+            'Status' => $filters['status'] === '' ? '' : self::STATUSES[$filters['status']],
+            'From' => $filters['from'],
+            'To' => $filters['to'],
+            'Sorted by' => self::SORTS[$filters['sort']],
+        ]);
+
+        return ListTools::printPage('My refunds', $lines, $headings, $rows);
+    }
+
+    private function mineFilters(Request $request)
+    {
+        return [
+            'q' => ListTools::text($request->query('q')),
+            'status' => ListTools::pick($request->query('status'), self::STATUSES, ''),
+            'from' => ListTools::date($request->query('from')),
+            'to' => ListTools::date($request->query('to')),
+            'sort' => ListTools::pick($request->query('sort'), self::SORTS, 'newest'),
+        ];
+    }
+
+    private function mineQuery($memberId, array $filters)
+    {
+        $query = Refund::with('payment.booking.unit.facility', 'payment.shares.member.user')
             ->where(function ($query) use ($memberId) {
                 $query->whereHas('payment.booking', function ($query) use ($memberId) {
                     $query->where('member_id', $memberId);
                 })->orWhereHas('payment.shares', function ($query) use ($memberId) {
                     $query->where('member_id', $memberId)->whereIn('status', ['paid', 'refunded']);
                 });
-            })
-            ->orderByDesc('requested_at')
-            ->orderByDesc('id')
-            ->get();
+            });
 
-        return view('payment.refunds', compact('refunds', 'memberId'));
+        if ($filters['q'] !== '') {
+            $query->whereHas('payment.booking.unit', ListTools::unitLike($filters['q']));
+        }
+
+        if ($filters['status'] !== '') {
+            $query->where('status', $filters['status']);
+        }
+
+        if ($filters['from'] !== '') {
+            $query->whereDate('requested_at', '>=', $filters['from']);
+        }
+
+        if ($filters['to'] !== '') {
+            $query->whereDate('requested_at', '<=', $filters['to']);
+        }
+
+        $shownAmount = 'case when (select bookings.member_id from payments join bookings on bookings.id = payments.booking_id where payments.id = refunds.payment_id) = ? then refunds.amount else (select payment_shares.amount from payment_shares where payment_shares.payment_id = refunds.payment_id and payment_shares.member_id = ? limit 1) end';
+
+        if ($filters['sort'] === 'oldest') {
+            $query->orderBy('requested_at')->orderBy('id');
+        } elseif ($filters['sort'] === 'amount-high') {
+            $query->orderByRaw($shownAmount . ' desc', [$memberId, $memberId])->orderByDesc('id');
+        } elseif ($filters['sort'] === 'amount-low') {
+            $query->orderByRaw($shownAmount . ' asc', [$memberId, $memberId])->orderByDesc('id');
+        } else {
+            $query->orderByDesc('requested_at')->orderByDesc('id');
+        }
+
+        return $query;
+    }
+
+    private function mineRows($memberId, array $filters)
+    {
+        $headings = ['Requested', 'Facility', 'Unit', 'Booking time', 'Refund for', 'Status', 'Amount (RM)'];
+        $rows = [];
+
+        foreach ($this->mineQuery($memberId, $filters)->get() as $refund) {
+            $booking = $refund->payment->booking;
+            $isBooker = $booking->member_id == $memberId;
+            $amount = $isBooker ? $refund->amount : $refund->payment->shares->where('member_id', $memberId)->first()->amount;
+
+            $rows[] = [
+                $refund->requested_at->format('Y-m-d'),
+                $booking->unit->facility->name,
+                $booking->unit->name,
+                $booking->starts_at->format('Y-m-d H:i') . '-' . $booking->ends_at->format('H:i'),
+                $isBooker ? 'Your booking' : 'Your share',
+                ucfirst($refund->status),
+                number_format($amount, 2, '.', ''),
+            ];
+        }
+
+        return [$headings, $rows];
     }
 
     public function index(Request $request)

@@ -7,6 +7,7 @@ use App\Models\Booking;
 use App\Models\Category;
 use App\Models\Facility;
 use App\Models\Payment;
+use App\Support\ListTools;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Validator;
@@ -122,7 +123,7 @@ class ReportController extends Controller
             $file = fopen('php://output', 'w');
 
             foreach ($rows as $row) {
-                fputcsv($file, array_map(fn ($cell) => $this->safeCell($cell), $row));
+                fputcsv($file, array_map(fn ($cell) => ListTools::csvCell($cell), $row));
             }
 
             fclose($file);
@@ -281,16 +282,5 @@ class ReportController extends Controller
     private function money($amount)
     {
         return number_format($amount, 2, '.', '');
-    }
-
-    private function safeCell($cell)
-    {
-        $cell = (string) $cell;
-
-        if ($cell !== '' && ! is_numeric($cell) && in_array($cell[0], ['=', '+', '-', '@', "\t", "\r"])) {
-            return "'" . $cell;
-        }
-
-        return $cell;
     }
 }
