@@ -2,6 +2,7 @@
 
 namespace App\Strategies;
 
+use App\Models\Member;
 use Stripe\StripeClient;
 
 class StripeFpxPayment implements PaymentStrategy
@@ -9,6 +10,7 @@ class StripeFpxPayment implements PaymentStrategy
     public function pay(float $amount, string $name, array $metadata)
     {
         $stripe = new StripeClient(config('services.stripe.secret'));
+        $email = Member::current()?->user->email;
 
         $session = $stripe->checkout->sessions->create([
             'mode' => 'payment',
@@ -24,6 +26,7 @@ class StripeFpxPayment implements PaymentStrategy
                     ],
                 ],
             ],
+            ...($email ? ['customer_email' => $email] : []),
             'metadata' => $metadata,
             'success_url' => route('payment.success') . '?session_id={CHECKOUT_SESSION_ID}',
             'cancel_url' => route('payment.cancelled', $metadata),

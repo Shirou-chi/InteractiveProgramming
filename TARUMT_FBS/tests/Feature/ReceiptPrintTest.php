@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Http\Controllers\PaymentHistoryController;
 use App\Models\Member;
 use App\Models\Payment;
 use App\Models\User;
@@ -57,11 +58,37 @@ class ReceiptPrintTest extends TestCase
 
         $this->get('/payments/' . $payment->id . '/receipt')
             ->assertOk()
-            ->assertSee('onclick="window.print()"', false)
+            ->assertSee('target="_blank"', false)
+            ->assertSee(e(route('payment.receipt', ['payment' => $payment, 'print' => 1])), false)
+            ->assertDontSee('onclick="window.print()"', false)
+            ->assertDontSee('window.addEventListener', false)
+            ->assertSee('Google Calendar')
             ->assertSee(route('payment.calendar', $payment))
             ->assertDontSee('href="#"', false)
             ->assertSee('BK-' . str_pad($payment->booking_id, 5, '0', STR_PAD_LEFT))
             ->assertDontSee('Booking #' . $payment->booking_id);
+    }
+
+    public function test_receipt_with_print_flag_prints_on_load(): void
+    {
+        $payment = $this->paidPayment();
+
+        $this->get('/payments/' . $payment->id . '/receipt?print=1')
+            ->assertOk()
+            ->assertSee('window.addEventListener', false);
+    }
+
+    public function test_google_calendar_url_uses_utc_dates(): void
+    {
+        $payment = $this->paidPayment();
+        $payment->booking->unit->facility->update(['building' => 'Block A']);
+
+        $url = PaymentHistoryController::googleCalendarUrl($payment->booking->fresh());
+
+        $this->assertStringStartsWith('https://calendar.google.com/calendar/render?action=TEMPLATE', $url);
+        $this->assertStringContainsString('dates=20261210T060000Z%2F20261210T070000Z', $url);
+        $this->assertStringContainsString('text=Badminton+Court+1+booking', $url);
+        $this->assertStringContainsString('location=Block+A', $url);
     }
 
     public function test_receipt_page_reads_as_a_receipt_not_a_payment_confirmation(): void

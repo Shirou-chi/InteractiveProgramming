@@ -101,7 +101,7 @@ class CheckoutController extends Controller
             $breakdown = $this->breakdown($booking, null);
         }
 
-        $splitPlayers = max(1, $booking->unit->max_pax);
+        $splitPlayers = $booking->bookingParticipants()->count() + 1;
         $splitEach = intdiv((int) round($breakdown['amount'] * 100), $splitPlayers) / 100;
         $players = max($service['players'] ?? 1, $booking->openMatch?->target_pax ?? 0);
 

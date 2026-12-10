@@ -70,4 +70,14 @@ class Booking extends Model
     {
         return $this->hasOne(Penalty::class);
     }
+
+    public function isSplit(): bool
+    {
+        return PaymentShare::whereIn('payment_id', $this->payments()->select('id'))->exists();
+    }
+
+    public function hasShareFor($memberId): bool
+    {
+        return PaymentShare::whereIn('payment_id', $this->payments()->select('id'))->where('member_id', $memberId)->exists();
+    }
 }

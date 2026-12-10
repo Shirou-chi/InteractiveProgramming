@@ -8,7 +8,7 @@
 
 @section('content')
     <header class="mb-4 mb-md-5">
-        <h1 class="mb-2">Split RM{{ number_format($payment->amount, 2) }} with up to {{ $slots }} players</h1>
+        <h1 class="mb-2">Split RM{{ number_format($payment->amount, 2) }} between {{ $participants->count() + 1 }} players</h1>
         <p class="text-body-secondary mb-0">{{ $booking->unit->facility->name }} {{ $booking->unit->name }} · {{ $booking->starts_at->format('D j M, H:i') }}-{{ $booking->ends_at->format('H:i') }}</p>
     </header>
 
@@ -23,11 +23,11 @@
                     <div class="money-row py-3">
                         <span>
                             <span class="fw-medium">{{ $booking->member->user->name }} (you)</span>
-                            <small class="d-block text-body-secondary">Booker · pays any unpaid share after the deadline</small>
+                            <small class="d-block text-body-secondary">{{ $booking->member->user->email }} · Booker · pays any unpaid share after the deadline</small>
                         </span>
                     </div>
 
-                    @error('emails')
+                    @error('players')
                         <div class="alert alert-danger" role="alert">{{ $message }}</div>
                     @enderror
 
@@ -35,16 +35,14 @@
                         <div class="alert alert-danger" role="alert">{{ $message }}</div>
                     @enderror
 
-                    @for ($i = 0; $i < $slots; $i++)
-                        <div class="py-3 border-top">
-                            <label for="email-{{ $i }}" class="form-label">Player {{ $i + 2 }} email</label>
-                            <input type="email" id="email-{{ $i }}" name="emails[]" value="{{ old('emails.' . $i) }}" class="form-control @error('emails.' . $i) is-invalid @enderror" placeholder="name@student.tarc.edu.my"
-                                   @error('emails.' . $i) aria-invalid="true" aria-describedby="email-{{ $i }}-error" @enderror>
-                            @error('emails.' . $i)
-                                <div id="email-{{ $i }}-error" class="invalid-feedback">{{ $message }}</div>
-                            @enderror
+                    @foreach ($participants as $participant)
+                        <div class="money-row py-3 border-top">
+                            <span>
+                                <span class="fw-medium">{{ $participant->member->user->name }}</span>
+                                <small class="d-block text-body-secondary">{{ $participant->member->user->email }}</small>
+                            </span>
                         </div>
-                    @endfor
+                    @endforeach
                 </div>
                 <div class="card-footer small text-body-secondary d-flex gap-2 px-4 py-3">
                     <i class="bi bi-info-circle" aria-hidden="true"></i>

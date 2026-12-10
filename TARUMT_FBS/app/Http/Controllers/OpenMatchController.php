@@ -69,6 +69,10 @@ class OpenMatchController extends Controller
                 return 'You are already playing in this match.';
             }
 
+            if ($booking->isSplit()) {
+                return "This booking's bill is already split, so no new players can join.";
+            }
+
             if ($players >= $match->target_pax) {
                 return 'This match is full.';
             }
@@ -135,6 +139,10 @@ class OpenMatchController extends Controller
 
             if (now()->gt($booking->starts_at->copy()->subHours(BookingController::CUT_OFF_HOURS))) {
                 return "You can't leave within " . BookingController::CUT_OFF_HOURS . ' hours of the start.';
+            }
+
+            if ($booking->hasShareFor($member->user_id)) {
+                return "You're in a split bill for this booking. Pay your share or ask the booker to cancel.";
             }
 
             $player->delete();
@@ -219,7 +227,9 @@ class OpenMatchController extends Controller
     private function listedMatches($member)
     {
         return OpenMatch::where(function ($query) use ($member) {
-            $query->where('status', 'open')
+            $query->where(function ($query) {
+                $query->where('status', 'open')->whereDoesntHave('booking.payments.shares');
+            })
                 ->orWhereHas('booking.bookingParticipants', function ($query) use ($member) {
                     $query->where('member_id', $member->user_id);
                 });

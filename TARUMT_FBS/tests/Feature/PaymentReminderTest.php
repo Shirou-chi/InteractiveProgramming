@@ -76,10 +76,10 @@ class PaymentReminderTest extends TestCase
         $payment = $booking->payments()->create([
             'type' => 'booking', 'status' => 'pending', 'subtotal' => 15.00, 'discount' => 0, 'sst' => 0.90, 'fee' => 2.00, 'amount' => 17.90,
         ]);
-        $this->member('Aisyah Rahman', 'aisyah@student.tarc.edu.my', 'M0002');
-        $this->member('Lim Wei Jie', 'limwj@student.tarc.edu.my', 'M0003');
+        $booking->bookingParticipants()->create(['member_id' => $this->member('Aisyah Rahman', 'aisyah@student.tarc.edu.my', 'M0002')->user_id]);
+        $booking->bookingParticipants()->create(['member_id' => $this->member('Lim Wei Jie', 'limwj@student.tarc.edu.my', 'M0003')->user_id]);
 
-        $this->post('/split', ['payment_id' => $payment->id, 'emails' => ['aisyah@student.tarc.edu.my', 'limwj@student.tarc.edu.my']])
+        $this->post('/split', ['payment_id' => $payment->id])
             ->assertRedirect(route('payment.split-status', ['payment' => $payment->id]));
 
         Mail::assertSentCount(2);
