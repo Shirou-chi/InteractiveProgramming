@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\OpenMatchSeats;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -69,6 +70,24 @@ class Booking extends Model
     public function penalty(): HasOne
     {
         return $this->hasOne(Penalty::class);
+    }
+
+    public function scopeHeldOpenMatch($query)
+    {
+        return $query->where('status', 'pending')
+            ->whereHas('openMatch')
+            ->whereHas('payments', function ($query) {
+                $query->where('status', 'pending')
+                    ->where('due_at', '>', now()->subHours(OpenMatchSeats::REST_HOURS))
+                    ->whereHas('shares', function ($query) {
+                        $query->where('status', 'paid')->whereColumn('payment_shares.member_id', 'bookings.member_id');
+                    });
+            });
+    }
+
+    public function isHeldOpenMatch(): bool
+    {
+        return static::heldOpenMatch()->whereKey($this->id)->exists();
     }
 
     public function isSplit(): bool

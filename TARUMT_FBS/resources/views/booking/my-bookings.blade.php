@@ -30,8 +30,22 @@
         }
 
         $confirm = new \Illuminate\View\ComponentAttributeBag();
+        $waiting = null;
 
-        if ($booking->status === 'pending' && $isOwner) {
+        if ($booking->status === 'pending' && $isOwner && $booking->isHeldOpenMatch()) {
+            $heldPayment = $booking->payments->firstWhere('status', 'pending');
+            $paidSeats = $heldPayment->shares->where('status', 'paid')->count();
+            $restShare = $heldPayment->shares->where('member_id', $booking->member_id)->firstWhere('status', 'pending');
+            $emptySeats = $booking->openMatch->target_pax - $paidSeats;
+
+            if ($restShare) {
+                $waiting = 'Pay for ' . $emptySeats . ' empty ' . \Illuminate\Support\Str::plural('seat', $emptySeats) . ' RM' . number_format($restShare->amount, 2) . ' by ' . $heldPayment->due_at->copy()->addHour()->format('D j M, H:i');
+                $main = ['Pay for empty seats', route('payment.split-status', ['payment' => $heldPayment->id])];
+            } else {
+                $waiting = 'Waiting for players: ' . $paidSeats . ' of ' . $booking->openMatch->target_pax . ' paid · deadline ' . $heldPayment->due_at->format('D j M, H:i');
+                $main = ['Waiting for players', route('payment.split-status', ['payment' => $heldPayment->id])];
+            }
+        } elseif ($booking->status === 'pending' && $isOwner) {
             $main = ['Pay now', route('payment.checkout', ['booking' => $booking->id])];
             $confirm = new \Illuminate\View\ComponentAttributeBag([
                 'data-confirm-title' => 'Pay for ' . $booking->unit->facility->name . ' ' . $booking->unit->name . ', ' . $booking->starts_at->format('D j M H:i') . '?',
@@ -49,6 +63,7 @@
             'code' => 'BK-' . str_pad($booking->id, 5, '0', STR_PAD_LEFT),
             'status' => str_replace('_', '-', $booking->status),
             'main' => $main,
+            'waiting' => $waiting,
             'confirm' => $confirm,
             'refund' => $refundAmounts[$booking->id] ?? 0,
             'canChange' => $canChange,
@@ -108,6 +123,9 @@
                             <span class="text-body-secondary"> · {{ $card['place'] }} · </span>
                             <span class="font-monospace small text-body-secondary">{{ $card['code'] }}</span>
                         </p>
+                        @if ($card['waiting'])
+                            <p class="small text-warning mt-1 mb-0"><i class="bi bi-hourglass-split me-1" aria-hidden="true"></i>{{ $card['waiting'] }}</p>
+                        @endif
                         @if ($filter === 'upcoming' && $card['main'][0] === 'Show QR')
                             <p class="small text-body-secondary mt-1 mb-0"><i class="bi bi-qr-code me-1" aria-hidden="true"></i>Show this QR at the counter to check in.</p>
                         @endif
@@ -146,6 +164,9 @@
             @if ($cards[0]['main'][0] === 'Show QR')
                 <p class="small text-body-secondary mb-2"><i class="bi bi-qr-code me-1" aria-hidden="true"></i>Show this QR at the counter to check in.</p>
             @endif
+            @if ($cards[0]['waiting'])
+                <p class="small text-warning mb-2"><i class="bi bi-hourglass-split me-1" aria-hidden="true"></i>{{ $cards[0]['waiting'] }}</p>
+            @endif
             <div class="d-flex flex-wrap gap-2 mb-3">
                 <a href="{{ $cards[0]['main'][1] }}" {{ $cards[0]['confirm']->merge(['class' => 'btn btn-secondary flex-grow-1']) }}>{{ $cards[0]['main'][0] === 'Show QR' ? 'Open ticket' : $cards[0]['main'][0] }}</a>
                 @if ($cards[0]['canRent'])
@@ -171,6 +192,9 @@
                     </span>
                     <x-status-badge :type="$card['status']" :data-booking-status="$card['booking']->id" />
                 </a>
+                @if ($card['waiting'])
+                    <p class="small text-warning mb-2"><i class="bi bi-hourglass-split me-1" aria-hidden="true"></i>{{ $card['waiting'] }}</p>
+                @endif
                 @if ($filter === 'upcoming')
                     <div class="d-flex justify-content-end gap-2">
                         <a href="{{ $card['main'][1] }}" {{ $card['confirm']->merge(['class' => 'btn btn-secondary btn-sm']) }}>{{ $card['main'][0] }}</a>

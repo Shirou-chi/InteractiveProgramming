@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Facility;
 use App\Services\BookingRules;
+use App\Services\OpenMatchSeats;
 use App\Services\PenaltyService;
 use Illuminate\Http\Request;
 
@@ -15,7 +16,7 @@ class HomeController extends Controller
         $member = $user->member;
 
         $bookings = $member->bookings()
-            ->with('unit.facility', 'payments.shares')
+            ->with('unit.facility', 'payments.shares', 'openMatch')
             ->whereNull('purpose')
             ->whereNotIn('status', ['cancelled', 'no_show', 'rejected'])
             ->where('ends_at', '>', now())
@@ -31,6 +32,10 @@ class HomeController extends Controller
 
             $pending = $booking->payments->where('status', 'pending')->first();
             $payBy = $pending?->due_at ?? $booking->created_at->copy()->addMinutes(BookingRules::PENDING_HOLD_MINUTES);
+
+            if ($pending && $booking->openMatch && $pending->shares->where('member_id', $booking->member_id)->where('status', 'pending')->isNotEmpty() && $booking->isHeldOpenMatch()) {
+                $payBy = $pending->due_at->copy()->addHours(OpenMatchSeats::REST_HOURS);
+            }
 
             if ($payBy->isPast()) {
                 continue;

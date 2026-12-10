@@ -6,6 +6,7 @@ use App\Models\Member;
 use App\Models\Payment;
 use App\Models\PaymentShare;
 use App\Observers\NotificationCenter;
+use App\Services\OpenMatchSeats;
 use App\Strategies\PaymentContext;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -15,6 +16,8 @@ use Stripe\StripeClient;
 
 class SplitPaymentController extends CheckoutController
 {
+    const OPEN_MATCH_MESSAGE = 'This booking has open places, so each player pays for their own seat. You cannot split the bill.';
+
     public function create(Request $request)
     {
         $payment = $this->findPayment($request->integer('payment'));
@@ -25,6 +28,10 @@ class SplitPaymentController extends CheckoutController
 
         if ((float) $payment->amount <= 0) {
             return $this->freeBooking($payment->booking_id);
+        }
+
+        if ($payment->booking->openMatch) {
+            return redirect()->route('payment.checkout', ['booking' => $payment->booking_id])->with('warning', self::OPEN_MATCH_MESSAGE);
         }
 
         if ($payment->shares()->exists()) {
@@ -55,6 +62,10 @@ class SplitPaymentController extends CheckoutController
 
         if ((float) $payment->amount <= 0) {
             return $this->freeBooking($payment->booking_id);
+        }
+
+        if ($payment->booking->openMatch) {
+            return redirect()->route('payment.checkout', ['booking' => $payment->booking_id])->with('warning', self::OPEN_MATCH_MESSAGE);
         }
 
         if ($payment->shares()->exists()) {
@@ -156,7 +167,7 @@ class SplitPaymentController extends CheckoutController
         $deadlinePassed = $payment->due_at && $payment->due_at->isPast();
         $myShare = $payment->shares->where('member_id', $memberId)->firstWhere('status', 'pending');
 
-        if ($payment->status !== 'pending' || ($deadlinePassed && ! $isBooker)) {
+        if ($payment->status !== 'pending' || ($deadlinePassed && ! $isBooker && ! $payment->booking->openMatch)) {
             $myShare = null;
         }
 
@@ -168,6 +179,8 @@ class SplitPaymentController extends CheckoutController
 
     public function payShare(Request $request, $share)
     {
+        OpenMatchSeats::releaseUnpaid();
+
         $share = PaymentShare::with('payment.booking')
             ->where('member_id', Member::current()?->user_id)
             ->where('status', 'pending')
@@ -180,7 +193,7 @@ class SplitPaymentController extends CheckoutController
         $data = $request->validate(['method' => ['required', 'in:card,fpx,grabpay']]);
         $payment = $share->payment;
 
-        if ($payment->due_at && $payment->due_at->isPast() && $share->member_id !== $payment->booking->member_id) {
+        if (! $payment->booking->openMatch && $payment->due_at && $payment->due_at->isPast() && $share->member_id !== $payment->booking->member_id) {
             return redirect()->route('payment.split-status', ['payment' => $payment->id])
                 ->with('warning', 'The deadline has passed, so the booker pays the rest.');
         }
@@ -226,6 +239,11 @@ class SplitPaymentController extends CheckoutController
 
         if ($payment->status !== 'pending') {
             abort(404);
+        }
+
+        if ($payment->booking->openMatch) {
+            return redirect()->route('payment.split-status', ['payment' => $payment->id])
+                ->with('warning', 'The empty seats are paid from your share on this page.');
         }
 
         if (! $payment->due_at || $payment->due_at->isFuture()) {

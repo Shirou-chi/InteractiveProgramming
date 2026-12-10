@@ -153,7 +153,8 @@ class BookingRules
                 $query->where('status', '!=', 'pending')
                     ->orWhereNotNull('approved_by')
                     ->orWhereNotNull('purpose')
-                    ->orWhere('created_at', '>', now()->subMinutes(self::PENDING_HOLD_MINUTES));
+                    ->orWhere('created_at', '>', now()->subMinutes(self::PENDING_HOLD_MINUTES))
+                    ->orWhere(fn ($query) => $query->heldOpenMatch());
             });
     }
 
@@ -197,9 +198,13 @@ class BookingRules
             ->where('member_id', $member->user_id)
             ->where('status', 'pending')
             ->whereNull('purpose')
-            ->where('created_at', '>', now()->subMinutes(self::PENDING_HOLD_MINUTES))
-            ->whereDoesntHave('payments', function ($query) {
-                $query->where('status', 'paid');
+            ->where(function ($query) {
+                $query->where(function ($query) {
+                    $query->where('created_at', '>', now()->subMinutes(self::PENDING_HOLD_MINUTES))
+                        ->whereDoesntHave('payments', function ($query) {
+                            $query->where('status', 'paid');
+                        });
+                })->orWhere(fn ($query) => $query->heldOpenMatch());
             })
             ->orderBy('starts_at')
             ->get();
