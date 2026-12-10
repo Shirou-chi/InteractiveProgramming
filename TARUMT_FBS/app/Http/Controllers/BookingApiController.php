@@ -26,7 +26,7 @@ class BookingApiController extends Controller
         $price = null;
 
         if ($rate !== null) {
-            $price = number_format((float) $rate * $booking->starts_at->diffInHours($booking->ends_at), 2, '.', '');
+            $price = number_format((float) $rate * $booking->totalHours(), 2, '.', '');
         }
 
         $data = [
