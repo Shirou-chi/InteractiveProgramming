@@ -176,7 +176,7 @@ class PromoCodeTest extends TestCase
     public function test_deactivate_asks_a_specific_question(): void
     {
         $this->get('/admin/promo-codes')
-            ->assertSee('Deactivate WELCOME10? Members can\u0027t use it from now.', false);
+            ->assertSee('data-confirm-title="Deactivate WELCOME10?" data-confirm="Members can\'t use it from now."', false);
     }
 
     public function test_a_deactivated_code_is_labelled_deactivated_not_expired(): void

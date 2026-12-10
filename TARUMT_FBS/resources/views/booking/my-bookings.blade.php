@@ -50,6 +50,7 @@
             'status' => str_replace('_', '-', $booking->status),
             'main' => $main,
             'confirm' => $confirm,
+            'refund' => $refundAmounts[$booking->id] ?? 0,
             'canChange' => $canChange,
             'canRent' => $canRent,
             'leave' => $leave,
@@ -119,7 +120,7 @@
                             @endif
                             @if ($card['canChange'])
                                 <a href="{{ $card['reschedule'] }}" class="btn btn-secondary">Reschedule</a>
-                                <button type="button" class="btn btn-outline-danger" data-bs-toggle="modal" data-bs-target="#cancel-{{ $card['booking']->id }}">Cancel</button>
+                                <button type="button" class="btn btn-outline-danger" data-bs-toggle="modal" data-bs-target="#cancel-{{ $card['booking']->id }}">{{ $card['refund'] > 0 ? 'Cancel and refund' : 'Cancel' }}</button>
                             @endif
                             @if ($card['leave'])
                                 <form action="{{ $card['leave']['action'] }}" method="post" data-confirm-title="Leave {{ $card['name'] }}, {{ $card['booking']->starts_at->format('D j M H:i') }}?" data-confirm="Your place opens for others." data-confirm-ok="Leave match">
@@ -225,9 +226,13 @@
 
     @foreach ($cards as $card)
         @if ($card['canChange'])
+            @php
+                $isSplit = $card['booking']->payments->contains(fn ($payment) => $payment->shares->isNotEmpty());
+                $refundText = 'RM' . number_format($card['refund'], 2) . ($isSplit ? ' (your share) goes back to your card. Each player\'s share goes back to the card they paid with.' : ' goes back to your card.');
+            @endphp
             <x-cancel-modal :id="'cancel-' . $card['booking']->id" :action="route('booking.cancel', ['booking' => $card['booking']->id])"
                             :title="'Cancel ' . $card['name'] . ', ' . $card['booking']->starts_at->format('D j M H:i') . '?'"
-                            text="The court goes back to other members. If you paid, we refund you automatically." />
+                            :text="$card['refund'] > 0 ? 'The court goes back to other members. ' . $refundText : 'The court goes back to other members. If you paid, we refund you automatically.'" />
         @endif
     @endforeach
 

@@ -47,7 +47,7 @@
                                                 <a href="{{ route('payment.admin.promo-codes', ['page' => $codes->currentPage(), 'edit' => $code->id]) }}#new-title" class="btn btn-sm btn-secondary">Edit</a>
                                                 @if (in_array($status, ['Active', 'Scheduled']))
                                                     <form action="{{ route('payment.admin.promo-codes.deactivate', $code) }}" method="post"
-                                                          onsubmit="return confirm(@js('Deactivate ' . $code->code . "? Members can't use it from now."))">
+                                                          data-confirm-title="Deactivate {{ $code->code }}?" data-confirm="Members can't use it from now." data-confirm-ok="Deactivate">
                                                         @csrf
                                                         <input type="hidden" name="page" value="{{ $codes->currentPage() }}">
                                                         <button type="submit" class="btn btn-sm btn-secondary">Deactivate</button>
@@ -170,6 +170,8 @@
             </form>
         </div>
     </div>
+
+    <x-confirm-modal />
 @endsection
 
 @push('scripts')

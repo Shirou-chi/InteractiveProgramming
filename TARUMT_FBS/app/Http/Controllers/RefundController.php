@@ -14,6 +14,8 @@ use Illuminate\Support\Facades\DB;
 
 class RefundController extends Controller
 {
+    const REJECTED_MESSAGE = 'Your refund for this payment was rejected. Please contact the sports office.';
+
     public function create(Request $request)
     {
         if (! $request->filled('payment')) {
@@ -24,6 +26,10 @@ class RefundController extends Controller
 
         if (RefundService::hasOpenRefund($payment)) {
             return redirect()->route('payment.history')->with('warning', 'A refund is already requested for that payment.');
+        }
+
+        if ($payment->hasRejectedRequest()) {
+            return redirect()->route('payment.history')->with('warning', self::REJECTED_MESSAGE);
         }
 
         $shares = $payment->shares()->with('member.user')->where('status', 'paid')->get();
@@ -45,16 +51,27 @@ class RefundController extends Controller
             'reason' => 'what happened',
         ]);
 
+        // "Automatic:" marks system refunds, so a member's reason can't start with it.
+        $reason = trim(preg_replace('/^\s*Automatic:/i', '', $data['reason']));
+
+        if ($reason === '') {
+            return back()->withInput()->withErrors(['reason' => 'Please tell us why.']);
+        }
+
         $payment = $this->findPaidPayment($data['payment_id']);
 
         if (RefundService::hasOpenRefund($payment)) {
             return redirect()->route('payment.history')->with('warning', 'A refund is already requested for that payment.');
         }
 
+        if ($payment->hasRejectedRequest()) {
+            return redirect()->route('payment.history')->with('warning', self::REJECTED_MESSAGE);
+        }
+
         Refund::create([
             'payment_id' => $payment->id,
             'amount' => $payment->amount,
-            'reason' => $data['reason'],
+            'reason' => $reason,
             'status' => 'pending',
             'requested_at' => now(),
         ]);

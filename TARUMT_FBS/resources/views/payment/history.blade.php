@@ -5,7 +5,7 @@
 @section('content')
     <header class="mb-4 mb-md-5">
         <h1 class="mb-2">Payments</h1>
-        <p class="text-body-secondary mb-0">RM{{ number_format($paidThisYear, 2) }} paid this year. Every payment and refund on your account. <a href="{{ route('payment.refunds') }}" class="fw-medium text-body">My refunds</a></p>
+        <p class="text-body-secondary mb-0">RM{{ number_format($paidThisYear, 2) }} paid this year. Every payment and refund on your account. <a href="{{ route('payment.refunds') }}" class="fw-medium text-body">My refunds</a> · <a href="{{ route('payment.booking-lookup') }}" class="fw-medium text-body">Look up a booking</a></p>
     </header>
 
     @if (session('status'))
@@ -66,10 +66,15 @@
                                 <span class="d-block fw-medium">{{ $payment->booking->unit->facility->name }} {{ $payment->booking->unit->name }}</span>
                                 <small class="text-body-secondary">
                                     {{ $type }} · <span class="font-monospace">{{ $payment->booking->starts_at->format('D j M, H:i') }}-{{ $payment->booking->ends_at->format('H:i') }}</span> · {{ $payment->methodLabel() }}
+                                    @unless ($payment->booking->purpose)
+                                        · <a href="{{ route($payment->booking->status === 'cancelled' ? 'booking.show-ticket' : 'booking.manage', ['booking' => $payment->booking_id]) }}" class="fw-medium text-body">View booking</a>
+                                    @endunless
                                     @if ($payment->status === 'paid')
                                         · <a href="{{ route('payment.receipt', $payment) }}" class="fw-medium text-body">Receipt</a>
                                         @if ($openRefund)
                                             · Refund requested
+                                        @elseif ($payment->hasRejectedRequest())
+                                            · <span class="text-body-secondary">Refund rejected</span>
                                         @elseif ($payment->amount > 0)
                                             · <a href="{{ route('payment.refund-request', ['payment' => $payment->id]) }}" class="fw-medium text-body">Ask for a refund</a>
                                         @endif
