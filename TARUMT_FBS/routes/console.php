@@ -253,3 +253,54 @@ Artisan::command('payments:open-matches', function (): void {
 })->purpose('Free unpaid seats, then cancel or finish open matches that passed their deadline');
 
 Schedule::command('payments:open-matches')->everyFiveMinutes()->withoutOverlapping();
+
+Artisan::command('fbs:clear-bulk-test', function (): void {
+    $deleted = DB::transaction(function (): array {
+        $userIds = DB::table('users')->where('email', 'like', 'bulk-%@example.test')->pluck('id')->all();
+
+        $bookingIds = DB::table('bookings')
+            ->where('qr_token', 'like', 'bulk_%')
+            ->orWhereIn('member_id', $userIds)
+            ->pluck('id')->all();
+
+        $paymentIds = DB::table('payments')
+            ->where('reference', 'like', 'bulk_%')
+            ->orWhereIn('booking_id', $bookingIds)
+            ->pluck('id')->all();
+
+        $penaltyIds = DB::table('penalties')
+            ->where('reason', 'like', 'bulk test%')
+            ->orWhereIn('member_id', $userIds)
+            ->orWhereIn('booking_id', $bookingIds)
+            ->pluck('id')->all();
+
+        return [
+            'notifications' => DB::table('notifications')->whereIn('user_id', $userIds)->delete(),
+            'notification_preferences' => DB::table('notification_preferences')->whereIn('user_id', $userIds)->delete(),
+            'audit_logs' => DB::table('audit_logs')->whereIn('user_id', $userIds)->delete(),
+            'refunds' => DB::table('refunds')->whereIn('payment_id', $paymentIds)->delete(),
+            'penalty_appeals' => DB::table('penalty_appeals')->whereIn('penalty_id', $penaltyIds)->delete(),
+            'penalties' => DB::table('penalties')->whereIn('id', $penaltyIds)->delete(),
+            'rentals' => DB::table('rentals')->whereIn('booking_id', $bookingIds)->delete(),
+            'payment_shares' => DB::table('payment_shares')->whereIn('payment_id', $paymentIds)->orWhereIn('member_id', $userIds)->delete(),
+            'payments' => DB::table('payments')->whereIn('id', $paymentIds)->delete(),
+            'open_matches' => DB::table('open_matches')->whereIn('booking_id', $bookingIds)->delete(),
+            'booking_participants' => DB::table('booking_participants')->whereIn('booking_id', $bookingIds)->orWhereIn('member_id', $userIds)->delete(),
+            'bookings' => DB::table('bookings')->whereIn('id', $bookingIds)->delete(),
+            'student_profiles' => DB::table('student_profiles')->whereIn('member_id', $userIds)->delete(),
+            'staff_profiles' => DB::table('staff_profiles')->whereIn('member_id', $userIds)->delete(),
+            'alumni_profiles' => DB::table('alumni_profiles')->whereIn('member_id', $userIds)->delete(),
+            'public_profiles' => DB::table('public_profiles')->whereIn('member_id', $userIds)->delete(),
+            'members' => DB::table('members')->whereIn('user_id', $userIds)->delete(),
+            'users' => DB::table('users')->whereIn('id', $userIds)->delete(),
+        ];
+    });
+
+    if (array_sum($deleted) === 0) {
+        $this->info('No bulk test data found. Nothing was deleted.');
+
+        return;
+    }
+
+    $this->table(['Table', 'Rows deleted'], collect($deleted)->map(fn ($count, $table) => [$table, $count])->values()->all());
+})->purpose('Delete the rows added by BulkTestSeeder (bulk-NN@example.test members and their bookings)');
