@@ -69,13 +69,36 @@ class ReceiptPrintTest extends TestCase
             ->assertDontSee('Booking #' . $payment->booking_id);
     }
 
-    public function test_receipt_with_print_flag_prints_on_load(): void
+    public function test_receipt_has_a_hidden_frame_print_script(): void
+    {
+        $payment = $this->paidPayment();
+
+        $this->get('/payments/' . $payment->id . '/receipt')
+            ->assertOk()
+            ->assertSee('data-print-frame', false)
+            ->assertSee("document.createElement('iframe')", false);
+    }
+
+    public function test_print_flag_renders_only_the_receipt_without_the_app_layout(): void
     {
         $payment = $this->paidPayment();
 
         $this->get('/payments/' . $payment->id . '/receipt?print=1')
             ->assertOk()
-            ->assertSee('window.addEventListener', false);
+            ->assertSee('RCP-20261207-00001')
+            ->assertSee('RM17.90')
+            ->assertSee('Print this page')
+            ->assertDontSee('app-rail-col', false)
+            ->assertDontSee('bottom-nav', false)
+            ->assertDontSee('Add to calendar');
+    }
+
+    public function test_print_page_is_404_for_others(): void
+    {
+        $payment = $this->paidPayment();
+        $payment->booking->update(['member_id' => $this->otherMember()->user_id]);
+
+        $this->get('/payments/' . $payment->id . '/receipt?print=1')->assertNotFound();
     }
 
     public function test_google_calendar_url_uses_utc_dates(): void

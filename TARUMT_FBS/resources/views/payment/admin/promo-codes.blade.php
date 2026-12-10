@@ -5,6 +5,7 @@
 @php
     $types = ['percent' => '% off court', 'fixed' => 'RM off'];
     $selectedType = old('discount_type', $editing?->discount_type) ?? 'percent';
+    $newCodeUrl = route('payment.admin.promo-codes', request()->except('edit'));
 @endphp
 
 @section('content')
@@ -65,7 +66,12 @@
                     @csrf
             @endif
                 <div class="card-body">
-                    <h2 id="new-title" class="h3 mb-3">{{ $editing ? 'Edit code' : 'New code' }}</h2>
+                    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+                        <h2 id="new-title" class="h3 mb-0">{{ $editing ? 'Edit code' : 'New code' }}</h2>
+                        @if ($editing)
+                            <a href="{{ $newCodeUrl }}" class="btn btn-sm btn-outline-primary"><i class="bi bi-plus-lg me-1" aria-hidden="true"></i>New code</a>
+                        @endif
+                    </div>
                     <div class="mb-3">
                         <label for="new-code" class="form-label">Code</label>
                         <input type="text" id="new-code" name="code" class="form-control @error('code') is-invalid @enderror" value="{{ old('code', $editing?->code) }}"
@@ -110,7 +116,7 @@
                 <div class="card-footer d-grid gap-2 d-sm-flex flex-sm-row-reverse px-4 py-3">
                     <button type="submit" class="btn btn-primary">{{ $editing ? 'Save changes' : 'Create code' }}</button>
                     @if ($editing)
-                        <a href="{{ route('payment.admin.promo-codes', ['page' => $codes->currentPage()]) }}" class="btn btn-secondary">Cancel</a>
+                        <a href="{{ $newCodeUrl }}" class="btn btn-secondary">Cancel</a>
                     @endif
                 </div>
             </form>

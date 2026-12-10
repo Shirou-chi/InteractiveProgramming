@@ -1,4 +1,4 @@
-@extends('layouts.member')
+@extends(request()->boolean('print') ? 'payment.receipt-print' : 'layouts.member')
 
 @php
     $booking = $share->payment->booking;

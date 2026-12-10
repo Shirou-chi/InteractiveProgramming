@@ -403,4 +403,15 @@ class OpenMatchTest extends TestCase
 
         $this->get('/matches/post')->assertOk()->assertSee('You have no upcoming court booking to share.');
     }
+
+    public function test_post_page_says_courts_are_listed_when_all_are_already_open_matches(): void
+    {
+        Booking::where('member_id', $this->demoMember()->user_id)->update(['status' => 'cancelled']);
+        OpenMatch::create(['booking_id' => $this->myBooking()->id, 'status' => 'open', 'target_pax' => 4]);
+
+        $this->get('/matches/post')
+            ->assertOk()
+            ->assertSee('Your upcoming courts are already listed in Open matches.')
+            ->assertDontSee('You have no upcoming court booking to share.');
+    }
 }

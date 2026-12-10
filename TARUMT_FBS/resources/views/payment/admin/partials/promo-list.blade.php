@@ -18,12 +18,11 @@
 
                     $isEditing = $editing?->id === $code->id;
                 @endphp
-                <tr @class(['table-active' => $isEditing]) @if ($isEditing) aria-current="true" @endif>
+                <tr @class(['position-relative', 'table-active' => $isEditing]) @if ($isEditing) aria-current="true" @endif>
                     <td>
-                        <span class="d-block font-monospace fw-medium {{ in_array($status, ['Expired', 'Deactivated', 'Used up']) ? 'text-body-secondary' : '' }}">{{ $code->code }}</span>
+                        <a href="{{ route('payment.admin.promo-codes', array_merge(request()->except(['page', 'edit']), ['page' => $codes->currentPage(), 'edit' => $code->id])) }}#new-title" class="d-block font-monospace fw-medium stretched-link {{ in_array($status, ['Expired', 'Deactivated', 'Used up']) ? 'text-body-secondary' : '' }}">{{ $code->code }}</a>
                         <small class="d-block text-body-secondary text-nowrap">Used <span class="font-monospace">{{ $code->usesCount() }} / {{ $code->max_uses ?? '∞' }}</span></small>
-                        <div class="d-flex flex-wrap gap-2 mt-2">
-                            <a href="{{ route('payment.admin.promo-codes', array_merge(request()->except(['page', 'edit']), ['page' => $codes->currentPage(), 'edit' => $code->id])) }}#new-title" class="btn btn-sm btn-secondary">Edit</a>
+                        <div class="d-flex flex-wrap gap-2 mt-2 position-relative z-2">
                             @if (in_array($status, ['Active', 'Scheduled']))
                                 <form action="{{ route('payment.admin.promo-codes.deactivate', $code) }}" method="post"
                                       data-confirm-title="Deactivate {{ $code->code }}?" data-confirm="Members can't use it from now." data-confirm-ok="Deactivate">

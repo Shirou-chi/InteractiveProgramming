@@ -205,7 +205,21 @@ class PromoCodeTest extends TestCase
             ->assertSee('inputmode="decimal"', false)
             ->assertSee('inputmode="numeric"', false);
 
-        $this->assertMatchesRegularExpression('/<tr class="table-active"\s+aria-current="true"\s*>/', $response->getContent());
+        $this->assertMatchesRegularExpression('/<tr class="position-relative table-active"\s+aria-current="true"\s*>/', $response->getContent());
+    }
+
+    public function test_edit_mode_has_a_new_code_link_that_keeps_the_filters(): void
+    {
+        $promo = PromoCode::where('code', 'WELCOME10')->first();
+
+        $this->get('/admin/promo-codes?edit=' . $promo->id . '&sort=code')
+            ->assertOk()
+            ->assertSee('Edit code')
+            ->assertSee('bi-plus-lg', false)
+            ->assertSee('href="' . route('payment.admin.promo-codes', ['sort' => 'code']) . '"', false)
+            ->assertSee('stretched-link', false);
+
+        $this->get('/admin/promo-codes')->assertDontSee('bi-plus-lg', false);
     }
 
     public function test_edit_with_a_bad_id_still_loads_the_page(): void

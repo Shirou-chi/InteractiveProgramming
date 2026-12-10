@@ -1,4 +1,4 @@
-@extends('layouts.member')
+@extends(request()->boolean('print') ? 'payment.receipt-print' : 'layouts.member')
 
 @if (! empty($receiptMode))
     @section('title', 'Receipt ' . $payment->receipt_no)
@@ -134,8 +134,13 @@
                 </div>
                 @unless ($paidBooking->purpose)
                     <div class="card-footer d-flex flex-wrap gap-2 px-4 py-3">
-                        <a href="{{ route('booking.post-spare') }}" class="btn btn-secondary"><i class="bi bi-people me-2" aria-hidden="true"></i>Find players for spare spots</a>
-                        <p class="small text-body-secondary w-100 mb-0">Post your empty spots in Open matches.</p>
+                        @if ($paidBooking->openMatch)
+                            <a href="{{ route('booking.open-match', ['facility' => $paidBooking->unit->facility_id]) }}" class="btn btn-secondary"><i class="bi bi-people me-2" aria-hidden="true"></i>View your open match</a>
+                            <p class="small text-body-secondary w-100 mb-0">Your spare spots are already listed in Open matches.</p>
+                        @else
+                            <a href="{{ route('booking.post-spare', ['booking' => $paidBooking->id]) }}" class="btn btn-secondary"><i class="bi bi-people me-2" aria-hidden="true"></i>Find players for spare spots</a>
+                            <p class="small text-body-secondary w-100 mb-0">Post your empty spots in Open matches.</p>
+                        @endif
                     </div>
                 @endunless
             </section>

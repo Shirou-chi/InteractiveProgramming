@@ -170,7 +170,9 @@ class OpenMatchController extends Controller
         $picked = $bookings->firstWhere('id', $request->integer('booking')) ?? $bookings->first();
         $players = $picked ? 1 + $picked->bookingParticipants->count() : 0;
 
-        return view('booking.post-spare', compact('bookings', 'picked', 'players'));
+        $alreadyListed = ! $picked && $this->shareableBookings()->whereHas('openMatch')->exists();
+
+        return view('booking.post-spare', compact('bookings', 'picked', 'players', 'alreadyListed'));
     }
 
     public function store(Request $request)

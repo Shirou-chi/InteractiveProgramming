@@ -15,8 +15,13 @@
     @if (! $picked)
         <div class="card">
             <div class="card-body">
-                <p class="text-body-secondary mb-3">You have no upcoming court booking to share.</p>
-                <a href="{{ route('booking.grid') }}" class="btn btn-primary">Book a court</a>
+                @if ($alreadyListed)
+                    <p class="text-body-secondary mb-3">Your upcoming courts are already listed in Open matches.</p>
+                    <a href="{{ route('booking.open-match') }}" class="btn btn-primary">View open matches</a>
+                @else
+                    <p class="text-body-secondary mb-3">You have no upcoming court booking to share.</p>
+                    <a href="{{ route('booking.grid') }}" class="btn btn-primary">Book a court</a>
+                @endif
             </div>
         </div>
     @else
