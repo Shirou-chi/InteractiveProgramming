@@ -268,6 +268,12 @@ Artisan::command('fbs:clear-bulk-test', function (): void {
             ->orWhereIn('booking_id', $bookingIds)
             ->pluck('id')->all();
 
+        $promoIds = DB::table('promo_codes')->where('code', 'like', 'BULK-%')->pluck('id')->all();
+
+        $equipmentIds = DB::table('equipment')->where('name', 'like', '% (bulk)')->pluck('id')->all();
+
+        $damageReportIds = DB::table('damage_reports')->whereIn('reported_by', $userIds)->pluck('id')->all();
+
         $penaltyIds = DB::table('penalties')
             ->where('reason', 'like', 'bulk test%')
             ->orWhereIn('member_id', $userIds)
@@ -281,12 +287,16 @@ Artisan::command('fbs:clear-bulk-test', function (): void {
             'refunds' => DB::table('refunds')->whereIn('payment_id', $paymentIds)->delete(),
             'penalty_appeals' => DB::table('penalty_appeals')->whereIn('penalty_id', $penaltyIds)->delete(),
             'penalties' => DB::table('penalties')->whereIn('id', $penaltyIds)->delete(),
-            'rentals' => DB::table('rentals')->whereIn('booking_id', $bookingIds)->delete(),
+            'rentals' => DB::table('rentals')->whereIn('booking_id', $bookingIds)->orWhereIn('equipment_id', $equipmentIds)->delete(),
             'payment_shares' => DB::table('payment_shares')->whereIn('payment_id', $paymentIds)->orWhereIn('member_id', $userIds)->delete(),
             'payments' => DB::table('payments')->whereIn('id', $paymentIds)->delete(),
             'open_matches' => DB::table('open_matches')->whereIn('booking_id', $bookingIds)->delete(),
             'booking_participants' => DB::table('booking_participants')->whereIn('booking_id', $bookingIds)->orWhereIn('member_id', $userIds)->delete(),
+            'closures' => DB::table('closures')->whereIn('damage_report_id', $damageReportIds)->delete(),
+            'damage_reports' => DB::table('damage_reports')->whereIn('id', $damageReportIds)->delete(),
             'bookings' => DB::table('bookings')->whereIn('id', $bookingIds)->delete(),
+            'equipment' => DB::table('equipment')->whereIn('id', $equipmentIds)->delete(),
+            'promo_codes' => DB::table('promo_codes')->whereIn('id', $promoIds)->delete(),
             'student_profiles' => DB::table('student_profiles')->whereIn('member_id', $userIds)->delete(),
             'staff_profiles' => DB::table('staff_profiles')->whereIn('member_id', $userIds)->delete(),
             'alumni_profiles' => DB::table('alumni_profiles')->whereIn('member_id', $userIds)->delete(),
@@ -303,4 +313,4 @@ Artisan::command('fbs:clear-bulk-test', function (): void {
     }
 
     $this->table(['Table', 'Rows deleted'], collect($deleted)->map(fn ($count, $table) => [$table, $count])->values()->all());
-})->purpose('Delete the rows added by BulkTestSeeder (bulk-NN@example.test members and their bookings)');
+})->purpose('Delete the rows added by BulkTestSeeder and BulkTestSeederExtra (bulk-NN@example.test members, their bookings, and the extra test data)');
