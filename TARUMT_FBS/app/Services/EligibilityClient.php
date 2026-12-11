@@ -8,13 +8,13 @@ use Illuminate\Support\Str;
 
 class EligibilityClient
 {
-    public static function check($userId)
+    public static function check($userId, $module = 'M4')
     {
         $url = config('services.member_service.url') ?: rtrim(config('app.url'), '/') . '/api/member/eligibility';
 
         try {
             $response = Http::timeout(5)->get($url, [
-                'requestID' => 'M4-' . Str::uuid(),
+                'requestID' => $module . '-' . Str::uuid(),
                 'timeStamp' => now()->format('Y-m-d H:i:s'),
                 'userID' => $userId,
             ]);

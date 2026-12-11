@@ -85,11 +85,11 @@ class BookingRulesTest extends TestCase
     public function test_next_release_is_tonight_before_half_past_nine_and_tomorrow_after(): void
     {
         $this->assertSame('2026-12-07 21:30', BookingRules::nextRelease()->format('Y-m-d H:i'));
-        $this->get('/book')->assertSee('Next release · Mon 7 Dec, 21:30');
+        $this->get('/book')->assertSee('Booking for Wed 9 Dec opens today at 21:30');
 
         $this->travelTo('2026-12-07 21:30:00');
         $this->assertSame('2026-12-08 21:30', BookingRules::nextRelease()->format('Y-m-d H:i'));
-        $this->get('/book')->assertSee('Next release · Tue 8 Dec, 21:30');
+        $this->get('/book')->assertSee('Booking for Thu 10 Dec opens tomorrow at 21:30');
     }
 
     public function test_grid_locks_days_that_are_not_open_yet(): void

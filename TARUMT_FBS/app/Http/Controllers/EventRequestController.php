@@ -7,6 +7,7 @@ use App\Models\NotificationPreference;
 use App\Models\Unit;
 use App\Observers\NotificationCenter;
 use App\Services\BookingRules;
+use App\Services\ClosureConflictProcessor;
 use App\Services\EmailService;
 use App\Services\RefundService;
 use App\States\BookingContext;
@@ -74,7 +75,7 @@ class EventRequestController extends Controller
             return back()->withInput()->withErrors(['unit_id' => ucfirst($role) . ' members cannot book ' . $unit->facility->name . '.']);
         }
 
-        if (BookingRules::activeBan($member)) {
+        if (BookingRules::isBanned($member)) {
             return redirect()->route('booking.banned', ['facility' => $unit->facility->id]);
         }
 
@@ -262,7 +263,7 @@ class EventRequestController extends Controller
         $event->refresh();
 
         try {
-            ClosureController::closeCheckout($event);
+            ClosureConflictProcessor::closeCheckout($event);
         } catch (\Throwable $e) {
             report($e);
         }

@@ -311,6 +311,19 @@ class BookingRules
         return PenaltyService::activeBan($member);
     }
 
+    // Asks M1's eligibility API whether the member is banned. Falls back to
+    // reading M1's penalties directly only when the API cannot be reached.
+    public static function isBanned(Member $member)
+    {
+        $eligibility = EligibilityClient::check($member->user_id, 'M3');
+
+        if (is_array($eligibility) && array_key_exists('banned', $eligibility)) {
+            return (bool) $eligibility['banned'];
+        }
+
+        return self::activeBan($member) !== null;
+    }
+
     public static function eventRate(Facility $facility, $dayType, $role = null)
     {
         $prices = Price::where('facility_id', $facility->id)->where('day_type', $dayType)->get();
