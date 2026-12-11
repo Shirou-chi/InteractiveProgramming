@@ -187,7 +187,7 @@ class DamageReportAdminController extends Controller
             ? $damageReport->code() . ' assigned. The unit is unavailable during the maintenance window.'
             : $damageReport->code() . ' maintenance window updated.';
         if ($effects['cancelled'] > 0) {
-            $message .= ' Overlapping bookings were cancelled, and affected users were notified.';
+            $message .= ' Overlapping bookings were cancelled, refunds were started or queued for review, and affected users were notified.';
         }
 
         return redirect()->route('facility.admin.damage-reports', ['report' => $damageReport->id])
