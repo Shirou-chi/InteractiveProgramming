@@ -139,6 +139,7 @@ Route::middleware(['auth', 'can:access-admin'])->group(function () {
     Route::put('/admin/equipment/{equipment}', [\App\Http\Controllers\EquipmentController::class, 'update'])->name('facility.admin.equipment.update');
     Route::delete('/admin/equipment/{equipment}', [\App\Http\Controllers\EquipmentController::class, 'destroy'])->name('facility.admin.equipment.destroy');
     Route::put('/admin/rentals/{rental}/return', [\App\Http\Controllers\EquipmentController::class, 'markReturn'])->name('facility.admin.rentals.return');
+    Route::put('/admin/bookings/{booking}/rentals/return', [\App\Http\Controllers\EquipmentController::class, 'returnBooking'])->name('facility.admin.bookings.return-rentals');
 });
 
 Route::middleware(['auth', 'can:access-member'])->group(function (): void {
@@ -231,4 +232,5 @@ Route::middleware(['auth', 'can:access-admin'])->group(function (): void {
 });
 
 Route::get('/api/payment-status', [PaymentApiController::class, 'status'])->middleware('throttle:60,1')->name('payment.api.status');
+Route::post('/api/refunds', [PaymentApiController::class, 'refund'])->middleware('throttle:30,1')->name('payment.api.refund');
 Route::get('/api/member/eligibility', [MemberApiController::class, 'eligibility'])->middleware('throttle:eligibility')->name('member.api.eligibility');

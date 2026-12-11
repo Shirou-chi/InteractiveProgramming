@@ -27,6 +27,13 @@
                 'amount' => 'RM' . number_format($rental->quantity * $rental->unitPrice(), 2),
             ];
         }
+        $depositAmount = $payment->rentalItems->sum(fn ($rental) => (float) $rental->deposit);
+        if ($depositAmount > 0) {
+            $lines[] = [
+                'label' => 'Refundable equipment deposit',
+                'amount' => 'RM' . number_format($depositAmount, 2),
+            ];
+        }
     } else {
         $lines[] = ['label' => $place . ' · ' . $paidBooking->starts_at->format('j M H:i'), 'amount' => 'RM' . number_format($payment->subtotal, 2)];
     }

@@ -9,7 +9,11 @@ use App\Models\Booking;
 use App\Models\Member;
 use App\Models\Payment;
 use App\Models\Price;
+use App\Models\Refund;
+use App\Services\RefundService;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Validator;
 
 class PaymentApiController extends Controller
 {
@@ -57,12 +61,13 @@ class PaymentApiController extends Controller
             'amount' => number_format($payment->amount, 2, '.', ''),
             'receiptNo' => $payment->receipt_no,
             'paidAt' => $payment->paid_at?->format('Y-m-d H:i:s'),
+            'refundedAmount' => number_format($payment->refunds()->where('status', 'approved')->sum('amount'), 2, '.', ''),
         ];
 
         $parts = Payment::where('booking_id', $payment->booking_id)->whereIn('type', ['deposit', 'balance'])->get();
 
         if ($parts->isNotEmpty()) {
-            $paid = $parts->where('status', 'paid');
+            $paid = $parts->whereIn('status', ['paid', 'partially_refunded']);
             $latest = $paid->sortBy('paid_at')->last();
 
             if ($paid->count() === $parts->count()) {
@@ -76,9 +81,69 @@ class PaymentApiController extends Controller
             $data['amount'] = number_format($parts->sum('amount'), 2, '.', '');
             $data['receiptNo'] = $latest?->receipt_no;
             $data['paidAt'] = $latest?->paid_at?->format('Y-m-d H:i:s');
+            $data['refundedAmount'] = number_format(Refund::whereIn('payment_id', $parts->pluck('id'))->where('status', 'approved')->sum('amount'), 2, '.', '');
         }
 
         return $this->response(200, 'Payment Found', $data, $requestID);
+    }
+
+    public function refund(Request $request)
+    {
+        $requestID = $request->input('requestID');
+
+        if (! $this->hasModuleKey($request)) {
+            return $this->response(401, 'Unauthorized', null, $requestID);
+        }
+
+        $validator = Validator::make($request->all(), [
+            'requestID' => ['required', 'string', 'max:100'],
+            'timeStamp' => ['required'],
+            'paymentID' => ['required', 'integer'],
+            'amount' => ['required', 'numeric', 'gt:0', 'regex:/^\d+(\.\d{1,2})?$/'],
+            'reason' => ['required', 'string', 'min:1', 'max:255'],
+        ]);
+
+        if ($validator->fails()) {
+            return $this->response(400, 'Invalid Request', null, $requestID);
+        }
+
+        $payment = Payment::find($request->input('paymentID'));
+
+        if (! $payment) {
+            return $this->response(404, 'Payment Not Found', null, $requestID);
+        }
+
+        $amount = (float) $request->input('amount');
+        $reason = $request->input('reason');
+
+        try {
+            $result = RefundService::refundAmount($payment, $amount, $reason, $requestID);
+        } catch (UniqueConstraintViolationException $e) {
+            $result = RefundService::refundAmount($payment, $amount, $reason, $requestID);
+        }
+
+        if ($result['ok']) {
+            return $this->response(200, 'Refund Processed', $this->refundData($result['refund']), $requestID);
+        }
+
+        $statuses = ['not_refundable' => 422, 'too_much' => 409, 'request_reused' => 409, 'invalid_amount' => 400, 'stripe' => 502];
+
+        return $this->response($statuses[$result['code']] ?? 502, $result['message'], null, $requestID);
+    }
+
+    private function refundData(Refund $refund)
+    {
+        $payment = $refund->payment;
+        $refundedSoFar = Refund::where('payment_id', $payment->id)->where('status', 'approved')->where('id', '<=', $refund->id)->sum('amount');
+        $left = round((float) $payment->amount - (float) $refundedSoFar, 2);
+
+        return [
+            'paymentID' => $payment->id,
+            'refundID' => $refund->id,
+            'refundedAmount' => number_format($refund->amount, 2, '.', ''),
+            'remainingAmount' => number_format($left, 2, '.', ''),
+            'paymentStatus' => $left > 0 ? 'partially_refunded' : 'refunded',
+        ];
     }
 
     private function hasModuleKey(Request $request)

@@ -47,6 +47,10 @@ return [
         'url' => env('PAYMENT_SERVICE_URL'),
     ],
 
+    'refund_service' => [
+        'url' => env('REFUND_SERVICE_URL'),
+    ],
+
     'booking_service' => [
         'url' => env('BOOKING_SERVICE_URL'),
     ],

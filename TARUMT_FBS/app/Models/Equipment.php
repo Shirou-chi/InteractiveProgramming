@@ -42,7 +42,6 @@ class Equipment extends Model
         $rented = $this->rentedQuantity(function ($query) use ($booking) {
             $query->where('starts_at', '<', $booking->ends_at)->where('ends_at', '>', $booking->starts_at);
         });
-
         return max(0, $this->stock - $rented);
     }
 

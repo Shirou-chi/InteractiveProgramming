@@ -6,10 +6,14 @@ namespace App\Http\Controllers;
 
 use App\Models\Equipment;
 use App\Models\Facility;
+use App\Models\Booking;
 use App\Models\Penalty;
+use App\Models\Payment;
 use App\Models\Rental;
 use App\Observers\NotificationCenter;
 use App\Services\AvailabilityService;
+use App\Services\PenaltyService;
+use App\Services\RefundServiceClient;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
@@ -67,11 +71,28 @@ class EquipmentController extends Controller
             });
         }
         $rentals = $rentalsQuery->latest('updated_at')->paginate(10)->withQueryString();
+        $returnBooking = null;
+
+        if ($view === 'current' && $request->filled('return_booking')) {
+            $returnBooking = Booking::with('member.user', 'unit.facility')
+                ->find($request->integer('return_booking'));
+
+            if ($returnBooking) {
+                $returnBooking->setRelation('rentals', Rental::with('equipment', 'payment')
+                    ->holdingStock()
+                    ->where('booking_id', $returnBooking->id)
+                    ->whereHas('booking', fn ($booking) => AvailabilityService::onlyTaken($booking)->where('starts_at', '<=', now()))
+                    ->orderBy('equipment_id')
+                    ->orderBy('id')
+                    ->get());
+            }
+        }
 
         return view('facility.admin.equipment', [
             'equipment' => $equipment,
             'editing' => $allEquipment->firstWhere('id', $request->integer('equipment')),
             'rentals' => $rentals,
+            'returnBooking' => $returnBooking,
             'view' => $view,
             'search' => $search,
             'selectedBuilding' => $selectedBuilding,
@@ -80,7 +101,7 @@ class EquipmentController extends Controller
                 ->mapWithKeys(fn ($facility) => [$facility->id => $facility->name . ' · ' . $facility->building])
                 ->all(),
             'freeNow' => $freeNow,
-            'outNow' => $allEquipment->sum(fn ($item) => $item->stock - $freeNow[$item->id]),
+            'outNow' => $allEquipment->sum(fn ($item) => (int) $item->out_now),
             'lateToday' => Rental::where('return_status', 'late')->where('updated_at', '>=', today())->count(),
             'damagedThisMonth' => Rental::where('return_status', 'damaged')->where('updated_at', '>=', now()->startOfMonth())->count(),
             'currentRentalCount' => Rental::holdingStock()->whereHas('booking', fn ($booking) => $booking->whereNotIn('status', AvailabilityService::NOT_TAKEN_STATUSES)->where('starts_at', '<=', now()))->count(),
@@ -132,12 +153,29 @@ class EquipmentController extends Controller
         }
 
         [$penalty, $notice] = DB::transaction(function () use ($rental, $data) {
-            $changed = Rental::whereKey($rental->id)->lockForUpdate()->value('return_status') !== $data['return_status'];
-            $rental->update(['return_status' => $data['return_status']]);
-            $item = $rental->quantity . ' x ' . $rental->equipment->name;
+            $fresh = Rental::with('equipment', 'booking.member.user')->lockForUpdate()->findOrFail($rental->id);
+            $oldStatus = $fresh->return_status;
+            $changed = $oldStatus !== $data['return_status'];
+            $item = $fresh->quantity . ' x ' . $fresh->equipment->name;
 
-            if ($rental->return_status === 'returned') {
-                $old = Penalty::where('rental_id', $rental->id)->lockForUpdate()->first();
+            if ($changed && $oldStatus === 'damaged') {
+                Equipment::whereKey($fresh->equipment_id)->increment('stock', $fresh->quantity);
+            }
+
+            if ($changed && $data['return_status'] === 'damaged') {
+                $equipment = Equipment::query()->lockForUpdate()->findOrFail($fresh->equipment_id);
+                if ($equipment->stock < $fresh->quantity) {
+                    throw \Illuminate\Validation\ValidationException::withMessages([
+                        'return_status' => 'There is not enough recorded stock to deduct this damaged quantity. Review the inventory count first.',
+                    ]);
+                }
+                $equipment->decrement('stock', $fresh->quantity);
+            }
+
+            $fresh->update(['return_status' => $data['return_status']]);
+
+            if ($fresh->return_status === 'returned') {
+                $old = Penalty::where('rental_id', $fresh->id)->lockForUpdate()->first();
                 $cancelled = $old && $old->status === 'active';
 
                 if ($cancelled) {
@@ -147,20 +185,33 @@ class EquipmentController extends Controller
                 return [null, $changed && $cancelled ? 'Your RM' . number_format($old->amount, 2) . ' fine for ' . $item . ' is cancelled. It was marked returned.' : null];
             }
 
-            $penalty = $changed ? $rental->savePenalty() : null;
+            if ($changed && $fresh->return_status === 'late') {
+                $penalty = PenaltyService::create(
+                    $fresh->booking->member,
+                    'ban',
+                    'Late equipment return: ' . $item,
+                    0,
+                    3,
+                    null,
+                    $fresh->id
+                );
 
-            return [$penalty, $penalty ? 'You have a RM' . number_format($penalty->amount, 2) . ' fine for returning ' . $item . ' ' . $rental->return_status . '.' : null];
+                return [$penalty, null];
+            }
+
+            return [null, null];
         });
 
         if ($notice) {
             NotificationCenter::send($rental->booking->member->user, 'ban', $notice, route('member.penalty'));
         }
 
+        $rental->load('booking.member.user', 'equipment');
         $name = $rental->booking->member->user->name;
         $redirect = redirect()->route('facility.admin.equipment', ['view' => 'current'])
             ->with('status', $name . ': ' . $rental->equipment->name . ' marked ' . $rental->return_status . '.');
 
-        if ($penalty) {
+        if ($penalty && $penalty->type === 'fine') {
             $redirect->with('penalty', [
                 'title' => $name . ' · ' . $rental->equipment->name . ' ' . $rental->return_status,
                 'text' => 'RM' . number_format($penalty->amount, 2) . ' penalty on their profile. They can appeal.',
@@ -168,6 +219,200 @@ class EquipmentController extends Controller
         }
 
         return $redirect;
+    }
+
+    public function returnBooking(Request $request, Booking $booking)
+    {
+        $data = $request->validate([
+            'items' => ['required', 'array', 'min:1'],
+            'items.*.damaged_quantity' => ['required', 'integer', 'min:0'],
+        ]);
+
+        $returnRecordedAt = now();
+        $result = DB::transaction(function () use ($booking, $data, $returnRecordedAt) {
+            $freshBooking = Booking::with('member.user')->lockForUpdate()->findOrFail($booking->id);
+
+            if ($freshBooking->starts_at->gt(now())) {
+                throw \Illuminate\Validation\ValidationException::withMessages([
+                    'items' => 'This booking has not started yet, so its equipment cannot be returned.',
+                ]);
+            }
+
+            $rentals = Rental::with('equipment')
+                ->holdingStock()
+                ->where('booking_id', $freshBooking->id)
+                ->whereHas('booking', fn ($query) => AvailabilityService::onlyTaken($query)->where('starts_at', '<=', now()))
+                ->orderBy('equipment_id')
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->get();
+
+            if ($rentals->isEmpty()) {
+                throw \Illuminate\Validation\ValidationException::withMessages([
+                    'items' => 'This booking has no equipment currently awaiting return.',
+                ]);
+            }
+
+            $lateDeadline = $freshBooking->ends_at->copy()->addMinutes(Rental::RETURN_GRACE_MINUTES);
+            $isLate = $returnRecordedAt->gt($lateDeadline);
+
+            $lateRentalId = null;
+            $returnSummary = [];
+
+            foreach ($rentals as $rental) {
+                if (! array_key_exists($rental->id, $data['items'])) {
+                    throw \Illuminate\Validation\ValidationException::withMessages([
+                        'items' => 'Refresh the page and select a return condition for every item.',
+                    ]);
+                }
+
+                $damagedQuantity = (int) $data['items'][$rental->id]['damaged_quantity'];
+                $returnedQuantity = $rental->quantity - $damagedQuantity;
+
+                if ($returnedQuantity < 0) {
+                    throw \Illuminate\Validation\ValidationException::withMessages([
+                        'items' => 'Damaged quantity cannot exceed the rented quantity for ' . $rental->equipment->name . '.',
+                    ]);
+                }
+
+                $segments = array_filter([
+                    $isLate ? 'late' : 'returned' => $returnedQuantity,
+                    'damaged' => $damagedQuantity,
+                ], fn ($quantity) => $quantity > 0);
+                $useOriginal = true;
+
+                foreach ($segments as $status => $quantity) {
+                    if ($status === 'damaged') {
+                        $equipment = Equipment::query()->lockForUpdate()->findOrFail($rental->equipment_id);
+                        if ($equipment->stock < $quantity) {
+                            throw \Illuminate\Validation\ValidationException::withMessages([
+                                'items' => 'There is not enough recorded stock for ' . $rental->equipment->name . '. Review the inventory count first.',
+                            ]);
+                        }
+                        $equipment->decrement('stock', $quantity);
+                    }
+
+                    if ($useOriginal) {
+                        $line = $rental;
+                        $line->update(['quantity' => $quantity, 'return_status' => $status]);
+                        $useOriginal = false;
+                    } else {
+                        $line = Rental::create([
+                            'booking_id' => $rental->booking_id,
+                            'equipment_id' => $rental->equipment_id,
+                            'payment_id' => $rental->payment_id,
+                            'quantity' => $quantity,
+                            'unit_price' => $rental->unitPrice(),
+                            'return_status' => $status,
+                        ]);
+                        $line->setRelation('equipment', $rental->equipment);
+                        $line->setRelation('booking', $freshBooking);
+                    }
+
+                    $returnSummary[] = $quantity . ' x ' . $rental->equipment->name . ' ' . $status;
+
+                    if ($isLate && $lateRentalId === null) {
+                        $lateRentalId = $line->id;
+                    }
+                }
+            }
+
+            $depositRefundRentalIds = [];
+            $damagedDepositPaymentIds = [];
+            $paymentIds = $rentals->pluck('payment_id')->filter()->unique();
+
+            foreach ($paymentIds as $paymentId) {
+                $payment = Payment::query()->lockForUpdate()->find($paymentId);
+                $depositRental = Rental::where('payment_id', $paymentId)
+                    ->where('deposit', '>', 0)
+                    ->orderBy('id')
+                    ->first();
+
+                if (! $payment || ! $depositRental || $payment->status !== 'paid') {
+                    continue;
+                }
+
+                $allItemsReturned = $payment->rentalItems()->whereNull('return_status')->doesntExist();
+                $hasDamage = $payment->rentalItems()->where('return_status', 'damaged')->exists();
+
+                if ($hasDamage) {
+                    $damagedDepositPaymentIds[] = [
+                        'payment_id' => $payment->id,
+                        'amount' => (float) $depositRental->deposit,
+                    ];
+                } elseif ($allItemsReturned) {
+                    $depositRefundRentalIds[] = $depositRental->id;
+                }
+            }
+
+            return [
+                'booking' => $freshBooking,
+                'late_rental_id' => $lateRentalId,
+                'deposit_refund_rental_ids' => $depositRefundRentalIds,
+                'damaged_deposit_payment_ids' => $damagedDepositPaymentIds,
+                'summary' => $returnSummary,
+            ];
+        });
+
+        if ($result['late_rental_id']) {
+            PenaltyService::create(
+                $result['booking']->member,
+                'ban',
+                'Late equipment return for BK-' . str_pad($result['booking']->id, 5, '0', STR_PAD_LEFT),
+                0,
+                3,
+                null,
+                $result['late_rental_id']
+            );
+        }
+
+        $depositRefunds = [];
+        foreach ($result['deposit_refund_rental_ids'] as $rentalId) {
+            $rental = Rental::findOrFail($rentalId);
+            $depositRefunds[] = RefundServiceClient::refund(
+                $rental->payment_id,
+                (float) $rental->deposit,
+                'Deposit returned'
+            );
+        }
+
+        foreach ($result['damaged_deposit_payment_ids'] as $retainedDeposit) {
+            $payment = Payment::with('booking.member.user')->findOrFail($retainedDeposit['payment_id']);
+            $amount = (float) $retainedDeposit['amount'];
+            NotificationCenter::send(
+                $payment->booking->member->user,
+                'account',
+                'An equipment item on your rental invoice was marked damaged. The RM' . number_format($amount, 2) . ' deposit for that invoice has been retained.',
+                route('payment.history'),
+                [
+                    'forceEmail' => true,
+                    'emailSubject' => 'TAR UMT FBS: Equipment deposit retained',
+                    'heading' => 'Equipment deposit retained',
+                    'badge' => 'Deposit retained',
+                    'badgeTone' => 'warning',
+                    'details' => ['Equipment deposit' => 'RM' . number_format($amount, 2), 'Reason' => 'An item on the rental invoice was returned damaged.'],
+                ]
+            );
+        }
+
+        $statusMessage = 'Equipment return recorded for BK-' . str_pad($result['booking']->id, 5, '0', STR_PAD_LEFT) . ': ' . implode(', ', $result['summary']) . '.';
+
+        if ($result['late_rental_id']) {
+            $statusMessage .= ' A 3-day booking pause was applied.';
+        }
+
+        if ($result['damaged_deposit_payment_ids']) {
+            $statusMessage .= ' Deposits were retained for the affected rental invoice(s).';
+        }
+
+        $response = redirect()->route('facility.admin.equipment', ['view' => 'current'])->with('status', $statusMessage);
+
+        $failedRefund = collect($depositRefunds)->first(fn ($refund) => ! $refund['ok']);
+        if ($failedRefund) {
+            $response->with('warning', 'Return recorded, but M4 did not confirm the deposit refund. ' . $failedRefund['message']);
+        }
+
+        return $response;
     }
 
     private function rules(): array

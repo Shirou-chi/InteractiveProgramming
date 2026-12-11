@@ -122,7 +122,7 @@
                         <div class="card-body">
                             <h2 id="total-title" class="h3 mb-3">Equipment total</h2>
                             <div class="money-row">
-                                <span>Unpaid rental total</span>
+                                <span>Unpaid invoice total</span>
                                 <span class="money-row-amount fs-3">RM{{ number_format($unbilledTotal, 2) }}</span>
                             </div>
                             <div class="money-row text-body-secondary mt-2">
@@ -133,7 +133,7 @@
                                 <p class="small text-warning mt-3 mb-0">Pay by {{ $nextHoldExpiry->format('j M, H:i') }}. Unpaid equipment holds expire after 15 minutes and release the stock.</p>
                             @endif
                             <p class="small text-warning mt-3 mb-0" id="equipment-unsaved" role="status" hidden></p>
-                            <p class="small text-body-secondary mt-3 mb-0">Return by {{ $booking->ends_at->copy()->addMinutes(\App\Models\Rental::RETURN_GRACE_MINUTES)->format('H:i') }}. Late or damaged returns add a fee to your profile.</p>
+                            <p class="small text-body-secondary mt-3 mb-0">Each rental invoice includes one refundable RM100 deposit. It is refunded when all items are returned without damage. Late returns still receive the deposit refund, but pause booking for 3 days. Any damage keeps the deposit.</p>
                         </div>
                         <div class="card-footer d-flex flex-wrap gap-2 px-4 py-3">
                             <button type="submit" class="btn btn-primary" id="equipment-checkout" data-existing-href="{{ $existingCheckoutUrl }}" @disabled($existingCheckoutUrl === '')>Go to checkout</button>

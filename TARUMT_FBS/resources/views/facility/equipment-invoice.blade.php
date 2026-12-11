@@ -55,13 +55,17 @@
                     <h2 id="invoice-summary-title" class="h3 mb-3">Invoice summary</h2>
                     <div class="money-row py-2">
                         <span>Equipment rental</span>
-                        <span class="money-row-amount">RM{{ number_format($amount, 2) }}</span>
+                        <span class="money-row-amount">RM{{ number_format($rentalAmount, 2) }}</span>
+                    </div>
+                    <div class="money-row py-2">
+                        <span>Refundable equipment deposit <small class="d-block text-body-secondary">One deposit per rental invoice</small></span>
+                        <span class="money-row-amount">RM{{ number_format($depositAmount, 2) }}</span>
                     </div>
                     <div class="money-row py-3 mt-2 border-top">
                         <span class="fw-semibold">Total to pay</span>
                         <span class="money-row-amount fs-3">RM{{ number_format($amount, 2) }}</span>
                     </div>
-                    <p class="small text-body-secondary mb-0">This invoice covers equipment for this booking. Once payment starts, the stock is held for 15 minutes; unpaid items are then released automatically.</p>
+                    <p class="small text-body-secondary mb-0">The RM100 deposit is refunded when all items on this invoice are returned without damage. Late but undamaged returns still receive the deposit refund, but pause booking for 3 days. Any damage keeps the deposit. Once payment starts, stock is held for 15 minutes; unpaid items are then released automatically.</p>
                 </div>
                 <div class="card-footer px-4 py-3">
                     <form method="post" action="{{ route('facility.equipment.invoice.pay', ['booking' => $booking->id]) }}">

@@ -170,6 +170,13 @@
                                         <dd class="money-row-amount mb-0">RM{{ number_format($rental->quantity * $rental->unitPrice(), 2) }}</dd>
                                     </div>
                                 @endforeach
+                                @php($depositAmount = $part->rentalItems->sum(fn ($rental) => (float) $rental->deposit))
+                                @if ($depositAmount > 0)
+                                    <div class="money-row py-2">
+                                        <dt class="fw-normal text-body-secondary">Refundable equipment deposit</dt>
+                                        <dd class="money-row-amount mb-0">RM{{ number_format($depositAmount, 2) }}</dd>
+                                    </div>
+                                @endif
                                 <div class="flex-grow-1"></div>
                             @else
                             <div class="money-row py-2">
