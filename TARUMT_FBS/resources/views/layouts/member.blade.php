@@ -80,8 +80,12 @@
             <span class="d-none d-xl-inline" aria-hidden="true">·</span>
             <span class="text-body d-none d-xl-inline">KL Setapak</span>
 
-            <span class="ms-auto d-none d-lg-inline">Next release · {{ \App\Services\BookingRules::nextRelease()->format('D j M, H:i') }}</span>
-            <span class="countdown-chip ms-auto ms-lg-0" data-countdown="{{ \App\Services\BookingRules::RELEASE_TIME }}" aria-label="Time until next slot release">--:--:--</span>
+            @php
+                $release = \App\Services\BookingRules::nextRelease();
+                $releaseDay = $release->copy()->addDays(2)->format('D j M');
+            @endphp
+            <span class="ms-auto d-none d-lg-inline">Booking for {{ $releaseDay }} opens {{ $release->isToday() ? 'today' : 'tomorrow' }} at {{ $release->format('H:i') }}</span>
+            <span class="countdown-chip ms-auto ms-lg-0" data-countdown="{{ \App\Services\BookingRules::RELEASE_TIME }}" title="Time until booking opens for {{ $releaseDay }}" aria-label="Time until booking opens for {{ $releaseDay }}">--:--:--</span>
 
             <form class="strip-search position-relative d-none d-lg-block" role="search" action="{{ route('facility.browse') }}" @can('access-member') data-search="{{ route('facility.search') }}" @endcan>
                 <label for="strip-search" class="visually-hidden">Search a sport or court</label>

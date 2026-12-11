@@ -842,6 +842,25 @@ a:focus-visible,
 .m1-file-btn:focus-within { outline: 2px solid var(--fbs-accent); outline-offset: 2px; }
 
 .password-requirements-title { color: var(--fbs-danger); }
+.password-field { position: relative; }
+.password-field > .form-control { padding-right: 3.5rem; }
+.password-field > .form-control.is-invalid { background-image: none; }
+.password-field-toggle {
+    position: absolute;
+    top: .25rem;
+    right: .35rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.5rem;
+    height: calc(100% - .5rem);
+    border: 0;
+    border-radius: .5rem;
+    background: transparent;
+    color: var(--bs-secondary-color);
+}
+.password-field-toggle:hover, .password-field-toggle[aria-pressed="true"] { color: var(--bs-body-color); }
+.password-field-toggle:focus-visible { outline: 2px solid var(--fbs-accent); outline-offset: -2px; }
 .password-requirements-title[data-met="true"] { color: var(--fbs-success); }
 .password-requirements-title[data-met="none"] { color: var(--bs-secondary-color); }
 .password-requirements-item { display: flex; align-items: center; gap: .65rem; margin-top: .35rem; color: var(--bs-secondary-color); }
@@ -955,3 +974,11 @@ a.refund-row:hover { background: var(--fbs-surface-2); color: var(--fbs-ink); }
 .app-breadcrumbs .breadcrumb-item:first-child { flex-shrink: 0; }
 .app-breadcrumbs .breadcrumb-item:not(:first-child):not(:last-child) { max-width: 12rem; }
 @media (pointer: coarse) { .app-breadcrumbs-back { min-height: 44px; } }
+.report-chart { position: relative; flex: 1 1 auto; }
+.report-chart canvas { position: absolute; inset: 0; }
+.report-table { --bs-table-bg: transparent; font-size: .875rem; }
+.report-table thead th { font-weight: 500; vertical-align: bottom; color: var(--fbs-muted); border-bottom-color: var(--fbs-border-strong); }
+.report-table tfoot th, .report-table tfoot td { border-top: 1px solid var(--fbs-border-strong); border-bottom-width: 0; }
+.report-table th:first-child, .report-table td:first-child { padding-left: 0; }
+.report-table th:last-child, .report-table td:last-child { padding-right: 0; }
+.report-table td + td, .report-table th + th { padding-left: .75rem; }

@@ -109,6 +109,7 @@
                     <div class="card-body">
                         <h2 id="email-title" class="h3 mb-1">Email me about</h2>
                         <p class="small text-body-secondary mb-2">Everything shows here. Pick what also goes to your inbox.</p>
+                        <p class="small text-body-secondary mb-2">Important account decisions and booking changes are always emailed.</p>
                         @foreach ($emailTypes as $type => $label)
                             <div class="d-flex align-items-center justify-content-between py-3 border-bottom">
                                 <label for="pref-{{ $type }}">{{ $label }}</label>

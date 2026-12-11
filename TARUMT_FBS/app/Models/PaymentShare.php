@@ -13,6 +13,7 @@ class PaymentShare extends Model
         'member_id',
         'amount',
         'status',
+        'paid_at',
         'reference',
     ];
 
@@ -20,6 +21,7 @@ class PaymentShare extends Model
     {
         return [
             'amount' => 'decimal:2',
+            'paid_at' => 'datetime',
         ];
     }
 

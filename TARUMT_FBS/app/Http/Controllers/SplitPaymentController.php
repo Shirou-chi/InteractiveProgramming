@@ -283,7 +283,7 @@ class SplitPaymentController extends CheckoutController
 
         foreach ($unpaid as $share) {
             if (isset($paidIntents[$share->id])) {
-                $share->update(['status' => 'paid', 'reference' => $paidIntents[$share->id]]);
+                $share->update(['status' => 'paid', 'paid_at' => now(), 'reference' => $paidIntents[$share->id]]);
             } else {
                 $share->update(['status' => 'expired']);
                 $rest = $rest + $share->amount;
@@ -293,7 +293,7 @@ class SplitPaymentController extends CheckoutController
         $bookerShare = $shares->firstWhere('member_id', $booker);
 
         if ($bookerShare && isset($paidIntents[$bookerShare->id])) {
-            $bookerShare->update(['status' => 'paid', 'reference' => $paidIntents[$bookerShare->id]]);
+            $bookerShare->update(['status' => 'paid', 'paid_at' => now(), 'reference' => $paidIntents[$bookerShare->id]]);
             $bookerShare = null;
         }
 

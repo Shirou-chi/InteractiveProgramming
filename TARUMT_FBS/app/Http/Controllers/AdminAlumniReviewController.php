@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\AlumniProfile;
 use App\Models\AuditLog;
 use App\Models\User;
+use App\Services\EmailService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -47,6 +48,29 @@ class AdminAlumniReviewController extends Controller
                 'reason' => trim($data['reason']),
             ]);
         });
+
+        $message = $approve
+            ? 'Your Alumni ID has been approved. You can now use Alumni booking privileges.'
+            : 'Your Alumni ID was rejected. Reason: '.trim($data['reason']).' You can submit it again from your profile.';
+
+        try {
+            EmailService::send(
+                $user->email,
+                $approve ? 'TAR UMT FBS: Alumni ID approved' : 'TAR UMT FBS: Alumni ID rejected',
+                $message,
+                'View your profile',
+                route('member.profile'),
+                [
+                    'heading' => $approve ? 'Alumni ID approved' : 'Alumni ID rejected',
+                    'badge' => $approve ? 'Approved' : 'Action needed',
+                    'badgeTone' => $approve ? 'success' : 'warning',
+                    'details' => ['Alumni ID' => $user->member->alumniProfile->alumni_id]
+                        + ($approve ? [] : ['Reason' => trim($data['reason'])]),
+                ]
+            );
+        } catch (\Throwable $e) {
+            report($e);
+        }
 
         return redirect()->route('member.admin.user-detail', $user)
             ->with('success', $approve ? 'Alumni ID approved.' : 'Alumni ID rejected.');

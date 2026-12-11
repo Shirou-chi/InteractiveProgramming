@@ -58,7 +58,7 @@ class OpenMatchController extends Controller
             return back()->withErrors(['match' => ucfirst($role) . ' members cannot book ' . $facility->name . '.']);
         }
 
-        if (BookingRules::activeBan($member)) {
+        if (BookingRules::isBanned($member)) {
             return redirect()->route('booking.banned', ['facility' => $facility->id]);
         }
 

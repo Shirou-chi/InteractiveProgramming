@@ -103,6 +103,12 @@ class ClosureConflictProcessor
                 $totals['refund_failures']++;
             }
 
+            try {
+                BookingChangeNotifier::facilityClosed($booking, $closure->reason);
+            } catch (\Throwable $exception) {
+                report($exception);
+            }
+
             NotificationCenter::send(
                 $booking->member->user,
                 'booking_reminder',
@@ -133,7 +139,7 @@ class ClosureConflictProcessor
         return $totals;
     }
 
-    private static function closeCheckout(Booking $booking): void
+    public static function closeCheckout(Booking $booking): void
     {
         foreach ($booking->payments()->where('status', 'pending')->with('shares')->get() as $payment) {
             $session = self::closeSession($payment->reference);
@@ -148,7 +154,7 @@ class ClosureConflictProcessor
                 $session = self::closeSession($share->reference);
 
                 if ($session?->status === 'complete' && $session->payment_status === 'paid') {
-                    $share->update(['status' => 'paid', 'reference' => $session->payment_intent]);
+                    $share->update(['status' => 'paid', 'paid_at' => now(), 'reference' => $session->payment_intent]);
                 } else {
                     $share->update(['status' => 'expired']);
                 }

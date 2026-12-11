@@ -13,6 +13,7 @@ use App\Models\Unit;
 use App\Models\User;
 use Database\Seeders\DemoSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\Factory as HttpFactory;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\DB;
@@ -216,6 +217,47 @@ class BookingTest extends TestCase
             ->assertSee('No-show on Sat 5 Dec');
     }
 
+    public function test_booking_asks_the_member_eligibility_api_about_bans(): void
+    {
+        Http::swap(new HttpFactory);
+        Http::fake(['*/api/member/eligibility*' => Http::response([
+            'status' => 200,
+            'status_message' => 'Member Found',
+            'data' => ['userID' => $this->demoMember()->user_id, 'banned' => true, 'banUntil' => '2026-12-10 00:00:00'],
+        ])]);
+
+        $count = Booking::count();
+
+        $this->book($this->court(1), '2026-12-08 09:00')->assertRedirectContains('/book/banned');
+        $this->assertSame($count, Booking::count());
+
+        Http::assertSent(fn ($request) => str_contains($request->url(), '/api/member/eligibility')
+            && $request['userID'] == $this->demoMember()->user_id
+            && str_starts_with($request['requestID'], 'M3-'));
+    }
+
+    public function test_eligibility_api_saying_not_banned_lets_the_member_book(): void
+    {
+        Http::swap(new HttpFactory);
+        Http::fake(['*/api/member/eligibility*' => Http::response([
+            'status' => 200,
+            'status_message' => 'Member Found',
+            'data' => ['userID' => $this->demoMember()->user_id, 'banned' => false, 'banUntil' => null],
+        ])]);
+
+        // A local ban row is ignored when M1's API answers: M1 decides.
+        Penalty::create([
+            'member_id' => $this->demoMember()->user_id,
+            'amount' => 0,
+            'reason' => 'Ban M1 has lifted',
+            'type' => 'ban',
+            'ends_at' => '2026-12-10 00:00:00',
+            'status' => 'active',
+        ]);
+
+        $this->book($this->court(1), '2026-12-07 12:00')->assertRedirectContains('/ticket');
+    }
+
     public function test_expired_ban_does_not_block_booking(): void
     {
         Penalty::create([
@@ -341,20 +383,44 @@ class BookingTest extends TestCase
         $this->get('/bookings')->assertOk()->assertSee('Pay now');
     }
 
-    public function test_my_bookings_shows_three_then_a_show_more_link(): void
+    public function test_my_bookings_are_split_into_pages_of_five(): void
     {
         $this->myBooking('2026-12-12 09:00:00');
+        $this->myBooking('2026-12-13 09:00:00');
+        $this->myBooking('2026-12-14 09:00:00');
 
         $this->get('/bookings')
             ->assertOk()
-            ->assertSee('Upcoming · 4')
-            ->assertSee('Badminton Court 3')
-            ->assertDontSee('12 Dec')
-            ->assertSee('Show more')
-            ->assertSee(e(route('booking.my-bookings', ['filter' => 'upcoming', 'show' => 6, 'events' => 3])) . '#bookings-list', false);
+            ->assertSee('Upcoming · 6')
+            ->assertSee('Sat 12 Dec')
+            ->assertDontSee('Mon 14 Dec')
+            ->assertSee(e(route('booking.my-bookings', ['page' => 2])) . '#bookings-list', false)
+            ->assertDontSee('Show more');
 
-        $this->get('/bookings?show=6')->assertOk()->assertSee('Sat 12 Dec')->assertDontSee(e(route('booking.my-bookings', ['filter' => 'upcoming', 'show' => 9, 'events' => 3])), false);
+        $this->get('/bookings?page=2')->assertOk()->assertSee('Mon 14 Dec')->assertDontSee('Sat 12 Dec');
+        $this->get('/bookings?page=99')->assertOk()->assertSee('Mon 14 Dec');
         $this->get('/bookings?show=0')->assertSessionHasErrors('show');
+    }
+
+    public function test_event_requests_follow_the_selected_tab(): void
+    {
+        $event = fn (string $purpose, string $startsAt, string $status) => Booking::create([
+            'member_id' => $this->demoMember()->user_id,
+            'unit_id' => $this->court(2)->id,
+            'booking_as' => 'student',
+            'purpose' => $purpose,
+            'starts_at' => $startsAt,
+            'ends_at' => date('Y-m-d H:i:s', strtotime($startsAt) + 3600),
+            'status' => $status,
+        ]);
+
+        $event('Coming Cup', '2026-12-09 09:00:00', 'pending');
+        $event('Called Off Cup', '2026-12-09 12:00:00', 'cancelled');
+        $event('Old Cup', '2026-12-01 09:00:00', 'confirmed');
+
+        $this->get('/bookings')->assertOk()->assertSee('Coming Cup')->assertDontSee('Called Off Cup')->assertDontSee('Old Cup');
+        $this->get('/bookings?filter=past')->assertOk()->assertSee('Old Cup')->assertDontSee('Coming Cup')->assertDontSee('Called Off Cup');
+        $this->get('/bookings?filter=cancelled')->assertOk()->assertSee('Called Off Cup')->assertDontSee('Coming Cup')->assertDontSee('Old Cup');
     }
 
     public function test_booking_pay_event_and_match_actions_ask_first(): void

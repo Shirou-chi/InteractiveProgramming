@@ -213,8 +213,8 @@
         @endforeach
     </div>
 
-    @if ($moreBookings)
-        <a href="{{ $moreBookings }}" class="btn btn-secondary mt-4">Show more</a>
+    @if ($shown->hasPages())
+        <div class="mt-4">{{ $shown->onEachSide(1)->links('pagination::bootstrap-5') }}</div>
     @endif
 
     <section class="mt-5" aria-labelledby="events-title">
@@ -228,15 +228,18 @@
                         $eventCanMove = $eventUpcoming && $event->status === 'pending' && ! $eventPaid;
                         $eventCanCancel = $eventUpcoming && in_array($event->status, ['pending', 'confirmed']);
                     @endphp
-                    <div class="money-row money-row-3 py-3 {{ $loop->last ? '' : 'border-bottom' }}">
-                        <div>
+                    <div class="d-flex flex-wrap align-items-start gap-3 py-3 {{ $loop->last ? '' : 'border-bottom' }}">
+                        <div class="me-auto">
                             <p class="fw-semibold mb-0">{{ $event->purpose }}</p>
                             <p class="small text-body-secondary mb-0">{{ $event->unit->facility->name }} · {{ $event->dateText() }}</p>
-                            @if ($event->approved_by && $event->status === 'pending')
-                                <a href="{{ route('payment.event-deposit', ['booking' => $event->id]) }}" class="btn btn-primary btn-sm mt-2" data-confirm-title="Pay the deposit for {{ $event->purpose }}?" data-confirm="You check the amount and pay on the next page." data-confirm-ok="Go to payment">Pay deposit</a>
-                            @endif
-                            @if ($eventCanMove || $eventCanCancel)
-                                <div class="d-flex justify-content-end gap-2 mt-2">
+                        </div>
+                        <div class="d-flex flex-column align-items-end gap-2 ms-auto">
+                            <x-event-badge :event="$event" />
+                            @if (($event->approved_by && $event->status === 'pending') || $eventCanMove || $eventCanCancel)
+                                <div class="d-flex flex-wrap justify-content-end gap-2">
+                                    @if ($event->approved_by && $event->status === 'pending')
+                                        <a href="{{ route('payment.event-deposit', ['booking' => $event->id]) }}" class="btn btn-primary btn-sm" data-confirm-title="Pay the deposit for {{ $event->purpose }}?" data-confirm="You check the amount and pay on the next page." data-confirm-ok="Go to payment">Pay deposit</a>
+                                    @endif
                                     @if ($eventCanMove)
                                         <a href="{{ route('booking.event-reschedule', ['booking' => $event->id]) }}" class="btn btn-secondary btn-sm">Reschedule</a>
                                     @endif
@@ -246,16 +249,14 @@
                                 </div>
                             @endif
                         </div>
-                        <span class="money-row-amount"></span>
-                        <x-event-badge :event="$event" />
                     </div>
                 @empty
-                    <p class="text-body-secondary py-3 mb-0">No event requests yet.</p>
+                    <p class="text-body-secondary py-3 mb-0">No {{ $filter }} event requests.</p>
                 @endforelse
             </div>
             <div class="card-footer d-flex flex-wrap align-items-center gap-3 px-4 py-3">
-                @if ($moreEvents)
-                    <a href="{{ $moreEvents }}" class="btn btn-secondary btn-sm">Show more</a>
+                @if ($events->hasPages())
+                    <div class="w-100">{{ $events->onEachSide(1)->links('pagination::bootstrap-5') }}</div>
                 @endif
                 <a href="{{ route('booking.event-status') }}" class="link-light">See all event requests</a>
             </div>

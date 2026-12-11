@@ -29,7 +29,7 @@ class PaymentApiController extends Controller
             return $this->response(200, 'Payment Not Found', null, $requestID);
         }
 
-        $payment = Payment::where('booking_id', $request->query('bookingID'))->latest('id')->first();
+        $payment = Payment::where('booking_id', $request->query('bookingID'))->where('type', '!=', 'equipment')->latest('id')->first();
 
         if (! $payment) {
             $booking = Booking::with('unit')->find($request->query('bookingID'));

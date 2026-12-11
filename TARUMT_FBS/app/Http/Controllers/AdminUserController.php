@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\AlumniProfile;
 use App\Models\AuditLog;
 use App\Models\User;
+use App\Services\EmailService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -102,6 +103,24 @@ class AdminUserController extends Controller
             ]);
         });
 
+        try {
+            EmailService::send(
+                $user->email,
+                'TAR UMT FBS: Account suspended',
+                'Your TAR UMT FBS account has been suspended. Reason: '.trim($data['reason']),
+                null,
+                null,
+                [
+                    'heading' => 'Your account has been suspended',
+                    'badge' => 'Suspended',
+                    'badgeTone' => 'danger',
+                    'details' => ['Reason' => trim($data['reason'])],
+                ]
+            );
+        } catch (\Throwable $e) {
+            report($e);
+        }
+
         return redirect()->route('member.admin.user-detail', $user)->with('success', 'Account suspended.');
     }
 
@@ -122,6 +141,23 @@ class AdminUserController extends Controller
                 'reason' => $data['reason'],
             ]);
         });
+
+        try {
+            EmailService::send(
+                $user->email,
+                'TAR UMT FBS: Account restored',
+                'Your TAR UMT FBS account has been restored. You can sign in again.',
+                'Sign in',
+                route('login'),
+                [
+                    'heading' => 'Your account is active again',
+                    'badge' => 'Restored',
+                    'badgeTone' => 'success',
+                ]
+            );
+        } catch (\Throwable $e) {
+            report($e);
+        }
 
         return redirect()->route('member.admin.user-detail', $user)->with('success', 'Account restored.');
     }

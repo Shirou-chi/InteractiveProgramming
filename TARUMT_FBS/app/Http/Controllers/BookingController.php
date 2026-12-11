@@ -10,6 +10,7 @@ use App\Models\OpenMatch;
 use App\Models\PaymentShare;
 use App\Models\Unit;
 use App\Observers\NotificationCenter;
+use App\Services\BookingChangeNotifier;
 use App\Services\BookingPlayers;
 use App\Services\BookingRules;
 use App\Services\EmailService;
@@ -19,6 +20,7 @@ use App\Services\RefundService;
 use App\States\BookingContext;
 use App\States\BookingStateException;
 use Illuminate\Http\Request;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -29,7 +31,7 @@ class BookingController extends Controller
 
     const DAYS_AHEAD = 7;
 
-    const SHOW_STEP = 3;
+    const PER_PAGE = 5;
 
     public function grid(Request $request, ?Facility $facility = null)
     {
@@ -170,7 +172,7 @@ class BookingController extends Controller
             return back()->withErrors(['unit_id' => ucfirst($role) . ' members cannot book ' . $facility->name . '.']);
         }
 
-        if (BookingRules::activeBan($member)) {
+        if (BookingRules::isBanned($member)) {
             return redirect()->route('booking.banned', ['facility' => $facility->id]);
         }
 
@@ -398,13 +400,13 @@ class BookingController extends Controller
     {
         $request->validate([
             'filter' => ['nullable', 'in:upcoming,past,cancelled'],
-            'show' => ['nullable', 'integer', 'min:1', 'max:1000'],
-            'events' => ['nullable', 'integer', 'min:1', 'max:1000'],
+            'show' => ['nullable', 'integer', 'min:1', 'max:100'],
+            'page' => ['nullable', 'integer', 'min:1'],
+            'events_page' => ['nullable', 'integer', 'min:1'],
         ]);
 
         $filter = $request->input('filter', 'upcoming');
-        $show = (int) $request->input('show', self::SHOW_STEP);
-        $showEvents = (int) $request->input('events', self::SHOW_STEP);
+        $perPage = (int) $request->input('show', self::PER_PAGE);
         $member = $this->member();
 
         $all = $this->myBookings($member)->with('unit.facility.equipment', 'openMatch', 'payments.refunds', 'payments.shares')->orderBy('starts_at')->get();
@@ -433,18 +435,33 @@ class BookingController extends Controller
         $events = $all->filter(fn ($booking) => $booking->purpose);
         $bookings = $all->reject(fn ($booking) => $booking->purpose);
 
-        $groups = [
-            'upcoming' => $bookings->filter(fn ($booking) => ! in_array($booking->status, ['cancelled', 'no_show']) && $booking->ends_at->isFuture()),
-            'past' => $bookings->filter(fn ($booking) => $booking->status === 'no_show' || ($booking->status !== 'cancelled' && $booking->ends_at->isPast()))->reverse(),
-            'cancelled' => $bookings->where('status', 'cancelled')->reverse(),
+        $groups = $this->groupByTab($bookings);
+        $eventGroups = $this->groupByTab($events);
+
+        $shown = $this->paginate($groups[$filter], $perPage, 'page', $request, 'bookings-list');
+        $events = $this->paginate($eventGroups[$filter], $perPage, 'events_page', $request, 'events-title');
+
+        return view('booking.my-bookings', compact('member', 'filter', 'groups', 'shown', 'events', 'refundAmounts'));
+    }
+
+    // Upcoming, past and cancelled tabs share one rule for bookings and event requests.
+    private function groupByTab($items)
+    {
+        return [
+            'upcoming' => $items->filter(fn ($booking) => ! in_array($booking->status, ['cancelled', 'no_show']) && $booking->ends_at->isFuture())->values(),
+            'past' => $items->filter(fn ($booking) => $booking->status === 'no_show' || ($booking->status !== 'cancelled' && $booking->ends_at->isPast()))->reverse()->values(),
+            'cancelled' => $items->where('status', 'cancelled')->reverse()->values(),
         ];
+    }
 
-        $shown = $groups[$filter]->take($show);
-        $moreBookings = $groups[$filter]->count() > $show ? route('booking.my-bookings', ['filter' => $filter, 'show' => $show + self::SHOW_STEP, 'events' => $showEvents]) . '#bookings-list' : null;
-        $moreEvents = $events->count() > $showEvents ? route('booking.my-bookings', ['filter' => $filter, 'show' => $show, 'events' => $showEvents + self::SHOW_STEP]) . '#events-title' : null;
-        $events = $events->take($showEvents);
+    private function paginate($items, $perPage, $pageName, Request $request, $fragment)
+    {
+        $page = max(1, min((int) $request->input($pageName, 1), (int) ceil(max($items->count(), 1) / $perPage)));
 
-        return view('booking.my-bookings', compact('member', 'filter', 'groups', 'shown', 'events', 'moreBookings', 'moreEvents', 'refundAmounts'));
+        return (new LengthAwarePaginator($items->forPage($page, $perPage)->values(), $items->count(), $perPage, $page, [
+            'path' => $request->url(),
+            'pageName' => $pageName,
+        ]))->withQueryString()->fragment($fragment);
     }
 
     public function statuses()
@@ -571,6 +588,12 @@ class BookingController extends Controller
 
         $booking->refresh();
 
+        try {
+            BookingChangeNotifier::cancelled($booking);
+        } catch (\Throwable $e) {
+            report($e);
+        }
+
         return redirect()->route('booking.my-bookings')
             ->with('status', 'Booking cancelled. ' . $booking->unit->name . ' is free for others now.' . $this->refund($booking));
     }
@@ -643,6 +666,7 @@ class BookingController extends Controller
         }
 
         $dayBooking = null;
+        $previousStart = $booking->starts_at->copy();
 
         try {
             BookingRules::hallFacilities();
@@ -687,6 +711,13 @@ class BookingController extends Controller
 
         if ($error) {
             return back()->withErrors($error);
+        }
+
+        $booking->refresh();
+        try {
+            BookingChangeNotifier::rescheduled($booking, $previousStart);
+        } catch (\Throwable $e) {
+            report($e);
         }
 
         return redirect()->route('booking.show-ticket', ['booking' => $booking->id])
