@@ -75,19 +75,23 @@ class RefundService
 
     public static function refundAmount(Payment $payment, float $amount, string $reason, ?string $requestId = null)
     {
-        $stripe = self::stripeClient();
-
-        if (! $stripe) {
-            return self::failure('stripe', self::NO_STRIPE_MESSAGE, $payment);
-        }
-
-        $result = DB::transaction(function () use ($stripe, $payment, $amount, $reason, $requestId) {
-            $payment = Payment::lockForUpdate()->find($payment->id);
+        $result = DB::transaction(function () use ($payment, $amount, $reason, $requestId) {
+            $payment = self::lockPayment($payment->id);
 
             $existing = $requestId ? Refund::where('request_id', $requestId)->first() : null;
 
+            if ($existing && ! self::sameRequest($existing, $payment->id, $amount)) {
+                return self::failure('request_reused', 'Request ID Already Used', $payment);
+            }
+
             if ($existing) {
                 return ['ok' => true, 'code' => 'ok', 'message' => 'Refund Processed', 'refund' => $existing, 'payment' => $payment, 'left' => self::amountLeft($payment), 'new' => false];
+            }
+
+            $stripe = self::stripeClient();
+
+            if (! $stripe) {
+                return self::failure('stripe', self::NO_STRIPE_MESSAGE, $payment);
             }
 
             if ($payment->method === 'split' || $payment->shares()->exists()) {
@@ -139,6 +143,45 @@ class RefundService
         }
 
         return $result;
+    }
+
+    public static function approveRequest(Refund $refund, $adminId)
+    {
+        return DB::transaction(function () use ($refund, $adminId) {
+            $payment = self::lockPayment($refund->payment_id);
+            $refund->refresh();
+
+            if ($refund->status !== 'pending') {
+                return ['ok' => false, 'code' => 'not_refundable', 'message' => 'This refund request was already handled.'];
+            }
+
+            $unfinishedSplit = $payment->status === 'pending' && $payment->shares()->where('status', 'paid')->exists();
+
+            if (! in_array($payment->status, ['paid', 'partially_refunded']) && ! $unfinishedSplit) {
+                return ['ok' => false, 'code' => 'not_refundable', 'message' => 'This payment is no longer paid, so it cannot be refunded.'];
+            }
+
+            $changes = ['status' => 'approved', 'reviewed_by' => $adminId];
+
+            if ($payment->status === 'partially_refunded') {
+                $changes['amount'] = self::amountLeft($payment);
+            }
+
+            $result = self::refundPayment($payment);
+
+            if (! $result['ok']) {
+                return $result + ['code' => 'stripe'];
+            }
+
+            $refund->update($changes);
+
+            return $result;
+        });
+    }
+
+    public static function sameRequest(Refund $refund, $paymentId, $amount)
+    {
+        return $refund->payment_id == $paymentId && (int) round($refund->amount * 100) === (int) round($amount * 100);
     }
 
     public static function amountLeft(Payment $payment)
@@ -227,6 +270,11 @@ class RefundService
     public static function hasOpenRefund(Payment $payment)
     {
         return $payment->refunds()->whereNull('payment_share_id')->whereIn('status', ['pending', 'approved'])->exists();
+    }
+
+    private static function lockPayment($paymentId)
+    {
+        return Payment::lockForUpdate()->find($paymentId);
     }
 
     private static function stripeClient()

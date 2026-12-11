@@ -10,6 +10,7 @@ use App\Models\Facility;
 use App\Models\Member;
 use App\Models\OpenMatch;
 use App\Models\PaymentShare;
+use App\Models\Refund;
 use App\Models\Unit;
 use App\Observers\NotificationCenter;
 use App\Services\BookingChangeNotifier;
@@ -547,6 +548,9 @@ class BookingController extends Controller
 
         $isOwner = $booking->member_id == $this->member()->user_id;
         $paid = (float) $booking->payments()->whereIn('status', ['paid', 'partially_refunded'])->sum('amount');
+        $paid = $paid - (float) Refund::where('status', 'approved')
+            ->whereIn('payment_id', $booking->payments()->where('status', 'partially_refunded')->select('id'))
+            ->sum('amount');
         $paid = $paid + (float) PaymentShare::where('status', 'paid')
             ->whereHas('payment', fn ($query) => $query->where('booking_id', $booking->id)->where('status', 'pending'))
             ->sum('amount');

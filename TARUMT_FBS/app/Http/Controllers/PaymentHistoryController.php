@@ -7,6 +7,7 @@ namespace App\Http\Controllers;
 use App\Models\Member;
 use App\Models\Payment;
 use App\Models\PaymentShare;
+use App\Models\Refund;
 use App\Support\ListTools;
 use Illuminate\Http\Request;
 use Stripe\Exception\ApiErrorException;
@@ -39,6 +40,17 @@ class PaymentHistoryController extends Controller
             ->doesntHave('shares')
             ->whereIn('status', ['paid', 'partially_refunded'])
             ->whereBetween('paid_at', [now()->startOfYear(), now()->endOfYear()])
+            ->sum('amount');
+
+        $paidThisYear = $paidThisYear - Refund::where('status', 'approved')
+            ->whereHas('payment', function ($query) {
+                $query->whereHas('booking', function ($query) {
+                    $query->where('member_id', Member::current()?->user_id);
+                })
+                    ->doesntHave('shares')
+                    ->where('status', 'partially_refunded')
+                    ->whereBetween('paid_at', [now()->startOfYear(), now()->endOfYear()]);
+            })
             ->sum('amount');
 
         $paidThisYear = $paidThisYear + PaymentShare::where('member_id', $memberId)

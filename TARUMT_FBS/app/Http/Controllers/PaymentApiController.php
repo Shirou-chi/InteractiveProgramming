@@ -107,35 +107,26 @@ class PaymentApiController extends Controller
             return $this->response(400, 'Invalid Request', null, $requestID);
         }
 
-        $stored = Refund::with('payment')->where('request_id', $requestID)->first();
-
-        if ($stored) {
-            return $this->response(200, 'Refund Processed', $this->refundData($stored), $requestID);
-        }
-
         $payment = Payment::find($request->input('paymentID'));
 
         if (! $payment) {
             return $this->response(404, 'Payment Not Found', null, $requestID);
         }
 
+        $amount = (float) $request->input('amount');
+        $reason = $request->input('reason');
+
         try {
-            $result = RefundService::refundAmount($payment, (float) $request->input('amount'), $request->input('reason'), $requestID);
+            $result = RefundService::refundAmount($payment, $amount, $reason, $requestID);
         } catch (UniqueConstraintViolationException $e) {
-            $stored = Refund::with('payment')->where('request_id', $requestID)->first();
-
-            if (! $stored) {
-                throw $e;
-            }
-
-            return $this->response(200, 'Refund Processed', $this->refundData($stored), $requestID);
+            $result = RefundService::refundAmount($payment, $amount, $reason, $requestID);
         }
 
         if ($result['ok']) {
             return $this->response(200, 'Refund Processed', $this->refundData($result['refund']), $requestID);
         }
 
-        $statuses = ['not_refundable' => 422, 'too_much' => 409, 'invalid_amount' => 400, 'stripe' => 502];
+        $statuses = ['not_refundable' => 422, 'too_much' => 409, 'request_reused' => 409, 'invalid_amount' => 400, 'stripe' => 502];
 
         return $this->response($statuses[$result['code']] ?? 502, $result['message'], null, $requestID);
     }
