@@ -61,6 +61,9 @@ class CheckoutController extends Controller
                 ->whereDoesntHave('payments', function ($query) {
                     $query->where('status', 'paid');
                 })
+                ->whereDoesntHave('payments', function ($query) {
+                    $query->where('status', 'pending')->has('shares');
+                })
                 ->orderBy('starts_at')
                 ->first();
 

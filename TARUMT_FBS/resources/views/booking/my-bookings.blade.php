@@ -47,7 +47,7 @@
                 $waiting = 'Waiting for players: ' . $paidSeats . ' of ' . $booking->openMatch->target_pax . ' paid · deadline ' . $heldPayment->due_at->format('D j M, H:i');
                 $main = ['Waiting for players', route('payment.split-status', ['payment' => $heldPayment->id])];
             }
-        } elseif ($booking->status === 'pending' && $isOwner && $split) {
+        } elseif ($booking->status === 'pending' && $isOwner && $split && ! $booking->openMatch) {
             $main = ['Split: ' . $split->shares->where('status', 'paid')->count() . ' of ' . $split->shares->where('status', '!=', 'expired')->count() . ' paid', route('payment.split-status', ['payment' => $split->id])];
         } elseif ($booking->status === 'pending' && $isOwner) {
             $main = ['Pay now', route('payment.checkout', ['booking' => $booking->id])];

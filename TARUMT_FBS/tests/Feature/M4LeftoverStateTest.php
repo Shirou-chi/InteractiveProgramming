@@ -223,6 +223,34 @@ class M4LeftoverStateTest extends TestCase
         return $payment->shares()->create(['member_id' => $booking->member_id, 'amount' => 4.49, 'status' => 'pending', 'reference' => 'cs_seat']);
     }
 
+    public function test_my_bookings_still_offers_pay_now_for_an_open_match_host_who_is_not_held(): void
+    {
+        $this->hostSeat();
+
+        $this->get(route('booking.my-bookings'))
+            ->assertOk()
+            ->assertSee('Pay now')
+            ->assertDontSee('Split: 0 of 1 paid');
+    }
+
+    public function test_bare_checkout_skips_a_booking_whose_split_is_in_progress(): void
+    {
+        $split = $this->halfPaidSplit();
+        $later = Booking::create([
+            'member_id' => $this->demoMember()->user_id,
+            'unit_id' => $split->booking->unit_id,
+            'booking_as' => 'alumni',
+            'starts_at' => now()->addDays(5),
+            'ends_at' => now()->addDays(5)->addHour(),
+            'status' => 'pending',
+            'qr_token' => Str::random(32),
+        ]);
+
+        $this->get(route('payment.checkout'))
+            ->assertOk()
+            ->assertViewHas('booking', fn ($booking) => $booking->id === $later->id);
+    }
+
     public function test_paying_the_full_amount_closes_the_old_host_seat_session(): void
     {
         $seat = $this->hostSeat();
