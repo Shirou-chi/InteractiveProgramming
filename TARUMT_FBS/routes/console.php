@@ -253,12 +253,18 @@ Artisan::command('fbs:expire-orphan-payments {--dry-run}', function (): void {
     $shareCount = $shares->count();
 
     if (! $this->option('dry-run')) {
-        foreach ($payments->get() as $payment) {
-            $payment->rentalItems()->whereNull('return_status')->update(['return_status' => 'expired']);
-        }
+        // MySQL can't update payment_shares while a subquery reads it, so collect the ids first.
+        $paymentIds = $payments->pluck('id');
+        $shareIds = $shares->pluck('id');
 
-        $shares->update(['status' => 'expired']);
-        $payments->update(['status' => 'expired']);
+        DB::transaction(function () use ($paymentIds, $shareIds) {
+            foreach (Payment::whereIn('id', $paymentIds)->get() as $payment) {
+                $payment->rentalItems()->whereNull('return_status')->update(['return_status' => 'expired']);
+            }
+
+            PaymentShare::whereIn('id', $shareIds)->where('status', 'pending')->update(['status' => 'expired']);
+            Payment::whereIn('id', $paymentIds)->where('status', 'pending')->update(['status' => 'expired']);
+        });
     }
 
     $this->info(($this->option('dry-run') ? 'Would expire ' : 'Expired ') . $paymentCount . ' pending payment(s) and ' . $shareCount . ' pending share(s) of cancelled bookings.');
