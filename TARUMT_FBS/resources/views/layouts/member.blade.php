@@ -5,7 +5,7 @@
         ['route' => 'facility.browse', 'icon' => 'bi-grid', 'label' => 'Facilities', 'patterns' => ['facilities*', 'book/*']],
         ['route' => 'booking.my-bookings', 'icon' => 'bi-ticket-perforated', 'label' => 'Bookings', 'patterns' => ['bookings*', 'events*']],
         ['route' => 'booking.open-match', 'icon' => 'bi-people', 'label' => 'Matches', 'patterns' => ['matches*']],
-        ['route' => 'payment.history', 'icon' => 'bi-credit-card', 'label' => 'Payments', 'patterns' => ['payments', 'payments/refund', 'payments/shares/*', 'payments/*/receipt', 'payments/*/calendar.ics', 'payments/booking-lookup', 'checkout*', 'split*']],
+        ['route' => 'payment.history', 'icon' => 'bi-credit-card', 'label' => 'Payments', 'patterns' => ['payments', 'payments/refund', 'payments/shares/*', 'payments/*/receipt', 'payments/*/calendar.ics', 'checkout*', 'split*']],
         ['route' => 'payment.refunds', 'icon' => 'bi-arrow-counterclockwise', 'label' => 'Refunds', 'patterns' => ['payments/refunds']],
     ];
 
@@ -13,7 +13,7 @@
         ['route' => 'home', 'icon' => 'bi-house', 'label' => 'Home', 'patterns' => ['home']],
         ['route' => 'booking.my-bookings', 'icon' => 'bi-ticket-perforated', 'label' => 'Bookings', 'patterns' => ['bookings*', 'events*']],
         ['route' => 'booking.open-match', 'icon' => 'bi-people', 'label' => 'Matches', 'patterns' => ['matches*']],
-        ['route' => 'payment.history', 'icon' => 'bi-credit-card', 'label' => 'Payments', 'patterns' => ['payments', 'payments/refund', 'payments/refunds', 'payments/shares/*', 'payments/*/receipt', 'payments/*/calendar.ics', 'payments/booking-lookup', 'checkout*', 'split*']],
+        ['route' => 'payment.history', 'icon' => 'bi-credit-card', 'label' => 'Payments', 'patterns' => ['payments', 'payments/refund', 'payments/refunds', 'payments/shares/*', 'payments/*/receipt', 'payments/*/calendar.ics', 'checkout*', 'split*']],
         ['route' => 'member.profile', 'icon' => 'bi-person', 'label' => 'Profile', 'patterns' => ['profile', 'penalties']],
     ];
 

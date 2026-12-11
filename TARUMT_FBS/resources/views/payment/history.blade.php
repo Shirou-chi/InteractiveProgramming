@@ -6,7 +6,7 @@
 @section('content')
     <header class="mb-4 mb-md-5">
         <h1 class="mb-2">Payments</h1>
-        <p class="text-body-secondary mb-0">RM{{ number_format($paidThisYear, 2) }} paid this year. Every payment and refund on your account. <a href="{{ route('payment.refunds') }}" class="fw-medium text-body">My refunds</a> · <a href="{{ route('payment.booking-lookup') }}" class="fw-medium text-body">Look up a booking</a></p>
+        <p class="text-body-secondary mb-0">RM{{ number_format($paidThisYear, 2) }} paid this year. Every payment and refund on your account. <a href="{{ route('payment.refunds') }}" class="fw-medium text-body">My refunds</a></p>
     </header>
 
     @if (session('status'))

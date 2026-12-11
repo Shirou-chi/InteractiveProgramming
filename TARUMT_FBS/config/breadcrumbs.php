@@ -35,7 +35,6 @@ return [
     'payment.split-status' => ['Your share', 'payment.history'],
     'payment.refund-request' => ['Refund request', 'payment.history'],
     'payment.refunds' => ['My refunds', 'payment.history'],
-    'payment.booking-lookup' => ['Booking lookup', 'payment.history'],
     'payment.event-deposit' => ['Event payment', 'booking.event-status'],
 
     'admin-home' => ['Admin home', null],
