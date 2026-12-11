@@ -45,6 +45,9 @@ document.querySelectorAll('form[data-live-list]').forEach((form) => {
             }
 
             results.innerHTML = await response.text();
+            if (results.matches('[data-live-list-time-pickers]')) {
+                results.dispatchEvent(new CustomEvent('live-list:time-pickers-updated', { bubbles: true }));
+            }
             history.replaceState(null, '', response.url);
             updateExports(new URL(response.url).searchParams.toString());
         } catch (error) {
@@ -111,7 +114,9 @@ document.querySelectorAll('form[data-live-list]').forEach((form) => {
     });
 
     form.addEventListener('change', (event) => {
-        if (event.target.matches('.picker-value')) {
+        if (event.target.matches('.facility-picker-value') && event.target.value !== '') {
+            reload();
+        } else if (event.target.matches('.picker-value')) {
             reload();
         }
     });

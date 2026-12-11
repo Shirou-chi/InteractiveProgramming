@@ -27,12 +27,18 @@ class PricingController extends Controller
         }
         $facility ??= $facilities->first();
 
-        return view('facility.admin.pricing', [
+        $data = [
             'facilities' => $facilities,
             'facility' => $facility,
             'paidRoles' => self::PAID_ROLES,
             'dayTypes' => self::DAY_TYPES,
-        ]);
+        ];
+
+        if ($request->ajax()) {
+            return view('facility.admin.partials.pricing-content', $data);
+        }
+
+        return view('facility.admin.pricing', $data);
     }
 
     public function update(Request $request, Facility $facility)

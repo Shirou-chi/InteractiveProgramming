@@ -16,6 +16,10 @@ initDatePickers();
 initDateRanges();
 initTimePickers();
 
+document.addEventListener('live-list:time-pickers-updated', (event) => {
+    initTimePickers(event.target);
+});
+
 document.querySelectorAll('input[type="password"]').forEach((input) => {
     const field = document.createElement('div');
     field.className = 'password-field';

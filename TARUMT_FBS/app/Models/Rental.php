@@ -25,6 +25,7 @@ class Rental extends Model
         'quantity',
         'unit_price',
         'deposit',
+        'collected_at',
         'return_status',
     ];
 
@@ -33,6 +34,7 @@ class Rental extends Model
         return [
             'unit_price' => 'decimal:2',
             'deposit' => 'decimal:2',
+            'collected_at' => 'datetime',
         ];
     }
 

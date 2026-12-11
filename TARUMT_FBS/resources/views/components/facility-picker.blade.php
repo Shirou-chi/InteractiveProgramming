@@ -10,7 +10,7 @@
 <div {{ $attributes }} data-facility-picker>
     <label for="{{ $id }}" class="form-label">Facility</label>
     <input type="text" id="{{ $id }}" class="form-control @if ($error) is-invalid @endif" value="{{ $facilityOptions->get((int) $selected) }}" placeholder="Search by facility or building" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="{{ $id }}-options" required @if ($error) aria-invalid="true" aria-describedby="{{ $id }}-error" @endif>
-    <input type="hidden" name="{{ $name }}" value="{{ $facilityOptions->has((int) $selected) ? (int) $selected : '' }}">
+    <input type="hidden" name="{{ $name }}" value="{{ $facilityOptions->has((int) $selected) ? (int) $selected : '' }}" class="picker-value facility-picker-value">
     @if ($error)
         <div id="{{ $id }}-error" class="invalid-feedback">{{ $error }}</div>
     @endif

@@ -5,7 +5,7 @@
 
 @php
     $unpaidGroups = $unpaidRentals->groupBy(fn ($rental) => $rental->equipment_id . ':' . number_format($rental->unitPrice(), 2, '.', ''));
-    $paidGroups = $paidRentals->groupBy(fn ($rental) => $rental->payment_id . ':' . $rental->equipment_id . ':' . number_format($rental->unitPrice(), 2, '.', ''));
+    $paidGroups = $paidRentals->groupBy('payment_id');
     $existingCheckoutUrl = $booking
         ? ($canReviewInvoice
             ? route('facility.equipment.invoice', ['booking' => $booking->id])
@@ -98,17 +98,21 @@
                             @if ($paidGroups->isNotEmpty())
                                 <h3 class="h4 mt-4 mb-2">Paid equipment</h3>
                                 <ul class="list-unstyled mb-0">
-                                    @foreach ($paidGroups as $group)
+                                    @foreach ($paidGroups as $paymentId => $group)
                                         @php
-                                            $rental = $group->first();
-                                            $quantity = $group->sum('quantity');
+                                            $paymentTotal = $group->sum(fn ($rental) => $rental->quantity * $rental->unitPrice());
                                         @endphp
-                                        <li class="money-row small text-body-secondary py-1">
-                                            <span>
-                                                {{ $quantity }} × {{ $rental->equipment->name }}
-                                                <small class="d-block text-success">Paid · <a href="{{ route('payment.receipt', ['payment' => $rental->payment_id]) }}" class="text-body">View receipt</a></small>
-                                            </span>
-                                            <span class="money-row-amount">RM{{ number_format($quantity * $rental->unitPrice(), 2) }}</span>
+                                        <li class="border-bottom py-2">
+                                            <div class="d-flex justify-content-between align-items-start gap-3">
+                                                <span class="fw-semibold">Receipt items</span>
+                                                <span class="money-row-amount">RM{{ number_format($paymentTotal, 2) }}</span>
+                                            </div>
+                                            <ul class="list-unstyled small text-body-secondary my-2">
+                                                @foreach ($group as $rental)
+                                                    <li>{{ $rental->quantity }} × {{ $rental->equipment->name }} · RM{{ number_format($rental->quantity * $rental->unitPrice(), 2) }}</li>
+                                                @endforeach
+                                            </ul>
+                                            <small class="text-success">Paid · <a href="{{ route('payment.receipt', ['payment' => $paymentId]) }}" class="text-body">View receipt</a></small>
                                         </li>
                                     @endforeach
                                 </ul>

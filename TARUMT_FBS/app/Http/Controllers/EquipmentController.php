@@ -22,9 +22,13 @@ class EquipmentController extends Controller
 {
     public function index(Request $request)
     {
-        $view = in_array($request->query('view'), ['inventory', 'current', 'past'], true)
+        $view = in_array($request->query('view'), ['inventory', 'rentals'], true)
             ? $request->query('view')
             : 'inventory';
+        $rentalStatus = in_array($request->query('rental_status'), ['all', 'waiting', 'pickup', 'current', 'past'], true)
+            ? $request->query('rental_status')
+            : 'all';
+        $rentalStatus = $rentalStatus === 'pickup' ? 'waiting' : $rentalStatus;
         $search = trim((string) $request->query('search', ''));
         $buildingOptions = Facility::whereNotNull('building')->distinct()->orderBy('building')->pluck('building', 'building')->all();
         $requestedBuilding = (string) $request->query('building', '');
@@ -32,7 +36,7 @@ class EquipmentController extends Controller
 
         $query = Equipment::with('facility')
             ->withSum(['rentals as out_now' => function ($query) {
-                $query->holdingStock()->whereHas('booking', function ($query) {
+                $query->holdingStock()->whereNotNull('collected_at')->whereHas('booking', function ($query) {
                     AvailabilityService::onlyTaken($query)->where('starts_at', '<=', now());
                 });
             }], 'quantity')
@@ -50,36 +54,85 @@ class EquipmentController extends Controller
 
         $equipment = (clone $query)->paginate(10)->withQueryString();
         $allEquipment = (clone $query)->get();
-        $freeNow = $allEquipment->mapWithKeys(fn ($item) => [$item->id => max(0, $item->stock - (int) $item->out_now)]);
 
-        $rentalsQuery = Rental::with('booking.member.user', 'booking.unit.facility', 'equipment', 'penalty')
-            ->whereHas('booking', fn ($query) => $query->whereNotIn('status', AvailabilityService::NOT_TAKEN_STATUSES));
-        if ($view === 'current') {
-            $rentalsQuery->holdingStock()->whereHas('booking', fn ($booking) => $booking->where('starts_at', '<=', now()));
-        } elseif ($view === 'past') {
-            $rentalsQuery->whereIn('return_status', Rental::RETURN_STATUSES);
+        $paidRentalLines = function ($query): void {
+            $query->whereNotNull('payment_id')
+                ->whereHas('payment', fn ($payment) => $payment->where('status', 'paid'));
+        };
+        $rentalLineFilter = function ($query) use ($rentalStatus, $paidRentalLines): void {
+            $paidRentalLines($query);
+
+            if ($rentalStatus === 'waiting') {
+                $query->whereNull('return_status')->whereNull('collected_at');
+            } elseif ($rentalStatus === 'current') {
+                $query->whereNull('return_status')->whereNotNull('collected_at');
+            } elseif ($rentalStatus === 'past') {
+                $query->whereIn('return_status', Rental::RETURN_STATUSES);
+            } else {
+                $query->where(function ($query) {
+                    $query->whereNull('return_status')->orWhereIn('return_status', Rental::RETURN_STATUSES);
+                });
+            }
+        };
+        $pastRentalLines = function ($query) use ($paidRentalLines): void {
+            $paidRentalLines($query);
+            $query->whereIn('return_status', Rental::RETURN_STATUSES);
+        };
+        $withRentalItems = function ($query) use ($rentalLineFilter): void {
+            $rentalLineFilter($query);
+            $query->with(['equipment', 'penalty'])->orderBy('equipment_id')->orderBy('id');
+        };
+
+        $rentalsQuery = Booking::with([
+            'member.user',
+            'unit.facility',
+            'rentals' => $withRentalItems,
+        ])->whereNotIn('status', AvailabilityService::NOT_TAKEN_STATUSES);
+
+        if ($rentalStatus === 'past') {
+            $rentalsQuery->whereHas('rentals', $pastRentalLines);
+        } elseif ($rentalStatus === 'waiting') {
+            $rentalsQuery->whereHas('rentals', function ($query) use ($paidRentalLines) {
+                $paidRentalLines($query);
+                $query->whereNull('return_status')->whereNull('collected_at');
+            });
+        } elseif ($rentalStatus === 'current') {
+            $rentalsQuery->where('status', 'checked_in')
+                ->where('starts_at', '<=', now())
+                ->whereHas('rentals', $rentalLineFilter);
+        } else {
+            $rentalsQuery->whereHas('rentals', $rentalLineFilter);
         }
+
         if ($selectedBuilding) {
-            $rentalsQuery->whereHas('booking.unit.facility', fn ($facility) => $facility->where('building', $selectedBuilding));
+            $rentalsQuery->whereHas('unit.facility', fn ($facility) => $facility->where('building', $selectedBuilding));
         }
         if ($search !== '') {
-            $rentalsQuery->where(function ($query) use ($search) {
-                $query->whereHas('equipment', fn ($equipment) => $equipment->where('name', 'like', '%' . $search . '%'))
-                    ->orWhereHas('booking.member.user', fn ($user) => $user->where('name', 'like', '%' . $search . '%'))
-                    ->orWhereHas('booking.unit', fn ($unit) => $unit->where('name', 'like', '%' . $search . '%'))
-                    ->orWhereHas('booking.unit.facility', fn ($facility) => $facility->where('name', 'like', '%' . $search . '%')->orWhere('building', 'like', '%' . $search . '%'));
+            $rentalsQuery->where(function ($query) use ($search, $rentalLineFilter) {
+                $query->whereHas('rentals', function ($rentals) use ($search, $rentalLineFilter) {
+                    $rentalLineFilter($rentals);
+                    $rentals->whereHas('equipment', fn ($equipment) => $equipment->where('name', 'like', '%' . $search . '%'));
+                })
+                    ->orWhereHas('member.user', fn ($user) => $user->where('name', 'like', '%' . $search . '%'))
+                    ->orWhereHas('unit', fn ($unit) => $unit->where('name', 'like', '%' . $search . '%'))
+                    ->orWhereHas('unit.facility', fn ($facility) => $facility->where('name', 'like', '%' . $search . '%')->orWhere('building', 'like', '%' . $search . '%'));
             });
         }
-        $rentals = $rentalsQuery->latest('updated_at')->paginate(10)->withQueryString();
+
+        $rentals = $rentalsQuery->latest('starts_at')->paginate(10)->withQueryString();
         $returnBooking = null;
 
-        if ($view === 'current' && $request->filled('return_booking')) {
+        if ($view === 'rentals' && $request->filled('return_booking')) {
             $returnBooking = Booking::with('member.user', 'unit.facility')
+                ->where('status', 'checked_in')
                 ->find($request->integer('return_booking'));
 
             if ($returnBooking) {
                 $returnBooking->setRelation('rentals', Rental::with('equipment', 'payment')
-                    ->holdingStock()
+                    ->whereNull('return_status')
+                    ->whereNotNull('payment_id')
+                    ->whereNotNull('collected_at')
+                    ->whereHas('payment', fn ($payment) => $payment->where('status', 'paid'))
                     ->where('booking_id', $returnBooking->id)
                     ->whereHas('booking', fn ($booking) => AvailabilityService::onlyTaken($booking)->where('starts_at', '<=', now()))
                     ->orderBy('equipment_id')
@@ -88,25 +141,39 @@ class EquipmentController extends Controller
             }
         }
 
-        return view('facility.admin.equipment', [
+        $data = [
             'equipment' => $equipment,
             'editing' => $allEquipment->firstWhere('id', $request->integer('equipment')),
             'rentals' => $rentals,
             'returnBooking' => $returnBooking,
             'view' => $view,
+            'rentalStatus' => $rentalStatus,
+            'rentalStatusOptions' => ['all' => 'All rental statuses', 'waiting' => 'Waiting', 'current' => 'Current holding', 'past' => 'Past rental'],
             'search' => $search,
             'selectedBuilding' => $selectedBuilding,
             'venueOptions' => ['' => 'All venues'] + $buildingOptions,
             'facilityOptions' => Facility::orderBy('building')->orderBy('id')->get()
                 ->mapWithKeys(fn ($facility) => [$facility->id => $facility->name . ' · ' . $facility->building])
                 ->all(),
-            'freeNow' => $freeNow,
             'outNow' => $allEquipment->sum(fn ($item) => (int) $item->out_now),
             'lateToday' => Rental::where('return_status', 'late')->where('updated_at', '>=', today())->count(),
             'damagedThisMonth' => Rental::where('return_status', 'damaged')->where('updated_at', '>=', now()->startOfMonth())->count(),
-            'currentRentalCount' => Rental::holdingStock()->whereHas('booking', fn ($booking) => $booking->whereNotIn('status', AvailabilityService::NOT_TAKEN_STATUSES)->where('starts_at', '<=', now()))->count(),
+            'pickupCount' => Booking::where('status', 'checked_in')
+                ->where('starts_at', '<=', now())
+                ->whereHas('rentals', fn ($query) => $query->whereNull('return_status')->whereNull('collected_at')->whereNotNull('payment_id')->whereHas('payment', fn ($payment) => $payment->where('status', 'paid')))
+                ->count(),
+            'currentRentalCount' => Booking::where('status', 'checked_in')
+                ->where('starts_at', '<=', now())
+                ->whereHas('rentals', fn ($query) => $query->whereNull('return_status')->whereNotNull('collected_at')->whereNotNull('payment_id')->whereHas('payment', fn ($payment) => $payment->where('status', 'paid')))
+                ->count(),
             'pastRentalCount' => Rental::whereIn('return_status', Rental::RETURN_STATUSES)->whereHas('booking', fn ($booking) => $booking->whereNotIn('status', AvailabilityService::NOT_TAKEN_STATUSES))->count(),
-        ]);
+        ];
+
+        if ($request->ajax()) {
+            return view('facility.admin.partials.equipment-results', $data);
+        }
+
+        return view('facility.admin.equipment', $data);
     }
 
     public function store(Request $request)
@@ -147,6 +214,11 @@ class EquipmentController extends Controller
             'return_status' => ['required', Rule::in(Rental::RETURN_STATUSES)],
         ]);
 
+        if (! $rental->collected_at) {
+            return redirect()->route('facility.admin.equipment', ['view' => 'rentals', 'rental_status' => 'waiting'])
+                ->withErrors(['return_status' => 'Confirm the equipment handover before recording a return.']);
+        }
+
         if ($rental->booking->starts_at->gt(now())) {
             return redirect()->route('facility.admin.equipment')
                 ->withErrors(['return_status' => 'This booking has not started yet, so nothing can be returned.']);
@@ -154,6 +226,11 @@ class EquipmentController extends Controller
 
         [$penalty, $notice] = DB::transaction(function () use ($rental, $data) {
             $fresh = Rental::with('equipment', 'booking.member.user')->lockForUpdate()->findOrFail($rental->id);
+            if (! $fresh->collected_at) {
+                throw \Illuminate\Validation\ValidationException::withMessages([
+                    'return_status' => 'Confirm the equipment handover before recording a return.',
+                ]);
+            }
             $oldStatus = $fresh->return_status;
             $changed = $oldStatus !== $data['return_status'];
             $item = $fresh->quantity . ' x ' . $fresh->equipment->name;
@@ -208,7 +285,7 @@ class EquipmentController extends Controller
 
         $rental->load('booking.member.user', 'equipment');
         $name = $rental->booking->member->user->name;
-        $redirect = redirect()->route('facility.admin.equipment', ['view' => 'current'])
+        $redirect = redirect()->route('facility.admin.equipment', ['view' => 'rentals', 'rental_status' => 'all'])
             ->with('status', $name . ': ' . $rental->equipment->name . ' marked ' . $rental->return_status . '.');
 
         if ($penalty && $penalty->type === 'fine') {
@@ -219,6 +296,45 @@ class EquipmentController extends Controller
         }
 
         return $redirect;
+    }
+
+    public function collectBooking(Booking $booking)
+    {
+        $collectedAt = now();
+
+        $count = DB::transaction(function () use ($booking, $collectedAt) {
+            $freshBooking = Booking::lockForUpdate()->findOrFail($booking->id);
+
+            if ($freshBooking->status !== 'checked_in' || $freshBooking->starts_at->gt($collectedAt)) {
+                throw \Illuminate\Validation\ValidationException::withMessages([
+                    'collection' => 'The member must check in before you confirm equipment collection.',
+                ]);
+            }
+
+            $rentals = Rental::query()
+                ->where('booking_id', $freshBooking->id)
+                ->whereNull('return_status')
+                ->whereNull('collected_at')
+                ->whereNotNull('payment_id')
+                ->whereHas('payment', fn ($payment) => $payment->where('status', 'paid'))
+                ->lockForUpdate()
+                ->get();
+
+            if ($rentals->isEmpty()) {
+                throw \Illuminate\Validation\ValidationException::withMessages([
+                    'collection' => 'This booking has no paid equipment waiting for collection.',
+                ]);
+            }
+
+            foreach ($rentals as $rental) {
+                $rental->update(['collected_at' => $collectedAt]);
+            }
+
+            return $rentals->count();
+        });
+
+        return redirect()->route('facility.admin.equipment', ['view' => 'rentals', 'rental_status' => 'all'])
+            ->with('status', 'Confirmed handover for BK-' . str_pad($booking->id, 5, '0', STR_PAD_LEFT) . ' (' . $count . ' equipment line' . ($count === 1 ? '' : 's') . ').');
     }
 
     public function returnBooking(Request $request, Booking $booking)
@@ -232,14 +348,15 @@ class EquipmentController extends Controller
         $result = DB::transaction(function () use ($booking, $data, $returnRecordedAt) {
             $freshBooking = Booking::with('member.user')->lockForUpdate()->findOrFail($booking->id);
 
-            if ($freshBooking->starts_at->gt(now())) {
+            if ($freshBooking->status !== 'checked_in' || $freshBooking->starts_at->gt(now())) {
                 throw \Illuminate\Validation\ValidationException::withMessages([
-                    'items' => 'This booking has not started yet, so its equipment cannot be returned.',
+                    'items' => 'The member must be checked in before equipment can be returned.',
                 ]);
             }
 
             $rentals = Rental::with('equipment')
                 ->holdingStock()
+                ->whereNotNull('collected_at')
                 ->where('booking_id', $freshBooking->id)
                 ->whereHas('booking', fn ($query) => AvailabilityService::onlyTaken($query)->where('starts_at', '<=', now()))
                 ->orderBy('equipment_id')
@@ -303,6 +420,7 @@ class EquipmentController extends Controller
                             'payment_id' => $rental->payment_id,
                             'quantity' => $quantity,
                             'unit_price' => $rental->unitPrice(),
+                            'collected_at' => $rental->collected_at,
                             'return_status' => $status,
                         ]);
                         $line->setRelation('equipment', $rental->equipment);
@@ -369,11 +487,16 @@ class EquipmentController extends Controller
         $depositRefunds = [];
         foreach ($result['deposit_refund_rental_ids'] as $rentalId) {
             $rental = Rental::findOrFail($rentalId);
-            $depositRefunds[] = RefundServiceClient::refund(
+            $refundData = RefundServiceClient::refund(
                 $rental->payment_id,
                 (float) $rental->deposit,
                 'Deposit returned'
             );
+            $depositRefunds[] = [
+                'ok' => is_array($refundData),
+                'data' => $refundData,
+                'message' => RefundServiceClient::$message,
+            ];
         }
 
         foreach ($result['damaged_deposit_payment_ids'] as $retainedDeposit) {
@@ -405,11 +528,12 @@ class EquipmentController extends Controller
             $statusMessage .= ' Deposits were retained for the affected rental invoice(s).';
         }
 
-        $response = redirect()->route('facility.admin.equipment', ['view' => 'current'])->with('status', $statusMessage);
+        $response = redirect()->route('facility.admin.equipment', ['view' => 'rentals', 'rental_status' => 'all'])->with('status', $statusMessage);
 
         $failedRefund = collect($depositRefunds)->first(fn ($refund) => ! $refund['ok']);
         if ($failedRefund) {
-            $response->with('warning', 'Return recorded, but M4 did not confirm the deposit refund. ' . $failedRefund['message']);
+            $message = $failedRefund['message'] ?: 'The payment service did not confirm the refund.';
+            $response->with('warning', 'Return recorded, but M4 did not confirm the deposit refund. ' . $message);
         }
 
         return $response;

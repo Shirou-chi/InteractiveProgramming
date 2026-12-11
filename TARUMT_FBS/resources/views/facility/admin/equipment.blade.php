@@ -12,7 +12,7 @@
     <header class="d-flex flex-wrap align-items-end justify-content-between gap-3 mb-4 mb-md-5">
         <div>
             <h1 class="mb-2">Equipment</h1>
-            <p class="text-body-secondary mb-0">{{ $outNow }} items currently held · {{ $lateToday }} late returns today · {{ $damagedThisMonth }} damaged returns this month.</p>
+            <p class="text-body-secondary mb-0">{{ $outNow }} items physically held · {{ $lateToday }} late returns today · {{ $damagedThisMonth }} damaged returns this month.</p>
         </div>
         <button type="button" class="btn btn-secondary" data-bs-toggle="modal" data-bs-target="#item-modal">Add item</button>
     </header>
@@ -25,7 +25,13 @@
         <div class="alert alert-danger" role="alert">{{ session('error') }}</div>
     @endif
 
-    @if ($view === 'current' && request()->filled('return_booking'))
+    @if (session('warning'))
+        <div class="alert alert-warning" role="alert">{{ session('warning') }}</div>
+    @endif
+
+    @error('collection')<div class="alert alert-danger" role="alert">{{ $message }}</div>@enderror
+
+    @if ($view === 'rentals' && request()->filled('return_booking'))
         <div class="modal fade" id="equipment-return-modal" tabindex="-1" aria-labelledby="equipment-return-title" aria-hidden="true">
             <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
                 <div class="modal-content">
@@ -78,7 +84,7 @@
                         @endif
                     </div>
                     <div class="modal-footer">
-                        <a href="{{ route('facility.admin.equipment', ['view' => 'current']) }}" class="btn btn-secondary">Cancel</a>
+                        <a href="{{ route('facility.admin.equipment', ['view' => 'rentals', 'rental_status' => 'current']) }}" class="btn btn-secondary">Cancel</a>
                         @if ($returnBooking && $returnBooking->rentals->isNotEmpty())
                             <button type="submit" form="equipment-return-form" class="btn btn-primary">Save return and process deposit</button>
                         @endif
@@ -93,95 +99,63 @@
             <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
                 <nav class="nav nav-pills" aria-label="Equipment views">
                     <a class="nav-link {{ $view === 'inventory' ? 'active' : '' }}" href="{{ route('facility.admin.equipment', array_filter(['view' => 'inventory', 'search' => $search, 'building' => $selectedBuilding])) }}" @if ($view === 'inventory') aria-current="page" @endif>Inventory</a>
-                    <a class="nav-link {{ $view === 'current' ? 'active' : '' }}" href="{{ route('facility.admin.equipment', array_filter(['view' => 'current', 'search' => $search, 'building' => $selectedBuilding])) }}" @if ($view === 'current') aria-current="page" @endif>Current holding <span class="badge text-bg-secondary ms-1">{{ $currentRentalCount }}</span></a>
-                    <a class="nav-link {{ $view === 'past' ? 'active' : '' }}" href="{{ route('facility.admin.equipment', array_filter(['view' => 'past', 'search' => $search, 'building' => $selectedBuilding])) }}" @if ($view === 'past') aria-current="page" @endif>Past rental <span class="badge text-bg-secondary ms-1">{{ $pastRentalCount }}</span></a>
+                    <a class="nav-link {{ $view === 'rentals' ? 'active' : '' }}" href="{{ route('facility.admin.equipment', array_filter(['view' => 'rentals', 'rental_status' => 'all', 'search' => $search, 'building' => $selectedBuilding])) }}" @if ($view === 'rentals') aria-current="page" @endif>Rentals</a>
                 </nav>
-                <form method="get" action="{{ route('facility.admin.equipment') }}" class="row g-2 align-items-end flex-grow-1 justify-content-end" data-auto-filter>
+                <form method="get" action="{{ route('facility.admin.equipment') }}" class="row g-2 align-items-end flex-grow-1 justify-content-end" data-live-list="#equipment-results">
                     <input type="hidden" name="view" value="{{ $view }}">
-                    <div class="col-sm-6 col-lg-4">
+                    @if ($view === 'rentals')
+                        <div class="col-sm-6 col-lg-3">
+                            <x-dropdown label="Rental status" name="rental_status" id="rental-status" :options="$rentalStatusOptions" :selected="$rentalStatus" />
+                        </div>
+                    @endif
+                    <div class="col-sm-6 col-lg-{{ $view === 'rentals' ? '3' : '4' }}">
                         <label for="equipment-search" class="form-label">Search</label>
-                        <input id="equipment-search" name="search" value="{{ $search }}" class="form-control" placeholder="Item, venue, unit or member" autocomplete="off">
+                        <input type="search" id="equipment-search" name="search" value="{{ $search }}" class="form-control" placeholder="Item, venue, unit or member" autocomplete="off">
                     </div>
-                    <div class="col-sm-6 col-lg-4">
+                    <div class="col-sm-6 col-lg-{{ $view === 'rentals' ? '3' : '4' }}">
                         <x-dropdown label="Venue" name="building" id="equipment-building" :options="$venueOptions" :selected="$selectedBuilding" />
                     </div>
                     <div class="col-auto">
-                        <a href="{{ route('facility.admin.equipment', ['view' => $view]) }}" class="btn btn-secondary">Reset</a>
+                        <a href="{{ route('facility.admin.equipment', ['view' => $view, 'rental_status' => $view === 'rentals' ? 'all' : null]) }}" class="btn btn-secondary">Reset</a>
                     </div>
                 </form>
             </div>
+            @if ($view === 'rentals')
+                <p class="small text-body-secondary mb-3">Filter by rental status or search by booking, item, venue, unit, or member. Confirm collection after check-in; only collected items are current holdings.</p>
+            @endif
 
-            @if ($view === 'inventory')
-                <div class="table-responsive">
-                    <table class="table align-middle mb-0">
-                        <thead><tr><th scope="col">Item</th><th scope="col">Facility</th><th scope="col" class="text-end">Availability</th><th scope="col" class="text-end">Rental price</th><th scope="col" class="text-end">Actions</th></tr></thead>
-                        <tbody>
-                        @forelse ($equipment as $item)
-                            @php
-                                $free = $freeNow[$item->id];
-                                $availabilityPercent = $item->stock > 0 ? (int) round($free / $item->stock * 100) : 0;
-                                $availabilityTone = $free === 0 ? 'danger' : ($free <= 2 && $free < $item->stock ? 'warning' : 'success');
-                                $availabilityLabel = $free === 0 ? 'Out of stock' : ($availabilityTone === 'warning' ? 'Low stock' : 'In stock');
-                            @endphp
-                            <tr>
-                                <th scope="row" class="fw-medium">{{ $item->name }}</th>
-                                <td>{{ $item->facility->name }}<span class="d-block small text-body-secondary">{{ $item->facility->building }}</span></td>
-                                <td class="text-end text-nowrap">
-                                    <div class="d-inline-block text-start" style="min-width: 9rem; max-width: 12rem; width: 100%">
-                                        <div class="d-flex justify-content-between align-items-center gap-2">
-                                            <span class="fs-5 fw-semibold lh-1">{{ $free }} <span class="fs-6 fw-normal">available</span></span>
-                                            <span class="badge text-bg-{{ $availabilityTone }}">{{ $availabilityLabel }}</span>
-                                        </div>
-                                        <div class="progress mt-2" style="height: .4rem" role="progressbar" aria-label="{{ $free }} of {{ $item->stock }} items available" aria-valuenow="{{ $availabilityPercent }}" aria-valuemin="0" aria-valuemax="100">
-                                            <div class="progress-bar bg-{{ $availabilityTone }}" style="width: {{ $availabilityPercent }}%"></div>
-                                        </div>
-                                        <span class="d-block small text-body-secondary mt-1">{{ $item->stock - $free }} out <span aria-hidden="true">·</span> {{ $item->stock }} rentable stock</span>
+            <div id="equipment-results">
+                @include('facility.admin.partials.equipment-results')
+            </div>
+            @if ($view === 'rentals')
+                <div class="modal fade" id="equipment-collection-modal" tabindex="-1" aria-labelledby="equipment-collection-title" aria-hidden="true">
+                    <div class="modal-dialog modal-dialog-centered">
+                        <div class="modal-content">
+                            <form id="equipment-collection-form" method="post" action="#">
+                                @csrf @method('PUT')
+                                <div class="modal-header px-4">
+                                    <div>
+                                        <h2 class="modal-title fs-4" id="equipment-collection-title">Confirm equipment collection</h2>
+                                        <p class="small text-body-secondary mb-0">Confirm after the member has checked in and received these items.</p>
                                     </div>
-                                </td>
-                                <td class="text-end text-nowrap">RM{{ number_format($item->rental_price, 2) }}</td>
-                                <td class="text-end"><a href="{{ route('facility.admin.equipment', array_filter(['view' => 'inventory', 'equipment' => $item->id, 'page' => $equipment->currentPage(), 'search' => $search, 'building' => $selectedBuilding])) }}" class="btn btn-sm btn-secondary">Edit<span class="visually-hidden"> {{ $item->name }}</span></a></td>
-                            </tr>
-                        @empty
-                            <tr><td colspan="5" class="text-body-secondary">No equipment matches these filters.</td></tr>
-                        @endforelse
-                        </tbody>
-                    </table>
+                                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                                </div>
+                                <div class="modal-body px-4">
+                                    <dl class="row mb-0">
+                                        <dt class="col-sm-4">Booking</dt><dd class="col-sm-8" id="collection-booking"></dd>
+                                        <dt class="col-sm-4">Member</dt><dd class="col-sm-8" id="collection-member"></dd>
+                                        <dt class="col-sm-4">Facility / unit</dt><dd class="col-sm-8" id="collection-unit"></dd>
+                                        <dt class="col-sm-4">Equipment</dt><dd class="col-sm-8"><ul id="collection-items" class="list-unstyled mb-0"></ul></dd>
+                                    </dl>
+                                </div>
+                                <div class="modal-footer px-4">
+                                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                                    <button type="submit" class="btn btn-primary">Confirm collection</button>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
                 </div>
-                @include('facility.partials.pager', ['items' => $equipment, 'label' => 'Inventory pages'])
-
-            @else
-                <div class="table-responsive">
-                    <table class="table align-middle mb-0">
-                        <thead><tr><th scope="col">Equipment</th><th scope="col">Member</th><th scope="col">Facility / unit</th><th scope="col" class="text-end">Qty</th>@if ($view === 'current')<th scope="col">Due back</th><th scope="col">Action</th>@else<th scope="col">Return status</th><th scope="col">Updated</th><th scope="col" class="text-end">Penalty</th>@endif</tr></thead>
-                        <tbody>
-                        @forelse ($rentals as $rental)
-                            @php
-                                $rentalMember = $rental->booking->member->user;
-                                $rentalLate = $rental->dueAt()->lt(now());
-                            @endphp
-                            <tr>
-                                <th scope="row" class="fw-medium">{{ $rental->equipment->name }}</th>
-                                <td>{{ $rentalMember->name }}</td>
-                                <td>{{ $rental->booking->unit->facility->name }}<span class="d-block small text-body-secondary">{{ $rental->booking->unit->name }}</span></td>
-                                <td class="text-end">{{ $rental->quantity }}</td>
-                                @if ($view === 'current')
-                                    <td class="text-nowrap {{ $rentalLate ? 'text-warning' : '' }}">{{ $rental->dueAt()->format('d M Y, H:i') }}{{ $rentalLate ? ' · Late' : '' }}</td>
-                                    <td><a href="{{ route('facility.admin.equipment', array_filter(['view' => 'current', 'return_booking' => $rental->booking_id, 'page' => $rentals->currentPage(), 'search' => $search, 'building' => $selectedBuilding])) }}" class="btn btn-sm btn-secondary">Record return</a></td>
-                                @else
-                                    <td>
-                                        <span class="badge {{ $rental->return_status === 'returned' ? 'text-bg-success' : ($rental->return_status === 'late' ? 'text-bg-warning' : 'text-bg-danger') }}">{{ ucfirst($rental->return_status) }}</span>
-                                    </td>
-                                    <td class="text-nowrap">{{ $rental->updated_at->format('d M Y, H:i') }}</td>
-                                    <td class="text-end">{{ $rental->penalty ? 'RM' . number_format($rental->penalty->amount, 2) : '—' }}</td>
-                                @endif
-                            </tr>
-                        @empty
-                            <tr><td colspan="{{ $view === 'current' ? 6 : 7 }}" class="text-body-secondary">{{ $view === 'current' ? 'No equipment is currently being held.' : 'No past rentals match these filters.' }}</td></tr>
-                        @endforelse
-                        </tbody>
-                    </table>
-                </div>
-                @include('facility.partials.pager', ['items' => $rentals, 'label' => $view === 'current' ? 'Current rental pages' : 'Past rental pages'])
             @endif
 
             @error('return_status')<div class="alert alert-danger mt-3 mb-0" role="alert">{{ $message }}</div>@enderror
@@ -290,15 +264,40 @@
     </div>
 @endsection
 
-@if ($fromNew || ($editing && $view === 'inventory') || ($view === 'current' && request()->filled('return_booking')))
+@if ($fromNew || ($editing && $view === 'inventory') || $view === 'rentals')
     @push('scripts')
         <script>
             document.addEventListener('DOMContentLoaded', function () {
+                @if ($view === 'rentals')
+                    const collectionModal = document.getElementById('equipment-collection-modal');
+                    collectionModal?.addEventListener('show.bs.modal', function (event) {
+                        const trigger = event.relatedTarget;
+                        if (!trigger) return;
+                        document.getElementById('equipment-collection-form').action = trigger.dataset.collectionUrl;
+                        document.getElementById('collection-booking').textContent = trigger.dataset.collectionBooking;
+                        document.getElementById('collection-member').textContent = trigger.dataset.collectionMember;
+                        document.getElementById('collection-unit').textContent = trigger.dataset.collectionUnit;
+                        const itemsList = document.getElementById('collection-items');
+                        itemsList.replaceChildren();
+                        JSON.parse(trigger.dataset.collectionItems || '[]').forEach(function (item) {
+                            const row = document.createElement('li');
+                            const name = document.createElement('span');
+                            const quantity = document.createElement('span');
+                            row.className = 'd-flex justify-content-between gap-3 py-1';
+                            name.className = 'fw-medium';
+                            name.textContent = item.name;
+                            quantity.className = 'text-body-secondary text-nowrap';
+                            quantity.textContent = '× ' + item.quantity;
+                            row.append(name, quantity);
+                            itemsList.append(row);
+                        });
+                    });
+                @endif
                 @if ($fromNew || ($editing && $view === 'inventory'))
                     const itemModal = document.getElementById('{{ $fromNew ? 'item-modal' : 'edit-item-modal' }}');
                     if (itemModal) bootstrap.Modal.getOrCreateInstance(itemModal).show();
                 @endif
-                @if ($view === 'current' && request()->filled('return_booking'))
+                @if ($view === 'rentals' && request()->filled('return_booking'))
                     const returnModal = document.getElementById('equipment-return-modal');
                     if (returnModal) bootstrap.Modal.getOrCreateInstance(returnModal).show();
                 @endif

@@ -24,12 +24,18 @@ class ScheduleController extends Controller
         $slots = collect($creator->slotsFor($facility, today()->toDateString()))
             ->unique(fn ($slot) => $slot['starts_at']->format('H:i'));
 
-        return view('facility.admin.schedule', [
+        $data = [
             'facilities' => $facilities,
             'facility' => $facility,
             'bookingLabel' => $creator->bookingLabel(),
             'slots' => $slots,
-        ]);
+        ];
+
+        if ($request->ajax()) {
+            return view('facility.admin.partials.schedule-content', $data);
+        }
+
+        return view('facility.admin.schedule', $data);
     }
 
     public function update(Request $request, Facility $facility)
