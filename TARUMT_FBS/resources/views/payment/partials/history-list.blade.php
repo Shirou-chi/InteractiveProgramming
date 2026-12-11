@@ -63,6 +63,9 @@
                                     @elseif ($payment->amount > 0)
                                         · <a href="{{ route('payment.refund-request', ['payment' => $payment->id]) }}" class="fw-medium text-body">Ask for a refund</a>
                                     @endif
+                                @elseif ($payment->status === 'partially_refunded')
+                                    · <a href="{{ route('payment.receipt', $payment) }}" class="fw-medium text-body">Receipt</a>
+                                    · RM{{ number_format($payment->refunds->where('status', 'approved')->sum('amount'), 2) }} refunded
                                 @elseif ($payment->status === 'pending')
                                     @if ($payment->shares->isNotEmpty())
                                         · RM{{ number_format($payment->shares->where('status', 'paid')->sum('amount'), 2) }} of RM{{ number_format($payment->amount, 2) }} paid

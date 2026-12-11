@@ -596,7 +596,7 @@ class EventRequestController extends Controller
     {
         $paid = $event->payments()
             ->where(function ($query) {
-                $query->where('status', 'paid')->orWhereHas('shares', function ($query) {
+                $query->whereIn('status', ['paid', 'partially_refunded'])->orWhereHas('shares', function ($query) {
                     $query->where('status', 'paid');
                 });
             })
@@ -627,7 +627,7 @@ class EventRequestController extends Controller
     {
         $paid = $event->payments()
             ->where(function ($query) {
-                $query->where('status', 'paid')->orWhereHas('shares', function ($query) {
+                $query->whereIn('status', ['paid', 'partially_refunded'])->orWhereHas('shares', function ($query) {
                     $query->where('status', 'paid');
                 });
             })

@@ -1135,7 +1135,7 @@ class CheckoutController extends Controller
 
     private function isPaid(Booking $booking)
     {
-        return $booking->payments()->where('status', 'paid')->exists();
+        return $booking->payments()->whereIn('status', ['paid', 'partially_refunded'])->exists();
     }
 
     private function findPromo($code, $bookingId)

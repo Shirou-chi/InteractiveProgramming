@@ -7,6 +7,7 @@ namespace App\Http\Controllers;
 use App\Models\Member;
 use App\Models\Payment;
 use App\Models\PaymentShare;
+use App\Models\Refund;
 use App\Support\ListTools;
 use Illuminate\Http\Request;
 use Stripe\Exception\ApiErrorException;
@@ -16,7 +17,7 @@ class PaymentHistoryController extends Controller
 {
     const TYPES = ['' => 'All types', 'booking' => 'Booking', 'equipment' => 'Equipment', 'deposit' => 'Event deposit', 'balance' => 'Event balance', 'split' => 'Split share'];
 
-    const STATUSES = ['' => 'All statuses', 'paid' => 'Paid', 'pending' => 'Pending', 'refunded' => 'Refunded', 'expired' => 'Expired'];
+    const STATUSES = ['' => 'All statuses', 'paid' => 'Paid', 'pending' => 'Pending', 'partially_refunded' => 'Partly refunded', 'refunded' => 'Refunded', 'expired' => 'Expired'];
 
     const SORTS = ['newest' => 'Newest', 'oldest' => 'Oldest', 'amount-high' => 'Amount high-low', 'amount-low' => 'Amount low-high'];
 
@@ -37,8 +38,19 @@ class PaymentHistoryController extends Controller
             $query->where('member_id', Member::current()?->user_id);
         })
             ->doesntHave('shares')
-            ->where('status', 'paid')
+            ->whereIn('status', ['paid', 'partially_refunded'])
             ->whereBetween('paid_at', [now()->startOfYear(), now()->endOfYear()])
+            ->sum('amount');
+
+        $paidThisYear = $paidThisYear - Refund::where('status', 'approved')
+            ->whereHas('payment', function ($query) {
+                $query->whereHas('booking', function ($query) {
+                    $query->where('member_id', Member::current()?->user_id);
+                })
+                    ->doesntHave('shares')
+                    ->where('status', 'partially_refunded')
+                    ->whereBetween('paid_at', [now()->startOfYear(), now()->endOfYear()]);
+            })
             ->sum('amount');
 
         $paidThisYear = $paidThisYear + PaymentShare::where('member_id', $memberId)
@@ -209,7 +221,7 @@ class PaymentHistoryController extends Controller
 
     public function receipt(Payment $payment)
     {
-        if ($payment->status !== 'paid' || $payment->booking->member_id != Member::current()?->user_id) {
+        if (! in_array($payment->status, ['paid', 'partially_refunded']) || $payment->booking->member_id != Member::current()?->user_id) {
             abort(404);
         }
 
@@ -256,7 +268,7 @@ class PaymentHistoryController extends Controller
 
     public function calendar(Payment $payment)
     {
-        if ($payment->status !== 'paid' || $payment->booking->member_id != Member::current()?->user_id) {
+        if (! in_array($payment->status, ['paid', 'partially_refunded']) || $payment->booking->member_id != Member::current()?->user_id) {
             abort(404);
         }
 
