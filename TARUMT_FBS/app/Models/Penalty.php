@@ -63,6 +63,7 @@ class Penalty extends Model
         $badges = [
             'active' => ['no-show', 'Active'],
             'appealed' => ['pending', 'Appeal pending'],
+            'expired' => ['neutral', 'Ended'],
             'lifted' => ['confirmed', 'Lifted'],
         ];
 

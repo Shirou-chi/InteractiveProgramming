@@ -107,6 +107,33 @@ class PenaltyService
             ->first();
     }
 
+    public static function expireBans(): int
+    {
+        return DB::transaction(function (): int {
+            $penaltyIds = Penalty::query()
+                ->where('type', 'ban')
+                ->whereIn('status', ['active', 'appealed'])
+                ->whereNotNull('ends_at')
+                ->where('ends_at', '<=', now())
+                ->lockForUpdate()
+                ->pluck('id');
+
+            if ($penaltyIds->isEmpty()) {
+                return 0;
+            }
+
+            PenaltyAppeal::query()
+                ->whereIn('penalty_id', $penaltyIds)
+                ->where('status', 'pending')
+                ->update(['status' => 'expired']);
+
+            return Penalty::query()
+                ->whereIn('id', $penaltyIds)
+                ->whereIn('status', ['active', 'appealed'])
+                ->update(['status' => 'expired']);
+        });
+    }
+
     public static function canAppeal(Penalty $penalty)
     {
         $hasAppeal = $penalty->appeals_exists ?? $penalty->appeals()->exists();
@@ -144,6 +171,15 @@ class PenaltyService
 
             if ($appeal->status !== 'pending') {
                 return false;
+            }
+
+            if ($penalty->type === 'ban' && $penalty->isOver()) {
+                $appeal->update(['status' => 'expired']);
+                if (in_array($penalty->status, ['active', 'appealed'], true)) {
+                    $penalty->update(['status' => 'expired']);
+                }
+
+                return 'expired';
             }
 
             $appeal->update(['status' => $approve ? 'approved' : 'rejected', 'reviewed_by' => $adminId]);

@@ -19,7 +19,9 @@ class AdminAppealController extends Controller
 {
     public function index(Request $request)
     {
-        $pending = PenaltyAppeal::with('penalty.member.user')->where('status', 'pending')->latest()->latest('id')->paginate(20)->withQueryString();
+        PenaltyService::expireBans();
+
+        $pending = PenaltyAppeal::with('penalty.member.user')->waiting()->latest()->latest('id')->paginate(20)->withQueryString();
         $decided = PenaltyAppeal::with('penalty.member.user')->where('status', '!=', 'pending')->latest('updated_at')->latest('id')->paginate(10, ['*'], 'decided_page')->withQueryString();
         $selected = $pending->first();
 
@@ -112,7 +114,11 @@ class AdminAppealController extends Controller
         $result = PenaltyService::decideAppeal($appeal, $approve, $request->user()->id, $reply);
 
         if (! $result) {
-            return back()->withErrors(['reply' => 'This appeal was already decided.']);
+            return back()->withErrors(['reply' => 'This appeal was already closed or decided.']);
+        }
+
+        if ($result === 'expired') {
+            return redirect()->route('member.admin.appeals')->with('status', 'The booking ban has ended, so the appeal was closed automatically.');
         }
 
         if ($result === 'closed') {

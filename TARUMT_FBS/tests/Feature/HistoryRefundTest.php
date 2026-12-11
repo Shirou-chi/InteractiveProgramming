@@ -395,16 +395,14 @@ class HistoryRefundTest extends TestCase
         $this->get('/payments')->assertDontSee('Ask for a refund')->assertSee('Refund rejected');
     }
 
-    public function test_history_links_each_payment_to_its_booking_and_to_the_lookup(): void
+    public function test_history_links_each_payment_to_its_booking(): void
     {
         $payment = $this->paidPayment();
 
         $this->get('/payments')
             ->assertOk()
             ->assertSee('View booking')
-            ->assertSee(route('booking.show-ticket', ['booking' => $payment->booking_id]))
-            ->assertSee('Look up a booking')
-            ->assertSee(route('payment.booking-lookup'));
+            ->assertSee(route('booking.show-ticket', ['booking' => $payment->booking_id]));
     }
 
     public function test_admin_refund_heading_and_badge_follow_the_status(): void

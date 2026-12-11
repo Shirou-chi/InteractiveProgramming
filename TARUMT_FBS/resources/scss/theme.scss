@@ -698,6 +698,9 @@ a:focus-visible,
 
 .card-stack { display: flex; flex-direction: column; gap: $spacer * 1.5; }
 .card-stack > :last-child { flex-grow: 1; }
+.admin-create-toggle .when-open { display: none; }
+.admin-create-toggle[open] .when-closed { display: none; }
+.admin-create-toggle[open] .when-open { display: inline; }
 
 .form-dropdown-toggle[aria-expanded="true"] { border-color: var(--fbs-accent); box-shadow: 0 0 0 2px var(--fbs-accent); }
 .form-dropdown-menu {

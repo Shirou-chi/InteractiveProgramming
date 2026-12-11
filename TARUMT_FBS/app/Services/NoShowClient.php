@@ -15,7 +15,7 @@ class NoShowClient
         $url = config('services.booking_noshow.url') ?: rtrim(config('app.url'), '/') . '/api/no-shows';
 
         try {
-            $response = Http::timeout(5)->get($url, [
+            $response = Http::timeout(5)->withHeaders(['X-Module-Key' => (string) config('services.module_api.key')])->get($url, [
                 'requestID' => 'M1-' . Str::uuid(),
                 'timeStamp' => now()->format('Y-m-d H:i:s'),
             ]);

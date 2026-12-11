@@ -40,7 +40,7 @@ class FacilityController extends Controller
         $member = $request->user() ? Member::current() : null;
 
         if ($mine) {
-            $eligibility = $member ? EligibilityClient::check($member->user_id) : null;
+            $eligibility = $member ? EligibilityClient::check($member->user_id, 'M2') : null;
             $role = $eligibility['role'] ?? ($member ? $member->accountType() : 'public');
             $blocked = ! empty($eligibility['banned']) || ($eligibility['accountStatus'] ?? 'active') !== 'active';
 
@@ -126,7 +126,7 @@ class FacilityController extends Controller
         $bookingLabel = FacilityTypeService::creatorFor($facility)->bookingLabel();
 
         $member = $request->user() ? Member::current() : null;
-        $eligibility = $member ? EligibilityClient::check($member->user_id) : null;
+        $eligibility = $member ? EligibilityClient::check($member->user_id, 'M2') : null;
         $yourPrice = null;
 
         if ($eligibility) {

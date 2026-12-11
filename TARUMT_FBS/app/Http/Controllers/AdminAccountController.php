@@ -20,13 +20,41 @@ use Illuminate\View\View;
 
 class AdminAccountController extends Controller
 {
-    public function index(): View
+    public function index(Request $request): View
     {
+        $filters = $request->validate([
+            'q' => ['nullable', 'string', 'max:100'],
+            'status' => ['nullable', Rule::in(['active', 'revoked'])],
+        ]);
+        $filters['q'] = trim($filters['q'] ?? '');
+        $filters['status'] = $filters['status'] ?? '';
+
+        $baseQuery = Admin::query()->where('role', Admin::ROLE_FACILITY_ADMIN);
+        $adminsQuery = (clone $baseQuery)->with('user');
+
+        if ($filters['q'] !== '') {
+            $adminsQuery->whereHas('user', function ($query) use ($filters): void {
+                $query->where(function ($query) use ($filters): void {
+                    $query->where('name', 'like', '%'.$filters['q'].'%')
+                        ->orWhere('email', 'like', '%'.$filters['q'].'%');
+                });
+            });
+        }
+
+        if ($filters['status'] === 'active') {
+            $adminsQuery->whereNull('revoked_at');
+        } elseif ($filters['status'] === 'revoked') {
+            $adminsQuery->whereNotNull('revoked_at');
+        }
+
         return view('member.admin.admins', [
-            'admins' => Admin::query()->where('role', Admin::ROLE_FACILITY_ADMIN)
-                ->with('user')
-                ->orderByDesc('granted_at')
-                ->paginate(10),
+            'admins' => $adminsQuery->orderByDesc('granted_at')->paginate(10)->withQueryString(),
+            'filters' => $filters,
+            'counts' => [
+                'total' => (clone $baseQuery)->count(),
+                'active' => (clone $baseQuery)->whereNull('revoked_at')->count(),
+                'revoked' => (clone $baseQuery)->whereNotNull('revoked_at')->count(),
+            ],
         ]);
     }
 
@@ -142,7 +170,7 @@ class AdminAccountController extends Controller
             );
         }
 
-        return redirect()->route('member.admin.admins')->with('status', $changed ? 'Updated details for '.$data['name'].'.' : 'No changes to save.');
+        return back()->with('status', $changed ? 'Updated details for '.$data['name'].'.' : 'No changes to save.');
     }
 
     public function revoke(Request $request, Admin $admin): RedirectResponse
@@ -155,7 +183,7 @@ class AdminAccountController extends Controller
             $this->audit($request, 'Revoked facility admin', $target);
         });
 
-        return redirect()->route('member.admin.admins')->with('status', 'Revoked access for '.$admin->user->name.'.');
+        return back()->with('status', 'Revoked access for '.$admin->user->name.'.');
     }
 
     public function resetPassword(Request $request, Admin $admin): RedirectResponse
@@ -177,7 +205,7 @@ class AdminAccountController extends Controller
             $this->audit($request, 'Reset facility admin password', $target);
         });
 
-        return redirect()->route('member.admin.admins')->with('status', 'Reset the password for '.$admin->user->name.'. Share the temporary password securely. They must change it after signing in.');
+        return back()->with('status', 'Reset the password for '.$admin->user->name.'. Share the temporary password securely. They must change it after signing in.');
     }
 
     public function restore(Request $request, Admin $admin): RedirectResponse
@@ -191,7 +219,7 @@ class AdminAccountController extends Controller
             $this->audit($request, 'Restored facility admin', $target);
         });
 
-        return redirect()->route('member.admin.admins')->with('status', 'Restored access for '.$admin->user->name.'.');
+        return back()->with('status', 'Restored access for '.$admin->user->name.'.');
     }
 
     private function facilityAdminForUpdate(Admin $admin): Admin

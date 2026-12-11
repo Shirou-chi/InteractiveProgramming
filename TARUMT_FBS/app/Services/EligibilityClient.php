@@ -15,7 +15,7 @@ class EligibilityClient
         $url = config('services.member_service.url') ?: rtrim(config('app.url'), '/') . '/api/member/eligibility';
 
         try {
-            $response = Http::timeout(5)->get($url, [
+            $response = Http::timeout(5)->withHeaders(['X-Module-Key' => (string) config('services.module_api.key')])->get($url, [
                 'requestID' => $module . '-' . Str::uuid(),
                 'timeStamp' => now()->format('Y-m-d H:i:s'),
                 'userID' => $userId,

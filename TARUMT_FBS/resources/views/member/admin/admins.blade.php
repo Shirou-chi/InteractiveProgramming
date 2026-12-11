@@ -4,9 +4,9 @@
 @section('title', 'Admins')
 
 @section('content')
-    <header class="mb-4 mb-md-5">
-        <h1 class="mb-2">Admins</h1>
-        <p class="text-body-secondary mb-0">Create facility admin accounts. Every active facility admin can manage all facilities. Account changes are recorded in the <a href="{{ route('member.admin.audit-log') }}">audit log</a>.</p>
+    <header class="mb-4">
+        <h1 class="mb-2">Admin management</h1>
+        <p class="text-body-secondary mb-0">Manage facility admin accounts and access to all facilities. Changes are recorded in the <a href="{{ route('member.admin.audit-log') }}">audit log</a>.</p>
     </header>
 
     @if (session('status'))
@@ -22,12 +22,23 @@
         <div class="alert alert-danger mb-4" role="alert">Check the new password below.</div>
     @endif
 
-    <div class="row g-4 g-xl-5">
-        <div class="col-xl-4">
-            <section class="card" aria-labelledby="create-admin-title">
-                <div class="card-body">
-                    <h2 id="create-admin-title" class="h3 mb-2">Add facility admin</h2>
-                    <p class="small text-body-secondary mb-4">Set a temporary password. We will email it to the new admin, who must change it when they first sign in.</p>
+    <div class="row g-3 mb-4" aria-label="Facility admin account summary">
+        <div class="col-sm-4"><div class="card h-100"><div class="card-body"><div class="small text-body-secondary mb-1">Facility admins</div><div class="h2 mb-0">{{ $counts['total'] }}</div></div></div></div>
+        <div class="col-sm-4"><div class="card h-100"><div class="card-body"><div class="small text-body-secondary mb-1">Active</div><div class="h2 mb-0">{{ $counts['active'] }}</div></div></div></div>
+        <div class="col-sm-4"><div class="card h-100"><div class="card-body"><div class="small text-body-secondary mb-1">Revoked</div><div class="h2 mb-0">{{ $counts['revoked'] }}</div></div></div></div>
+    </div>
+
+    <details class="card mb-4 admin-create-toggle" @if ($errors->createAdmin->any()) open @endif>
+        <summary class="card-body d-flex align-items-center justify-content-between gap-3" style="cursor: pointer;">
+            <span>
+                <strong id="create-admin-title" class="h4 d-block mb-1">Add facility admin</strong>
+                <span class="small text-body-secondary">Create an account with a temporary password.</span>
+            </span>
+            <span class="btn btn-primary btn-sm"><span class="when-closed">Open form</span><span class="when-open">Close form</span></span>
+        </summary>
+        <div class="card-body border-top">
+            <p class="small text-body-secondary mb-4">We will email the temporary password to the new admin, who must change it when they first sign in.</p>
+            <div class="row"><div class="col-xl-8">
                     <form action="{{ route('member.admin.admins.store') }}" method="post" class="row g-3">
                         @csrf
                         <div class="col-12">
@@ -53,12 +64,39 @@
                         </div>
                         <div class="col-12"><button type="submit" class="btn btn-primary">Create admin</button></div>
                     </form>
-                </div>
-            </section>
+            </div></div>
         </div>
+    </details>
 
-        <div class="col-xl-8 card-stack">
-            <h2 class="h3 mb-0">Facility admins <span class="small text-body-secondary">({{ $admins->total() }})</span></h2>
+    <section aria-labelledby="facility-admins-title">
+        <form action="{{ route('member.admin.admins') }}" method="get" class="card mb-4" role="search" data-live-list="#admin-account-results" data-live-full-page data-live-selects>
+            <div class="card-body"><div class="row g-3 align-items-end">
+                <div class="col-md-6 col-lg-7">
+                    <label for="facility-admin-search" class="form-label">Search by name or email</label>
+                    <input id="facility-admin-search" name="q" type="search" class="form-control" value="{{ $filters['q'] }}" maxlength="100" placeholder="Enter a name or email">
+                </div>
+                <div class="col-md-3 col-lg-3">
+                    <label for="admin-status" class="form-label">Status</label>
+                    <select id="admin-status" name="status" class="form-select">
+                        <option value="" @selected($filters['status'] === '')>All statuses</option>
+                        <option value="active" @selected($filters['status'] === 'active')>Active</option>
+                        <option value="revoked" @selected($filters['status'] === 'revoked')>Revoked</option>
+                    </select>
+                </div>
+                <div class="col-md-3 col-lg-2 d-flex gap-2">
+                    <noscript><button type="submit" class="btn btn-primary">Search</button></noscript>
+                    <a href="{{ route('member.admin.admins') }}" class="btn btn-secondary" data-clear-filters @if ($filters['q'] === '' && $filters['status'] === '') hidden @endif>Clear</a>
+                </div>
+            </div></div>
+        </form>
+        <div id="admin-account-results" aria-live="polite">
+        <div class="d-flex flex-wrap align-items-end justify-content-between gap-3 mb-3">
+            <div>
+                <h2 id="facility-admins-title" class="h3 mb-1">Facility admins</h2>
+                <p class="small text-body-secondary mb-0">{{ $admins->total() }} {{ $admins->total() === 1 ? 'account' : 'accounts' }}{{ $filters['q'] !== '' || $filters['status'] !== '' ? ' match your filters' : '' }}</p>
+            </div>
+        </div>
+        <div class="card-stack">
             @forelse ($admins as $admin)
                 @php $editing = (string) old('editing_admin') === (string) $admin->user_id; @endphp
                 <section class="card" aria-labelledby="admin-{{ $admin->user_id }}-title">
@@ -70,7 +108,10 @@
                             </div>
                             <x-status-badge :type="$admin->revoked_at ? 'danger' : 'confirmed'" :label="$admin->revoked_at ? 'Revoked' : 'Active'" />
                         </div>
-                        <p class="small text-body-secondary mb-3">{{ $admin->revoked_at ? 'No access while revoked.' : 'Access to all facilities.' }}</p>
+                        <p class="small text-body-secondary mb-2">{{ $admin->revoked_at ? 'Access revoked' : 'Access to all facilities' }} | Added {{ $admin->granted_at?->format('d M Y') ?? 'date unavailable' }}</p>
+                        <details @if ($editing && ($errors->editAdmin->any() || $errors->resetPassword->any())) open @endif>
+                            <summary class="small fw-semibold" style="cursor: pointer;">Manage account</summary>
+                            <div class="border-top mt-3 pt-3">
                         <details class="mb-3" @if ($editing && $errors->editAdmin->any()) open @endif>
                             <summary class="small">Edit name and email</summary>
                             <form action="{{ route('member.admin.admins.update', $admin) }}" method="post" class="row g-3 mt-1">
@@ -136,10 +177,12 @@
                                 <button type="submit" class="btn btn-outline-danger btn-sm">Revoke access</button>
                             </form>
                         @endunless
+                            </div>
+                        </details>
                     </div>
                 </section>
             @empty
-                <div class="card"><div class="card-body text-body-secondary">No facility admins yet. Add one using the form.</div></div>
+                <div class="card"><div class="card-body text-body-secondary">{{ $filters['q'] !== '' || $filters['status'] !== '' ? 'No admins match your search. Try a different name, email, or status.' : 'No facility admins yet. Use Add facility admin to create one.' }}</div></div>
             @endforelse
 
             @if ($admins->hasPages())
@@ -152,5 +195,6 @@
                 </nav>
             @endif
         </div>
-    </div>
+        </div>
+    </section>
 @endsection

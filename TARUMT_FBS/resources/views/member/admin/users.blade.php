@@ -23,10 +23,10 @@
         @endforeach
     </div>
 
-    <form class="row g-2 align-items-end mb-4" action="{{ route('member.admin.users') }}" method="get" role="search">
+    <form class="row g-2 align-items-end mb-4" action="{{ route('member.admin.users') }}" method="get" role="search" data-live-list="#member-results" data-live-full-page data-live-selects>
         <div class="col-md-6">
             <label for="user-search" class="form-label">Search member</label>
-            <input type="search" id="user-search" name="q" class="form-control" value="{{ $filters['q'] ?? '' }}" placeholder="Name, email, member or campus ID">
+            <input type="search" id="user-search" name="q" class="form-control" value="{{ $filters['q'] ?? '' }}" maxlength="100" placeholder="Name, email, member or campus ID">
         </div>
         <div class="col-6 col-md-2">
             <label for="role-filter" class="form-label">Role</label>
@@ -49,11 +49,12 @@
             </select>
         </div>
         <div class="col-md-2 d-flex gap-2">
-            <button type="submit" class="btn btn-primary">Apply</button>
+            <noscript><button type="submit" class="btn btn-primary">Apply</button></noscript>
             <a href="{{ route('member.admin.users') }}" class="btn btn-secondary">Clear</a>
         </div>
     </form>
 
+    <div id="member-results" aria-live="polite">
     <div class="card mb-4">
         <div class="table-responsive position-relative">
             <table class="table align-middle small mb-0">
@@ -108,4 +109,5 @@
             <span class="btn btn-secondary btn-sm disabled">Next</span>
         @endif
     </nav>
+    </div>
 @endsection

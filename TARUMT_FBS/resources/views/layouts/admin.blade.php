@@ -34,7 +34,7 @@
     $adminName = auth()->user()?->name ?? 'Admin';
     $adminInitials = strtoupper(mb_substr($adminName, 0, 2));
     $toReview = $toReview ?? (auth()->check() ? collect(\App\Http\Controllers\AdminHomeController::openItems())->sum('count') : 0);
-    $pendingAppeals = $pendingAppeals ?? (auth()->check() ? \App\Models\PenaltyAppeal::where('status', 'pending')->count() : 0);
+    $pendingAppeals = $pendingAppeals ?? (auth()->check() ? \App\Models\PenaltyAppeal::waiting()->count() : 0);
 @endphp
 <!DOCTYPE html>
 <html lang="en" data-bs-theme="dark">

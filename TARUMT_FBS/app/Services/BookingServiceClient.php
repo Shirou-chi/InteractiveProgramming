@@ -18,7 +18,7 @@ class BookingServiceClient
         self::$message = 'Booking service unavailable';
 
         try {
-            $response = Http::timeout(5)->get($url, [
+            $response = Http::timeout(5)->withHeaders(['X-Module-Key' => (string) config('services.module_api.key')])->get($url, [
                 'requestID' => 'M4-' . Str::uuid(),
                 'timeStamp' => now()->format('Y-m-d H:i:s'),
                 'bookingID' => $bookingId,
