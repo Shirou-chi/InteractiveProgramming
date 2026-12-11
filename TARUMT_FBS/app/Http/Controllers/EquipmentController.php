@@ -366,14 +366,17 @@ class EquipmentController extends Controller
             );
         }
 
-        $depositRefunds = [];
+        $refundError = null;
         foreach ($result['deposit_refund_rental_ids'] as $rentalId) {
             $rental = Rental::findOrFail($rentalId);
-            $depositRefunds[] = RefundServiceClient::refund(
+            $refund = RefundServiceClient::refund(
                 $rental->payment_id,
                 (float) $rental->deposit,
                 'Deposit returned'
             );
+            if ($refund === null) {
+                $refundError = RefundServiceClient::$message ?? 'Refund service unavailable';
+            }
         }
 
         foreach ($result['damaged_deposit_payment_ids'] as $retainedDeposit) {
@@ -407,9 +410,8 @@ class EquipmentController extends Controller
 
         $response = redirect()->route('facility.admin.equipment', ['view' => 'current'])->with('status', $statusMessage);
 
-        $failedRefund = collect($depositRefunds)->first(fn ($refund) => ! $refund['ok']);
-        if ($failedRefund) {
-            $response->with('warning', 'Return recorded, but M4 did not confirm the deposit refund. ' . $failedRefund['message']);
+        if ($refundError) {
+            $response->with('warning', 'Return recorded, but M4 did not confirm the deposit refund. ' . $refundError);
         }
 
         return $response;
