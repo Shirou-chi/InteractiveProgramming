@@ -199,7 +199,8 @@ Artisan::command('payments:sync-stripe', function () {
 
     $payments = Payment::where('status', 'pending')->where('reference', 'like', 'cs_%')->doesntHave('shares')->get();
     $shares = PaymentShare::where('status', 'pending')->where('reference', 'like', 'cs_%')->get();
-    $expired = PaymentShare::where('status', 'expired')->where('reference', 'like', 'cs_%')->where('updated_at', '>', now()->subDay())->get();
+    $expired = PaymentShare::where('status', 'expired')->where('reference', 'like', 'cs_%')->where('updated_at', '>', now()->subDay())->get()
+        ->concat(Payment::where('status', 'expired')->where('reference', 'like', 'cs_%')->doesntHave('shares')->where('updated_at', '>', now()->subDay())->get());
 
     foreach ($payments->concat($shares)->concat($expired) as $item) {
         try {
@@ -236,6 +237,32 @@ Artisan::command('payments:sync-stripe', function () {
 })->purpose('Record Stripe payments that were paid but never reached the success page');
 
 Schedule::command('payments:sync-stripe')->everyFiveMinutes();
+
+Artisan::command('fbs:expire-orphan-payments {--dry-run}', function (): void {
+    $payments = Payment::where('status', 'pending')
+        ->whereHas('booking', fn ($query) => $query->where('status', 'cancelled'))
+        ->whereDoesntHave('shares', fn ($query) => $query->where('status', 'paid'));
+
+    $shares = PaymentShare::where('status', 'pending')
+        ->whereHas('payment', function ($query) {
+            $query->whereHas('booking', fn ($query) => $query->where('status', 'cancelled'))
+                ->whereDoesntHave('shares', fn ($query) => $query->where('status', 'paid'));
+        });
+
+    $paymentCount = $payments->count();
+    $shareCount = $shares->count();
+
+    if (! $this->option('dry-run')) {
+        foreach ($payments->get() as $payment) {
+            $payment->rentalItems()->whereNull('return_status')->update(['return_status' => 'expired']);
+        }
+
+        $shares->update(['status' => 'expired']);
+        $payments->update(['status' => 'expired']);
+    }
+
+    $this->info(($this->option('dry-run') ? 'Would expire ' : 'Expired ') . $paymentCount . ' pending payment(s) and ' . $shareCount . ' pending share(s) of cancelled bookings.');
+})->purpose('Expire pending payments and shares that belong to cancelled bookings (use --dry-run to only count them)');
 
 Artisan::command('bookings:remind', function (): void {
     $count = BookingReminderService::run();
