@@ -44,13 +44,13 @@ class CheckInTest extends TestCase
     public function test_check_in_inside_the_window_works(): void
     {
         $booking = $this->courtOneBooking();
-        $this->travelTo('2026-12-08 18:50:00');
+        $this->travelTo('2026-12-08 19:05:00');
 
         $this->checkIn($booking->qr_token)->assertRedirect(route('booking.admin.check-in'));
 
         $booking->refresh();
         $this->assertSame('checked_in', $booking->status);
-        $this->assertSame('2026-12-08 18:50', $booking->checked_in_at->format('Y-m-d H:i'));
+        $this->assertSame('2026-12-08 19:05', $booking->checked_in_at->format('Y-m-d H:i'));
 
         $this->followingRedirects()->checkIn($booking->qr_token)->assertSee('already checked in');
 
@@ -60,7 +60,7 @@ class CheckInTest extends TestCase
     public function test_check_in_by_ticket_number_works(): void
     {
         $booking = $this->courtOneBooking();
-        $this->travelTo('2026-12-08 18:50:00');
+        $this->travelTo('2026-12-08 19:00:00');
 
         $this->checkIn('BK-' . str_pad($booking->id, 5, '0', STR_PAD_LEFT))->assertRedirect(route('booking.admin.check-in'));
 
@@ -70,14 +70,46 @@ class CheckInTest extends TestCase
     public function test_check_in_at_the_wrong_time_is_refused(): void
     {
         $booking = $this->courtOneBooking();
+        $code = 'BK-' . str_pad($booking->id, 5, '0', STR_PAD_LEFT);
 
         $this->checkIn($booking->qr_token)->assertSessionHasErrors(['qr_token']);
         $this->assertSame('confirmed', $booking->fresh()->status);
 
+        $this->travelTo('2026-12-08 18:59:00');
+        $this->checkIn($booking->qr_token)->assertSessionHasErrors(['qr_token' => 'Too early: ' . $code . ' starts Tue 8 Dec, 19:00. Check-in opens at 19:00 and closes at 19:15.']);
+
         $this->travelTo('2026-12-08 19:16:00');
-        $this->followingRedirects()->checkIn($booking->qr_token)->assertSee('Wrong time: BK-')->assertSee('Tue 8 Dec, 19:00');
+        $this->checkIn($booking->qr_token)->assertSessionHasErrors(['qr_token' => 'Too late: ' . $code . ' started Tue 8 Dec, 19:00. Check-in closed at 19:15.']);
 
         $this->assertNull($booking->fresh()->checked_in_at);
+        $this->assertSame('confirmed', $booking->fresh()->status);
+    }
+
+    public function test_check_in_works_exactly_at_the_start_and_at_fifteen_minutes_after(): void
+    {
+        $booking = $this->courtOneBooking();
+        $this->travelTo('2026-12-08 19:00:00');
+        $this->checkIn($booking->qr_token)->assertRedirect(route('booking.admin.check-in'));
+        $this->assertSame('checked_in', $booking->fresh()->status);
+
+        $other = $this->demoMember()->bookings()->where('status', 'confirmed')->whereNull('purpose')->where('id', '!=', $booking->id)->first();
+        $other->update(['starts_at' => '2026-12-08 20:00:00', 'ends_at' => '2026-12-08 21:00:00']);
+        $this->travelTo('2026-12-08 20:15:00');
+        $this->checkIn($other->qr_token)->assertRedirect(route('booking.admin.check-in'));
+        $this->assertSame('checked_in', $other->fresh()->status);
+    }
+
+    public function test_no_show_job_still_waits_until_fifteen_minutes_after_the_start(): void
+    {
+        $booking = $this->courtOneBooking();
+
+        $this->travelTo('2026-12-08 19:15:00');
+        $this->post('/admin/check-in/no-shows');
+        $this->assertSame('confirmed', $booking->fresh()->status);
+
+        $this->travelTo('2026-12-08 19:16:00');
+        $this->post('/admin/check-in/no-shows');
+        $this->assertSame('no_show', $booking->fresh()->status);
     }
 
     public function test_unpaid_booking_cannot_check_in(): void
@@ -178,7 +210,7 @@ class CheckInTest extends TestCase
     public function test_check_in_rechecks_the_status_under_the_lock(): void
     {
         $booking = $this->courtOneBooking();
-        $this->travelTo('2026-12-08 18:50:00');
+        $this->travelTo('2026-12-08 19:00:00');
         $this->changeOnFirstLoad($booking, ['status' => 'cancelled']);
 
         $this->checkIn($booking->qr_token)->assertSessionHasErrors(['qr_token' => 'This booking is cancelled, so it cannot be changed.']);
@@ -237,7 +269,7 @@ class CheckInTest extends TestCase
     public function test_scanned_qr_token_checks_in_and_an_unknown_token_is_not_found(): void
     {
         $booking = $this->courtOneBooking();
-        $this->travelTo('2026-12-08 18:50:00');
+        $this->travelTo('2026-12-08 19:05:00');
 
         $this->checkIn(Str::random(32))->assertSessionHasErrors(['qr_token' => 'No booking matches this code.']);
         $this->checkIn('bad token!')->assertSessionHasErrors(['qr_token' => 'No booking matches this code.']);

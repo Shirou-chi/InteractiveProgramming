@@ -1,4 +1,4 @@
-@extends('layouts.member')
+@extends(request()->boolean('print') ? 'payment.receipt-print' : 'layouts.member')
 
 @php
     $booking = $share->payment->booking;
@@ -22,6 +22,7 @@
         ],
         'total' => $amount,
         'paidWith' => $paidWith,
+        'printUrl' => route('payment.share-receipt', ['share' => $share, 'print' => 1]),
     ];
 @endphp
 

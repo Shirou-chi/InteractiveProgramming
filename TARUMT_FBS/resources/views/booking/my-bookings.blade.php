@@ -30,8 +30,22 @@
         }
 
         $confirm = new \Illuminate\View\ComponentAttributeBag();
+        $waiting = null;
 
-        if ($booking->status === 'pending' && $isOwner) {
+        if ($booking->status === 'pending' && $isOwner && $booking->isHeldOpenMatch()) {
+            $heldPayment = $booking->payments->firstWhere('status', 'pending');
+            $paidSeats = $heldPayment->shares->where('status', 'paid')->count();
+            $restShare = $heldPayment->shares->where('member_id', $booking->member_id)->firstWhere('status', 'pending');
+            $emptySeats = $booking->openMatch->target_pax - $paidSeats;
+
+            if ($restShare) {
+                $waiting = 'Pay for ' . $emptySeats . ' empty ' . \Illuminate\Support\Str::plural('seat', $emptySeats) . ' RM' . number_format($restShare->amount, 2) . ' by ' . $heldPayment->due_at->copy()->addHour()->format('D j M, H:i');
+                $main = ['Pay for empty seats', route('payment.split-status', ['payment' => $heldPayment->id])];
+            } else {
+                $waiting = 'Waiting for players: ' . $paidSeats . ' of ' . $booking->openMatch->target_pax . ' paid · deadline ' . $heldPayment->due_at->format('D j M, H:i');
+                $main = ['Waiting for players', route('payment.split-status', ['payment' => $heldPayment->id])];
+            }
+        } elseif ($booking->status === 'pending' && $isOwner) {
             $main = ['Pay now', route('payment.checkout', ['booking' => $booking->id])];
             $confirm = new \Illuminate\View\ComponentAttributeBag([
                 'data-confirm-title' => 'Pay for ' . $booking->unit->facility->name . ' ' . $booking->unit->name . ', ' . $booking->starts_at->format('D j M H:i') . '?',
@@ -49,7 +63,9 @@
             'code' => 'BK-' . str_pad($booking->id, 5, '0', STR_PAD_LEFT),
             'status' => str_replace('_', '-', $booking->status),
             'main' => $main,
+            'waiting' => $waiting,
             'confirm' => $confirm,
+            'refund' => $refundAmounts[$booking->id] ?? 0,
             'canChange' => $canChange,
             'canRent' => $canRent,
             'leave' => $leave,
@@ -64,9 +80,12 @@
     <header class="d-flex flex-wrap align-items-end justify-content-between gap-3 mb-4 mb-md-5">
         <div>
             <h1 class="mb-2">My bookings</h1>
-            <p class="text-body-secondary mb-0">{{ $groups['upcoming']->count() }} coming up. Show the QR at the counter within 15 minutes of your start time.</p>
+            <p class="text-body-secondary mb-0">{{ $groups['upcoming']->count() }} coming up. Check in at the counter from your start time until 15 minutes after.</p>
         </div>
-        <a href="{{ route('facility.browse') }}" class="btn btn-primary">Book a court</a>
+        <div class="d-flex flex-wrap gap-2">
+            <a href="{{ route('facility.browse') }}" class="btn btn-primary">Book a court</a>
+            <a href="{{ route('booking.event-request') }}" class="btn btn-secondary">Book event</a>
+        </div>
     </header>
 
     @if (session('status'))
@@ -107,6 +126,9 @@
                             <span class="text-body-secondary"> · {{ $card['place'] }} · </span>
                             <span class="font-monospace small text-body-secondary">{{ $card['code'] }}</span>
                         </p>
+                        @if ($card['waiting'])
+                            <p class="small text-warning mt-1 mb-0"><i class="bi bi-hourglass-split me-1" aria-hidden="true"></i>{{ $card['waiting'] }}</p>
+                        @endif
                         @if ($filter === 'upcoming' && $card['main'][0] === 'Show QR')
                             <p class="small text-body-secondary mt-1 mb-0"><i class="bi bi-qr-code me-1" aria-hidden="true"></i>Show this QR at the counter to check in.</p>
                         @endif
@@ -119,7 +141,7 @@
                             @endif
                             @if ($card['canChange'])
                                 <a href="{{ $card['reschedule'] }}" class="btn btn-secondary">Reschedule</a>
-                                <button type="button" class="btn btn-outline-danger" data-bs-toggle="modal" data-bs-target="#cancel-{{ $card['booking']->id }}">Cancel</button>
+                                <button type="button" class="btn btn-outline-danger" data-bs-toggle="modal" data-bs-target="#cancel-{{ $card['booking']->id }}">{{ $card['refund'] > 0 ? 'Cancel and refund' : 'Cancel' }}</button>
                             @endif
                             @if ($card['leave'])
                                 <form action="{{ $card['leave']['action'] }}" method="post" data-confirm-title="Leave {{ $card['name'] }}, {{ $card['booking']->starts_at->format('D j M H:i') }}?" data-confirm="Your place opens for others." data-confirm-ok="Leave match">
@@ -144,6 +166,9 @@
                       :code="$cards[0]['code']" :status="$cards[0]['status']" :booking-id="$next->id" :qr="$next->status === 'confirmed' ? $next->qr_token : null" class="mb-2" />
             @if ($cards[0]['main'][0] === 'Show QR')
                 <p class="small text-body-secondary mb-2"><i class="bi bi-qr-code me-1" aria-hidden="true"></i>Show this QR at the counter to check in.</p>
+            @endif
+            @if ($cards[0]['waiting'])
+                <p class="small text-warning mb-2"><i class="bi bi-hourglass-split me-1" aria-hidden="true"></i>{{ $cards[0]['waiting'] }}</p>
             @endif
             <div class="d-flex flex-wrap gap-2 mb-3">
                 <a href="{{ $cards[0]['main'][1] }}" {{ $cards[0]['confirm']->merge(['class' => 'btn btn-secondary flex-grow-1']) }}>{{ $cards[0]['main'][0] === 'Show QR' ? 'Open ticket' : $cards[0]['main'][0] }}</a>
@@ -170,6 +195,9 @@
                     </span>
                     <x-status-badge :type="$card['status']" :data-booking-status="$card['booking']->id" />
                 </a>
+                @if ($card['waiting'])
+                    <p class="small text-warning mb-2"><i class="bi bi-hourglass-split me-1" aria-hidden="true"></i>{{ $card['waiting'] }}</p>
+                @endif
                 @if ($filter === 'upcoming')
                     <div class="d-flex justify-content-end gap-2">
                         <a href="{{ $card['main'][1] }}" {{ $card['confirm']->merge(['class' => 'btn btn-secondary btn-sm']) }}>{{ $card['main'][0] }}</a>
@@ -194,12 +222,28 @@
         <div class="card">
             <div class="card-body py-2">
                 @forelse ($events as $event)
+                    @php
+                        $eventPaid = $event->payments->contains(fn ($payment) => $payment->status === 'paid' || $payment->shares->contains('status', 'paid'));
+                        $eventUpcoming = $event->starts_at->isFuture();
+                        $eventCanMove = $eventUpcoming && $event->status === 'pending' && ! $eventPaid;
+                        $eventCanCancel = $eventUpcoming && in_array($event->status, ['pending', 'confirmed']);
+                    @endphp
                     <div class="money-row money-row-3 py-3 {{ $loop->last ? '' : 'border-bottom' }}">
                         <div>
                             <p class="fw-semibold mb-0">{{ $event->purpose }}</p>
-                            <p class="small text-body-secondary mb-0">{{ $event->unit->facility->name }} · {{ $event->starts_at->format('D j M') }}</p>
+                            <p class="small text-body-secondary mb-0">{{ $event->unit->facility->name }} · {{ $event->dateText() }}</p>
                             @if ($event->approved_by && $event->status === 'pending')
                                 <a href="{{ route('payment.event-deposit', ['booking' => $event->id]) }}" class="btn btn-primary btn-sm mt-2" data-confirm-title="Pay the deposit for {{ $event->purpose }}?" data-confirm="You check the amount and pay on the next page." data-confirm-ok="Go to payment">Pay deposit</a>
+                            @endif
+                            @if ($eventCanMove || $eventCanCancel)
+                                <div class="d-flex justify-content-end gap-2 mt-2">
+                                    @if ($eventCanMove)
+                                        <a href="{{ route('booking.event-reschedule', ['booking' => $event->id]) }}" class="btn btn-secondary btn-sm">Reschedule</a>
+                                    @endif
+                                    @if ($eventCanCancel)
+                                        <button type="button" class="btn btn-outline-danger btn-sm" data-bs-toggle="modal" data-bs-target="#cancel-event-{{ $event->id }}">Cancel</button>
+                                    @endif
+                                </div>
                             @endif
                         </div>
                         <span class="money-row-amount"></span>
@@ -225,9 +269,22 @@
 
     @foreach ($cards as $card)
         @if ($card['canChange'])
+            @php
+                $isSplit = $card['booking']->payments->contains(fn ($payment) => $payment->shares->isNotEmpty());
+                $refundText = 'RM' . number_format($card['refund'], 2) . ($isSplit ? ' (your share) goes back to your card. Each player\'s share goes back to the card they paid with.' : ' goes back to your card.');
+            @endphp
             <x-cancel-modal :id="'cancel-' . $card['booking']->id" :action="route('booking.cancel', ['booking' => $card['booking']->id])"
                             :title="'Cancel ' . $card['name'] . ', ' . $card['booking']->starts_at->format('D j M H:i') . '?'"
-                            text="The court goes back to other members. If you paid, we refund you automatically." />
+                            :text="$card['refund'] > 0 ? 'The court goes back to other members. ' . $refundText : 'The court goes back to other members. If you paid, we refund you automatically.'" />
+        @endif
+    @endforeach
+
+    @foreach ($events as $event)
+        @if ($event->starts_at->isFuture() && in_array($event->status, ['pending', 'confirmed']))
+            <x-cancel-modal :id="'cancel-event-' . $event->id" :action="route('booking.event-cancel', ['booking' => $event->id])"
+                            :title="'Cancel ' . $event->purpose . '?'"
+                            :text="$event->payments->contains('status', 'paid') ? 'The venue goes back to other members and we refund what you paid.' : 'The venue goes back to other members. Any unpaid deposit or balance is called off.'"
+                            keep="Keep event" confirm="Cancel event" />
         @endif
     @endforeach
 

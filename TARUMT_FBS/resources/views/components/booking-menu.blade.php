@@ -11,7 +11,7 @@
     <ul class="dropdown-menu dropdown-menu-end">
         @if ($card['canChange'])
             <li><a class="dropdown-item" href="{{ $card['reschedule'] }}">Reschedule</a></li>
-            <li><button type="button" class="dropdown-item text-danger" data-bs-toggle="modal" data-bs-target="#cancel-{{ $id }}">Cancel</button></li>
+            <li><button type="button" class="dropdown-item text-danger" data-bs-toggle="modal" data-bs-target="#cancel-{{ $id }}">{{ $card['refund'] > 0 ? 'Cancel and refund' : 'Cancel' }}</button></li>
         @endif
         @if ($card['leave'])
             <li>

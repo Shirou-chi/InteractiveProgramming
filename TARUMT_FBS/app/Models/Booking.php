@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Services\BookingRules;
+use App\Services\OpenMatchSeats;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -29,6 +31,46 @@ class Booking extends Model
             'ends_at' => 'datetime',
             'checked_in_at' => 'datetime',
         ];
+    }
+
+    public function windows()
+    {
+        if ($this->purpose && ! $this->ends_at->isSameDay($this->starts_at)) {
+            return BookingRules::dailyWindows($this->starts_at, $this->ends_at);
+        }
+
+        return [[$this->starts_at, $this->ends_at]];
+    }
+
+    public function overlaps($from, $to)
+    {
+        foreach ($this->windows() as [$start, $end]) {
+            if ($start < $to && $end > $from) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    public function totalHours()
+    {
+        $hours = 0;
+
+        foreach ($this->windows() as [$start, $end]) {
+            $hours += $start->diffInHours($end);
+        }
+
+        return $hours;
+    }
+
+    public function dateText()
+    {
+        if ($this->ends_at->isSameDay($this->starts_at)) {
+            return $this->starts_at->format('D j M Y');
+        }
+
+        return $this->starts_at->format('D j M') . ' to ' . $this->ends_at->format('D j M Y');
     }
 
     public function member(): BelongsTo
@@ -69,5 +111,33 @@ class Booking extends Model
     public function penalty(): HasOne
     {
         return $this->hasOne(Penalty::class);
+    }
+
+    public function scopeHeldOpenMatch($query)
+    {
+        return $query->where('status', 'pending')
+            ->whereHas('openMatch')
+            ->whereHas('payments', function ($query) {
+                $query->where('status', 'pending')
+                    ->where('due_at', '>', now()->subHours(OpenMatchSeats::REST_HOURS))
+                    ->whereHas('shares', function ($query) {
+                        $query->where('status', 'paid')->whereColumn('payment_shares.member_id', 'bookings.member_id');
+                    });
+            });
+    }
+
+    public function isHeldOpenMatch(): bool
+    {
+        return static::heldOpenMatch()->whereKey($this->id)->exists();
+    }
+
+    public function isSplit(): bool
+    {
+        return PaymentShare::whereIn('payment_id', $this->payments()->select('id'))->exists();
+    }
+
+    public function hasShareFor($memberId): bool
+    {
+        return PaymentShare::whereIn('payment_id', $this->payments()->select('id'))->where('member_id', $memberId)->exists();
     }
 }

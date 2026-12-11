@@ -5,7 +5,7 @@
     $cutOff = \App\Http\Controllers\BookingController::CUT_OFF_HOURS;
     $steps = [
         ['icon' => 'bi-grid', 'title' => 'Book a court', 'text' => 'Pick a date, then a time, then a court.', 'link' => ['Browse facilities', route('facility.browse')]],
-        ['icon' => 'bi-qr-code', 'title' => 'Your QR ticket', 'text' => "Each booking has a QR ticket in Bookings. Show it at the counter from {$window} minutes before to {$window} minutes after your start time."],
+        ['icon' => 'bi-qr-code', 'title' => 'Your QR ticket', 'text' => "Each booking has a QR ticket in Bookings. Check in at the counter from your start time until {$window} minutes after."],
         ['icon' => 'bi-ticket-perforated', 'title' => 'Change of plans', 'text' => "Reschedule or cancel from My bookings, up to {$cutOff} hours before the start time. If you paid, cancelling refunds you automatically."],
         ['icon' => 'bi-credit-card', 'title' => 'Payments', 'text' => 'Receipts, refunds, and anything still to pay are in Payments. Your Profile has a link to it too.'],
     ];

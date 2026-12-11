@@ -34,7 +34,7 @@ class MemberTourTest extends TestCase
             ->assertSee('data-tour-auto', false)
             ->assertSee('Step 1 of 4')
             ->assertSee('Book a court')
-            ->assertSee('15 minutes before to 15 minutes after your start time')
+            ->assertSee('from your start time until 15 minutes after')
             ->assertSee('up to 2 hours before the start time')
             ->assertSee('>Skip</button>', false)
             ->assertSee('>Next</button>', false);
@@ -70,6 +70,17 @@ class MemberTourTest extends TestCase
         $html = $this->actingAs($member)->get(route('booking.my-bookings'))->assertOk()->getContent();
 
         $this->assertMatchesRegularExpression('/bottom-nav d-md-none.*?' . preg_quote(route('payment.history'), '/') . '/s', $html);
+    }
+
+    public function test_bottom_nav_has_no_refunds_tab_and_keeps_payments_active_on_refunds(): void
+    {
+        $member = User::where('email', 'demo@student.tarc.edu.my')->firstOrFail();
+
+        $html = $this->actingAs($member)->get(route('payment.refunds'))->assertOk()->getContent();
+        preg_match('/bottom-nav d-md-none.*?<\/nav>/s', $html, $nav);
+
+        $this->assertStringNotContainsString(route('payment.refunds'), $nav[0]);
+        $this->assertMatchesRegularExpression('/href="' . preg_quote(route('payment.history'), '/') . '" class="rail-link active"/', $nav[0]);
     }
 
     public function test_other_member_pages_do_not_load_the_tour(): void

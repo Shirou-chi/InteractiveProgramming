@@ -73,7 +73,7 @@
                         <dt class="col-5 col-sm-4 fw-normal text-body-secondary pt-2">Check in by</dt>
                         <dd class="col-7 col-sm-8 mb-0 pt-2">
                             <span class="font-monospace fw-medium text-warning">{{ $checkInBy }}</span>
-                            <span class="d-block small text-body-secondary">If you're not scanned by then, the court goes to the next person and you may get a ban.</span>
+                            <span class="d-block small text-body-secondary">Check in at the counter from {{ $booking->starts_at->format('H:i') }} until {{ $checkInBy }}. If you're not scanned by then, the court goes to the next person and you may get a ban.</span>
                         </dd>
                     </dl>
                 </div>

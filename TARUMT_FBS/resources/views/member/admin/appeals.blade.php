@@ -26,7 +26,7 @@
                 @csrf
                 <div class="card-body">
                     <h2 id="no-show-title" class="h3 mb-1">No-shows</h2>
-                    <p class="small text-body-secondary mb-3">No-shows are normally processed automatically. Use this to retry any records still missing a 3-day booking ban.</p>
+                    <p class="small text-body-secondary mb-3">No-shows are normally processed automatically. Use this to retry any records still missing a booking ban.</p>
                     <button type="submit" class="btn btn-secondary w-100">Import no-shows</button>
                     <a href="{{ route('booking.admin.check-in') }}#no-show-records" class="d-block small mt-3">View no-show records</a>
                 </div>
@@ -99,7 +99,7 @@
                             <div class="col-sm-6">
                                 <dt class="overline mb-1">Penalty</dt>
                                 <dd class="mb-0">
-                                    {{ $types[$penalty->type] ?? $penalty->type }}{{ $penalty->type === 'ban' && $penalty->ends_at ? ' · ' . $penalty->days() . '-day ban · ends ' . $penalty->ends_at->format('j M H:i') : '' }}{{ $penalty->type === 'fine' ? ' · RM' . number_format($penalty->amount, 2) : '' }}
+                                    {{ $types[$penalty->type] ?? $penalty->type }}{{ $penalty->type === 'ban' && $penalty->ends_at ? ' · ' . $penalty->length() . ' ban · ends ' . $penalty->ends_at->format('j M H:i') : '' }}{{ $penalty->type === 'fine' ? ' · RM' . number_format($penalty->amount, 2) : '' }}
                                 </dd>
                             </div>
                             <div class="col-sm-6">

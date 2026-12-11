@@ -6,6 +6,7 @@ use App\Models\Member;
 use App\Models\Payment;
 use App\Models\PaymentShare;
 use App\Observers\NotificationCenter;
+use App\Services\OpenMatchSeats;
 use App\Strategies\PaymentContext;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -15,6 +16,8 @@ use Stripe\StripeClient;
 
 class SplitPaymentController extends CheckoutController
 {
+    const OPEN_MATCH_MESSAGE = 'This booking has open places, so each player pays for their own seat. You cannot split the bill.';
+
     public function create(Request $request)
     {
         $payment = $this->findPayment($request->integer('payment'));
@@ -27,14 +30,24 @@ class SplitPaymentController extends CheckoutController
             return $this->freeBooking($payment->booking_id);
         }
 
+        if ($payment->booking->openMatch) {
+            return redirect()->route('payment.checkout', ['booking' => $payment->booking_id])->with('warning', self::OPEN_MATCH_MESSAGE);
+        }
+
         if ($payment->shares()->exists()) {
             return redirect()->route('payment.split-status', ['payment' => $payment->id]);
         }
 
-        $slots = $payment->booking->unit->max_pax - 1;
+        $participants = $this->participants($payment);
+        $problem = $this->splitProblem($participants);
+
+        if ($problem) {
+            return redirect()->route('payment.checkout', ['booking' => $payment->booking_id])->with('warning', $problem);
+        }
+
         $deadline = $this->deadline($payment);
 
-        return view('payment.split-pick', compact('payment', 'slots', 'deadline'));
+        return view('payment.split-pick', compact('payment', 'participants', 'deadline'));
     }
 
     public function split(Request $request)
@@ -51,67 +64,36 @@ class SplitPaymentController extends CheckoutController
             return $this->freeBooking($payment->booking_id);
         }
 
+        if ($payment->booking->openMatch) {
+            return redirect()->route('payment.checkout', ['booking' => $payment->booking_id])->with('warning', self::OPEN_MATCH_MESSAGE);
+        }
+
         if ($payment->shares()->exists()) {
             return redirect()->route('payment.split-status', ['payment' => $payment->id])
                 ->with('warning', 'This bill is already split.');
         }
 
-        $slots = $payment->booking->unit->max_pax - 1;
-        $names = [];
+        $participants = $this->participants($payment);
+        $problem = $this->splitProblem($participants);
 
-        for ($i = 0; $i < $slots; $i++) {
-            $names['emails.' . $i] = 'Player ' . ($i + 2) . ' email';
+        if ($problem) {
+            return back()->withErrors(['players' => $problem]);
         }
 
-        $data = $request->validate([
-            'emails' => ['required', 'array', 'max:' . $slots],
-            'emails.*' => ['nullable', 'email', 'distinct:ignore_case'],
-        ], [
-            'emails.required' => 'Add at least one player.',
-            'emails.array' => 'Add at least one player.',
-            'emails.max' => 'You can add up to :max players.',
-            'emails.*.email' => ':attribute must be a valid email address.',
-            'emails.*.distinct' => ':attribute is the same as another player.',
-        ], $names);
-
-        $emails = array_values(array_filter($data['emails']));
+        $players = $participants->pluck('member');
         $booker = $payment->booking->member_id;
-
-        if (! $emails) {
-            return back()->withInput()->withErrors(['emails' => 'Add at least one player.']);
-        }
-
-        $players = Member::whereHas('user', function ($query) use ($emails) {
-            $query->whereIn('email', $emails);
-        })->where('user_id', '!=', $booker)->get();
-
-        $known = $players->map(fn ($player) => strtolower($player->user->email))->all();
-
-        foreach ($data['emails'] as $i => $email) {
-            if (! $email) {
-                continue;
-            }
-
-            if (strtolower($email) === strtolower($payment->booking->member->user->email)) {
-                return back()->withInput()->withErrors(['emails.' . $i => 'You are already in the split. Remove your own email.']);
-            }
-
-            if (! in_array(strtolower($email), $known)) {
-                return back()->withInput()->withErrors(['emails.' . $i => 'No member found for ' . $email . '.']);
-            }
-        }
 
         $deadline = $this->deadline($payment);
 
         if ($deadline->isPast()) {
-            return back()->withInput()->withErrors(['emails' => 'The game starts too soon to split the bill. Please pay the full amount.']);
+            return back()->withErrors(['players' => 'The game starts too soon to split the bill. Please pay the full amount.']);
         }
 
         $totalSen = (int) round($payment->amount * 100);
-        $eachSen = intdiv($totalSen, count($emails) + 1);
+        $eachSen = intdiv($totalSen, count($players) + 1);
 
         if ($eachSen < 200) {
-            return back()->withInput()->withErrors(['emails' => 'Each share must be at least RM2.00.']);
+            return back()->withErrors(['players' => 'Each share must be at least RM2.00.']);
         }
 
         $stop = $this->expireSession($payment->reference);
@@ -120,7 +102,7 @@ class SplitPaymentController extends CheckoutController
             return $stop;
         }
 
-        $refused = DB::transaction(function () use ($payment, $booker, $players, $emails, $totalSen, $eachSen, $deadline) {
+        $refused = DB::transaction(function () use ($payment, $booker, $players, $participants, $totalSen, $eachSen, $deadline) {
             $fresh = Payment::lockForUpdate()->find($payment->id);
 
             if ($fresh->status !== 'pending' || $fresh->shares()->exists()) {
@@ -131,7 +113,11 @@ class SplitPaymentController extends CheckoutController
                 return 'This payment changed while you were splitting it. Please check it again.';
             }
 
-            $fresh->shares()->create(['member_id' => $booker, 'amount' => ($totalSen - $eachSen * count($emails)) / 100, 'status' => 'pending']);
+            if ($fresh->booking->bookingParticipants()->orderBy('id')->pluck('member_id')->all() !== $participants->pluck('member_id')->all()) {
+                return 'The players changed while you were splitting it. Please check it again.';
+            }
+
+            $fresh->shares()->create(['member_id' => $booker, 'amount' => ($totalSen - $eachSen * count($players)) / 100, 'status' => 'pending']);
 
             foreach ($players as $player) {
                 $fresh->shares()->create(['member_id' => $player->user_id, 'amount' => $eachSen / 100, 'status' => 'pending']);
@@ -181,7 +167,7 @@ class SplitPaymentController extends CheckoutController
         $deadlinePassed = $payment->due_at && $payment->due_at->isPast();
         $myShare = $payment->shares->where('member_id', $memberId)->firstWhere('status', 'pending');
 
-        if ($payment->status !== 'pending' || ($deadlinePassed && ! $isBooker)) {
+        if ($payment->status !== 'pending' || ($deadlinePassed && ! $isBooker && ! $payment->booking->openMatch)) {
             $myShare = null;
         }
 
@@ -193,6 +179,8 @@ class SplitPaymentController extends CheckoutController
 
     public function payShare(Request $request, $share)
     {
+        OpenMatchSeats::releaseUnpaid();
+
         $share = PaymentShare::with('payment.booking')
             ->where('member_id', Member::current()?->user_id)
             ->where('status', 'pending')
@@ -205,7 +193,7 @@ class SplitPaymentController extends CheckoutController
         $data = $request->validate(['method' => ['required', 'in:card,fpx,grabpay']]);
         $payment = $share->payment;
 
-        if ($payment->due_at && $payment->due_at->isPast() && $share->member_id !== $payment->booking->member_id) {
+        if (! $payment->booking->openMatch && $payment->due_at && $payment->due_at->isPast() && $share->member_id !== $payment->booking->member_id) {
             return redirect()->route('payment.split-status', ['payment' => $payment->id])
                 ->with('warning', 'The deadline has passed, so the booker pays the rest.');
         }
@@ -251,6 +239,11 @@ class SplitPaymentController extends CheckoutController
 
         if ($payment->status !== 'pending') {
             abort(404);
+        }
+
+        if ($payment->booking->openMatch) {
+            return redirect()->route('payment.split-status', ['payment' => $payment->id])
+                ->with('warning', 'The empty seats are paid from your share on this page.');
         }
 
         if (! $payment->due_at || $payment->due_at->isFuture()) {
@@ -362,6 +355,24 @@ class SplitPaymentController extends CheckoutController
             route('payment.split-status', ['payment' => $payment->id]),
             ['heading' => 'Split payment request', 'buttonText' => 'Pay my share', 'badge' => 'Action needed', 'badgeTone' => 'warning'],
         );
+    }
+
+    private function participants(Payment $payment)
+    {
+        return $payment->booking->bookingParticipants()->with('member.user')->orderBy('id')->get();
+    }
+
+    private function splitProblem($participants)
+    {
+        if ($participants->isEmpty()) {
+            return 'Only one player is on this booking, so there is nothing to split. Please pay the full amount.';
+        }
+
+        if ($participants->contains(fn ($participant) => ! $participant->member?->user)) {
+            return 'A player on this booking has no member account, so the bill cannot be split. Please pay the full amount.';
+        }
+
+        return null;
     }
 
     private function deadline(Payment $payment)

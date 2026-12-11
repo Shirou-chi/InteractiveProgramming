@@ -1,7 +1,9 @@
 import 'bootstrap-icons/font/bootstrap-icons.css';
 import * as bootstrap from 'bootstrap';
 import './live-validate';
-import { initDatePickers } from './date-picker';
+import './live-list';
+import './header-search';
+import { initDatePickers, initDateRanges } from './date-picker';
 import { initTimePickers } from './time-picker';
 import { live } from './live';
 
@@ -10,6 +12,7 @@ window.bootstrap = bootstrap;
 document.querySelectorAll('[data-bs-toggle="popover"]').forEach((trigger) => new bootstrap.Popover(trigger));
 
 initDatePickers();
+initDateRanges();
 initTimePickers();
 
 document.querySelectorAll('[data-password-requirements]').forEach((list) => {
@@ -299,19 +302,25 @@ if (eventVenue) {
     function showEstimate() {
         const picked = venueMenu.querySelector('.dropdown-item[data-value="' + venueInput.value + '"]');
         const date = form.elements.date.value;
+        const endDate = form.elements.end_date.value || date;
         const hours = Number(form.elements.to.value.slice(0, 2)) - Number(form.elements.from.value.slice(0, 2));
+        const first = new Date(date + 'T00:00:00');
+        const days = Math.round((new Date(endDate + 'T00:00:00') - first) / 86400000) + 1;
 
-        if (!picked || !/^\d{4}-\d{2}-\d{2}$/.test(date) || !(hours > 0)) {
+        if (!picked || !/^\d{4}-\d{2}-\d{2}$/.test(date) || !/^\d{4}-\d{2}-\d{2}$/.test(endDate) || !(hours > 0) || !(days >= 1 && days <= 7)) {
             estimate.hidden = true;
             return;
         }
 
-        const day = new Date(date + 'T00:00:00').getDay();
-        const rate = Number(day === 0 || day === 6 ? picked.dataset.rateWeekend : picked.dataset.rateWeekday);
-        const total = rate * hours;
+        let total = 0;
+        for (let i = 0; i < days; i++) {
+            const day = new Date(first.getFullYear(), first.getMonth(), first.getDate() + i).getDay();
+            total += Number(day === 0 || day === 6 ? picked.dataset.rateWeekend : picked.dataset.rateWeekday) * hours;
+        }
+        const rate = total / (hours * days);
 
         estimate.querySelector('[data-estimate-total]').textContent = 'RM' + total.toFixed(2);
-        estimate.querySelector('[data-estimate-hours]').textContent = hours;
+        estimate.querySelector('[data-estimate-hours]').textContent = days === 1 ? hours + ' h' : hours + ' h × ' + days + ' days = ' + hours * days + ' h';
         estimate.querySelector('[data-estimate-rate]').textContent = rate.toFixed(2);
         estimate.querySelector('[data-estimate-deposit]').textContent = 'RM' + (total / 2).toFixed(2);
         estimate.hidden = false;
@@ -515,7 +524,11 @@ if (liveSchedule) {
 
                 let text = 'Taken';
                 let hidden = ' at ' + cell.hour + ': ' + cell.reason;
-                if (cell.free) {
+                const past = cell.reason === 'Past';
+                if (past) {
+                    text = 'Past';
+                    hidden = ' at ' + cell.hour;
+                } else if (cell.free) {
                     text = data.shared ? cell.spotsLeft + ' left' : 'Free';
                     hidden = ' at ' + cell.hour;
                 } else if (cell.reason === 'Full') {
@@ -523,7 +536,12 @@ if (liveSchedule) {
                     hidden = ' at ' + cell.hour;
                 }
 
-                td.className = 'm2-cell ' + (cell.free ? 'm2-cell-free' : 'm2-cell-taken');
+                td.className = 'm2-cell ' + (past ? 'm2-cell-past' : cell.free ? 'm2-cell-free' : 'm2-cell-taken');
+                if (past) {
+                    td.setAttribute('aria-disabled', 'true');
+                } else {
+                    td.removeAttribute('aria-disabled');
+                }
                 if (cell.free) {
                     td.removeAttribute('title');
                 } else {
@@ -738,6 +756,26 @@ if (confirmBox) {
         confirmBox.querySelector('[data-confirm-title]').textContent = trigger.dataset.confirmTitle || 'Are you sure?';
         confirmBox.querySelector('[data-confirm-text]').textContent = trigger.dataset.confirm;
         okButton.textContent = trigger.dataset.confirmOk || 'Continue';
+        okButton.className = 'btn ' + (trigger.dataset.confirmOkClass || 'btn-primary');
+        confirmBox.querySelector('[data-confirm-cancel]').textContent = trigger.dataset.confirmCancel || 'Go back';
+
+        const meta = confirmBox.querySelector('[data-confirm-meta]');
+        meta.textContent = trigger.dataset.confirmMeta || '';
+        meta.hidden = !trigger.dataset.confirmMeta;
+
+        const rows = confirmBox.querySelector('[data-confirm-rows]');
+        const rowList = trigger.dataset.confirmRows ? JSON.parse(trigger.dataset.confirmRows) : [];
+        rows.replaceChildren();
+        rowList.forEach(([label, value]) => {
+            const row = document.createElement('div');
+            const term = document.createElement('dt');
+            const detail = document.createElement('dd');
+            term.textContent = label;
+            detail.textContent = value;
+            row.append(term, detail);
+            rows.append(row);
+        });
+        rows.hidden = rowList.length === 0;
         goAhead = go;
         confirmModal.show();
     }

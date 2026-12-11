@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Http\Controllers\CheckoutController;
 use App\Models\Booking;
+use App\Models\BookingParticipant;
 use App\Models\Member;
 use App\Models\Payment;
 use App\Models\PromoCode;
@@ -133,10 +134,32 @@ class CheckoutTest extends TestCase
             ->assertSee('RM16.31');
     }
 
+    private function addPlayer(Booking $booking, string $name, string $email, string $no): Member
+    {
+        $user = User::create(['name' => $name, 'email' => $email, 'password' => 'password', 'status' => 'active']);
+        $member = Member::create(['user_id' => $user->id, 'member_no' => $no, 'joined_at' => now(), 'email' => $email]);
+        BookingParticipant::create(['booking_id' => $booking->id, 'member_id' => $member->user_id]);
+
+        return $member;
+    }
+
+    public function test_one_player_booking_shows_no_split_button(): void
+    {
+        $booking = $this->alumniBooking();
+
+        $this->get('/checkout?booking=' . $booking->id)
+            ->assertOk()
+            ->assertSee('Pay RM17.90')
+            ->assertDontSee('name="split"', false)
+            ->assertDontSee('Split the bill');
+    }
+
     public function test_checkout_is_one_page_with_methods_split_and_a_single_pay_button(): void
     {
         $booking = $this->alumniBooking();
-        $each = number_format(intdiv(1790, $booking->unit->max_pax) / 100, 2);
+        $this->addPlayer($booking, 'Aisyah Rahman', 'aisyah@student.tarc.edu.my', 'M0002');
+        $this->addPlayer($booking, 'Lim Wei Jie', 'limwj@student.tarc.edu.my', 'M0003');
+        $each = number_format(intdiv(1790, 3) / 100, 2);
 
         $this->get('/checkout?booking=' . $booking->id)
             ->assertOk()
@@ -145,7 +168,7 @@ class CheckoutTest extends TestCase
             ->assertSee('FPX online banking')
             ->assertSee('Pay RM17.90')
             ->assertSee('name="split"', false)
-            ->assertSee($booking->unit->max_pax . ' players pay RM' . $each . ' each')
+            ->assertSee('3 players pay RM' . $each . ' each')
             ->assertDontSee("Touch 'n Go")
             ->assertDontSee('<dt class="fw-normal text-body-secondary">Promo</dt>', false)
             ->assertSee('action="' . route('payment.checkout') . '#promo-title"', false);

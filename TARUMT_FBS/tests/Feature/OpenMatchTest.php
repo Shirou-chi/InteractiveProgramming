@@ -8,6 +8,7 @@ use App\Models\Category;
 use App\Models\Facility;
 use App\Models\Member;
 use App\Models\OpenMatch;
+use App\Models\Payment;
 use App\Models\Penalty;
 use App\Models\Unit;
 use App\Models\User;
@@ -189,6 +190,46 @@ class OpenMatchTest extends TestCase
         $this->post('/matches/' . $match->id . '/join')->assertNotFound();
     }
 
+    private function splitBill(OpenMatch $match, Member $member): void
+    {
+        $payment = Payment::create([
+            'booking_id' => $match->booking_id,
+            'type' => 'booking',
+            'status' => 'pending',
+            'subtotal' => 10.00,
+            'discount' => 0,
+            'sst' => 0.60,
+            'fee' => 2.00,
+            'amount' => 12.60,
+        ]);
+        $payment->shares()->create(['member_id' => $member->user_id, 'amount' => 6.30, 'status' => 'pending']);
+    }
+
+    public function test_split_booking_refuses_new_players_and_leaves_the_listing(): void
+    {
+        $match = $this->seededMatch();
+        $this->splitBill($match, $this->thirdMember());
+
+        $this->post('/matches/' . $match->id . '/join')
+            ->assertSessionHasErrors(['match' => "This booking's bill is already split, so no new players can join."]);
+
+        $this->assertSame(0, $match->booking->bookingParticipants()->count());
+        $this->get('/matches')->assertDontSee('Badminton Court 4');
+    }
+
+    public function test_player_with_a_share_cannot_leave(): void
+    {
+        $match = $this->seededMatch();
+        $this->post('/matches/' . $match->id . '/join');
+        $this->splitBill($match, $this->demoMember());
+        $message = "You're in a split bill for this booking. Pay your share or ask the booker to cancel.";
+
+        $this->post('/matches/' . $match->id . '/leave')->assertSessionHasErrors(['match' => $message]);
+        $this->post('/bookings/' . $match->booking_id . '/leave')->assertSessionHasErrors(['booking' => $message]);
+
+        $this->assertSame(1, $match->booking->bookingParticipants()->count());
+    }
+
     public function test_matches_page_has_no_post_button(): void
     {
         $this->get('/matches')->assertOk()->assertDontSee(route('booking.post-spare'), false)->assertDontSee('Post spare places');
@@ -361,5 +402,16 @@ class OpenMatchTest extends TestCase
         Booking::where('member_id', $this->demoMember()->user_id)->update(['status' => 'cancelled']);
 
         $this->get('/matches/post')->assertOk()->assertSee('You have no upcoming court booking to share.');
+    }
+
+    public function test_post_page_says_courts_are_listed_when_all_are_already_open_matches(): void
+    {
+        Booking::where('member_id', $this->demoMember()->user_id)->update(['status' => 'cancelled']);
+        OpenMatch::create(['booking_id' => $this->myBooking()->id, 'status' => 'open', 'target_pax' => 4]);
+
+        $this->get('/matches/post')
+            ->assertOk()
+            ->assertSee('Your upcoming courts are already listed in Open matches.')
+            ->assertDontSee('You have no upcoming court booking to share.');
     }
 }

@@ -1,4 +1,4 @@
-@props(['label', 'name', 'options' => [], 'selected' => null, 'id' => null, 'placeholder' => null, 'error' => null, 'filters' => [], 'filterBy' => null, 'optionData' => []])
+@props(['label', 'name', 'options' => [], 'selected' => null, 'id' => null, 'placeholder' => null, 'error' => null, 'filters' => [], 'filterBy' => null, 'optionData' => [], 'inline' => false])
 @php
     $id = $id ?? $name;
     if (array_is_list($options)) {
@@ -13,9 +13,12 @@
     $hasError = is_string($error) && $error !== '';
 @endphp
 <div {{ $attributes->merge(['class' => 'dropdown form-dropdown']) }} @if ($filterBy) data-filter-by="{{ $filterBy }}" @endif @if ($placeholder !== null) data-placeholder="{{ $placeholder }}" @endif>
-    <label id="{{ $id }}-label" for="{{ $id }}" class="form-label">{{ $label }}</label>
+    <label id="{{ $id }}-label" for="{{ $id }}" @class(['form-label', 'visually-hidden' => $inline])>{{ $label }}</label>
     <button type="button" id="{{ $id }}" @class(['form-select form-dropdown-toggle text-start', 'is-invalid' => $hasError]) data-bs-toggle="dropdown" aria-expanded="false"
             aria-labelledby="{{ $id }}-label {{ $id }}" @if ($hasError) aria-invalid="true" aria-describedby="{{ $id }}-error" @endif>
+        @if ($inline)
+            <span class="form-dropdown-label" aria-hidden="true">{{ $label }}</span>
+        @endif
         <span @class(['form-dropdown-text', 'text-body-secondary' => $showPlaceholder])>{{ $showPlaceholder ? $placeholder : $options[$selected] ?? '' }}</span>
     </button>
     <ul class="dropdown-menu form-dropdown-menu w-100">

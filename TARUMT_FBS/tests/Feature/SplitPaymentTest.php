@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Http\Controllers\CheckoutController;
 use App\Models\Booking;
+use App\Models\BookingParticipant;
 use App\Models\Member;
 use App\Models\Payment;
 use App\Models\PaymentShare;
@@ -60,6 +61,13 @@ class SplitPaymentTest extends TestCase
         return Member::create(['user_id' => $user->id, 'member_no' => $no, 'joined_at' => now(), 'email' => $email]);
     }
 
+    private function addPlayers(Payment $payment, Member ...$members): void
+    {
+        foreach ($members as $member) {
+            BookingParticipant::create(['booking_id' => $payment->booking_id, 'member_id' => $member->user_id]);
+        }
+    }
+
     private function share(Payment $payment, Member $member, float $amount, string $status = 'pending'): PaymentShare
     {
         return $payment->shares()->create(['member_id' => $member->user_id, 'amount' => $amount, 'status' => $status]);
@@ -106,10 +114,19 @@ class SplitPaymentTest extends TestCase
         $payment = $this->pendingPayment();
         $aisyah = $this->member('Aisyah Rahman', 'aisyah@student.tarc.edu.my', 'M0002');
         $lim = $this->member('Lim Wei Jie', 'limwj@student.tarc.edu.my', 'M0003');
+        $this->addPlayers($payment, $aisyah, $lim);
 
-        $this->get('/split/new?payment=' . $payment->id)->assertOk()->assertSee('Split RM17.90');
+        $this->get('/split/new?payment=' . $payment->id)
+            ->assertOk()
+            ->assertSee('Split RM17.90 between 3 players')
+            ->assertSee('Demo Student (you)')
+            ->assertSee('Aisyah Rahman')
+            ->assertSee('aisyah@student.tarc.edu.my')
+            ->assertSee('Lim Wei Jie')
+            ->assertSee('limwj@student.tarc.edu.my')
+            ->assertDontSee('type="email"', false);
 
-        $this->post('/split', ['payment_id' => $payment->id, 'emails' => ['aisyah@student.tarc.edu.my', 'limwj@student.tarc.edu.my', null]])
+        $this->post('/split', ['payment_id' => $payment->id])
             ->assertRedirect(route('payment.split-status', ['payment' => $payment->id]));
 
         $shares = $payment->shares()->get();
@@ -126,7 +143,7 @@ class SplitPaymentTest extends TestCase
             ->assertSee('Lim Wei Jie')
             ->assertSee('Pay my share RM5.98');
 
-        $this->post('/split', ['payment_id' => $payment->id, 'emails' => ['aisyah@student.tarc.edu.my']])
+        $this->post('/split', ['payment_id' => $payment->id])
             ->assertSessionHas('warning', 'This bill is already split.');
         $this->assertCount(3, $payment->shares()->get());
 
@@ -134,25 +151,60 @@ class SplitPaymentTest extends TestCase
         $this->post('/checkout/gateway', ['payment_id' => $payment->id, 'method' => 'card'])->assertRedirect(route('payment.split-status', ['payment' => $payment->id]));
     }
 
-    public function test_invalid_emails_are_rejected(): void
+    public function test_single_player_booking_cannot_be_split(): void
     {
         $payment = $this->pendingPayment();
-        $this->member('Aisyah Rahman', 'aisyah@student.tarc.edu.my', 'M0002');
+
+        $this->get('/split/new?payment=' . $payment->id)
+            ->assertRedirect(route('payment.checkout', ['booking' => $payment->booking_id]))
+            ->assertSessionHas('warning');
+
+        $this->post('/split', ['payment_id' => $payment->id, 'emails' => ['aisyah@student.tarc.edu.my']])
+            ->assertSessionHasErrors('players');
+
+        $this->assertCount(0, $payment->shares()->get());
+    }
+
+    public function test_split_uses_the_booking_players_and_ignores_posted_emails(): void
+    {
+        $payment = $this->pendingPayment();
+        $aisyah = $this->member('Aisyah Rahman', 'aisyah@student.tarc.edu.my', 'M0002');
         $this->member('Lim Wei Jie', 'limwj@student.tarc.edu.my', 'M0003');
-        $this->member('Tan Jia Wei', 'tanjw@student.tarc.edu.my', 'M0004');
-        $this->member('Nur Aina', 'aina@student.tarc.edu.my', 'M0005');
+        $this->addPlayers($payment, $aisyah);
 
-        $this->post('/split', ['payment_id' => $payment->id, 'emails' => ['nobody@student.tarc.edu.my']])->assertSessionHasErrors(['emails.0' => 'No member found for nobody@student.tarc.edu.my.']);
-        $this->post('/split', ['payment_id' => $payment->id, 'emails' => ['aisyah@student.tarc.edu.my', 'typo@student.tarc.edu.my']])->assertSessionHasErrors(['emails.1' => 'No member found for typo@student.tarc.edu.my.']);
-        $this->post('/split', ['payment_id' => $payment->id, 'emails' => ['demo@student.tarc.edu.my']])->assertSessionHasErrors(['emails.0' => 'You are already in the split. Remove your own email.']);
-        $this->post('/split', ['payment_id' => $payment->id, 'emails' => ['admin@tarc.edu.my']])->assertSessionHasErrors(['emails.0' => 'No member found for admin@tarc.edu.my.']);
-        $this->post('/split', ['payment_id' => $payment->id, 'emails' => ['aisyah@student.tarc.edu.my', 'Aisyah@student.tarc.edu.my']])->assertSessionHasErrors(['emails.1' => 'Player 3 email is the same as another player.']);
-        $this->post('/split', ['payment_id' => $payment->id, 'emails' => [null, 'not-an-email']])->assertSessionHasErrors(['emails.1' => 'Player 3 email must be a valid email address.']);
-        $this->post('/split', ['payment_id' => $payment->id, 'emails' => [null, null]])->assertSessionHasErrors('emails');
-        $this->post('/split', ['payment_id' => $payment->id, 'emails' => [
-            'aisyah@student.tarc.edu.my', 'limwj@student.tarc.edu.my', 'tanjw@student.tarc.edu.my', 'aina@student.tarc.edu.my',
-        ]])->assertSessionHasErrors('emails');
+        $this->post('/split', ['payment_id' => $payment->id, 'emails' => ['limwj@student.tarc.edu.my']])
+            ->assertRedirect(route('payment.split-status', ['payment' => $payment->id]));
 
+        $this->assertEqualsCanonicalizing(
+            [$this->demoMember()->user_id, $aisyah->user_id],
+            $payment->shares()->pluck('member_id')->all(),
+        );
+        $this->assertSame([8.95, 8.95], $payment->shares()->orderBy('id')->get()->map(fn ($share) => (float) $share->amount)->all());
+    }
+
+    public function test_split_stops_when_the_players_change_during_the_split(): void
+    {
+        $payment = $this->pendingPayment();
+        $aisyah = $this->member('Aisyah Rahman', 'aisyah@student.tarc.edu.my', 'M0002');
+        $lim = $this->member('Lim Wei Jie', 'limwj@student.tarc.edu.my', 'M0003');
+        $this->addPlayers($payment, $aisyah);
+        $checked = false;
+        $raced = false;
+
+        DB::listen(function ($query) use ($payment, $lim, &$checked, &$raced) {
+            if (! $checked && str_contains($query->sql, 'payment_shares')) {
+                $checked = true;
+            } elseif ($checked && ! $raced && str_contains($query->sql, 'members')) {
+                $raced = true;
+                $this->addPlayers($payment, $lim);
+            }
+        });
+
+        $this->post('/split', ['payment_id' => $payment->id])
+            ->assertRedirect(route('payment.history'))
+            ->assertSessionHas('warning', 'The players changed while you were splitting it. Please check it again.');
+
+        $this->assertTrue($raced);
         $this->assertCount(0, $payment->shares()->get());
     }
 
@@ -458,8 +510,9 @@ class SplitPaymentTest extends TestCase
     public function test_splitting_twice_at_the_same_time_keeps_one_set_of_shares(): void
     {
         $payment = $this->pendingPayment();
-        $this->member('Aisyah Rahman', 'aisyah@student.tarc.edu.my', 'M0002');
+        $aisyah = $this->member('Aisyah Rahman', 'aisyah@student.tarc.edu.my', 'M0002');
         $other = $this->member('Lim Wei Jie', 'limwj@student.tarc.edu.my', 'M0003');
+        $this->addPlayers($payment, $aisyah);
         $checked = false;
         $raced = false;
 
@@ -472,7 +525,7 @@ class SplitPaymentTest extends TestCase
             }
         });
 
-        $this->post('/split', ['payment_id' => $payment->id, 'emails' => ['aisyah@student.tarc.edu.my']])
+        $this->post('/split', ['payment_id' => $payment->id])
             ->assertRedirect(route('payment.history'))
             ->assertSessionHas('warning', 'This bill is already split.');
 
@@ -483,7 +536,7 @@ class SplitPaymentTest extends TestCase
     public function test_split_stops_when_a_full_payment_started_meanwhile(): void
     {
         $payment = $this->pendingPayment();
-        $this->member('Aisyah Rahman', 'aisyah@student.tarc.edu.my', 'M0002');
+        $this->addPlayers($payment, $this->member('Aisyah Rahman', 'aisyah@student.tarc.edu.my', 'M0002'));
         $checked = false;
         $raced = false;
 
@@ -496,7 +549,7 @@ class SplitPaymentTest extends TestCase
             }
         });
 
-        $this->post('/split', ['payment_id' => $payment->id, 'emails' => ['aisyah@student.tarc.edu.my']])
+        $this->post('/split', ['payment_id' => $payment->id])
             ->assertRedirect(route('payment.history'))
             ->assertSessionHas('warning', 'This payment changed while you were splitting it. Please check it again.');
 
@@ -508,7 +561,7 @@ class SplitPaymentTest extends TestCase
     {
         $payment = $this->pendingPayment();
         $payment->update(['reference' => 'cs_test_old']);
-        $this->member('Aisyah Rahman', 'aisyah@student.tarc.edu.my', 'M0002');
+        $this->addPlayers($payment, $this->member('Aisyah Rahman', 'aisyah@student.tarc.edu.my', 'M0002'));
         config(['services.stripe.secret' => 'sk_test_fake']);
 
         $client = new class implements ClientInterface {
@@ -526,7 +579,7 @@ class SplitPaymentTest extends TestCase
         $pickPage = route('payment.split-pick', ['payment' => $payment->id]);
 
         $this->from($pickPage)
-            ->post('/split', ['payment_id' => $payment->id, 'emails' => ['aisyah@student.tarc.edu.my']])
+            ->post('/split', ['payment_id' => $payment->id])
             ->assertRedirect($pickPage)
             ->assertSessionHasErrors(['stripe' => CheckoutController::SESSION_CHECK_FAILED_MESSAGE]);
 

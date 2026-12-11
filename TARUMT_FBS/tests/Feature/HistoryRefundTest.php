@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Member;
+use App\Models\OpenMatch;
 use App\Models\Payment;
 use App\Models\Refund;
 use App\Models\User;
@@ -158,11 +159,19 @@ class HistoryRefundTest extends TestCase
             ->assertSee('Reference: pi_test_123')
             ->assertSee('Payment for')
             ->assertSee($place)
-            ->assertSee('Post spare places');
+            ->assertSee('Find players for spare spots')
+            ->assertSee('Post your empty spots in Open matches.');
+
+        OpenMatch::create(['booking_id' => $payment->booking_id, 'status' => 'open', 'target_pax' => 4]);
+
+        $this->get('/payments/' . $payment->id . '/receipt')
+            ->assertSee('View your open match')
+            ->assertSee('Your spare spots are already listed in Open matches.')
+            ->assertDontSee('Find players for spare spots');
 
         $payment->booking->update(['purpose' => 'Club tournament']);
 
-        $this->get('/payments/' . $payment->id . '/receipt')->assertDontSee('Post spare places');
+        $this->get('/payments/' . $payment->id . '/receipt')->assertDontSee('Find players for spare spots');
     }
 
     public function test_history_hides_the_refund_link_on_a_free_promo_payment(): void
@@ -195,7 +204,9 @@ class HistoryRefundTest extends TestCase
         $this->get('/payments/refund?payment=' . $payment->id)
             ->assertOk()
             ->assertSee('Ask for RM17.90 back')
-            ->assertSee('name="confirm"', false);
+            ->assertSee('name="confirm"', false)
+            ->assertSee('id="send-refund" class="btn btn-primary" data-busy-label="Sending…" disabled', false)
+            ->assertDontSee('is-invalid', false);
     }
 
     public function test_refund_request_needs_confirm_and_reason(): void
@@ -260,11 +271,11 @@ class HistoryRefundTest extends TestCase
 
         $response = $this->get('/admin/refunds')
             ->assertOk()
-            ->assertSee('1 request waiting.')
+            ->assertSee('1 request waiting')
             ->assertSee('Court was flooded')
             ->assertSee('RM17.90')
             ->assertSee($this->demoMember()->user->name)
-            ->assertSee('Approved requests')
+            ->assertSee('data-chip-value="approved"', false)
             ->assertDontSee('More details');
 
         $this->assertSame(2, substr_count($response->getContent(), '>Pending</span>'));
@@ -278,9 +289,120 @@ class HistoryRefundTest extends TestCase
 
         $this->get('/admin/refunds')
             ->assertOk()
-            ->assertSee("Reject this RM17.90 refund for " . $name . "?", false)
-            ->assertSee('Approve refund of RM17.90 and cancel this booking?', false)
-            ->assertSee('Refund request: RM17.90 to ' . $name);
+            ->assertSee('data-confirm-title="Reject this refund?"', false)
+            ->assertSee("stays as it is and no money moves. " . explode(' ', $name)[0] . " can't ask again for this payment.")
+            ->assertSee('data-confirm-title="Approve RM17.90 refund?"', false)
+            ->assertSee(explode(' ', $name)[0] . " gets the money back to the card they paid with. You can't undo this.")
+            ->assertSee('data-confirm-ok="Approve RM17.90"', false)
+            ->assertSee('data-confirm-ok="Reject refund"', false)
+            ->assertSee('data-confirm-cancel="Keep pending"', false)
+            ->assertSee('data-confirm-modal', false)
+            ->assertDontSee('onsubmit', false)
+            ->assertSeeInOrder(['Refund request: </span>RM17.90', 'to ' . e($name)], false);
+    }
+
+    public function test_admin_approve_text_says_equipment_rental_for_equipment_payments(): void
+    {
+        $this->signInAsAdmin();
+        $payment = $this->paidPayment();
+        $payment->update(['type' => 'equipment']);
+        $this->pendingRefund($payment);
+
+        $this->get('/admin/refunds')->assertSee('Cancels the equipment rental.')->assertSee('Equipment rental');
+    }
+
+    public function test_rejected_refund_blocks_a_new_request(): void
+    {
+        $payment = $this->paidPayment();
+        $this->pendingRefund($payment)->update(['status' => 'rejected']);
+        $message = 'Your refund for this payment was rejected. Please contact the sports office.';
+
+        $this->get('/payments/refund?payment=' . $payment->id)
+            ->assertRedirect(route('payment.history'))
+            ->assertSessionHas('warning', $message);
+
+        $this->post('/payments/refund', ['payment_id' => $payment->id, 'reason' => 'Again', 'confirm' => '1'])
+            ->assertRedirect(route('payment.history'))
+            ->assertSessionHas('warning', $message);
+
+        $this->assertSame(1, Refund::count());
+    }
+
+    public function test_member_cannot_fake_an_automatic_reason_to_dodge_a_rejection(): void
+    {
+        $payment = $this->paidPayment();
+        $this->pendingRefund($payment)->update(['status' => 'rejected']);
+
+        $this->post('/payments/refund', ['payment_id' => $payment->id, 'reason' => 'Court was flooded', 'confirm' => '1'])
+            ->assertRedirect(route('payment.history'))
+            ->assertSessionHas('warning', 'Your refund for this payment was rejected. Please contact the sports office.');
+
+        $this->assertSame(1, Refund::count());
+    }
+
+    public function test_member_reason_loses_a_leading_automatic_prefix(): void
+    {
+        $payment = $this->paidPayment();
+
+        $this->post('/payments/refund', ['payment_id' => $payment->id, 'reason' => '  automatic:  Court was flooded', 'confirm' => '1'])
+            ->assertRedirect(route('payment.history'));
+
+        $this->assertSame('Court was flooded', Refund::first()->reason);
+
+        Refund::query()->delete();
+
+        $this->post('/payments/refund', ['payment_id' => $payment->id, 'reason' => 'Automatic:', 'confirm' => '1'])
+            ->assertSessionHasErrors(['reason' => 'Please tell us why.']);
+
+        $this->assertSame(0, Refund::count());
+    }
+
+    public function test_history_links_a_cancelled_booking_to_its_ticket(): void
+    {
+        $payment = $this->paidPayment();
+        $payment->booking->update(['status' => 'cancelled']);
+
+        $this->get('/payments')
+            ->assertOk()
+            ->assertSee(route('booking.show-ticket', ['booking' => $payment->booking_id]))
+            ->assertDontSee(route('booking.manage', ['booking' => $payment->booking_id]));
+    }
+
+    public function test_a_rejected_automatic_refund_does_not_block_a_member_request(): void
+    {
+        $payment = $this->paidPayment();
+        $this->pendingRefund($payment)->update(['status' => 'rejected', 'reason' => 'Automatic: Booking cancelled before cut-off']);
+
+        $this->get('/payments/refund?payment=' . $payment->id)->assertOk();
+
+        $this->post('/payments/refund', ['payment_id' => $payment->id, 'reason' => 'Court was flooded', 'confirm' => '1'])
+            ->assertRedirect(route('payment.history'))
+            ->assertSessionHas('status');
+
+        $this->assertSame(2, Refund::count());
+    }
+
+    public function test_history_shows_refund_rejected_instead_of_the_ask_link(): void
+    {
+        $payment = $this->paidPayment();
+
+        $this->get('/payments')->assertSee('Ask for a refund')->assertDontSee('Refund rejected');
+
+        $this->pendingRefund($payment)->update(['status' => 'rejected']);
+
+        $this->get('/payments')->assertDontSee('Ask for a refund')->assertSee('Refund rejected');
+    }
+
+    public function test_history_links_each_payment_to_its_booking_and_to_the_lookup(): void
+    {
+        $payment = $this->paidPayment();
+
+        $this->get('/payments')
+            ->assertOk()
+            ->assertSee('View booking')
+            ->assertSee(route('booking.manage', ['booking' => $payment->booking_id]))
+            ->assertSee('Look up a booking')
+            ->assertSee(route('payment.booking-lookup'));
     }
 
     public function test_admin_refund_heading_and_badge_follow_the_status(): void
@@ -290,13 +412,13 @@ class HistoryRefundTest extends TestCase
         $refund->update(['status' => 'rejected']);
 
         $this->get('/admin/refunds')
-            ->assertSee('Rejected: RM17.90 to')
+            ->assertSee('Rejected: </span>RM17.90', false)
             ->assertSee('pill-danger', false);
 
         $refund->update(['status' => 'approved']);
 
         $this->get('/admin/refunds')
-            ->assertSee('Approved: RM17.90 to')
+            ->assertSee('Approved: </span>RM17.90', false)
             ->assertSee('pill-success', false);
     }
 
@@ -321,8 +443,8 @@ class HistoryRefundTest extends TestCase
 
         $this->get('/admin/refunds')
             ->assertOk()
-            ->assertSee('0 requests waiting.')
-            ->assertSee('No refund requests yet. Members can ask for a refund from their payment history.');
+            ->assertSee('No requests waiting')
+            ->assertSee('No refund requests yet')->assertSee('Members ask for a refund from their payment history.');
     }
 
     public function test_reject_marks_refund_rejected(): void
@@ -712,7 +834,7 @@ class HistoryRefundTest extends TestCase
                 && $refunds->total() === 11
                 && $refunds->take(3)->every(fn ($refund) => $refund->status === 'pending')
                 && $refunds->first()->id === $first->id)
-            ->assertSee('3 requests waiting.')
+            ->assertSee('3 requests waiting')
             ->assertSee('1–10 of 11')
             ->assertSee('RM80.00');
 
@@ -720,7 +842,7 @@ class HistoryRefundTest extends TestCase
             ->assertOk()
             ->assertViewHas('refunds', fn ($refunds) => $refunds->count() === 1 && $refunds->first()->status === 'approved')
             ->assertViewHas('selected', fn ($selected) => $selected->id === $first->id)
-            ->assertSee('3 requests waiting.')
+            ->assertSee('3 requests waiting')
             ->assertSee('11–11 of 11')
             ->assertSee('RM80.00');
     }

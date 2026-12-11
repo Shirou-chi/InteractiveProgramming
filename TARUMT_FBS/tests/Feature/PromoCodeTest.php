@@ -176,7 +176,7 @@ class PromoCodeTest extends TestCase
     public function test_deactivate_asks_a_specific_question(): void
     {
         $this->get('/admin/promo-codes')
-            ->assertSee('Deactivate WELCOME10? Members can\u0027t use it from now.', false);
+            ->assertSee('data-confirm-title="Deactivate WELCOME10?" data-confirm="Members can\'t use it from now."', false);
     }
 
     public function test_a_deactivated_code_is_labelled_deactivated_not_expired(): void
@@ -205,7 +205,21 @@ class PromoCodeTest extends TestCase
             ->assertSee('inputmode="decimal"', false)
             ->assertSee('inputmode="numeric"', false);
 
-        $this->assertMatchesRegularExpression('/<tr class="table-active"\s+aria-current="true"\s*>/', $response->getContent());
+        $this->assertMatchesRegularExpression('/<tr class="position-relative table-active"\s+aria-current="true"\s*>/', $response->getContent());
+    }
+
+    public function test_edit_mode_has_a_new_code_link_that_keeps_the_filters(): void
+    {
+        $promo = PromoCode::where('code', 'WELCOME10')->first();
+
+        $this->get('/admin/promo-codes?edit=' . $promo->id . '&sort=code')
+            ->assertOk()
+            ->assertSee('Edit code')
+            ->assertSee('bi-plus-lg', false)
+            ->assertSee('href="' . route('payment.admin.promo-codes', ['sort' => 'code']) . '"', false)
+            ->assertSee('stretched-link', false);
+
+        $this->get('/admin/promo-codes')->assertDontSee('bi-plus-lg', false);
     }
 
     public function test_edit_with_a_bad_id_still_loads_the_page(): void

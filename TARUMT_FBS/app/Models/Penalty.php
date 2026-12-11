@@ -41,6 +41,17 @@ class Penalty extends Model
         return (int) round($this->created_at->diffInDays($this->ends_at));
     }
 
+    public function length()
+    {
+        if ($this->ends_at === null) {
+            return '0-day';
+        }
+
+        $hours = (int) round($this->created_at->diffInHours($this->ends_at));
+
+        return $hours > 24 && $hours % 24 === 0 ? ($hours / 24) . '-day' : $hours . '-hour';
+    }
+
     public function badge()
     {
         if (in_array($this->status, ['active', 'appealed']) && $this->isOver()) {

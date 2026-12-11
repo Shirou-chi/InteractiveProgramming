@@ -60,7 +60,7 @@
                     <h2 class="modal-title fs-3" id="no-show-title">Mark {{ $lateCount }} {{ Str::plural('booking', $lateCount) }} as no-show?</h2>
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                 </div>
-                <p class="modal-body p-4 mb-0" id="no-show-text">{{ $lateCount === 1 ? 'This booking was' : 'These bookings were' }} not scanned within 15 minutes of the start. Processing releases the court and creates a 3-day booking ban for {{ $lateCount === 1 ? 'the booker' : 'each booker' }}.</p>
+                <p class="modal-body p-4 mb-0" id="no-show-text">{{ $lateCount === 1 ? 'This booking was' : 'These bookings were' }} not scanned within 15 minutes of the start. Processing releases the court and creates a booking ban (12 hours, then 24 hours, then 2 days) for {{ $lateCount === 1 ? 'the booker' : 'each booker' }}.</p>
                 <div class="modal-footer px-4">
                     <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Keep waiting</button>
                     <button type="submit" class="btn btn-danger" data-busy-label="Marking…">Mark {{ $lateCount }} {{ Str::plural('no-show', $lateCount) }}</button>

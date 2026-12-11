@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Category;
 use App\Models\Facility;
 use App\Models\Member;
+use App\Models\Unit;
 use App\Patterns\Facility\FacilityTypeService;
 use App\Services\AvailabilityService;
 use App\Services\EligibilityClient;
@@ -72,6 +73,43 @@ class FacilityController extends Controller
             'mine' => $mine,
             'viewerRole' => $member ? $member->accountType() : 'public',
         ]);
+    }
+
+    public function search(Request $request)
+    {
+        $q = trim($request->validate(['q' => 'nullable|string|max:100'])['q'] ?? '');
+
+        if ($q === '') {
+            return response()->json(['results' => []]);
+        }
+
+        $like = '%' . str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $q) . '%';
+        $results = [];
+
+        $facilities = Facility::active()
+            ->where(fn ($query) => $query->whereRaw("name like ? escape '!'", [$like])->orWhereRaw("building like ? escape '!'", [$like]))
+            ->orderBy('name')
+            ->limit(8)
+            ->get();
+
+        foreach ($facilities as $facility) {
+            $results[] = ['name' => $facility->name . ', ' . $facility->building, 'type' => 'Facility', 'url' => route('facility.detail', $facility)];
+        }
+
+        $units = Unit::with('facility')
+            ->where('is_active', true)
+            ->whereRaw("name like ? escape '!'", [$like])
+            ->whereHas('facility', fn ($query) => $query->where('is_active', true))
+            ->orderBy('facility_id')
+            ->orderBy('id')
+            ->limit(8)
+            ->get();
+
+        foreach ($units as $unit) {
+            $results[] = ['name' => $unit->facility->name . ' ' . $unit->name, 'type' => 'Court', 'url' => route('facility.detail', $unit->facility)];
+        }
+
+        return response()->json(['results' => array_slice($results, 0, 8)]);
     }
 
     public function show(Request $request, Facility $facility)

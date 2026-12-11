@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Services\EmailService;
 use App\Services\ClosureConflictProcessor;
 use App\Services\NoShowProcessor;
+use App\Services\OpenMatchSeats;
 use App\Support\PasswordPolicy;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
@@ -141,7 +142,7 @@ Artisan::command('payments:remind', function () {
         ->where('due_at', '>', now())
         ->where('due_at', '<=', now()->addHours(12))
         ->whereHas('booking', function ($query) {
-            $query->where('status', '!=', 'cancelled');
+            $query->where('status', '!=', 'cancelled')->whereDoesntHave('openMatch');
         })
         ->get();
 
@@ -191,8 +192,9 @@ Artisan::command('payments:sync-stripe', function () {
 
     $payments = Payment::where('status', 'pending')->where('reference', 'like', 'cs_%')->doesntHave('shares')->get();
     $shares = PaymentShare::where('status', 'pending')->where('reference', 'like', 'cs_%')->get();
+    $expired = PaymentShare::where('status', 'expired')->where('reference', 'like', 'cs_%')->where('updated_at', '>', now()->subDay())->get();
 
-    foreach ($payments->concat($shares) as $item) {
+    foreach ($payments->concat($shares)->concat($expired) as $item) {
         try {
             $session = $stripe->checkout->sessions->retrieve($item->reference, ['expand' => ['payment_intent.latest_charge']]);
 
@@ -200,14 +202,20 @@ Artisan::command('payments:sync-stripe', function () {
                 continue;
             }
 
-            if ($item instanceof Payment) {
-                [$outcome] = $checkout->completePayment($item, $session);
+            if ($item->status === 'expired') {
+                $stripe->refunds->create(['payment_intent' => $session->payment_intent->id], ['idempotency_key' => 'refund-' . $session->id]);
+                $item->update(['status' => 'refunded', 'reference' => $session->payment_intent->id]);
+                $outcome = 'refunded late payment';
             } else {
-                [$outcome] = $checkout->completeShare($item, $session);
-            }
+                if ($item instanceof Payment) {
+                    [$outcome] = $checkout->completePayment($item, $session);
+                } else {
+                    [$outcome] = $checkout->completeShare($item, $session);
+                }
 
-            if ($outcome === 'refund') {
-                $checkout->refundOldSession($session);
+                if ($outcome === 'refund') {
+                    $checkout->refundOldSession($session);
+                }
             }
 
             $this->line(class_basename($item) . ' #' . $item->id . ': ' . $outcome);
@@ -226,7 +234,7 @@ Artisan::command('bookings:process-no-shows', function (): void {
     $result = NoShowProcessor::run();
 
     $this->info('Marked '.$result['marked'].' no-show(s) and created '.$result['banned'].' booking ban(s).');
-})->purpose('Mark missed check-ins and create three-day booking bans');
+})->purpose('Mark missed check-ins and create booking bans');
 
 Schedule::command('bookings:process-no-shows')->everyMinute();
 
@@ -237,3 +245,72 @@ Artisan::command('closures:process-conflicts', function (): void {
 })->purpose('Cancel bookings affected by facility closures 10 minutes before they start');
 
 Schedule::command('closures:process-conflicts')->everyMinute();
+
+Artisan::command('payments:open-matches', function (): void {
+    $result = OpenMatchSeats::processDeadlines();
+
+    $this->info('Cancelled ' . $result['cancelled'] . ' open match(es) and asked ' . $result['asked'] . ' host(s) to pay for empty seats.');
+})->purpose('Free unpaid seats, then cancel or finish open matches that passed their deadline');
+
+Schedule::command('payments:open-matches')->everyFiveMinutes()->withoutOverlapping();
+
+Artisan::command('fbs:clear-bulk-test', function (): void {
+    $deleted = DB::transaction(function (): array {
+        $userIds = DB::table('users')->where('email', 'like', 'bulk-%@example.test')->pluck('id')->all();
+
+        $bookingIds = DB::table('bookings')
+            ->where('qr_token', 'like', 'bulk_%')
+            ->orWhereIn('member_id', $userIds)
+            ->pluck('id')->all();
+
+        $paymentIds = DB::table('payments')
+            ->where('reference', 'like', 'bulk_%')
+            ->orWhereIn('booking_id', $bookingIds)
+            ->pluck('id')->all();
+
+        $promoIds = DB::table('promo_codes')->where('code', 'like', 'BULK-%')->pluck('id')->all();
+
+        $equipmentIds = DB::table('equipment')->where('name', 'like', '% (bulk)')->pluck('id')->all();
+
+        $damageReportIds = DB::table('damage_reports')->whereIn('reported_by', $userIds)->pluck('id')->all();
+
+        $penaltyIds = DB::table('penalties')
+            ->where('reason', 'like', 'bulk test%')
+            ->orWhereIn('member_id', $userIds)
+            ->orWhereIn('booking_id', $bookingIds)
+            ->pluck('id')->all();
+
+        return [
+            'notifications' => DB::table('notifications')->whereIn('user_id', $userIds)->delete(),
+            'notification_preferences' => DB::table('notification_preferences')->whereIn('user_id', $userIds)->delete(),
+            'audit_logs' => DB::table('audit_logs')->whereIn('user_id', $userIds)->delete(),
+            'refunds' => DB::table('refunds')->whereIn('payment_id', $paymentIds)->delete(),
+            'penalty_appeals' => DB::table('penalty_appeals')->whereIn('penalty_id', $penaltyIds)->delete(),
+            'penalties' => DB::table('penalties')->whereIn('id', $penaltyIds)->delete(),
+            'rentals' => DB::table('rentals')->whereIn('booking_id', $bookingIds)->orWhereIn('equipment_id', $equipmentIds)->delete(),
+            'payment_shares' => DB::table('payment_shares')->whereIn('payment_id', $paymentIds)->orWhereIn('member_id', $userIds)->delete(),
+            'payments' => DB::table('payments')->whereIn('id', $paymentIds)->delete(),
+            'open_matches' => DB::table('open_matches')->whereIn('booking_id', $bookingIds)->delete(),
+            'booking_participants' => DB::table('booking_participants')->whereIn('booking_id', $bookingIds)->orWhereIn('member_id', $userIds)->delete(),
+            'closures' => DB::table('closures')->whereIn('damage_report_id', $damageReportIds)->delete(),
+            'damage_reports' => DB::table('damage_reports')->whereIn('id', $damageReportIds)->delete(),
+            'bookings' => DB::table('bookings')->whereIn('id', $bookingIds)->delete(),
+            'equipment' => DB::table('equipment')->whereIn('id', $equipmentIds)->delete(),
+            'promo_codes' => DB::table('promo_codes')->whereIn('id', $promoIds)->delete(),
+            'student_profiles' => DB::table('student_profiles')->whereIn('member_id', $userIds)->delete(),
+            'staff_profiles' => DB::table('staff_profiles')->whereIn('member_id', $userIds)->delete(),
+            'alumni_profiles' => DB::table('alumni_profiles')->whereIn('member_id', $userIds)->delete(),
+            'public_profiles' => DB::table('public_profiles')->whereIn('member_id', $userIds)->delete(),
+            'members' => DB::table('members')->whereIn('user_id', $userIds)->delete(),
+            'users' => DB::table('users')->whereIn('id', $userIds)->delete(),
+        ];
+    });
+
+    if (array_sum($deleted) === 0) {
+        $this->info('No bulk test data found. Nothing was deleted.');
+
+        return;
+    }
+
+    $this->table(['Table', 'Rows deleted'], collect($deleted)->map(fn ($count, $table) => [$table, $count])->values()->all());
+})->purpose('Delete the rows added by BulkTestSeeder and BulkTestSeederExtra (bulk-NN@example.test members, their bookings, and the extra test data)');

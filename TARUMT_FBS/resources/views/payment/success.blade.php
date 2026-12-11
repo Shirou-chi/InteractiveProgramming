@@ -1,4 +1,4 @@
-@extends('layouts.member')
+@extends(request()->boolean('print') ? 'payment.receipt-print' : 'layouts.member')
 
 @if (! empty($receiptMode))
     @section('title', 'Receipt ' . $payment->receipt_no)
@@ -67,6 +67,7 @@
         'total' => 'RM' . number_format($payment->amount, 2),
         'paidWith' => $paidWith,
         'reference' => $payment->method !== 'split' ? $payment->reference : null,
+        'printUrl' => empty($slotTaken) ? route('payment.receipt', ['payment' => $payment, 'print' => 1]) : null,
     ];
 @endphp
 
@@ -95,7 +96,13 @@
                 <a href="{{ route('payment.checkout', ['payment' => $balanceDue->id]) }}" class="btn btn-primary">Pay balance</a>
             @endif
             @if (empty($slotTaken))
-                <a href="{{ route('payment.calendar', $payment) }}" class="btn btn-{{ empty($receiptMode) && $balanceDue && $balanceDue->status === 'pending' ? 'secondary' : 'primary' }}"><i class="bi bi-calendar-plus me-2" aria-hidden="true"></i>Add to calendar</a>
+                <div class="dropdown">
+                    <button type="button" class="btn btn-{{ empty($receiptMode) && $balanceDue && $balanceDue->status === 'pending' ? 'secondary' : 'primary' }} dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false"><i class="bi bi-calendar-plus me-2" aria-hidden="true"></i>Add to calendar</button>
+                    <ul class="dropdown-menu dropdown-menu-end">
+                        <li><a class="dropdown-item" href="{{ \App\Http\Controllers\PaymentHistoryController::googleCalendarUrl($paidBooking) }}" target="_blank" rel="noopener">Google Calendar</a></li>
+                        <li><a class="dropdown-item" href="{{ route('payment.calendar', $payment) }}">Apple / Outlook (.ics)</a></li>
+                    </ul>
+                </div>
             @endif
         </div>
     </header>
@@ -127,7 +134,13 @@
                 </div>
                 @unless ($paidBooking->purpose)
                     <div class="card-footer d-flex flex-wrap gap-2 px-4 py-3">
-                        <a href="{{ route('booking.post-spare') }}" class="btn btn-secondary"><i class="bi bi-people me-2" aria-hidden="true"></i>Post spare places</a>
+                        @if ($paidBooking->openMatch)
+                            <a href="{{ route('booking.open-match', ['facility' => $paidBooking->unit->facility_id]) }}" class="btn btn-secondary"><i class="bi bi-people me-2" aria-hidden="true"></i>View your open match</a>
+                            <p class="small text-body-secondary w-100 mb-0">Your spare spots are already listed in Open matches.</p>
+                        @else
+                            <a href="{{ route('booking.post-spare', ['booking' => $paidBooking->id]) }}" class="btn btn-secondary"><i class="bi bi-people me-2" aria-hidden="true"></i>Find players for spare spots</a>
+                            <p class="small text-body-secondary w-100 mb-0">Post your empty spots in Open matches.</p>
+                        @endif
                     </div>
                 @endunless
             </section>

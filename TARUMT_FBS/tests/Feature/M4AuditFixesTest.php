@@ -416,14 +416,17 @@ class M4AuditFixesTest extends TestCase
         foreach ([['Aisyah Rahman', 'aisyah@student.tarc.edu.my', 'M0002'], ['Lim Wei Jie', 'limwj@student.tarc.edu.my', 'M0003']] as [$name, $email, $number]) {
             $user = User::create(['name' => $name, 'email' => $email, 'password' => 'password', 'status' => 'active']);
             Member::create(['user_id' => $user->id, 'member_no' => $number, 'joined_at' => now(), 'email' => $email]);
+            $booking->bookingParticipants()->create(['member_id' => $user->id]);
         }
 
-        $this->post('/split', ['payment_id' => $payment->id, 'emails' => ['aisyah@student.tarc.edu.my', 'limwj@student.tarc.edu.my']])
-            ->assertSessionHasErrors(['emails' => 'Each share must be at least RM2.00.']);
+        $this->post('/split', ['payment_id' => $payment->id])
+            ->assertSessionHasErrors(['players' => 'Each share must be at least RM2.00.']);
 
         $this->assertCount(0, $payment->shares()->get());
 
-        $this->post('/split', ['payment_id' => $payment->id, 'emails' => ['aisyah@student.tarc.edu.my']])
+        $booking->bookingParticipants()->latest('id')->first()->delete();
+
+        $this->post('/split', ['payment_id' => $payment->id])
             ->assertSessionHasNoErrors();
 
         $this->assertCount(2, $payment->shares()->get());

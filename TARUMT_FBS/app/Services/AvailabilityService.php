@@ -74,17 +74,11 @@ class AvailabilityService
         $rows = [];
 
         foreach (self::slotsFor($facility, $date) as $slot) {
-            if (Carbon::parse($slot['endsAt'])->lte(now())) {
-                continue;
-            }
-
             $hour = substr($slot['startsAt'], 11, 5);
             $hours[$hour] = $hour;
             $reason = $slot['reason'];
 
-            if ($reason === 'Past') {
-                $reason = 'Already started';
-            } elseif ($shared && $reason === 'Booked') {
+            if ($shared && $reason === 'Booked') {
                 $reason = 'Full';
             }
 
@@ -113,7 +107,8 @@ class AvailabilityService
                 $query->where('status', '!=', 'pending')
                     ->orWhereNotNull('approved_by')
                     ->orWhereNotNull('purpose')
-                    ->orWhere('created_at', '>', now()->subMinutes(self::PENDING_HOLD_MINUTES));
+                    ->orWhere('created_at', '>', now()->subMinutes(self::PENDING_HOLD_MINUTES))
+                    ->orWhere(fn ($query) => $query->heldOpenMatch());
             });
     }
 

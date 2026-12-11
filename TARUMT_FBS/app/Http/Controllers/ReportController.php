@@ -7,6 +7,7 @@ use App\Models\Booking;
 use App\Models\Category;
 use App\Models\Facility;
 use App\Models\Payment;
+use App\Support\ListTools;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Validator;
@@ -20,20 +21,21 @@ class ReportController extends Controller
         $validator = $this->checkDates($request, []);
 
         $range = [
-            'from' => is_string($request->input('from')) ? $request->input('from') : '',
-            'to' => is_string($request->input('to')) ? $request->input('to') : '',
+            'from' => ListTools::date($request->input('from')),
+            'to' => ListTools::date($request->input('to')),
         ];
+        $filters = $this->filters($request);
 
         if ($validator->fails()) {
-            return view('payment.admin.reports', ['range' => $range, 'from' => null])->withErrors($validator);
+            return view('payment.admin.reports', ['range' => $range, 'from' => null, 'filters' => $filters])->withErrors($validator);
         }
 
         $from = Carbon::parse($request->input('from'))->startOfDay();
         $to = Carbon::parse($request->input('to'))->endOfDay();
 
-        $categories = $this->revenue($from, $to);
-        $bookings = $this->bookings($from, $to);
-        $facilities = $this->facilities($bookings);
+        $categories = $this->revenue($from, $to, $filters);
+        $bookings = $this->bookings($from, $to, $filters);
+        $facilities = $this->facilities($bookings, $filters);
         $peak = $this->peak($bookings);
         $week = $this->week($bookings);
 
@@ -54,7 +56,7 @@ class ReportController extends Controller
         $empty = $bookings->isEmpty() && array_sum(array_column($categories, 'paid')) == 0;
 
         return view('payment.admin.reports', compact(
-            'range', 'from', 'to', 'categories', 'bookings', 'facilities', 'peak', 'week',
+            'range', 'filters', 'from', 'to', 'categories', 'bookings', 'facilities', 'peak', 'week',
             'total', 'sstTotal', 'feeTotal', 'refundedTotal', 'hoursTotal', 'noShowCount', 'noShowRate', 'busiestHour', 'empty'
         ));
     }
@@ -63,20 +65,105 @@ class ReportController extends Controller
     {
         abort_unless(Admin::current(), 403);
 
-        $validator = $this->checkDates($request, ['type' => ['required', 'in:revenue,usage,peak,noshow']]);
+        $validator = $this->checkDates($request, ['type' => ['required', 'in:revenue,usage,peak,noshow,all']]);
 
         if ($validator->fails()) {
-            return redirect()->route('payment.admin.reports', $request->only('from', 'to'))->withErrors($validator);
+            return redirect()->route('payment.admin.reports', $request->only('from', 'to', 'hour_from', 'hour_to', 'venue', 'facility', 'category'))->withErrors($validator);
         }
 
         $from = Carbon::parse($request->input('from'))->startOfDay();
         $to = Carbon::parse($request->input('to'))->endOfDay();
         $type = $request->input('type');
+        $tables = $this->tables($type, $from, $to, $this->filters($request));
         $rows = [];
 
-        if ($type === 'revenue') {
-            $categories = $this->revenue($from, $to);
-            $rows[] = ['Category', 'Paid (RM)', 'Refunded (RM)', 'Gross (RM)', 'SST (RM)', 'Fee (RM)', 'Net (RM)'];
+        foreach ($tables as $table) {
+            if ($type === 'all') {
+                $rows[] = [$table['title']];
+            }
+
+            $rows[] = $table['headings'];
+            $rows = array_merge($rows, $table['rows']);
+
+            if ($type === 'all') {
+                $rows[] = [];
+            }
+        }
+
+        return ListTools::csv('m4-' . $type . '-' . $from->toDateString() . '-to-' . $to->toDateString() . '.csv', $rows);
+    }
+
+    public function printList(Request $request)
+    {
+        abort_unless(Admin::current(), 403);
+
+        $validator = $this->checkDates($request, ['type' => ['nullable', 'in:revenue,usage,peak,noshow,all']]);
+
+        if ($validator->fails()) {
+            return redirect()->route('payment.admin.reports', $request->only('from', 'to', 'hour_from', 'hour_to', 'venue', 'facility', 'category'))->withErrors($validator);
+        }
+
+        $from = Carbon::parse($request->input('from'))->startOfDay();
+        $to = Carbon::parse($request->input('to'))->endOfDay();
+        $filters = $this->filters($request);
+
+        $lines = ListTools::filterLines([
+            'Dates' => $from->format('j M Y') . ' to ' . $to->format('j M Y'),
+            'Time' => $this->timeText($filters),
+            'Venue' => $filters['venue'],
+            'Facility' => $filters['facility'] === '' ? '' : (string) Facility::find($filters['facility'])?->name,
+            'Category' => $filters['category'] === '' ? '' : (string) Category::find($filters['category'])?->name,
+        ]);
+
+        return ListTools::printTables('Reports', $lines, $this->tables($request->input('type') ?: 'all', $from, $to, $filters));
+    }
+
+    public static function hourOptions($end)
+    {
+        $options = ['' => 'Any time'];
+
+        foreach (range($end ? 1 : 0, $end ? 24 : 23) as $hour) {
+            $options[$hour] = sprintf('%02d:00', $hour);
+        }
+
+        return $options;
+    }
+
+    public static function categoryOptions()
+    {
+        return ['' => 'All categories'] + Category::orderBy('name')->pluck('name', 'id')->all();
+    }
+
+    private function filters(Request $request)
+    {
+        return [
+            'hour_from' => is_string($request->input('hour_from')) ? $request->input('hour_from') : '',
+            'hour_to' => is_string($request->input('hour_to')) ? $request->input('hour_to') : '',
+            'venue' => ListTools::pick($request->input('venue'), ListTools::venueOptions(), ''),
+            'facility' => ListTools::pick($request->input('facility'), ListTools::facilityOptions(), ''),
+            'category' => ListTools::pick($request->input('category'), self::categoryOptions(), ''),
+        ];
+    }
+
+    private function timeText(array $filters)
+    {
+        if ($filters['hour_from'] === '' && $filters['hour_to'] === '') {
+            return '';
+        }
+
+        $from = $filters['hour_from'] === '' ? 'start of day' : sprintf('%02d:00', $filters['hour_from']);
+        $to = $filters['hour_to'] === '' ? 'end of day' : sprintf('%02d:00', $filters['hour_to']);
+
+        return $from . ' to ' . $to;
+    }
+
+    private function tables($type, $from, $to, array $filters)
+    {
+        $tables = [];
+
+        if ($type === 'revenue' || $type === 'all') {
+            $categories = $this->revenue($from, $to, $filters);
+            $rows = [];
 
             foreach ($categories as $row) {
                 $rows[] = [$row['name'], $this->money($row['paid']), $this->money($row['refunded']), $this->money($row['revenue']), $this->money($row['sst']), $this->money($row['fee']), $this->money($row['net'])];
@@ -91,21 +178,35 @@ class ReportController extends Controller
                 $this->money(array_sum(array_column($categories, 'fee'))),
                 $this->money(array_sum(array_column($categories, 'net'))),
             ];
-        } elseif ($type === 'usage') {
-            $rows[] = ['Facility', 'Bookings', 'Booked hours'];
 
-            foreach ($this->facilities($this->bookings($from, $to)) as $row) {
+            $tables[] = ['title' => 'Revenue per category', 'headings' => ['Category', 'Paid (RM)', 'Refunded (RM)', 'Gross (RM)', 'SST (RM)', 'Fee (RM)', 'Net (RM)'], 'rows' => $rows];
+        }
+
+        $bookings = $this->bookings($from, $to, $filters);
+
+        if ($type === 'usage' || $type === 'all') {
+            $rows = [];
+
+            foreach ($this->facilities($bookings, $filters) as $row) {
                 $rows[] = [$row['name'], $row['bookings'], number_format($row['hours'], 1, '.', '')];
             }
-        } elseif ($type === 'peak') {
-            $rows[] = ['Start hour', 'Bookings'];
 
-            foreach ($this->peak($this->bookings($from, $to)) as $hour => $count) {
+            $tables[] = ['title' => 'Facility usage', 'headings' => ['Facility', 'Bookings', 'Booked hours'], 'rows' => $rows];
+        }
+
+        if ($type === 'peak' || $type === 'all') {
+            $rows = [];
+
+            foreach ($this->peak($bookings) as $hour => $count) {
                 $rows[] = [sprintf('%02d:00', $hour), $count];
             }
-        } else {
-            $facilities = $this->facilities($this->bookings($from, $to));
-            $rows[] = ['Facility', 'Past bookings', 'No-shows', 'No-show rate (%)'];
+
+            $tables[] = ['title' => 'Busiest hours', 'headings' => ['Start hour', 'Bookings'], 'rows' => $rows];
+        }
+
+        if ($type === 'noshow' || $type === 'all') {
+            $facilities = $this->facilities($bookings, $filters);
+            $rows = [];
 
             foreach ($facilities as $row) {
                 $rows[] = [$row['name'], $row['past'], $row['noShows'], number_format($row['rate'], 1, '.', '')];
@@ -114,19 +215,11 @@ class ReportController extends Controller
             $past = array_sum(array_column($facilities, 'past'));
             $noShows = array_sum(array_column($facilities, 'noShows'));
             $rows[] = ['All facilities', $past, $noShows, number_format($this->rate($noShows, $past), 1, '.', '')];
+
+            $tables[] = ['title' => 'No-show rate', 'headings' => ['Facility', 'Past bookings', 'No-shows', 'No-show rate (%)'], 'rows' => $rows];
         }
 
-        $filename = 'm4-' . $type . '-' . $from->toDateString() . '-to-' . $to->toDateString() . '.csv';
-
-        return response()->streamDownload(function () use ($rows) {
-            $file = fopen('php://output', 'w');
-
-            foreach ($rows as $row) {
-                fputcsv($file, array_map(fn ($cell) => $this->safeCell($cell), $row));
-            }
-
-            fclose($file);
-        }, $filename, ['Content-Type' => 'text/csv']);
+        return $tables;
     }
 
     private function checkDates(Request $request, array $rules)
@@ -136,15 +229,28 @@ class ReportController extends Controller
             'to' => today()->toDateString(),
         ]);
 
+        $hourTo = ['nullable', 'integer', 'between:1,24'];
+
+        if ($request->filled('hour_from')) {
+            $hourTo[] = 'gt:hour_from';
+        }
+
         return Validator::make($request->all(), array_merge([
             'from' => ['required', 'date_format:Y-m-d'],
             'to' => ['required', 'date_format:Y-m-d', 'after_or_equal:from'],
+            'hour_from' => ['nullable', 'integer', 'between:0,23'],
+            'hour_to' => $hourTo,
         ], $rules), [
             'from.required' => 'Pick a from date.',
             'from.date_format' => 'Pick a real from date.',
             'to.required' => 'Pick a to date.',
             'to.date_format' => 'Pick a real to date.',
             'to.after_or_equal' => 'The end date must be on or after the start date.',
+            'hour_from.integer' => 'Pick a real start time.',
+            'hour_from.between' => 'Pick a real start time.',
+            'hour_to.integer' => 'Pick a real end time.',
+            'hour_to.between' => 'Pick a real end time.',
+            'hour_to.gt' => 'The end time must be after the start time.',
             'type.required' => 'Pick a report to download.',
             'type.in' => 'Pick a report to download.',
         ], [
@@ -154,18 +260,54 @@ class ReportController extends Controller
         ]);
     }
 
-    private function revenue($from, $to)
+    private function limitFacilities($query, array $filters)
+    {
+        if ($filters['venue'] !== '') {
+            $query->where('facilities.building', $filters['venue']);
+        }
+
+        if ($filters['facility'] !== '') {
+            $query->where('facilities.id', $filters['facility']);
+        }
+
+        if ($filters['category'] !== '') {
+            $query->where('facilities.category_id', $filters['category']);
+        }
+    }
+
+    private function inHours($startsAt, array $filters)
+    {
+        $hour = $startsAt->hour;
+
+        if ($filters['hour_from'] !== '' && $hour < (int) $filters['hour_from']) {
+            return false;
+        }
+
+        return $filters['hour_to'] === '' || $hour < (int) $filters['hour_to'];
+    }
+
+    private function revenue($from, $to, array $filters)
     {
         $rows = [];
 
-        foreach (Category::orderBy('name')->get() as $category) {
+        $categories = Category::orderBy('name');
+
+        if ($filters['category'] !== '') {
+            $categories->where('id', $filters['category']);
+        }
+
+        foreach ($categories->get() as $category) {
             $rows[$category->id] = ['name' => $category->name, 'paid' => 0, 'refunded' => 0, 'revenue' => 0, 'sst' => 0, 'fee' => 0, 'net' => 0];
         }
 
         $payments = Payment::with('booking.unit.facility', 'refunds')
             ->whereIn('status', ['paid', 'refunded'])
             ->whereBetween('paid_at', [$from, $to])
-            ->get();
+            ->whereHas('booking.unit.facility', function ($facility) use ($filters) {
+                $this->limitFacilities($facility, $filters);
+            })
+            ->get()
+            ->filter(fn ($payment) => $this->inHours($payment->booking->starts_at, $filters));
 
         foreach ($payments as $payment) {
             $id = $payment->booking->unit->facility->category_id;
@@ -192,21 +334,29 @@ class ReportController extends Controller
         return $rows;
     }
 
-    private function bookings($from, $to)
+    private function bookings($from, $to, array $filters)
     {
         return Booking::with('unit')
             ->where('status', '!=', 'cancelled')
             ->whereBetween('starts_at', [$from, $to])
-            ->get();
+            ->whereHas('unit.facility', function ($facility) use ($filters) {
+                $this->limitFacilities($facility, $filters);
+            })
+            ->get()
+            ->filter(fn ($booking) => $this->inHours($booking->starts_at, $filters))
+            ->values();
     }
 
-    private function facilities($bookings)
+    private function facilities($bookings, array $filters)
     {
         $rows = [];
 
         $names = [];
 
-        foreach (Facility::orderBy('name')->get() as $facility) {
+        $facilities = Facility::orderBy('name');
+        $this->limitFacilities($facilities, $filters);
+
+        foreach ($facilities->get() as $facility) {
             $names[$facility->id] = $facility->name;
             $rows[$facility->name] = ['name' => $facility->name, 'bookings' => 0, 'hours' => 0, 'past' => 0, 'noShows' => 0, 'rate' => 0];
         }
@@ -281,16 +431,5 @@ class ReportController extends Controller
     private function money($amount)
     {
         return number_format($amount, 2, '.', '');
-    }
-
-    private function safeCell($cell)
-    {
-        $cell = (string) $cell;
-
-        if ($cell !== '' && ! is_numeric($cell) && in_array($cell[0], ['=', '+', '-', '@', "\t", "\r"])) {
-            return "'" . $cell;
-        }
-
-        return $cell;
     }
 }

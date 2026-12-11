@@ -28,7 +28,7 @@ class EmailService
         return [
             'Facility' => $booking->unit->facility->name,
             'Court' => $booking->unit->name,
-            'Date' => $booking->starts_at->format('D j M Y'),
+            'Date' => $booking->dateText(),
             'Time' => $booking->starts_at->format('H:i') . '-' . $booking->ends_at->format('H:i'),
             'Where' => $booking->unit->facility->building . ', ' . $booking->unit->floor,
         ];

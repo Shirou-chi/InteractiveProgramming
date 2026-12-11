@@ -47,8 +47,31 @@
             @endif
         </div>
         <div class="card-footer bg-transparent border-dark border-opacity-10 px-4 py-3">
-            <button type="button" class="btn btn-outline-dark w-100" onclick="window.print()"><i class="bi bi-printer me-2" aria-hidden="true"></i>Print or save PDF</button>
+            @if (! empty($receipt['printUrl']))
+                <a href="{{ $receipt['printUrl'] }}" target="_blank" rel="noopener" class="btn btn-outline-dark w-100" data-print-frame><i class="bi bi-printer me-2" aria-hidden="true"></i>Print or save PDF</a>
+            @endif
             <p class="small mt-2 mb-0">TAR UMT, Jalan Genting Kelang, 53300 KL</p>
         </div>
     </section>
 </div>
+
+<script>
+    document.querySelectorAll('[data-print-frame]').forEach((link) => {
+        link.addEventListener('click', (event) => {
+            event.preventDefault();
+            document.getElementById('print-frame')?.remove();
+
+            const frame = document.createElement('iframe');
+            frame.id = 'print-frame';
+            frame.style.cssText = 'position:absolute;width:0;height:0;border:0;';
+            frame.setAttribute('aria-hidden', 'true');
+            frame.tabIndex = -1;
+            frame.addEventListener('load', () => {
+                frame.contentWindow.focus();
+                frame.contentWindow.print();
+            });
+            frame.src = link.href;
+            document.body.append(frame);
+        });
+    });
+</script>

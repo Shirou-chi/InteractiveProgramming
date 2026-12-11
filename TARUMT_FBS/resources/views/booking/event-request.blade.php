@@ -14,7 +14,7 @@
     ];
 
     $prices = [
-        ['Price', 'Your hourly rate × hours'],
+        ['Price', 'Your hourly rate × hours × days'],
         ['50% deposit', 'Within 14 days of approval, or by 7 days before the event if sooner'],
         ['Balance', '7 days before the event'],
     ];
@@ -30,6 +30,7 @@
     $from = old('from', $event ? $event->starts_at->format('H:i') : '09:00');
     $to = old('to', $event ? $event->ends_at->format('H:i') : '12:00');
     $date = old('date', $event ? $event->starts_at->toDateString() : '');
+    $endDate = old('end_date', $event && ! $event->ends_at->isSameDay($event->starts_at) ? $event->ends_at->toDateString() : '');
 
     if ($venueHours && ($from < $venueHours['opens'] || $from > $venueHours['lastStart'])) {
         $from = $venueHours['opens'];
@@ -70,7 +71,7 @@
                             <input type="text" id="event-venue" class="form-control bg-body-secondary" value="{{ $venues[$event->unit_id] }}" readonly>
                         </div>
                         @if ($event->approved_by)
-                            <p class="small text-body-secondary">This event is approved, so its price is set. Keep it {{ $event->starts_at->diffInHours($event->ends_at) }} hours long and on a {{ $event->starts_at->isWeekend() ? 'weekend' : 'weekday' }}. Your payment due dates move with it.</p>
+                            <p class="small text-body-secondary">This event is approved, so its price is set. Keep it {{ (int) $event->totalHours() }} hours long in total, with the same number of weekend days. Your payment due dates move with it.</p>
                         @else
                             <p class="small text-body-secondary">The Sports Office reviews the new time with your request.</p>
                         @endif
@@ -102,17 +103,18 @@
                     @endif
 
                     <div class="row g-3 mb-3">
-                        <x-date-picker name="date" id="event-date" label="Date" :value="$date" :min="today()->addDay()->toDateString()" :error="$errors->first('date')" required class="col-sm-4" />
-                        <x-time-picker name="from" id="time-from" label="From" :value="$from" :opens="$venueHours['opens'] ?? '09:00'" :closes="$venueHours['closes'] ?? '21:00'" :error="$errors->first('from')" required class="col-6 col-sm-4" />
-                        <x-time-picker name="to" id="time-to" label="To" :value="$to" :opens="$venueHours['opens'] ?? '09:00'" :closes="$venueHours['closes'] ?? '21:00'" :error="$errors->first('to')" end required class="col-6 col-sm-4" />
+                        <x-date-picker name="date" id="event-date" label="Start date" :value="$date" :min="today()->addDay()->toDateString()" :error="$errors->first('date')" required class="col-sm-6" />
+                        <x-date-picker name="end_date" id="event-end-date" label="End date" :value="$endDate" :min="today()->addDay()->toDateString()" :error="$errors->first('end_date')" class="col-sm-6" />
+                        <x-time-picker name="from" id="time-from" label="From" :value="$from" :opens="$venueHours['opens'] ?? '09:00'" :closes="$venueHours['closes'] ?? '21:00'" :error="$errors->first('from')" required class="col-6" />
+                        <x-time-picker name="to" id="time-to" label="To" :value="$to" :opens="$venueHours['opens'] ?? '09:00'" :closes="$venueHours['closes'] ?? '21:00'" :error="$errors->first('to')" end required class="col-6" />
                     </div>
                     <p id="time-help" class="small text-body-secondary mb-0">
                         <span data-hours-text>{{ $venueHours['text'] ?? 'Whole hours only.' }}</span>
-                        We check closures and other bookings when you send it.
+                        Leave the end date empty for a one-day event. A longer event (up to 7 days) uses the same hours each day. We check closures and other bookings for every day when you send it.
                     </p>
                     @unless ($event)
                         <p class="mt-3 mb-0" data-event-estimate hidden aria-live="polite">
-                            Estimate: <strong data-estimate-total></strong> (<span data-estimate-hours></span> h at RM<span data-estimate-rate></span> an hour, before SST and fees).
+                            Estimate: <strong data-estimate-total></strong> (<span data-estimate-hours></span> at RM<span data-estimate-rate></span> an hour, before SST and fees).
                             50% deposit: <strong data-estimate-deposit></strong>.
                         </p>
                     @endunless

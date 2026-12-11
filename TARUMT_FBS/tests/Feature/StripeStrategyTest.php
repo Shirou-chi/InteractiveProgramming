@@ -534,6 +534,46 @@ class StripeStrategyTest extends TestCase
         }
     }
 
+    public function test_each_strategy_prefills_the_logged_in_members_email(): void
+    {
+        $payment = $this->pendingPayment();
+        config(['services.stripe.secret' => 'sk_test_fake']);
+
+        $client = new class implements ClientInterface {
+            public array $params = [];
+
+            public function request($method, $absUrl, $headers, $params, $hasFile, $apiMode = 'v1', $maxNetworkRetries = null)
+            {
+                $this->params = $params;
+
+                return [json_encode(['id' => 'cs_test_1', 'object' => 'checkout.session', 'url' => 'https://pay.test/cs_test_1']), 200, []];
+            }
+        };
+
+        ApiRequestor::setHttpClient($client);
+
+        try {
+            $friend = User::create(['name' => 'Aisyah Rahman', 'email' => 'aisyah@student.tarc.edu.my', 'password' => 'password', 'status' => 'active']);
+            Member::create(['user_id' => $friend->id, 'member_no' => 'M0002', 'joined_at' => now(), 'email' => $friend->email]);
+
+            foreach ([new StripeCardPayment(), new StripeFpxPayment(), new StripeGrabPayPayment()] as $strategy) {
+                $this->actingAs(User::where('email', 'demo@student.tarc.edu.my')->firstOrFail());
+                (new PaymentContext($strategy))->executePayment(17.90, 'Booking', ['payment_id' => (string) $payment->id]);
+                $this->assertSame('demo@student.tarc.edu.my', $client->params['customer_email']);
+
+                $this->actingAs($friend);
+                (new PaymentContext($strategy))->executePayment(5.96, 'Booking', ['share_id' => '1']);
+                $this->assertSame('aisyah@student.tarc.edu.my', $client->params['customer_email']);
+
+                $this->actingAs(User::where('email', 'admin@tarc.edu.my')->firstOrFail());
+                (new PaymentContext($strategy))->executePayment(17.90, 'Booking', ['payment_id' => (string) $payment->id]);
+                $this->assertArrayNotHasKey('customer_email', $client->params);
+            }
+        } finally {
+            ApiRequestor::setHttpClient(null);
+        }
+    }
+
     public function test_success_page_shows_the_real_receipt(): void
     {
         $payment = $this->pendingPayment();
@@ -571,7 +611,7 @@ class StripeStrategyTest extends TestCase
         $this->assertSame('confirmed', $booking->fresh()->status);
 
         $this->actingAs(User::where('email', 'admin@tarc.edu.my')->firstOrFail());
-        $this->travelTo($booking->starts_at->copy()->subMinutes(10));
+        $this->travelTo($booking->starts_at->copy()->addMinutes(5));
 
         $this->post('/admin/check-in', ['qr_token' => $booking->qr_token])
             ->assertRedirect(route('booking.admin.check-in'));

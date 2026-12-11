@@ -10,12 +10,22 @@
     $paidAmount = $paidShares->sum('amount');
     $percent = (int) round($paidAmount / $payment->amount * 100);
     $iPaid = $shares->where('member_id', $memberId)->where('status', 'paid')->isNotEmpty();
+    $match = $booking->openMatch;
+    $restShare = $match ? $shares->where('member_id', $booking->member_id)->firstWhere('status', 'pending') : null;
 @endphp
 
 @section('content')
     <header class="mb-4 mb-md-5">
-        <h1 class="mb-2">Split bill: {{ $booking->unit->facility->name }} {{ $booking->unit->name }}</h1>
+        <h1 class="mb-2">{{ $match ? 'Open match' : 'Split bill' }}: {{ $booking->unit->facility->name }} {{ $booking->unit->name }}</h1>
         <p class="text-body-secondary mb-0">
+            @if ($match)
+                {{ $booking->starts_at->format('D j M, H:i') }} ·
+                @if ($payment->status === 'paid')
+                    <span class="text-success">full, booking confirmed</span>
+                @else
+                    <span class="text-warning">Waiting for players: {{ $paidShares->count() }} of {{ $match->target_pax }} paid · deadline {{ $booking->starts_at->copy()->subHours(\App\Services\OpenMatchSeats::DEADLINE_HOURS)->format('D j M, H:i') }}</span>
+                @endif
+            @else
             {{ $booking->starts_at->format('D j M, H:i') }} · {{ $isBooker ? 'You' : $booker }} split the bill ·
             @if ($payment->status === 'paid')
                 <span class="text-success">fully paid</span>
@@ -23,6 +33,7 @@
                 <span class="text-danger">deadline passed {{ $payment->due_at->format('D j M, H:i') }}</span>
             @elseif ($payment->due_at)
                 <span class="text-warning">due {{ $payment->due_at->format('D j M, H:i') }}</span>
+            @endif
             @endif
         </p>
     </header>
@@ -73,7 +84,11 @@
                 </div>
                 <div class="card-footer small text-body-secondary d-flex gap-2 px-4 py-3">
                     <i class="bi bi-info-circle" aria-hidden="true"></i>
-                    @if ($isBooker)
+                    @if ($match && $isBooker)
+                        <span>If the match isn't full by the deadline, you pay for the empty seats. If fewer than {{ $booking->unit->min_pax }} players have paid, it's cancelled and everyone is refunded.</span>
+                    @elseif ($match)
+                        <span>Your place is held while you pay. If the match isn't full by the deadline, {{ $booker }} pays for the empty seats.</span>
+                    @elseif ($isBooker)
                         <span>Ask your friends to open Split status to pay. If someone doesn't pay by the deadline, you pay the rest.</span>
                     @elseif ($iPaid)
                         <span>If someone doesn't pay by the deadline, {{ $booker }} pays the rest.</span>
@@ -99,7 +114,7 @@
                         <x-dropdown label="Pay with" name="method" id="pay-with" :options="$methods" class="mt-auto" />
                     </div>
                     <div class="card-footer d-flex flex-wrap gap-2 px-4 py-3">
-                        <button type="submit" class="btn btn-primary flex-grow-1" data-busy-label="Starting payment…">Pay my share RM{{ number_format($myShare->amount, 2) }}</button>
+                        <button type="submit" class="btn btn-primary flex-grow-1" data-busy-label="Starting payment…">{{ $restShare && $isBooker ? 'Pay for empty seats' : 'Pay my share' }} RM{{ number_format($myShare->amount, 2) }}</button>
                     </div>
                 </form>
             @elseif ($iPaid && $payment->status === 'pending')
@@ -108,7 +123,7 @@
                 <p class="text-body-secondary">The deadline has passed, so {{ $booker }} pays the rest.</p>
             @endif
 
-            @if ($isBooker && $payment->status === 'pending' && $deadlinePassed && $othersUnpaid)
+            @if ($isBooker && ! $match && $payment->status === 'pending' && $deadlinePassed && $othersUnpaid)
                 <form action="{{ route('payment.split.pay-rest', ['payment' => $payment->id]) }}" method="post" class="mt-3">
                     @csrf
                     <button type="submit" class="btn btn-secondary w-100">Pay the rest myself</button>

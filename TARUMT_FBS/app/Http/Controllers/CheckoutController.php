@@ -14,6 +14,7 @@ use App\Services\BookingServiceClient;
 use App\Services\EligibilityClient;
 use App\Services\EmailService;
 use App\Services\AvailabilityService;
+use App\Services\OpenMatchSeats;
 use App\Services\RefundService;
 use App\States\BookingContext;
 use App\Strategies\PaymentContext;
@@ -101,11 +102,20 @@ class CheckoutController extends Controller
             $breakdown = $this->breakdown($booking, null);
         }
 
-        $splitPlayers = max(1, $booking->unit->max_pax);
+        $splitPlayers = $booking->bookingParticipants()->count() + 1;
         $splitEach = intdiv((int) round($breakdown['amount'] * 100), $splitPlayers) / 100;
         $players = max($service['players'] ?? 1, $booking->openMatch?->target_pax ?? 0);
+        $seat = null;
 
-        return view('payment.checkout', compact('booking', 'breakdown', 'promo', 'code', 'promoError', 'service', 'players', 'splitPlayers', 'splitEach'));
+        if (OpenMatchSeats::applies($booking, $breakdown['amount'])) {
+            $seat = [
+                'mine' => OpenMatchSeats::hostSen($breakdown['amount'], $booking->openMatch->target_pax) / 100,
+                'players' => $booking->openMatch->target_pax,
+                'min' => $booking->unit->min_pax,
+            ];
+        }
+
+        return view('payment.checkout', compact('booking', 'breakdown', 'promo', 'code', 'promoError', 'service', 'players', 'splitPlayers', 'splitEach', 'seat'));
     }
 
     private function showPart($id)
@@ -138,7 +148,7 @@ class CheckoutController extends Controller
 
         $breakdown = [
             'day_type' => $booking->starts_at->isWeekend() ? 'weekend' : 'weekday',
-            'hours' => $booking->starts_at->diffInHours($booking->ends_at),
+            'hours' => $booking->totalHours(),
             'subtotal' => (float) $payment->subtotal,
             'discount' => (float) $payment->discount,
             'sst' => (float) $payment->sst,
@@ -197,7 +207,7 @@ class CheckoutController extends Controller
 
         $split = $booking->payments()->where('status', 'pending')->has('shares')->first();
 
-        if ($split) {
+        if ($split && (! $booking->openMatch || $booking->isHeldOpenMatch())) {
             return redirect()->route('payment.split-status', ['payment' => $split->id]);
         }
 
@@ -211,6 +221,13 @@ class CheckoutController extends Controller
             return redirect()->route('payment.checkout', ['booking' => $booking->id])->with('error', self::PROMO_TOO_SMALL);
         }
 
+        $seatMode = OpenMatchSeats::applies($booking, $breakdown['amount']);
+
+        if ($seatMode && Booking::heldOpenMatch()->where('member_id', $booking->member_id)->where('id', '!=', $booking->id)->count() >= BookingRules::MAX_UNPAID_HOLDS) {
+            return redirect()->route('payment.checkout', ['booking' => $booking->id])
+                ->with('error', 'You already have ' . BookingRules::MAX_UNPAID_HOLDS . ' open matches waiting for players. Wait for one to fill up or cancel one first.');
+        }
+
         $old = $booking->payments()->where('type', 'booking')->where('status', 'pending')->first();
         $stop = $this->expireSession($old?->reference);
 
@@ -218,7 +235,7 @@ class CheckoutController extends Controller
             return $stop;
         }
 
-        $payment = DB::transaction(function () use ($booking, $breakdown, $promo) {
+        $payment = DB::transaction(function () use ($booking, $breakdown, $promo, $seatMode) {
             if ($promo && $this->promoUsedUp(PromoCode::lockForUpdate()->find($promo->id), $booking->id)) {
                 return null;
             }
@@ -235,6 +252,15 @@ class CheckoutController extends Controller
                     'due_at' => now()->addMinutes(15),
                 ]
             );
+
+            if ($seatMode) {
+                $payment->shares()->updateOrCreate(
+                    ['member_id' => $booking->member_id, 'status' => 'pending'],
+                    ['amount' => OpenMatchSeats::hostSen($breakdown['amount'], $booking->openMatch->target_pax) / 100]
+                );
+            } else {
+                $payment->shares()->where('member_id', $booking->member_id)->where('status', 'pending')->delete();
+            }
 
             if ($breakdown['amount'] <= 0) {
                 $payment->update([
@@ -316,6 +342,17 @@ class CheckoutController extends Controller
 
         if ($payment->status !== 'pending') {
             abort(404);
+        }
+
+        $mySeat = $payment->booking->openMatch ? $payment->shares()->where('member_id', $payment->booking->member_id)->where('status', 'pending')->first() : null;
+
+        if ($mySeat && ! OpenMatchSeats::applies($payment->booking, $payment->amount) && $payment->shares()->where('status', 'paid')->doesntExist()) {
+            $mySeat->delete();
+            $mySeat = null;
+        }
+
+        if ($mySeat) {
+            return app(SplitPaymentController::class)->payShare($request, $mySeat->id);
         }
 
         if ($payment->shares()->exists()) {
@@ -663,21 +700,86 @@ class CheckoutController extends Controller
             return ['closed', null];
         }
 
+        if ($justPaid && $this->isFirstHostSeat($share)) {
+            $problem = $this->holdOpenMatch($share->payment->booking);
+
+            if ($problem) {
+                return ['paid', $problem];
+            }
+        }
+
         return ['paid', $this->markSplitPaid($share->payment)];
+    }
+
+    private function isFirstHostSeat(PaymentShare $share)
+    {
+        $booking = $share->payment->booking;
+
+        return $booking->openMatch
+            && $share->member_id === $booking->member_id
+            && $share->payment->shares()->where('member_id', $booking->member_id)->where('status', 'paid')->where('id', '!=', $share->id)->doesntExist();
+    }
+
+    private function holdOpenMatch(Booking $booking)
+    {
+        BookingRules::hallFacilities();
+
+        $problem = DB::transaction(function () use ($booking) {
+            $fresh = Booking::lockForUpdate()->find($booking->id);
+
+            if (! $fresh || $fresh->status !== 'pending') {
+                return null;
+            }
+
+            $member = Member::lockForUpdate()->find($fresh->member_id);
+            BookingRules::lockUnits($booking->unit);
+
+            if (BookingRules::clashFor($member, $fresh->starts_at, $fresh->ends_at, $fresh->id) || BookingRules::dayLimitReached($member, $fresh->starts_at, $fresh->id)) {
+                $problem = 'You already have a booking at that time or 3 bookings that day, so this booking is not confirmed. Your payment is being refunded.';
+            } elseif (! BookingRules::hasRoom($fresh->unit, $fresh->starts_at, $fresh->ends_at, $fresh->id)) {
+                $problem = 'Sorry, this time slot was taken while you were paying, so your booking is not confirmed. Your payment is being refunded.';
+            } elseif (Booking::heldOpenMatch()->where('member_id', $fresh->member_id)->where('id', '!=', $fresh->id)->count() >= BookingRules::MAX_UNPAID_HOLDS) {
+                $problem = 'You already have ' . BookingRules::MAX_UNPAID_HOLDS . ' open matches waiting for players, so this booking is not confirmed. Your payment is being refunded.';
+            } else {
+                Payment::where('booking_id', $fresh->id)->where('type', 'booking')->where('status', 'pending')
+                    ->update(['due_at' => $fresh->starts_at->copy()->subHours(OpenMatchSeats::DEADLINE_HOURS)]);
+
+                return null;
+            }
+
+            (new BookingContext($fresh))->cancel();
+
+            return $problem;
+        });
+
+        if ($problem) {
+            RefundService::refundBooking($booking, 'The open match could not be held');
+        }
+
+        return $problem;
     }
 
     protected function markSplitPaid(Payment $payment)
     {
-        if ($payment->status === 'pending' && ! $payment->shares()->where('status', 'pending')->exists()) {
-            $payment->update([
-                'status' => 'paid',
-                'method' => 'split',
-                'receipt_no' => 'RCP-' . date('Ymd') . '-' . str_pad($payment->id, 5, '0', STR_PAD_LEFT),
-                'paid_at' => now(),
-            ]);
-        }
+        DB::transaction(function () use ($payment) {
+            $fresh = Payment::lockForUpdate()->find($payment->id);
+            $seatsOpen = $payment->booking->openMatch && (int) round($fresh->shares()->where('status', 'paid')->sum('amount') * 100) < (int) round($fresh->amount * 100);
+
+            if ($fresh->status === 'pending' && ! $seatsOpen && ! $fresh->shares()->where('status', 'pending')->exists()) {
+                $fresh->update([
+                    'status' => 'paid',
+                    'method' => 'split',
+                    'receipt_no' => 'RCP-' . date('Ymd') . '-' . str_pad($fresh->id, 5, '0', STR_PAD_LEFT),
+                    'paid_at' => now(),
+                ]);
+            }
+        });
+
+        $payment->refresh();
 
         if ($payment->status === 'paid') {
+            $payment->booking->openMatch?->update(['status' => 'closed']);
+
             return $this->confirmBooking($payment->booking);
         }
 
@@ -1031,18 +1133,25 @@ class CheckoutController extends Controller
     protected function breakdown(Booking $booking, $promo)
     {
         $dayType = $booking->starts_at->isWeekend() ? 'weekend' : 'weekday';
-        $hours = $booking->starts_at->diffInHours($booking->ends_at);
-
-        $prices = Price::where('facility_id', $booking->unit->facility_id)
-            ->where('day_type', $dayType);
+        $hours = $booking->totalHours();
 
         if ($booking->purpose) {
-            $price = $prices->orderByDesc('amount')->firstOrFail();
-        } else {
-            $price = $prices->where('role', $booking->booking_as)->firstOrFail();
-        }
+            $subtotal = 0;
 
-        $subtotal = round((float) $price->amount * $hours, 2);
+            foreach ($booking->windows() as [$from, $to]) {
+                $rate = BookingRules::eventRate($booking->unit->facility, $from->isWeekend() ? 'weekend' : 'weekday', $booking->booking_as);
+                $subtotal += $rate * $from->diffInHours($to);
+            }
+
+            $subtotal = round($subtotal, 2);
+        } else {
+            $price = Price::where('facility_id', $booking->unit->facility_id)
+                ->where('day_type', $dayType)
+                ->where('role', $booking->booking_as)
+                ->firstOrFail();
+
+            $subtotal = round((float) $price->amount * $hours, 2);
+        }
 
         $discount = 0;
 
