@@ -12,6 +12,7 @@ class Refund extends Model
     protected $fillable = [
         'payment_id',
         'payment_share_id',
+        'request_id',
         'amount',
         'reason',
         'status',

@@ -368,9 +368,15 @@ class RefundController extends Controller
         $unfinishedSplit = $refund->payment->status === 'pending'
             && $refund->payment->shares()->where('status', 'paid')->exists();
 
-        if ($refund->payment->status !== 'paid' && ! $unfinishedSplit) {
+        if (! in_array($refund->payment->status, ['paid', 'partially_refunded']) && ! $unfinishedSplit) {
             return redirect()->route('payment.admin.refunds', $this->adminBack($request, $refund))
                 ->withErrors(['refund' => 'This payment is no longer paid, so it cannot be refunded.']);
+        }
+
+        $changes = ['status' => 'approved', 'reviewed_by' => $admin->user_id];
+
+        if ($refund->payment->status === 'partially_refunded') {
+            $changes['amount'] = RefundService::amountLeft($refund->payment);
         }
 
         $result = RefundService::refundPayment($refund->payment);
@@ -380,7 +386,7 @@ class RefundController extends Controller
                 ->withErrors(['stripe' => $result['message']]);
         }
 
-        $refund->update(['status' => 'approved', 'reviewed_by' => $admin->user_id]);
+        $refund->update($changes);
 
         $cancelled = DB::transaction(function () use ($refund) {
             if ($refund->payment->type === 'equipment') {

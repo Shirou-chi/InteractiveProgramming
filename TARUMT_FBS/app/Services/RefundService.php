@@ -9,21 +9,23 @@ use App\Models\Member;
 use App\Models\Payment;
 use App\Models\PaymentShare;
 use App\Models\Refund;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Stripe\Exception\ApiErrorException;
 use Stripe\StripeClient;
 
 class RefundService
 {
+    const NO_STRIPE_MESSAGE = "Stripe isn't set up on this server, so refunds can't be sent yet.";
+
     public static function refundPayment(Payment $payment)
     {
-        if (! config('services.stripe.secret')) {
-            Log::warning('Refund not sent: STRIPE_SECRET is empty. Add STRIPE_KEY and STRIPE_SECRET to local-dev/.env and restart the web container.');
+        $stripe = self::stripeClient();
 
-            return ['ok' => false, 'message' => "Stripe isn't set up on this server, so refunds can't be sent yet."];
+        if (! $stripe) {
+            return ['ok' => false, 'message' => self::NO_STRIPE_MESSAGE];
         }
 
-        $stripe = new StripeClient(config('services.stripe.secret'));
         $refundedShares = [];
 
         try {
@@ -71,6 +73,79 @@ class RefundService
         return ['ok' => true, 'shares' => $refundedShares];
     }
 
+    public static function refundAmount(Payment $payment, float $amount, string $reason, ?string $requestId = null)
+    {
+        $stripe = self::stripeClient();
+
+        if (! $stripe) {
+            return self::failure('stripe', self::NO_STRIPE_MESSAGE, $payment);
+        }
+
+        $result = DB::transaction(function () use ($stripe, $payment, $amount, $reason, $requestId) {
+            $payment = Payment::lockForUpdate()->find($payment->id);
+
+            $existing = $requestId ? Refund::where('request_id', $requestId)->first() : null;
+
+            if ($existing) {
+                return ['ok' => true, 'code' => 'ok', 'message' => 'Refund Processed', 'refund' => $existing, 'payment' => $payment, 'left' => self::amountLeft($payment), 'new' => false];
+            }
+
+            if ($payment->method === 'split' || $payment->shares()->exists()) {
+                return self::failure('not_refundable', "Partial refunds aren't supported for split payments.", $payment);
+            }
+
+            if (! in_array($payment->status, ['paid', 'partially_refunded'])) {
+                return self::failure('not_refundable', 'Only paid payments can be refunded.', $payment);
+            }
+
+            $leftSen = (int) round(self::amountLeft($payment) * 100);
+            $sen = (int) round($amount * 100);
+
+            if ($sen <= 0) {
+                return self::failure('invalid_amount', 'The refund amount must be more than RM0.00.', $payment);
+            }
+
+            if ($sen > $leftSen) {
+                return self::failure('too_much', 'The refund is more than the RM' . number_format($leftSen / 100, 2) . ' left on this payment.', $payment);
+            }
+
+            $options = $requestId ? ['idempotency_key' => 'refund-api-' . $requestId] : [];
+
+            try {
+                $stripe->refunds->create(['payment_intent' => $payment->reference, 'amount' => $sen], $options);
+            } catch (ApiErrorException $e) {
+                report($e);
+
+                return self::failure('stripe', $e->getMessage(), $payment);
+            }
+
+            $refund = Refund::create([
+                'payment_id' => $payment->id,
+                'request_id' => $requestId,
+                'amount' => $sen / 100,
+                'reason' => substr($reason, 0, 255),
+                'status' => 'approved',
+                'reviewed_by' => null,
+                'requested_at' => now(),
+            ]);
+
+            $payment->update(['status' => $sen === $leftSen ? 'refunded' : 'partially_refunded']);
+
+            return ['ok' => true, 'code' => 'ok', 'message' => 'Refund Processed', 'refund' => $refund, 'payment' => $payment, 'left' => ($leftSen - $sen) / 100, 'new' => true];
+        });
+
+        if ($result['ok'] && $result['new'] && $result['payment']->booking) {
+            self::emailMember($result['payment']->booking, $result['payment']->booking->member, $result['refund']->amount);
+        }
+
+        return $result;
+    }
+
+    public static function amountLeft(Payment $payment)
+    {
+        return round((float) $payment->amount - (float) $payment->refunds()->where('status', 'approved')->sum('amount'), 2);
+    }
+
     public static function refundShare(PaymentShare $share, string $reason)
     {
         if (! config('services.stripe.secret')) {
@@ -101,7 +176,7 @@ class RefundService
         $payments = $booking->payments()
             ->where('amount', '>', 0)
             ->where(function ($query) {
-                $query->where('status', 'paid')
+                $query->whereIn('status', ['paid', 'partially_refunded'])
                     ->orWhere(function ($query) {
                         $query->where('status', 'pending')->whereHas('shares', function ($query) {
                             $query->where('status', 'paid');
@@ -111,15 +186,16 @@ class RefundService
             ->get();
 
         foreach ($payments as $payment) {
-            if ($payment->refunds()->whereNull('payment_share_id')->where('status', 'approved')->exists()) {
+            if ($payment->status !== 'partially_refunded' && $payment->refunds()->whereNull('payment_share_id')->where('status', 'approved')->exists()) {
                 continue;
             }
 
+            $left = self::amountLeft($payment);
             $result = self::refundPayment($payment);
 
             if (! $result['ok']) {
-                $left = $payment->shares()->where('status', 'paid')->sum('amount');
-                self::createRefund($payment, $left > 0 ? $left : $payment->amount, $reason, 'pending');
+                $paidShares = $payment->shares()->where('status', 'paid')->sum('amount');
+                self::createRefund($payment, $paidShares > 0 ? $paidShares : $left, $reason, 'pending');
 
                 continue;
             }
@@ -129,8 +205,8 @@ class RefundService
                     $payment->rentalItems()->whereNull('return_status')->update(['return_status' => 'cancelled']);
                 }
 
-                self::createRefund($payment, $payment->amount, $reason, 'approved');
-                self::emailMember($booking, $booking->member, $payment->amount);
+                self::createRefund($payment, $left, $reason, 'approved');
+                self::emailMember($booking, $booking->member, $left);
             } else {
                 $amount = 0;
 
@@ -151,6 +227,22 @@ class RefundService
     public static function hasOpenRefund(Payment $payment)
     {
         return $payment->refunds()->whereNull('payment_share_id')->whereIn('status', ['pending', 'approved'])->exists();
+    }
+
+    private static function stripeClient()
+    {
+        if (! config('services.stripe.secret')) {
+            Log::warning('Refund not sent: STRIPE_SECRET is empty. Add STRIPE_KEY and STRIPE_SECRET to local-dev/.env and restart the web container.');
+
+            return null;
+        }
+
+        return new StripeClient(config('services.stripe.secret'));
+    }
+
+    private static function failure($code, $message, Payment $payment)
+    {
+        return ['ok' => false, 'code' => $code, 'message' => $message, 'refund' => null, 'payment' => $payment, 'left' => self::amountLeft($payment)];
     }
 
     private static function createRefund(Payment $payment, $amount, $reason, $status, $shareId = null)
