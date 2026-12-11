@@ -57,7 +57,7 @@ class ReportController extends Controller
         $noShowRate = $this->rate($noShowCount, $pastTotal);
         $busiestHour = null;
 
-        if (max($peak) > 0) {
+        if ($peak !== [] && max($peak) > 0) {
             $busiestHour = array_search(max($peak), $peak);
         }
 
@@ -344,6 +344,7 @@ class ReportController extends Controller
 
         $payments = Payment::with('booking.unit.facility')
             ->whereIn('status', ['paid', 'refunded'])
+            ->doesntHave('shares')
             ->whereBetween('paid_at', [$from, $to])
             ->whereHas('booking.unit.facility', function ($facility) use ($filters) {
                 $this->limitFacilities($facility, $filters);
@@ -356,14 +357,10 @@ class ReportController extends Controller
         }
 
         $shares = PaymentShare::with('payment.booking.unit.facility')
-            ->where('status', 'paid')
-            ->whereBetween('updated_at', [$from, $to])
-            ->whereHas('payment', function ($payment) use ($filters) {
-                $payment->where('status', 'pending')
-                    ->whereNull('paid_at')
-                    ->whereHas('booking.unit.facility', function ($facility) use ($filters) {
-                        $this->limitFacilities($facility, $filters);
-                    });
+            ->whereIn('status', ['paid', 'refunded'])
+            ->whereBetween('paid_at', [$from, $to])
+            ->whereHas('payment.booking.unit.facility', function ($facility) use ($filters) {
+                $this->limitFacilities($facility, $filters);
             })
             ->get()
             ->filter(fn ($share) => $this->inHours($share->payment->booking->starts_at, $filters));

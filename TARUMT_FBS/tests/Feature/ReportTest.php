@@ -12,6 +12,7 @@ use App\Models\Unit;
 use App\Models\User;
 use Database\Seeders\DemoSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Tests\TestCase;
 
@@ -272,11 +273,77 @@ class ReportTest extends TestCase
         $done = $this->payment($this->booking($room, '2026-11-13 10:00:00', '2026-11-13 11:00:00', 'confirmed'), 'paid', 20.00, '2026-11-09 12:00:00');
 
         foreach ([[$open, 15.00, 'paid'], [$open, 25.00, 'pending'], [$done, 20.00, 'paid']] as [$payment, $amount, $status]) {
-            $share = PaymentShare::create(['payment_id' => $payment->id, 'member_id' => $this->demoMember()->user_id, 'amount' => $amount, 'status' => $status]);
-            PaymentShare::whereKey($share->id)->update(['updated_at' => '2026-11-08 12:00:00']);
+            PaymentShare::create(['payment_id' => $payment->id, 'member_id' => $this->demoMember()->user_id, 'amount' => $amount, 'status' => $status, 'paid_at' => $status === 'paid' ? '2026-11-08 12:00:00' : null]);
         }
 
         $this->assertContains('Recreation,55.00,0.00,55.00,0.00,0.00,0.00', $this->csv('revenue'));
+    }
+
+    private function revenueFor(string $from, string $to): array
+    {
+        $response = $this->get('/admin/reports/export.csv?type=revenue&from=' . $from . '&to=' . $to)->assertOk();
+
+        return explode("\n", trim($response->streamedContent()));
+    }
+
+    public function test_refunded_split_share_shows_paid_and_refunded_in_the_same_period(): void
+    {
+        $room = Unit::where('name', 'Room 1')->first();
+        $payment = $this->payment($this->booking($room, '2026-11-12 10:00:00', '2026-11-12 11:00:00', 'confirmed'), 'pending', 40.00, null);
+        $share = PaymentShare::create(['payment_id' => $payment->id, 'member_id' => $this->demoMember()->user_id, 'amount' => 15.00, 'status' => 'refunded', 'paid_at' => '2026-11-10 09:00:00']);
+        $refund = Refund::create(['payment_id' => $payment->id, 'payment_share_id' => $share->id, 'amount' => 15.00, 'reason' => 'Left', 'status' => 'approved', 'requested_at' => '2026-11-11 10:00:00']);
+        Refund::whereKey($refund->id)->update(['updated_at' => '2026-11-11 10:00:00']);
+
+        $this->assertContains('Recreation,15.00,15.00,0.00,0.00,0.00,0.00', $this->revenueFor('2026-11-09', '2026-11-14'));
+    }
+
+    public function test_split_share_paid_before_the_payment_is_completed_stays_in_its_own_period(): void
+    {
+        $room = Unit::where('name', 'Room 1')->first();
+        $payment = $this->payment($this->booking($room, '2026-11-12 10:00:00', '2026-11-12 11:00:00', 'confirmed'), 'paid', 40.00, '2026-11-10 12:00:00');
+        PaymentShare::create(['payment_id' => $payment->id, 'member_id' => $this->demoMember()->user_id, 'amount' => 20.00, 'status' => 'paid', 'paid_at' => '2026-11-03 12:00:00']);
+        PaymentShare::create(['payment_id' => $payment->id, 'member_id' => $this->demoMember()->user_id, 'amount' => 20.00, 'status' => 'paid', 'paid_at' => '2026-11-10 12:00:00']);
+
+        $this->assertContains('Recreation,40.00,0.00,40.00,0.00,0.00,0.00', $this->revenueFor('2026-11-01', '2026-11-07'));
+        $this->assertContains('Recreation,20.00,0.00,20.00,0.00,0.00,0.00', $this->revenueFor('2026-11-08', '2026-11-14'));
+    }
+
+    public function test_facility_that_closes_before_its_first_full_hour_still_renders(): void
+    {
+        $facility = Facility::create([
+            'category_id' => Category::first()->id,
+            'name' => 'Short desk',
+            'building' => 'Student Centre',
+            'booking_mode' => 'unit',
+            'opens_at' => '08:00',
+            'closes_at' => '08:30',
+        ]);
+        $unit = Unit::create(['facility_id' => $facility->id, 'name' => 'Desk 1', 'floor' => '1', 'min_pax' => 1, 'max_pax' => 2]);
+        $this->booking($unit, '2026-11-10 08:00:00', '2026-11-10 08:30:00', 'confirmed');
+
+        $this->get('/admin/reports?' . $this->range . '&facility=' . $facility->id)
+            ->assertOk()
+            ->assertViewHas('busiestHour', null)
+            ->assertSee('No bookings start in this range.');
+        $this->csv('peak', '&facility=' . $facility->id);
+    }
+
+    public function test_paid_at_migration_fills_in_shares_that_were_already_paid(): void
+    {
+        $room = Unit::where('name', 'Room 1')->first();
+        $payment = $this->payment($this->booking($room, '2026-11-12 10:00:00', '2026-11-12 11:00:00', 'confirmed'), 'pending', 40.00, null);
+        $migration = require database_path('migrations/2026_12_11_000002_add_paid_at_to_payment_shares_table.php');
+        $migration->down();
+
+        foreach (['paid', 'refunded', 'pending'] as $status) {
+            DB::table('payment_shares')->insert(['payment_id' => $payment->id, 'member_id' => $this->demoMember()->user_id, 'amount' => 10, 'status' => $status, 'created_at' => '2026-11-01 08:00:00', 'updated_at' => '2026-11-06 10:00:00']);
+        }
+
+        $migration->up();
+
+        $this->assertSame('2026-11-06 10:00:00', PaymentShare::where('status', 'paid')->first()->paid_at->format('Y-m-d H:i:s'));
+        $this->assertSame('2026-11-06 10:00:00', PaymentShare::where('status', 'refunded')->first()->paid_at->format('Y-m-d H:i:s'));
+        $this->assertNull(PaymentShare::where('status', 'pending')->first()->paid_at);
     }
 
     public function test_page_passes_chart_data_per_facility(): void

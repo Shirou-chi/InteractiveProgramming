@@ -68,7 +68,7 @@
                 ['label' => 'No-show rate', 'number' => number_format($noShowRate, 1) . '%', 'sub' => $noShowCount . ' ' . Str::plural('no-show', $noShowCount), 'subColour' => $noShowCount > 0 ? 'text-danger' : 'text-body-secondary'],
             ];
 
-            $weekMax = max(1, max(array_map('max', $week)));
+            $weekMax = $week === [] ? 1 : max(1, max(array_map('max', $week)));
             $shades = ['bg-opacity-10', 'bg-opacity-25', 'bg-opacity-50', 'bg-opacity-75', ''];
 
             $usage = collect($facilities)->sortByDesc('hours');

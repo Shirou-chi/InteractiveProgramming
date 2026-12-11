@@ -154,7 +154,7 @@ class ClosureConflictProcessor
                 $session = self::closeSession($share->reference);
 
                 if ($session?->status === 'complete' && $session->payment_status === 'paid') {
-                    $share->update(['status' => 'paid', 'reference' => $session->payment_intent]);
+                    $share->update(['status' => 'paid', 'paid_at' => now(), 'reference' => $session->payment_intent]);
                 } else {
                     $share->update(['status' => 'expired']);
                 }

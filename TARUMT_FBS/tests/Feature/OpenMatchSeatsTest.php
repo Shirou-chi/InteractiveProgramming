@@ -792,12 +792,14 @@ class OpenMatchSeatsTest extends TestCase
         $booking->openMatch->update(['status' => 'closed']);
         $joiner = $this->student('Aisyah Rahman', 'aisyah@student.tarc.edu.my', 'M0002');
         $share = $this->paidJoiner($booking, $joiner, 8.95);
+        $share->update(['paid_at' => '2026-12-01 09:00:00']);
         $this->actingAs($joiner->user);
 
         $this->post('/matches/' . $booking->openMatch->id . '/leave')
             ->assertSessionHasErrors(['match' => "We couldn't refund your seat right now. Please try again in a few minutes."]);
 
         $this->assertSame('paid', $share->fresh()->status);
+        $this->assertSame('2026-12-01 09:00:00', $share->fresh()->paid_at->format('Y-m-d H:i:s'));
         $this->assertSame(1, $booking->bookingParticipants()->count());
         $this->assertSame('closed', $booking->openMatch->fresh()->status);
     }
