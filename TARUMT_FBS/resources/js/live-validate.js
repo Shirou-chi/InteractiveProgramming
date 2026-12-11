@@ -41,7 +41,7 @@ function markedElement(field) {
 
 function feedbackBox(field, create) {
     const picker = field.closest('.picker');
-    const anchor = field.closest('.input-group, .form-check') || field;
+    const anchor = field.closest('.input-group, .form-check, .password-field') || field;
     let box = picker ? picker.querySelector('.invalid-feedback') : anchor.nextElementSibling;
 
     if (box && box.classList.contains('invalid-feedback')) {

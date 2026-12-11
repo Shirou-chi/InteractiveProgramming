@@ -15,6 +15,47 @@ initDatePickers();
 initDateRanges();
 initTimePickers();
 
+document.querySelectorAll('input[type="password"]').forEach((input) => {
+    const field = document.createElement('div');
+    field.className = 'password-field';
+    input.before(field);
+    field.append(input);
+
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'password-field-toggle';
+    button.setAttribute('aria-controls', input.id);
+    button.setAttribute('aria-pressed', 'false');
+
+    const icon = document.createElement('i');
+    icon.className = 'bi bi-eye';
+    icon.setAttribute('aria-hidden', 'true');
+    button.append(icon);
+    field.append(button);
+
+    const label = input.labels?.[0]?.textContent.trim().toLowerCase() || 'password';
+    const updateLabel = (visible) => {
+        const action = visible ? 'Hide' : 'Show';
+        button.setAttribute('aria-label', `${action} ${label}`);
+        button.title = `${action} ${label}`;
+        button.setAttribute('aria-pressed', String(visible));
+    };
+
+    updateLabel(false);
+    button.addEventListener('click', () => {
+        const visible = input.type === 'password';
+        input.type = visible ? 'text' : 'password';
+        icon.classList.toggle('bi-eye', !visible);
+        icon.classList.toggle('bi-eye-slash', visible);
+        updateLabel(visible);
+    });
+
+    if (input.classList.contains('is-invalid')) {
+        const feedback = field.nextElementSibling;
+        if (feedback?.classList.contains('invalid-feedback')) feedback.classList.add('d-block');
+    }
+});
+
 document.querySelectorAll('[data-password-requirements]').forEach((list) => {
     const input = document.getElementById(list.dataset.passwordInput);
     if (!input) return;

@@ -842,6 +842,25 @@ a:focus-visible,
 .m1-file-btn:focus-within { outline: 2px solid var(--fbs-accent); outline-offset: 2px; }
 
 .password-requirements-title { color: var(--fbs-danger); }
+.password-field { position: relative; }
+.password-field > .form-control { padding-right: 3.5rem; }
+.password-field > .form-control.is-invalid { background-image: none; }
+.password-field-toggle {
+    position: absolute;
+    top: .25rem;
+    right: .35rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.5rem;
+    height: calc(100% - .5rem);
+    border: 0;
+    border-radius: .5rem;
+    background: transparent;
+    color: var(--bs-secondary-color);
+}
+.password-field-toggle:hover, .password-field-toggle[aria-pressed="true"] { color: var(--bs-body-color); }
+.password-field-toggle:focus-visible { outline: 2px solid var(--fbs-accent); outline-offset: -2px; }
 .password-requirements-title[data-met="true"] { color: var(--fbs-success); }
 .password-requirements-title[data-met="none"] { color: var(--bs-secondary-color); }
 .password-requirements-item { display: flex; align-items: center; gap: .65rem; margin-top: .35rem; color: var(--bs-secondary-color); }
