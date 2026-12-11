@@ -77,7 +77,7 @@
             @endforeach
         </div>
 
-        <div class="col-xl-8 card-stack {{ request()->filled('appeal') ? 'order-first order-xl-0' : '' }}">
+        <div class="col-xl-8 align-self-start {{ request()->filled('appeal') ? 'order-first order-xl-0' : '' }}">
             @if ($selected)
                 @php
                     $penalty = $selected->penalty;
