@@ -4,7 +4,6 @@
 
 @php
     $query = array_filter($range + $filters, fn ($value) => $value !== '');
-    $facilityVenues = \App\Models\Facility::pluck('building', 'id')->all();
 @endphp
 
 @section('content')
@@ -32,9 +31,9 @@
     <form method="get" action="{{ route('payment.admin.reports') }}" class="filter-bar report-filters mb-4 mb-md-5">
         <x-date-range id="report-dates" :from="$range['from']" :to="$range['to']" :error="$errors->first('from') ?: $errors->first('to')" />
         <x-hour-range id="report-time" :from="$filters['hour_from']" :to="$filters['hour_to']" :error="$errors->first('hour_from') ?: $errors->first('hour_to')" note="Counts bookings that start in this window." />
-        <x-dropdown inline label="Venue" name="venue" id="report-venue" :options="\App\Support\ListTools::venueOptions()" :selected="$filters['venue']" />
-        <x-dropdown inline label="Facility" name="facility" id="report-facility" :options="\App\Support\ListTools::facilityOptions()" :selected="$filters['facility']" :filters="$facilityVenues" filter-by="report-venue" />
-        <x-dropdown inline label="Category" name="category" id="report-category" :options="['' => 'All'] + \App\Http\Controllers\ReportController::categoryOptions()" :selected="$filters['category']" />
+        <x-dropdown inline label="Venue" name="venue" id="report-venue" :options="$options['venue']" :selected="$filters['venue']" />
+        <x-dropdown inline label="Facility" name="facility" id="report-facility" :options="$options['facility']" :selected="$filters['facility']" :filters="$options['facilityVenues']" filter-by="report-venue" />
+        <x-dropdown inline label="Category" name="category" id="report-category" :options="['' => 'All'] + $options['category']" :selected="$filters['category']" />
         <div class="d-flex align-items-center gap-3 ms-auto">
             <a href="{{ route('payment.admin.reports') }}" class="fw-semibold">Reset</a>
             <button type="submit" class="btn btn-primary">Apply</button>
@@ -59,7 +58,7 @@
             }
 
             $stats = [
-                ['label' => 'Revenue by payment date', 'number' => 'RM' . number_format($total, 2), 'sub' => 'RM' . number_format($refundedTotal, 2) . ' refunded', 'subColour' => 'text-body-secondary'],
+                ['label' => 'Net revenue', 'number' => 'RM' . number_format($netTotal, 2), 'sub' => 'RM' . number_format($paidTotal, 2) . ' paid, RM' . number_format($refundedTotal, 2) . ' refunded', 'subColour' => 'text-body-secondary'],
                 ['label' => 'Bookings by booking date', 'number' => number_format($bookings->count()), 'sub' => number_format($hoursTotal, 1) . ' booked hours', 'subColour' => 'text-body-secondary'],
                 ['label' => 'No-show rate', 'number' => number_format($noShowRate, 1) . '%', 'sub' => $noShowCount . ' ' . Str::plural('no-show', $noShowCount), 'subColour' => $noShowCount > 0 ? 'text-danger' : 'text-body-secondary'],
                 ['label' => 'Busiest hour', 'number' => $busiestHour === null ? '-' : sprintf('%02d:00', $busiestHour), 'sub' => $busiestText, 'subColour' => 'text-body-secondary'],
@@ -67,7 +66,7 @@
 
             $categoryLabel = 'Bar chart of revenue per category:';
             foreach ($categories as $row) {
-                $categoryLabel .= ' ' . $row['name'] . ' RM' . number_format($row['revenue'], 2) . ',';
+                $categoryLabel .= ' ' . $row['name'] . ' RM' . number_format($row['net'], 2) . ',';
             }
             $categoryLabel = rtrim($categoryLabel, ',');
 
@@ -106,7 +105,7 @@
                             <div class="col-md-6">
                                 <div class="ratio ratio-21x9">
                                     <canvas id="category-chart" role="img" aria-label="{{ $categoryLabel }}"
-                                            data-labels="{{ json_encode(array_column($categories, 'name')) }}" data-values="{{ json_encode(array_column($categories, 'revenue')) }}"></canvas>
+                                            data-labels="{{ json_encode(array_column($categories, 'name')) }}" data-values="{{ json_encode(array_column($categories, 'net')) }}"></canvas>
                                 </div>
                             </div>
                             <div class="col-md-6">
@@ -114,30 +113,38 @@
                                     @foreach ($categories as $row)
                                         <div class="money-row py-2 border-bottom">
                                             <dt class="fw-normal">{{ $row['name'] }}</dt>
-                                            <dd class="money-row-amount mb-0">RM{{ number_format($row['revenue'], 2) }}</dd>
+                                            <dd class="money-row-amount mb-0">RM{{ number_format($row['net'], 2) }}</dd>
                                         </div>
                                     @endforeach
                                     <div class="money-row pt-2">
-                                        <dt>Gross total</dt>
-                                        <dd class="money-row-amount mb-0">RM{{ number_format($total, 2) }}</dd>
+                                        <dt>Paid</dt>
+                                        <dd class="money-row-amount mb-0">RM{{ number_format($paidTotal, 2) }}</dd>
+                                    </div>
+                                    <div class="money-row pt-1">
+                                        <dt>Refunded</dt>
+                                        <dd class="money-row-amount mb-0">RM{{ number_format($refundedTotal, 2) }}</dd>
+                                    </div>
+                                    <div class="money-row pt-1">
+                                        <dt>Net</dt>
+                                        <dd class="money-row-amount mb-0">RM{{ number_format($netTotal, 2) }}</dd>
                                     </div>
                                     <div class="money-row pt-2 small text-body-secondary">
-                                        <dt class="fw-normal">Less SST (6%)</dt>
+                                        <dt class="fw-normal">SST (6%) included in paid</dt>
                                         <dd class="money-row-amount mb-0">RM{{ number_format($sstTotal, 2) }}</dd>
                                     </div>
                                     <div class="money-row pt-1 small text-body-secondary">
-                                        <dt class="fw-normal">Less platform fees</dt>
+                                        <dt class="fw-normal">Platform fees included in paid</dt>
                                         <dd class="money-row-amount mb-0">RM{{ number_format($feeTotal, 2) }}</dd>
                                     </div>
-                                    <div class="money-row pt-2">
-                                        <dt>Net</dt>
-                                        <dd class="money-row-amount mb-0">RM{{ number_format($total - $sstTotal - $feeTotal, 2) }}</dd>
+                                    <div class="money-row pt-1 small text-body-secondary">
+                                        <dt class="fw-normal">Promo discounts given</dt>
+                                        <dd class="money-row-amount mb-0">RM{{ number_format($discountTotal, 2) }}</dd>
                                     </div>
                                 </dl>
                             </div>
                         </div>
                     </div>
-                    <div class="card-footer small text-body-secondary px-4 py-3">Revenue counts payments by the date they were paid, minus approved refunds. Bookings count by the date of the booking. Net is gross minus SST and platform fees.</div>
+                    <div class="card-footer small text-body-secondary px-4 py-3">Paid counts payments by the date they were paid, plus shares already paid on split payments. Refunded counts approved refunds by the date they were approved. Net is paid minus refunded. Bookings count by the date of the booking.</div>
                 </section>
             </div>
 
@@ -226,7 +233,7 @@
                             @endforeach
                         </dl>
                     </div>
-                    <div class="card-footer small text-body-secondary px-4 py-3">No-shows out of bookings that already started and weren't cancelled.</div>
+                    <div class="card-footer small text-body-secondary px-4 py-3">No-shows out of non-event bookings that already started and weren't cancelled.</div>
                 </section>
             </div>
         </div>

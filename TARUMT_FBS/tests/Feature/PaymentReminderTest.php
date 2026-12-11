@@ -111,6 +111,22 @@ class PaymentReminderTest extends TestCase
         Mail::assertSentCount(1);
     }
 
+    public function test_balance_gets_no_reminder_while_the_deposit_is_unpaid(): void
+    {
+        $booking = $this->eventBooking();
+        $deposit = $this->eventPart($booking, '2026-12-20 10:00:00');
+        $balance = $this->eventPart($booking, '2026-12-09 10:00:00');
+        $balance->update(['type' => 'balance']);
+
+        $this->assertStringContainsString('Sent 0 reminder', $this->remind());
+        Mail::assertNothingSent();
+
+        $deposit->update(['status' => 'paid']);
+
+        $this->assertStringContainsString('Sent 1 reminder', $this->remind());
+        $this->assertNotNull($balance->fresh()->last_reminded_at);
+    }
+
     public function test_due_tomorrow_reminder_comes_after_the_three_day_one(): void
     {
         $this->eventPart($this->eventBooking(), '2026-12-09 10:00:00');

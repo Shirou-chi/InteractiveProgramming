@@ -224,8 +224,8 @@ class AdminListToolsTest extends TestCase
         $this->assertStringNotContainsString('Badminton', $usage);
 
         $peak = $this->reportCsv('peak', '&hour_from=9&hour_to=12');
-        $this->assertStringContainsString("10:00,1\n", $peak);
-        $this->assertStringContainsString("20:00,0\n", $peak);
+        $this->assertStringContainsString('Wed,0,0,0,1,0,', $peak);
+        $this->assertStringContainsString('Mon,0,0,0,0,0,', $peak);
     }
 
     public function test_report_page_applies_the_filters_to_every_section(): void

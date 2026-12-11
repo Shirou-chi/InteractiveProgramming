@@ -8,63 +8,8 @@ function themeColours() {
         accent: read('--fbs-accent'),
         border: read('--fbs-border'),
         muted: read('--fbs-muted'),
-        accentFill: 'rgba(' + read('--bs-primary-rgb') + ', 0.08)',
         otherBars: 'rgba(' + read('--bs-body-color-rgb') + ', 0.25)',
     };
-}
-
-const canvas = document.getElementById('revenue-chart');
-
-function drawRevenueChart(colours) {
-    const days = JSON.parse(canvas.dataset.labels);
-    const revenue = JSON.parse(canvas.dataset.values);
-
-    return new Chart(canvas, {
-        type: 'line',
-        data: {
-            labels: days.map((day) => day + ' Nov'),
-            datasets: [{
-                label: 'Revenue (RM)',
-                data: revenue,
-                borderColor: colours.accent,
-                borderWidth: 2,
-                backgroundColor: colours.accentFill,
-                fill: true,
-                pointRadius: 0,
-                pointHoverRadius: 4,
-                tension: 0,
-            }],
-        },
-        options: {
-            maintainAspectRatio: false,
-            plugins: {
-                legend: { display: false },
-                tooltip: {
-                    callbacks: { label: (item) => 'RM' + item.parsed.y.toFixed(2) },
-                },
-            },
-            scales: {
-                x: {
-                    grid: { display: false },
-                    border: { color: colours.border },
-                    ticks: {
-                        color: colours.muted,
-                        font: { family: 'Geist Mono' },
-                        maxRotation: 0,
-                        autoSkip: false,
-                        align: 'inner',
-                        callback: (value, index) => ([0, 7, 14, days.length - 1].includes(index) ? days[index] + ' Nov' : ''),
-                    },
-                },
-                y: {
-                    beginAtZero: true,
-                    grid: { color: colours.border },
-                    border: { display: false },
-                    ticks: { display: false, maxTicksLimit: 4 },
-                },
-            },
-        },
-    });
 }
 
 const categoryCanvas = document.getElementById('category-chart');
@@ -111,12 +56,7 @@ function drawCategoryChart(colours) {
     });
 }
 
-let revenueChart = null;
 let categoryChart = null;
-
-if (canvas) {
-    revenueChart = drawRevenueChart(themeColours());
-}
 
 if (categoryCanvas) {
     document.fonts.ready.then(() => {
@@ -133,10 +73,6 @@ new MutationObserver(() => {
     }
     drawnTheme = theme;
     const colours = themeColours();
-    if (revenueChart) {
-        revenueChart.destroy();
-        revenueChart = drawRevenueChart(colours);
-    }
     if (categoryChart) {
         categoryChart.destroy();
         categoryChart = drawCategoryChart(colours);

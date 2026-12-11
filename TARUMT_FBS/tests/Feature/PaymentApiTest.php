@@ -154,6 +154,19 @@ class PaymentApiTest extends TestCase
             ->assertJsonPath('data.paidAt', '2026-12-20 09:00:00');
     }
 
+    public function test_equipment_payment_is_ignored_when_picking_the_booking_payment(): void
+    {
+        $booking = Booking::whereNull('purpose')->first();
+        $booking->payments()->create(['type' => 'booking', 'status' => 'paid', 'subtotal' => 20.00, 'discount' => 0, 'sst' => 0, 'fee' => 0, 'amount' => 20.00, 'receipt_no' => 'RCP-20261207-00010', 'paid_at' => '2026-12-07 09:00:00']);
+        $booking->payments()->create(['type' => 'equipment', 'status' => 'pending', 'subtotal' => 5.00, 'discount' => 0, 'sst' => 0, 'fee' => 0, 'amount' => 5.00]);
+
+        $this->getJson('/api/payment-status?requestID=M3-eq&timeStamp=2026-12-07 10:00:00&bookingID=' . $booking->id)
+            ->assertOk()
+            ->assertJsonPath('data.paymentStatus', 'paid')
+            ->assertJsonPath('data.amount', '20.00')
+            ->assertJsonPath('data.receiptNo', 'RCP-20261207-00010');
+    }
+
     public function test_m3_booking_service_returns_the_fields_the_lookup_page_shows(): void
     {
         $booking = Booking::with('unit.facility')->first();
