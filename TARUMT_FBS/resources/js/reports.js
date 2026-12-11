@@ -1,3 +1,4 @@
+// Author: Koh Kai Minn (M4 Payment & Reporting)
 import Chart from 'chart.js/auto';
 
 Chart.defaults.font.family = 'Geist';

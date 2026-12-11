@@ -1,3 +1,4 @@
+{{-- Author: TAR UMT FBS team (M1-M4) --}}
 @props(['label', 'name', 'options' => [], 'selected' => null, 'id' => null, 'placeholder' => null, 'error' => null, 'filters' => [], 'filterBy' => null, 'optionData' => [], 'inline' => false])
 @php
     $id = $id ?? $name;

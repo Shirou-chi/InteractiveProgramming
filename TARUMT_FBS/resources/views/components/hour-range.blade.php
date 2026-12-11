@@ -1,3 +1,4 @@
+{{-- Author: Koh Kai Minn (M4 Payment & Reporting) --}}
 @props(['id', 'label' => 'Time', 'fromName' => 'hour_from', 'toName' => 'hour_to', 'from' => '', 'to' => '', 'error' => null, 'note' => null])
 @php
     $from = (string) $from;

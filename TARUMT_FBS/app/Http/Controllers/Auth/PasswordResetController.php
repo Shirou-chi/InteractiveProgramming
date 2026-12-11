@@ -1,5 +1,7 @@
 <?php
 
+/** Author: Pee Yong Qin (M1 Member & Access) */
+
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;

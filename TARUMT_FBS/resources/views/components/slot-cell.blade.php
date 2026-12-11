@@ -1,3 +1,4 @@
+{{-- Author: Low Jwen Siong (M3 Booking & Queue) --}}
 @props(['state' => 'free', 'time', 'label' => null, 'href' => null])
 @php
     $defaultLabels = [

@@ -1,5 +1,7 @@
 <?php
 
+/** Author: Koh Kai Minn (M4 Payment & Reporting) */
+
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;

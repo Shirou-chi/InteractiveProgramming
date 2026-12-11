@@ -1,3 +1,4 @@
+{{-- Author: Low Jwen Siong (M3 Booking & Queue) --}}
 <h2 id="pending-title" class="h3 mb-3">Pending · {{ $requests->count() }}</h2>
 <div class="list-group">
     @forelse ($requests as $item)

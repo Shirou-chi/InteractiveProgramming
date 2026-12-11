@@ -1,3 +1,4 @@
+{{-- Author: TAR UMT FBS team (M1-M4) --}}
 @props(['name', 'label', 'id' => null, 'value' => '', 'min' => null, 'max' => null, 'required' => false, 'error' => null])
 @php
     $id = $id ?? $name;

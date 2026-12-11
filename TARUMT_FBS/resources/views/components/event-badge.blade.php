@@ -1,3 +1,4 @@
+{{-- Author: Low Jwen Siong (M3 Booking & Queue) --}}
 @props(['event'])
 @php
     if ($event->status === 'cancelled' && $event->reject_reason) {

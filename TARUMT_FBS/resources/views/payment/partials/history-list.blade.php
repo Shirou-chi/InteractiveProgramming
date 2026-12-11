@@ -1,3 +1,4 @@
+{{-- Author: Koh Kai Minn (M4 Payment & Reporting) --}}
 @if ($payments->total() === 0 && $friendShares->isEmpty())
     @if ($hasFilters)
         <p class="text-body-secondary mb-3">No payments match these filters. Try clearing some of them.</p>

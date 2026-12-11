@@ -1,5 +1,7 @@
 <?php
 
+/** Author: TAR UMT FBS team (M1-M4) */
+
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;

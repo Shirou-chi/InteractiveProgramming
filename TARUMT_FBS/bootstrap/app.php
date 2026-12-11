@@ -1,5 +1,7 @@
 <?php
 
+/** Author: TAR UMT FBS team (M1-M4) */
+
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;

@@ -1,3 +1,4 @@
+// Author: TAR UMT FBS team (M1-M4)
 import { Dropdown } from 'bootstrap';
 
 const pad = (number) => String(number).padStart(2, '0');

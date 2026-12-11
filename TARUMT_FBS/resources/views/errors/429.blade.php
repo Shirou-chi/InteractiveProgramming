@@ -1,3 +1,4 @@
+{{-- Author: TAR UMT FBS team (M1-M4) --}}
 @extends('layouts.guest')
 
 @section('title', 'Too many tries')

@@ -1,3 +1,4 @@
+{{-- Author: Koh Kai Minn (M4 Payment & Reporting) --}}
 @props(['id', 'label' => 'Dates', 'fromName' => 'from', 'toName' => 'to', 'from' => '', 'to' => '', 'error' => null])
 @php
     $from = (string) $from;
