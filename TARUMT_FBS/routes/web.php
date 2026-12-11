@@ -136,6 +136,7 @@ Route::middleware(['auth', 'can:access-admin'])->group(function () {
     Route::put('/admin/equipment/{equipment}', [\App\Http\Controllers\EquipmentController::class, 'update'])->name('facility.admin.equipment.update');
     Route::delete('/admin/equipment/{equipment}', [\App\Http\Controllers\EquipmentController::class, 'destroy'])->name('facility.admin.equipment.destroy');
     Route::put('/admin/rentals/{rental}/return', [\App\Http\Controllers\EquipmentController::class, 'markReturn'])->name('facility.admin.rentals.return');
+    Route::put('/admin/bookings/{booking}/rentals/return', [\App\Http\Controllers\EquipmentController::class, 'returnBooking'])->name('facility.admin.bookings.return-rentals');
 });
 
 Route::middleware(['auth', 'can:access-member'])->group(function (): void {

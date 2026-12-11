@@ -12,9 +12,7 @@ class Rental extends Model
 {
     const RETURN_STATUSES = ['returned', 'late', 'damaged'];
 
-    const LATE_FEE = 10.00;
-
-    const DAMAGE_TIMES_PRICE = 5;
+    const DEPOSIT_AMOUNT = 100.00;
 
     const RETURN_GRACE_MINUTES = 15;
 
@@ -24,6 +22,7 @@ class Rental extends Model
         'payment_id',
         'quantity',
         'unit_price',
+        'deposit',
         'return_status',
     ];
 
@@ -31,6 +30,7 @@ class Rental extends Model
     {
         return [
             'unit_price' => 'decimal:2',
+            'deposit' => 'decimal:2',
         ];
     }
 
@@ -87,33 +87,4 @@ class Rental extends Model
         return $this->booking->ends_at->copy()->addMinutes(self::RETURN_GRACE_MINUTES);
     }
 
-    public function penaltyAmount(): float
-    {
-        if ($this->return_status === 'late') {
-            return self::LATE_FEE;
-        }
-
-        return $this->equipment->rental_price * $this->quantity * self::DAMAGE_TIMES_PRICE;
-    }
-
-    public function savePenalty(): ?Penalty
-    {
-        $penalty = Penalty::where('rental_id', $this->id)->lockForUpdate()->first();
-
-        if ($penalty && $penalty->status !== 'active') {
-            return null;
-        }
-
-        $penalty = $penalty ?: new Penalty(['rental_id' => $this->id]);
-        $penalty->fill([
-            'member_id' => $this->booking->member_id,
-            'amount' => $this->penaltyAmount(),
-            'reason' => ucfirst($this->return_status) . ' equipment return: ' . $this->quantity . ' x ' . $this->equipment->name,
-            'type' => 'fine',
-            'status' => 'active',
-        ]);
-        $penalty->save();
-
-        return $penalty;
-    }
 }

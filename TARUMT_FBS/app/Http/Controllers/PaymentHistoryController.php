@@ -14,7 +14,7 @@ class PaymentHistoryController extends Controller
 {
     const TYPES = ['' => 'All types', 'booking' => 'Booking', 'equipment' => 'Equipment', 'deposit' => 'Event deposit', 'balance' => 'Event balance', 'split' => 'Split share'];
 
-    const STATUSES = ['' => 'All statuses', 'paid' => 'Paid', 'pending' => 'Pending', 'refunded' => 'Refunded', 'expired' => 'Expired'];
+    const STATUSES = ['' => 'All statuses', 'paid' => 'Paid', 'partially_refunded' => 'Partially refunded', 'pending' => 'Pending', 'refunded' => 'Refunded', 'expired' => 'Expired'];
 
     const SORTS = ['newest' => 'Newest', 'oldest' => 'Oldest', 'amount-high' => 'Amount high-low', 'amount-low' => 'Amount low-high'];
 
@@ -35,7 +35,7 @@ class PaymentHistoryController extends Controller
             $query->where('member_id', Member::current()?->user_id);
         })
             ->doesntHave('shares')
-            ->where('status', 'paid')
+            ->whereIn('status', ['paid', 'partially_refunded'])
             ->whereBetween('paid_at', [now()->startOfYear(), now()->endOfYear()])
             ->sum('amount');
 
@@ -207,7 +207,7 @@ class PaymentHistoryController extends Controller
 
     public function receipt(Payment $payment)
     {
-        if ($payment->status !== 'paid' || $payment->booking->member_id != Member::current()?->user_id) {
+        if (! in_array($payment->status, ['paid', 'partially_refunded'], true) || $payment->booking->member_id != Member::current()?->user_id) {
             abort(404);
         }
 
@@ -254,7 +254,7 @@ class PaymentHistoryController extends Controller
 
     public function calendar(Payment $payment)
     {
-        if ($payment->status !== 'paid' || $payment->booking->member_id != Member::current()?->user_id) {
+        if (! in_array($payment->status, ['paid', 'partially_refunded'], true) || $payment->booking->member_id != Member::current()?->user_id) {
             abort(404);
         }
 

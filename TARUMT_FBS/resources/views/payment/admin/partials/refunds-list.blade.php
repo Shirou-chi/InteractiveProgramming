@@ -41,6 +41,7 @@
         $headingPrefix = ['approved' => 'Approved: ', 'rejected' => 'Rejected: '][$selected->status] ?? 'Refund request: ';
         $paidShares = $selectedPayment->shares->whereIn('status', ['paid', 'refunded']);
         $isEquipment = $selectedPayment->type === 'equipment';
+        $isEquipmentDepositRefund = $isEquipment && str_starts_with($selected->reason, 'Automatic: Equipment rental deposit refund');
         $paidWith = $selectedPayment->methodLabel();
         $details = [
             ['label' => 'Receipt', 'value' => $selectedPayment->receipt_no, 'mono' => true],
@@ -51,7 +52,9 @@
         ];
 
         $cancelsBooking = in_array($selectedBooking->status, ['pending', 'confirmed']) && $selectedBooking->starts_at->isFuture();
-        if ($isEquipment) {
+        if ($isEquipmentDepositRefund) {
+            $cancelLine = 'The equipment rental stays active.';
+        } elseif ($isEquipment) {
             $cancelLine = 'Cancels the equipment rental.';
         } elseif ($cancelsBooking) {
             $cancelLine = 'Cancels the booking.';
@@ -71,7 +74,9 @@
         $approveText .= " You can't undo this.";
 
         $approveRows = [['Refund to ' . ($paidShares->count() > 1 ? 'each payer' : $paidWith), $amount]];
-        if ($isEquipment) {
+        if ($isEquipmentDepositRefund) {
+            $approveRows[] = ['Equipment rental', 'Stays active'];
+        } elseif ($isEquipment) {
             $approveRows[] = ['Equipment rental', 'Cancelled'];
         } else {
             $approveRows[] = ['Booking', $cancelsBooking ? 'Cancelled' : 'Stays as it is'];

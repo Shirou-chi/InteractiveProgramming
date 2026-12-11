@@ -74,7 +74,8 @@ class RentalController extends Controller
         $paidRentals = $booking->rentals
             ->filter(fn (Rental $rental) => $rental->return_status === null && $rental->payment?->status === 'paid')
             ->values();
-        $unpaidTotal = $unpaidRentals->sum(fn (Rental $rental) => $rental->quantity * $rental->unitPrice());
+        $unpaidTotal = $unpaidRentals->sum(fn (Rental $rental) => $rental->quantity * $rental->unitPrice())
+            + ($unpaidRentals->isNotEmpty() ? Rental::DEPOSIT_AMOUNT : 0);
         $canReviewInvoice = $unbilledRentals->isNotEmpty() || $pendingEquipmentPayments->count() > 1;
         $continuePayment = $unbilledRentals->isEmpty() && $pendingEquipmentPayments->count() === 1
             ? $pendingEquipmentPayments->first()
@@ -137,10 +138,12 @@ class RentalController extends Controller
             return redirect()->route('payment.gateway', ['payment' => $pendingPayments->first()->id]);
         }
 
-        $amount = round($rentals->sum(fn (Rental $rental) => $rental->quantity * $rental->unitPrice()), 2);
+        $rentalAmount = round($rentals->sum(fn (Rental $rental) => $rental->quantity * $rental->unitPrice()), 2);
+        $depositAmount = Rental::DEPOSIT_AMOUNT;
+        $amount = round($rentalAmount + $depositAmount, 2);
         $hasPendingInvoice = $pendingPayments->isNotEmpty();
 
-        return view('facility.equipment-invoice', compact('booking', 'rentals', 'amount', 'hasPendingInvoice'));
+        return view('facility.equipment-invoice', compact('booking', 'rentals', 'amount', 'rentalAmount', 'depositAmount', 'hasPendingInvoice'));
     }
 
     public function payInvoice(int $bookingId)
@@ -216,7 +219,9 @@ class RentalController extends Controller
                 return null;
             }
 
-            $amount = round($rentals->sum(fn (Rental $rental) => $rental->quantity * $rental->unitPrice()), 2);
+            $rentalAmount = round($rentals->sum(fn (Rental $rental) => $rental->quantity * $rental->unitPrice()), 2);
+            $depositAmount = Rental::DEPOSIT_AMOUNT;
+            $amount = round($rentalAmount + $depositAmount, 2);
 
             if ($amount <= 0) {
                 throw ValidationException::withMessages(['equipment' => 'The rental invoice must have a total above RM0.00.']);
@@ -228,7 +233,7 @@ class RentalController extends Controller
             if (! $payment) {
                 $payment = Payment::create([
                     'booking_id' => $booking->id,
-                    'subtotal' => $amount,
+                    'subtotal' => $rentalAmount,
                     'discount' => 0,
                     'sst' => 0,
                     'fee' => 0,
@@ -253,6 +258,10 @@ class RentalController extends Controller
                 }
             }
 
+            $depositAnchor = Rental::where('payment_id', $payment->id)->orderBy('id')->first();
+            Rental::where('payment_id', $payment->id)->update(['deposit' => 0]);
+            $depositAnchor?->update(['deposit' => $depositAmount]);
+
             $pendingPayments->skip(1)->each(function (Payment $duplicate) {
                 $duplicate->update([
                     'status' => 'cancelled',
@@ -264,7 +273,7 @@ class RentalController extends Controller
             });
 
             $payment->update([
-                'subtotal' => $amount,
+                'subtotal' => $rentalAmount,
                 'discount' => 0,
                 'sst' => 0,
                 'fee' => 0,

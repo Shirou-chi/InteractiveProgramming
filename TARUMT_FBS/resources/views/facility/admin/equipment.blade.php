@@ -3,7 +3,6 @@
 @section('title', 'Equipment')
 
 @php
-    $marks = ['returned' => 'Returned', 'late' => 'Late', 'damaged' => 'Damaged'];
     $fromNew = $errors->newItem->any();
     $fromEdit = $errors->any();
 @endphp
@@ -23,6 +22,69 @@
 
     @if (session('error'))
         <div class="alert alert-danger" role="alert">{{ session('error') }}</div>
+    @endif
+
+    @if ($view === 'current' && request()->filled('return_booking'))
+        <div class="modal fade" id="equipment-return-modal" tabindex="-1" aria-labelledby="equipment-return-title" aria-hidden="true">
+            <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <div>
+                            <h2 class="modal-title fs-4" id="equipment-return-title">Record equipment return</h2>
+                            @if ($returnBooking)
+                                <p class="small text-body-secondary mb-0">BK-{{ str_pad($returnBooking->id, 5, '0', STR_PAD_LEFT) }} · {{ $returnBooking->member->user->name }} · {{ $returnBooking->unit->facility->name }} · {{ $returnBooking->unit->name }}</p>
+                            @endif
+                        </div>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                    </div>
+                    <div class="modal-body">
+                        @if (! $returnBooking || $returnBooking->rentals->isEmpty())
+                            <p class="text-body-secondary mb-0">No equipment is currently awaiting return for this booking.</p>
+                        @else
+                            @php
+                                $returnDeadline = $returnBooking->ends_at->copy()->addMinutes(\App\Models\Rental::RETURN_GRACE_MINUTES);
+                                $returnIsLate = now()->gt($returnDeadline);
+                            @endphp
+                            <div class="alert alert-{{ $returnIsLate ? 'warning' : 'info' }}" role="status">
+                                @if ($returnIsLate)
+                                    <strong>Late return.</strong> The 15-minute grace period ended at {{ $returnDeadline->format('d M Y, H:i') }}. Undamaged items will be marked late and a 3-day booking pause will apply.
+                                @else
+                                    Record before {{ $returnDeadline->format('d M Y, H:i') }} to mark undamaged items on time. After that deadline, they will be marked late automatically and a 3-day booking pause will apply.
+                                @endif
+                            </div>
+                            <p class="small text-body-secondary">Enter the damaged quantity for each item. All remaining items are automatically marked on time or late based on when you save. Damaged items are deducted from stock; any damage on an invoice keeps its single RM100 deposit.</p>
+                            @error('items')<div class="alert alert-danger" role="alert">{{ $message }}</div>@enderror
+                            <form id="equipment-return-form" method="post" action="{{ route('facility.admin.bookings.return-rentals', $returnBooking) }}">
+                                @csrf @method('PUT')
+                                <div class="table-responsive">
+                                    <table class="table align-middle">
+                                        <thead><tr><th scope="col">Equipment</th><th scope="col" class="text-end">Rented</th><th scope="col">Damaged quantity <span class="small text-body-secondary">(deposit retained)</span></th></tr></thead>
+                                        <tbody>
+                                        @foreach ($returnBooking->rentals as $rental)
+                                            <tr>
+                                                <th scope="row" class="fw-medium">{{ $rental->equipment->name }}<span class="d-block small text-body-secondary">RM{{ number_format($rental->unitPrice(), 2) }} each</span></th>
+                                                <td class="text-end">{{ $rental->quantity }}</td>
+                                                <td>
+                                                    <label for="damaged-quantity-{{ $rental->id }}" class="visually-hidden">Damaged quantity for {{ $rental->equipment->name }}</label>
+                                                    <input id="damaged-quantity-{{ $rental->id }}" name="items[{{ $rental->id }}][damaged_quantity]" type="number" class="form-control" value="{{ old('items.' . $rental->id . '.damaged_quantity', 0) }}" min="0" max="{{ $rental->quantity }}" inputmode="numeric" required>
+                                                </td>
+                                            </tr>
+                                        @endforeach
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </form>
+                        @endif
+                    </div>
+                    <div class="modal-footer">
+                        <a href="{{ route('facility.admin.equipment', ['view' => 'current']) }}" class="btn btn-secondary">Cancel</a>
+                        @if ($returnBooking && $returnBooking->rentals->isNotEmpty())
+                            <button type="submit" form="equipment-return-form" class="btn btn-primary">Save return and process deposit</button>
+                        @endif
+                    </div>
+                </div>
+            </div>
+        </div>
     @endif
 
     <section class="card" aria-label="Equipment and rental management">
@@ -72,7 +134,7 @@
                                         <div class="progress mt-2" style="height: .4rem" role="progressbar" aria-label="{{ $free }} of {{ $item->stock }} items available" aria-valuenow="{{ $availabilityPercent }}" aria-valuemin="0" aria-valuemax="100">
                                             <div class="progress-bar bg-{{ $availabilityTone }}" style="width: {{ $availabilityPercent }}%"></div>
                                         </div>
-                                        <span class="d-block small text-body-secondary mt-1">{{ $item->stock - $free }} out <span aria-hidden="true">·</span> {{ $item->stock }} total</span>
+                                        <span class="d-block small text-body-secondary mt-1">{{ $item->stock - $free }} out <span aria-hidden="true">·</span> {{ $item->stock }} rentable stock</span>
                                     </div>
                                 </td>
                                 <td class="text-end text-nowrap">RM{{ number_format($item->rental_price, 2) }}</td>
@@ -89,7 +151,7 @@
             @else
                 <div class="table-responsive">
                     <table class="table align-middle mb-0">
-                        <thead><tr><th scope="col">Equipment</th><th scope="col">Member</th><th scope="col">Facility / unit</th><th scope="col" class="text-end">Qty</th>@if ($view === 'current')<th scope="col">Due back</th><th scope="col">Mark return</th>@else<th scope="col">Return status</th><th scope="col">Updated</th><th scope="col" class="text-end">Penalty</th>@endif</tr></thead>
+                        <thead><tr><th scope="col">Equipment</th><th scope="col">Member</th><th scope="col">Facility / unit</th><th scope="col" class="text-end">Qty</th>@if ($view === 'current')<th scope="col">Due back</th><th scope="col">Action</th>@else<th scope="col">Return status</th><th scope="col">Updated</th><th scope="col" class="text-end">Penalty</th>@endif</tr></thead>
                         <tbody>
                         @forelse ($rentals as $rental)
                             @php
@@ -103,16 +165,11 @@
                                 <td class="text-end">{{ $rental->quantity }}</td>
                                 @if ($view === 'current')
                                     <td class="text-nowrap {{ $rentalLate ? 'text-warning' : '' }}">{{ $rental->dueAt()->format('d M Y, H:i') }}{{ $rentalLate ? ' · Late' : '' }}</td>
-                                    <td>
-                                        <form method="post" action="{{ route('facility.admin.rentals.return', $rental) }}" class="d-flex flex-wrap gap-1">
-                                            @csrf @method('PUT')
-                                            @foreach ($marks as $key => $label)
-                                                <button type="submit" name="return_status" value="{{ $key }}" class="btn btn-sm {{ $rentalLate && $key === 'late' ? 'btn-warning' : 'btn-secondary' }}" @if ($key !== 'returned') onclick="return confirm('Mark {{ strtolower($label) }} and add a penalty?')" @endif>{{ $label }}</button>
-                                            @endforeach
-                                        </form>
-                                    </td>
+                                    <td><a href="{{ route('facility.admin.equipment', array_filter(['view' => 'current', 'return_booking' => $rental->booking_id, 'page' => $rentals->currentPage(), 'search' => $search, 'building' => $selectedBuilding])) }}" class="btn btn-sm btn-secondary">Record return</a></td>
                                 @else
-                                    <td><span class="badge {{ $rental->return_status === 'returned' ? 'text-bg-success' : ($rental->return_status === 'late' ? 'text-bg-warning' : 'text-bg-danger') }}">{{ ucfirst($rental->return_status) }}</span></td>
+                                    <td>
+                                        <span class="badge {{ $rental->return_status === 'returned' ? 'text-bg-success' : ($rental->return_status === 'late' ? 'text-bg-warning' : 'text-bg-danger') }}">{{ ucfirst($rental->return_status) }}</span>
+                                    </td>
                                     <td class="text-nowrap">{{ $rental->updated_at->format('d M Y, H:i') }}</td>
                                     <td class="text-end">{{ $rental->penalty ? 'RM' . number_format($rental->penalty->amount, 2) : '—' }}</td>
                                 @endif
@@ -127,9 +184,13 @@
             @endif
 
             @error('return_status')<div class="alert alert-danger mt-3 mb-0" role="alert">{{ $message }}</div>@enderror
+            @error('items')<div class="alert alert-danger mt-3 mb-0" role="alert">{{ $message }}</div>@enderror
             @if (session('penalty'))
                 <div class="alert alert-danger d-flex gap-3 mt-4 mb-0" role="status"><i class="bi bi-slash-circle fs-5" aria-hidden="true"></i><div><p class="fw-semibold mb-0">{{ session('penalty')['title'] }}</p><p class="text-body mb-0">{{ session('penalty')['text'] }}</p></div></div>
             @endif
+            @foreach (session('penalties', []) as $penaltyNotice)
+                <div class="alert alert-danger mt-3 mb-0" role="status"><p class="fw-semibold mb-0">{{ $penaltyNotice['title'] }}</p><p class="text-body mb-0">{{ $penaltyNotice['text'] }}</p></div>
+            @endforeach
         </div>
     </section>
 
@@ -155,8 +216,9 @@
                             </div>
                             <div class="row g-3">
                                 <div class="col-sm-6">
-                                    <label for="edit-stock" class="form-label">Stock count</label>
+                                    <label for="edit-stock" class="form-label">Rentable stock</label>
                                     <input type="number" id="edit-stock" name="stock" class="form-control @error('stock') is-invalid @enderror" value="{{ $fromEdit ? old('stock') : $editing->stock }}" min="0" max="999" required>
+                                    <div class="form-text">Damaged items are deducted after a return. Add the quantity back here if repaired.</div>
                                     @error('stock')<div class="invalid-feedback">{{ $message }}</div>@enderror
                                 </div>
                                 <div class="col-sm-6">
@@ -199,8 +261,9 @@
                                         placeholder="Pick a facility" :error="$errors->newItem->first('facility_id')" />
                         </div>
                         <div class="col-sm-6">
-                            <label for="item-stock" class="form-label">Stock count</label>
+                            <label for="item-stock" class="form-label">Rentable stock</label>
                             <input type="number" id="item-stock" name="stock" class="form-control @error('stock', 'newItem') is-invalid @enderror" value="{{ $fromNew ? old('stock') : 10 }}" min="0" max="999" @error('stock', 'newItem') aria-invalid="true" aria-describedby="item-stock-error" @enderror>
+                            <div class="form-text">Damaged items are deducted after a return. Add the quantity back here if repaired.</div>
                             @error('stock', 'newItem')
                                 <div id="item-stock-error" class="invalid-feedback">{{ $message }}</div>
                             @enderror
@@ -226,12 +289,18 @@
     </div>
 @endsection
 
-@if ($fromNew || ($editing && $view === 'inventory'))
+@if ($fromNew || ($editing && $view === 'inventory') || ($view === 'current' && request()->filled('return_booking')))
     @push('scripts')
         <script>
             document.addEventListener('DOMContentLoaded', function () {
-                const modal = document.getElementById('{{ $fromNew ? 'item-modal' : 'edit-item-modal' }}');
-                if (modal) bootstrap.Modal.getOrCreateInstance(modal).show();
+                @if ($fromNew || ($editing && $view === 'inventory'))
+                    const itemModal = document.getElementById('{{ $fromNew ? 'item-modal' : 'edit-item-modal' }}');
+                    if (itemModal) bootstrap.Modal.getOrCreateInstance(itemModal).show();
+                @endif
+                @if ($view === 'current' && request()->filled('return_booking'))
+                    const returnModal = document.getElementById('equipment-return-modal');
+                    if (returnModal) bootstrap.Modal.getOrCreateInstance(returnModal).show();
+                @endif
             });
         </script>
     @endpush

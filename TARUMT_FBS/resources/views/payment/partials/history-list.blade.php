@@ -53,9 +53,11 @@
                                 @unless ($payment->booking->purpose)
                                     · <a href="{{ route($payment->booking->status === 'cancelled' ? 'booking.show-ticket' : 'booking.manage', ['booking' => $payment->booking_id]) }}" class="fw-medium text-body">View booking</a>
                                 @endunless
-                                @if ($payment->status === 'paid')
+                                @if (in_array($payment->status, ['paid', 'partially_refunded'], true))
                                     · <a href="{{ route('payment.receipt', $payment) }}" class="fw-medium text-body">Receipt</a>
-                                    @if ($openRefund)
+                                    @if ($payment->status === 'partially_refunded')
+                                        · RM{{ number_format($payment->refunds->where('status', 'approved')->sum('amount'), 2) }} refunded
+                                    @elseif ($openRefund)
                                         · Refund requested
                                     @elseif ($payment->hasRejectedRequest())
                                         · <span class="text-body-secondary">Refund rejected</span>

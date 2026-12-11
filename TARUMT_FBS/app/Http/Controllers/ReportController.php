@@ -343,7 +343,7 @@ class ReportController extends Controller
         }
 
         $payments = Payment::with('booking.unit.facility')
-            ->whereIn('status', ['paid', 'refunded'])
+            ->whereIn('status', ['paid', 'partially_refunded', 'refunded'])
             ->doesntHave('shares')
             ->whereBetween('paid_at', [$from, $to])
             ->whereHas('booking.unit.facility', function ($facility) use ($filters) {
