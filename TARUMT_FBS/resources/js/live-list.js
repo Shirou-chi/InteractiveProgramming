@@ -123,7 +123,9 @@ document.querySelectorAll('form[data-live-list]').forEach((form) => {
     });
 
     form.addEventListener('change', (event) => {
-        if (event.target.matches('.picker-value') || (form.hasAttribute('data-live-selects') && event.target.matches('select'))) {
+        if (event.target.matches('.facility-picker-value')) {
+            if (event.target.value !== '') reload();
+        } else if (event.target.matches('.picker-value') || (form.hasAttribute('data-live-selects') && event.target.matches('select'))) {
             reload();
         }
     });

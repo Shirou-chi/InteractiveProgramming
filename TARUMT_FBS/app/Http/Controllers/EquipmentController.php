@@ -57,7 +57,7 @@ class EquipmentController extends Controller
 
         $paidRentalLines = function ($query): void {
             $query->whereNotNull('payment_id')
-                ->whereHas('payment', fn ($payment) => $payment->where('status', 'paid'));
+                ->whereHas('payment', fn ($payment) => $payment->whereIn('status', ['paid', 'partially_refunded']));
         };
         $rentalLineFilter = function ($query) use ($rentalStatus, $paidRentalLines): void {
             $paidRentalLines($query);
@@ -80,7 +80,7 @@ class EquipmentController extends Controller
         };
         $withRentalItems = function ($query) use ($rentalLineFilter): void {
             $rentalLineFilter($query);
-            $query->with(['equipment', 'penalty'])->orderBy('equipment_id')->orderBy('id');
+            $query->with(['equipment', 'penalty', 'payment.refunds'])->orderBy('equipment_id')->orderBy('id');
         };
 
         $rentalsQuery = Booking::with([
@@ -132,7 +132,7 @@ class EquipmentController extends Controller
                     ->whereNull('return_status')
                     ->whereNotNull('payment_id')
                     ->whereNotNull('collected_at')
-                    ->whereHas('payment', fn ($payment) => $payment->where('status', 'paid'))
+                    ->whereHas('payment', fn ($payment) => $payment->whereIn('status', ['paid', 'partially_refunded']))
                     ->where('booking_id', $returnBooking->id)
                     ->whereHas('booking', fn ($booking) => AvailabilityService::onlyTaken($booking)->where('starts_at', '<=', now()))
                     ->orderBy('equipment_id')
@@ -152,19 +152,17 @@ class EquipmentController extends Controller
             'search' => $search,
             'selectedBuilding' => $selectedBuilding,
             'venueOptions' => ['' => 'All venues'] + $buildingOptions,
-            'facilityOptions' => Facility::orderBy('building')->orderBy('id')->get()
-                ->mapWithKeys(fn ($facility) => [$facility->id => $facility->name . ' · ' . $facility->building])
-                ->all(),
+            'facilityOptions' => Facility::orderBy('building')->orderBy('id')->get(),
             'outNow' => $allEquipment->sum(fn ($item) => (int) $item->out_now),
             'lateToday' => Rental::where('return_status', 'late')->where('updated_at', '>=', today())->count(),
             'damagedThisMonth' => Rental::where('return_status', 'damaged')->where('updated_at', '>=', now()->startOfMonth())->count(),
             'pickupCount' => Booking::where('status', 'checked_in')
                 ->where('starts_at', '<=', now())
-                ->whereHas('rentals', fn ($query) => $query->whereNull('return_status')->whereNull('collected_at')->whereNotNull('payment_id')->whereHas('payment', fn ($payment) => $payment->where('status', 'paid')))
+                ->whereHas('rentals', fn ($query) => $query->whereNull('return_status')->whereNull('collected_at')->whereNotNull('payment_id')->whereHas('payment', fn ($payment) => $payment->whereIn('status', ['paid', 'partially_refunded'])))
                 ->count(),
             'currentRentalCount' => Booking::where('status', 'checked_in')
                 ->where('starts_at', '<=', now())
-                ->whereHas('rentals', fn ($query) => $query->whereNull('return_status')->whereNotNull('collected_at')->whereNotNull('payment_id')->whereHas('payment', fn ($payment) => $payment->where('status', 'paid')))
+                ->whereHas('rentals', fn ($query) => $query->whereNull('return_status')->whereNotNull('collected_at')->whereNotNull('payment_id')->whereHas('payment', fn ($payment) => $payment->whereIn('status', ['paid', 'partially_refunded'])))
                 ->count(),
             'pastRentalCount' => Rental::whereIn('return_status', Rental::RETURN_STATUSES)->whereHas('booking', fn ($booking) => $booking->whereNotIn('status', AvailabilityService::NOT_TAKEN_STATUSES))->count(),
         ];
@@ -316,7 +314,7 @@ class EquipmentController extends Controller
                 ->whereNull('return_status')
                 ->whereNull('collected_at')
                 ->whereNotNull('payment_id')
-                ->whereHas('payment', fn ($payment) => $payment->where('status', 'paid'))
+                ->whereHas('payment', fn ($payment) => $payment->whereIn('status', ['paid', 'partially_refunded']))
                 ->lockForUpdate()
                 ->get();
 

@@ -722,6 +722,9 @@ a:focus-visible,
 .picker-value { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
 .picker-menu { min-width: 100%; padding: .5rem; }
 .date-picker .picker-menu { min-width: 18rem; }
+.picker-inline-toggle { display: flex; align-items: center; gap: .375rem; white-space: nowrap; overflow: hidden; }
+.picker-inline-toggle .form-dropdown-label { flex: 0 0 auto; margin: 0; }
+.picker-inline-toggle .form-dropdown-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .picker-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: .5rem; }
 .picker-title { font-weight: 600; }
 .picker-row { display: grid; grid-template-columns: repeat(7, 1fr); gap: .125rem; }

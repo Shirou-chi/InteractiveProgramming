@@ -108,6 +108,7 @@ initPasswordRequirements();
 document.addEventListener('fbs:content-updated', (event) => {
     initPasswordFields(event.target);
     initPasswordRequirements(event.target);
+    initTimePickers(event.target);
 });
 
 document.querySelector('.admin-nav [aria-current="page"]')?.scrollIntoView({ block: 'nearest' });

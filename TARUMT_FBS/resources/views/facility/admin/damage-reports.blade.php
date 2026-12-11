@@ -6,6 +6,8 @@
 @php
     $badges = \App\Models\DamageReport::BADGES;
     $filters = ['' => 'All', 'open' => 'Pending', 'assigned' => 'Under repair', 'resolved' => 'Resolved', 'dismissed' => 'Dismissed'];
+    $maintenanceStartValue = old('maintenance_starts_at', $maintenanceWindow?->starts_at?->format('Y-m-d\\TH:i') ?? '');
+    $maintenanceEndValue = old('maintenance_ends_at', $maintenanceWindow?->ends_at?->format('Y-m-d\\TH:i') ?? '');
 @endphp
 
 @section('content')
@@ -28,29 +30,20 @@
                 <div class="card-body">
                     <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
                         <h2 id="queue-title" class="h3 mb-0">Queue</h2>
-                        <div class="d-flex flex-wrap gap-2">
+                        <form method="get" action="{{ route('facility.admin.damage-reports') }}" class="d-flex flex-wrap gap-2" data-live-list="#damage-report-queue-results" data-damage-report-filter>
+                            <input type="hidden" name="status" value="{{ $status ?? '' }}">
+                            @if ($selected)
+                                <input type="hidden" name="report" value="{{ $selected->id }}">
+                            @endif
                             @foreach ($filters as $value => $text)
-                                <a href="{{ route('facility.admin.damage-reports', $value ? ['status' => $value] : []) }}" class="btn btn-sm chip {{ $status === ($value ?: null) ? 'active' : '' }}"
-                                   @if ($status === ($value ?: null)) aria-current="true" @endif>{{ $text }}</a>
+                                <button type="button" class="btn btn-sm chip {{ $status === ($value ?: null) ? 'active' : '' }}" data-report-status="{{ $value }}"
+                                        @if ($status === ($value ?: null)) aria-current="true" @endif>{{ $text }}</button>
                             @endforeach
-                        </div>
+                        </form>
                     </div>
-                    @forelse ($reports as $report)
-                        @php $active = $report->id === $selected->id; @endphp
-                        <a href="{{ route('facility.admin.damage-reports', ['status' => $status, 'report' => $report->id, 'page' => $reports->currentPage()]) }}"
-                           class="d-flex align-items-center gap-3 p-3 text-body text-decoration-none {{ $active ? 'border border-primary rounded-4 bg-body-secondary' : ($loop->last ? '' : 'border-bottom') }}"
-                           @if ($active) aria-current="true" @endif>
-                            <span class="flex-grow-1">
-                                <span class="d-block fw-medium">{{ $report->unit->facility->name }} · {{ $report->unit->name }}</span>
-                                <span class="d-block small text-body-secondary">{{ $report->description }}</span>
-                                <span class="d-block small text-body-secondary"><span class="font-monospace">{{ $report->code() }}</span> · {{ $report->reporter->user->name }} · {{ $report->created_at->diffForHumans(null, true) }}</span>
-                            </span>
-                            <x-status-badge :type="$badges[$report->status][0]" :label="$badges[$report->status][1]" />
-                        </a>
-                    @empty
-                        <p class="text-body-secondary mb-0">No reports here.</p>
-                    @endforelse
-                    @include('facility.partials.pager', ['items' => $reports, 'label' => 'Report pages'])
+                    <div id="damage-report-queue-results">
+                        @include('facility.admin.partials.damage-report-queue')
+                    </div>
                 </div>
             </section>
         </div>
@@ -99,22 +92,36 @@
                                 @endif
                                 <div class="row g-3">
                                     <div class="col-md-6">
-                                        <label for="maintenance-start" class="form-label">Starts</label>
-                                        <input type="datetime-local" id="maintenance-start" name="maintenance_starts_at" class="form-control @error('maintenance_starts_at') is-invalid @enderror"
-                                               value="{{ old('maintenance_starts_at', $maintenanceWindow?->starts_at?->format('Y-m-d\\TH:i')) }}" required
-                                               @error('maintenance_starts_at') aria-invalid="true" aria-describedby="maintenance-start-error" @enderror>
-                                        @error('maintenance_starts_at')
-                                            <div id="maintenance-start-error" class="invalid-feedback">{{ $message }}</div>
-                                        @enderror
+                                        <section class="h-100 border rounded-4 p-3 bg-body-tertiary" aria-labelledby="maintenance-start-title">
+                                            <div class="d-flex align-items-start gap-2 mb-3">
+                                                <span class="d-inline-flex align-items-center justify-content-center rounded-circle bg-primary-subtle text-primary flex-shrink-0" style="width: 2rem; height: 2rem" aria-hidden="true"><i class="bi bi-play-circle"></i></span>
+                                                <div>
+                                                    <h4 id="maintenance-start-title" class="h6 mb-1">Starts</h4>
+                                                    <p class="small text-body-secondary mb-0">When the unit becomes unavailable</p>
+                                                </div>
+                                            </div>
+                                            <div class="row g-3">
+                                                <x-date-picker name="maintenance_start_date" id="maintenance-start-date" label="Date" inline :value="substr($maintenanceStartValue, 0, 10)" :required="true" :error="$errors->first('maintenance_starts_at')" class="col-12" />
+                                                <x-time-picker name="maintenance_start_time" id="maintenance-start-time" label="Time" inline mode="admin" :step="1" :value="strlen($maintenanceStartValue) >= 16 ? substr($maintenanceStartValue, 11, 5) : ''" required class="col-12" />
+                                            </div>
+                                        </section>
+                                        <input type="hidden" id="maintenance-start" name="maintenance_starts_at" value="{{ $maintenanceStartValue }}">
                                     </div>
                                     <div class="col-md-6">
-                                        <label for="maintenance-end" class="form-label">Ends</label>
-                                        <input type="datetime-local" id="maintenance-end" name="maintenance_ends_at" class="form-control @error('maintenance_ends_at') is-invalid @enderror"
-                                               value="{{ old('maintenance_ends_at', $maintenanceWindow?->ends_at?->format('Y-m-d\\TH:i')) }}" required
-                                               @error('maintenance_ends_at') aria-invalid="true" aria-describedby="maintenance-end-error" @enderror>
-                                        @error('maintenance_ends_at')
-                                            <div id="maintenance-end-error" class="invalid-feedback">{{ $message }}</div>
-                                        @enderror
+                                        <section class="h-100 border rounded-4 p-3 bg-body-tertiary" aria-labelledby="maintenance-end-title">
+                                            <div class="d-flex align-items-start gap-2 mb-3">
+                                                <span class="d-inline-flex align-items-center justify-content-center rounded-circle bg-success-subtle text-success flex-shrink-0" style="width: 2rem; height: 2rem" aria-hidden="true"><i class="bi bi-check-circle"></i></span>
+                                                <div>
+                                                    <h4 id="maintenance-end-title" class="h6 mb-1">Ends</h4>
+                                                    <p class="small text-body-secondary mb-0">When the unit can be booked again</p>
+                                                </div>
+                                            </div>
+                                            <div class="row g-3">
+                                                <x-date-picker name="maintenance_end_date" id="maintenance-end-date" label="Date" inline :value="substr($maintenanceEndValue, 0, 10)" :required="true" :error="$errors->first('maintenance_ends_at')" class="col-12" />
+                                                <x-time-picker name="maintenance_end_time" id="maintenance-end-time" label="Time" inline mode="admin" :step="1" :value="strlen($maintenanceEndValue) >= 16 ? substr($maintenanceEndValue, 11, 5) : ''" required class="col-12" />
+                                            </div>
+                                        </section>
+                                        <input type="hidden" id="maintenance-end" name="maintenance_ends_at" value="{{ $maintenanceEndValue }}">
                                     </div>
                                 </div>
                                 <div class="alert alert-warning mt-3 mb-0 d-none" role="status" aria-live="polite" data-maintenance-conflicts
@@ -151,6 +158,21 @@
 
 @push('scripts')
     <script>
+        document.querySelector('[data-damage-report-filter]')?.addEventListener('click', (event) => {
+            const button = event.target.closest('[data-report-status]');
+            if (!button) return;
+
+            const form = event.currentTarget;
+            form.querySelector('[name="status"]').value = button.dataset.reportStatus;
+            form.querySelectorAll('[data-report-status]').forEach((filter) => {
+                const active = filter === button;
+                filter.classList.toggle('active', active);
+                if (active) filter.setAttribute('aria-current', 'true');
+                else filter.removeAttribute('aria-current');
+            });
+            form.requestSubmit();
+        });
+
         (() => {
             const preview = document.querySelector('[data-maintenance-conflicts]');
             const empty = document.querySelector('[data-maintenance-no-conflicts]');
@@ -158,9 +180,19 @@
             const list = document.querySelector('[data-maintenance-booking-list]');
             const start = document.querySelector('#maintenance-start');
             const end = document.querySelector('#maintenance-end');
+            const startDate = document.querySelector('#maintenance-start-date');
+            const startTime = document.querySelector('#maintenance-start-time');
+            const endDate = document.querySelector('#maintenance-end-date');
+            const endTime = document.querySelector('#maintenance-end-time');
+            const form = start?.closest('form');
             const submit = document.querySelector('[data-maintenance-submit]');
 
-            if (!preview || !start || !end || !list) return;
+            if (!preview || !start || !end || !startDate || !startTime || !endDate || !endTime || !form || !list) return;
+
+            const syncDateTimes = () => {
+                start.value = startDate.value && startTime.value ? `${startDate.value}T${startTime.value}` : '';
+                end.value = endDate.value && endTime.value ? `${endDate.value}T${endTime.value}` : '';
+            };
 
             let timer;
             let controller;
@@ -176,6 +208,7 @@
                 clearTimeout(timer);
                 controller?.abort();
                 hideResults();
+                syncDateTimes();
 
                 if (!start.value || !end.value || new Date(end.value) <= new Date(start.value)) return;
 
@@ -225,13 +258,19 @@
                 }
             };
 
-            for (const input of [start, end]) {
+            for (const input of [startDate, startTime, endDate, endTime]) {
                 input.addEventListener('input', () => {
+                    syncDateTimes();
                     clearTimeout(timer);
                     timer = setTimeout(refresh, 300);
                 });
-                input.addEventListener('change', refresh);
+                input.addEventListener('change', () => {
+                    syncDateTimes();
+                    refresh();
+                });
             }
+
+            form.addEventListener('submit', syncDateTimes);
 
             if (start.value && end.value) refresh();
         })();

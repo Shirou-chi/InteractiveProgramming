@@ -67,7 +67,7 @@ class Rental extends Model
                 $query->whereNull('payment_id')
                     ->where('created_at', '>', $now->copy()->subMinutes(AvailabilityService::PENDING_HOLD_MINUTES));
             })->orWhereHas('payment', function (Builder $query) use ($now) {
-                $query->where('status', 'paid')
+                $query->whereIn('status', ['paid', 'partially_refunded'])
                     ->orWhere(function (Builder $query) use ($now) {
                         $query->where('status', 'pending')->where(function (Builder $query) use ($now) {
                             $query->where('due_at', '>', $now)

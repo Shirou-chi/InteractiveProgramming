@@ -29,7 +29,7 @@ class DamageReportAdminController extends Controller
             })
             ->latest()
             ->latest('id')
-            ->paginate(10)
+            ->paginate(6)
             ->withQueryString();
 
         $selected = DamageReport::with('unit.facility', 'reporter.user', 'assignee.user')->find($request->integer('report')) ?? $reports->first();
@@ -37,7 +37,7 @@ class DamageReportAdminController extends Controller
         $maintenanceClosures = $selected?->closures()->orderBy('starts_at')->get() ?? collect();
         $maintenanceWindow = $maintenanceClosures->count() === 1 ? $maintenanceClosures->first() : null;
 
-        return view('facility.admin.damage-reports', [
+        $data = [
             'reports' => $reports,
             'selected' => $selected,
             'status' => $status,
@@ -45,7 +45,13 @@ class DamageReportAdminController extends Controller
             'adminOptions' => $admins->pluck('user.name', 'user_id')->all(),
             'maintenanceWindow' => $maintenanceWindow,
             'olderMaintenanceWindows' => $maintenanceClosures->count() > 1,
-        ]);
+        ];
+
+        if ($request->ajax()) {
+            return view('facility.admin.partials.damage-report-queue', $data);
+        }
+
+        return view('facility.admin.damage-reports', $data);
     }
 
     public function assign(Request $request, DamageReport $damageReport)

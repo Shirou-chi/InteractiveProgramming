@@ -90,7 +90,7 @@
             </nav>
         </div>
 
-        <div class="col-xl-8 card-stack">
+        <div class="col-xl-8 d-flex flex-column gap-4">
             @if ($selected)
                 <form id="facility-form" class="card" method="post" action="{{ route('facility.admin.facilities.update', $selected) }}" enctype="multipart/form-data" aria-labelledby="facility-title" data-focus-error>
                     @csrf
@@ -204,75 +204,33 @@
                 </form>
 
                 <section id="facility-units" class="card" aria-labelledby="units-title">
-                    <div class="card-body pb-2">
-                        <h2 id="units-title" class="h3 mb-1">Units</h2>
-                        <p class="small text-body-secondary mb-0">{{ $units->total() }} {{ Str::plural('unit', $units->total()) }}</p>
+                    <div class="card-body d-flex flex-wrap align-items-center justify-content-between gap-3 pb-3">
+                        <div>
+                            <h2 id="units-title" class="h3 mb-1">Units</h2>
+                            <p class="small text-body-secondary mb-0">{{ $units->total() }} {{ Str::plural('unit', $units->total()) }}</p>
+                        </div>
+                        <div class="d-flex flex-wrap align-items-center justify-content-end gap-2 ms-auto">
+                            <form action="{{ route('facility.admin.facilities') }}" method="get" class="d-flex align-items-center gap-2 mb-0" data-live-list="#facility-units-results" data-live-full-page data-live-selects>
+                                <input type="hidden" name="facility" value="{{ $selected->id }}">
+                                <label for="unit-sort" class="small text-nowrap">Sort by</label>
+                                <select id="unit-sort" name="sort" class="form-select form-select-sm w-auto">
+                                    <option value="name" @selected($sortByName)>Name</option>
+                                    <option value="id" @selected(! $sortByName)>Unit ID</option>
+                                </select>
+                                <noscript><button type="submit" class="btn btn-sm btn-secondary">Apply</button></noscript>
+                            </form>
+                            <button type="button" class="btn btn-secondary" data-bs-toggle="modal" data-bs-target="#add-unit-modal">
+                                <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Add unit
+                            </button>
+                        </div>
                     </div>
-                    <div id="unit-form" class="card-body pt-3 border-bottom">
-                        <h2 id="unit-form-title" class="h3 mb-3">{{ $editingUnit ? 'Edit ' . $editingUnit->name : 'Add a unit' }}</h2>
-                        <form method="post" action="{{ $editingUnit ? route('facility.admin.units.update', ['unit' => $editingUnit, 'page' => $units->currentPage()] + $sortParams) : route('facility.admin.units.store', ['facility' => $selected] + $sortParams) }}" class="row g-3" data-focus-error>
-                            @csrf
-                            @if ($editingUnit)
-                                @method('PUT')
-                            @endif
-                            <div class="col-12">
-                                <label for="unit-name" class="form-label">Unit name</label>
-                                <input id="unit-name" name="name" class="form-control @error('name', 'unit') is-invalid @enderror" value="{{ $fromUnit ? old('name') : $editingUnit?->name }}"
-                                       @error('name', 'unit') aria-invalid="true" aria-describedby="unit-name-error" @enderror>
-                                @error('name', 'unit')
-                                    <div id="unit-name-error" class="invalid-feedback">{{ $message }}</div>
-                                @enderror
-                            </div>
-                            <div class="col-12">
-                                <label for="unit-floor" class="form-label">Floor</label>
-                                <input id="unit-floor" name="floor" class="form-control @error('floor', 'unit') is-invalid @enderror" value="{{ $fromUnit ? old('floor') : $unitDefaults?->floor }}" @error('floor', 'unit') aria-invalid="true" aria-describedby="unit-floor-error" @enderror>
-                                @error('floor', 'unit')
-                                    <div id="unit-floor-error" class="invalid-feedback">{{ $message }}</div>
-                                @enderror
-                            </div>
-                            <div class="col-6">
-                                <label for="unit-min" class="form-label">Minimum people</label>
-                                <input type="number" id="unit-min" name="min_pax" min="1" class="form-control @error('min_pax', 'unit') is-invalid @enderror" value="{{ $fromUnit ? old('min_pax') : $unitDefaults?->min_pax }}" @error('min_pax', 'unit') aria-invalid="true" aria-describedby="unit-min-error" @enderror>
-                                @error('min_pax', 'unit')
-                                    <div id="unit-min-error" class="invalid-feedback">{{ $message }}</div>
-                                @enderror
-                            </div>
-                            <div class="col-6">
-                                <label for="unit-max" class="form-label">Maximum people</label>
-                                <input type="number" id="unit-max" name="max_pax" min="1" class="form-control @error('max_pax', 'unit') is-invalid @enderror" value="{{ $fromUnit ? old('max_pax') : $unitDefaults?->max_pax }}" @error('max_pax', 'unit') aria-invalid="true" aria-describedby="unit-max-error" @enderror>
-                                @error('max_pax', 'unit')
-                                    <div id="unit-max-error" class="invalid-feedback">{{ $message }}</div>
-                                @enderror
-                            </div>
-                            <div class="col-12">
-                                <div class="form-check mb-0">
-                                    <input class="form-check-input" type="checkbox" id="unit-active" name="is_active" value="1" @checked($fromUnit ? old('is_active') : ($editingUnit?->is_active ?? true))>
-                                    <label class="form-check-label" for="unit-active">Bookable</label>
-                                </div>
-                            </div>
-                            <div class="col-12 d-flex gap-2">
-                                <button type="submit" class="btn btn-secondary">{{ $editingUnit ? 'Save unit' : 'Add unit' }}</button>
-                                @if ($editingUnit)
-                                    <a href="{{ route('facility.admin.facilities', $pageParams) }}#facility-units" class="btn btn-link">Cancel</a>
-                                @else
-                                    <button type="button" class="btn btn-secondary" id="clear-unit-form">
-                                        <i class="bi bi-arrow-counterclockwise me-1" aria-hidden="true"></i>Clear
-                                    </button>
-                                @endif
-                            </div>
-                        </form>
-                    </div>
-                    <form action="{{ route('facility.admin.facilities') }}#facility-units" method="get" class="d-flex align-items-center justify-content-end gap-2 px-4 py-3">
-                        <input type="hidden" name="facility" value="{{ $selected->id }}">
-                        <label for="unit-sort" class="small text-nowrap">Sort by</label>
-                        <select id="unit-sort" name="sort" class="form-select form-select-sm w-auto" onchange="this.form.requestSubmit()">
-                            <option value="name" @selected($sortByName)>Name</option>
-                            <option value="id" @selected(! $sortByName)>Unit ID</option>
-                        </select>
-                        <noscript><button type="submit" class="btn btn-sm btn-secondary">Apply</button></noscript>
-                    </form>
-                    <div class="table-responsive">
-                        <table class="table align-middle mb-0">
+                    @include('facility.admin.partials.unit-modal', ['mode' => 'add'])
+                    @if ($editingUnit)
+                        @include('facility.admin.partials.unit-modal', ['mode' => 'edit'])
+                    @endif
+                    <div id="facility-units-results">
+                        <div class="table-responsive">
+                            <table class="table align-middle mb-0">
                             <thead>
                                 <tr>
                                     <th scope="col" class="ps-4">Unit ID</th>
@@ -311,7 +269,7 @@
                                         <td class="text-end font-monospace text-nowrap">{{ $unit->min_pax }}–{{ $unit->max_pax }}</td>
                                         <td class="text-end pe-4">
                                             <div class="d-flex justify-content-end gap-2">
-                                                <a href="{{ route('facility.admin.facilities', $pageParams + ['unit' => $unit->id]) }}#unit-form" class="btn btn-sm btn-secondary">
+                                                <a href="{{ route('facility.admin.facilities', $pageParams + ['unit' => $unit->id]) }}#facility-units" class="btn btn-sm btn-secondary">
                                                     Edit<span class="visually-hidden"> {{ $unit->name }}</span>
                                                 </a>
                                                 <form action="{{ route('facility.admin.units.status', ['unit' => $unit, 'page' => $units->currentPage()] + $sortParams) }}" method="post">
@@ -328,13 +286,14 @@
                                     <tr><td colspan="6" class="px-4 py-4 text-body-secondary">{{ $units->total() ? 'No units on this page.' : 'No units yet.' }}</td></tr>
                                 @endforelse
                             </tbody>
-                        </table>
-                    </div>
-                    @if ($units->hasPages())
-                        <div class="px-4 pt-3">
-                            {{ $units->fragment('facility-units')->onEachSide(1)->links('pagination::bootstrap-5') }}
+                            </table>
                         </div>
-                    @endif
+                        @if ($units->hasPages())
+                            <div class="px-4 pt-3">
+                                {{ $units->fragment('facility-units')->onEachSide(1)->links('pagination::bootstrap-5') }}
+                            </div>
+                        @endif
+                    </div>
                 </section>
             @else
                 <p class="text-body-secondary">No facilities yet. Use Add facility to create the first one.</p>
@@ -455,6 +414,28 @@
         <script>
             document.addEventListener('DOMContentLoaded', function () {
                 bootstrap.Modal.getOrCreateInstance(document.getElementById('facility-modal')).show();
+            });
+        </script>
+    @endpush
+@endif
+
+@if ($fromUnit || $editingUnit)
+    @push('scripts')
+        <script>
+            document.addEventListener('DOMContentLoaded', function () {
+                const modalId = @json($editingUnit ? 'edit-unit-modal' : 'add-unit-modal');
+                const modal = document.getElementById(modalId);
+                if (!modal) return;
+
+                modal.addEventListener('hidden.bs.modal', function () {
+                    const url = new URL(window.location.href);
+                    if (!url.searchParams.has('unit')) return;
+
+                    url.searchParams.delete('unit');
+                    window.history.replaceState({}, '', url);
+                }, { once: true });
+
+                bootstrap.Modal.getOrCreateInstance(modal).show();
             });
         </script>
     @endpush

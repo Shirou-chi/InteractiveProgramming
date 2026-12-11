@@ -30,6 +30,7 @@
                                 · Refunded {{ $refund->updated_at->format('j M Y') }}
                             @endif
                         </small>
+                        <small class="d-block text-body-secondary">Reason: {{ $refund->reason }}</small>
                         @if ($isBooker)
                             @foreach ($refund->payment->shares as $share)
                                 <small class="d-block text-body-secondary">

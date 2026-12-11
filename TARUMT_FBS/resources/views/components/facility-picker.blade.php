@@ -42,7 +42,16 @@
                 let activeIndex = -1;
 
                 function syncSelection() {
-                    facilitySearch.setCustomValidity(facilitySearch.value && !facilityId.value ? 'Select a facility from the suggestions.' : '');
+                    const selected = facilityId.value !== '';
+                    facilitySearch.setCustomValidity(facilitySearch.value && !selected ? 'Select a facility from the suggestions.' : '');
+
+                    if (selected) {
+                        facilitySearch.classList.remove('is-invalid');
+                        facilitySearch.removeAttribute('aria-invalid');
+                        facilitySearch.removeAttribute('aria-describedby');
+                        picker.querySelector('.invalid-feedback')?.remove();
+                    }
+
                     facilityId.dispatchEvent(new Event('change', { bubbles: true }));
                 }
 

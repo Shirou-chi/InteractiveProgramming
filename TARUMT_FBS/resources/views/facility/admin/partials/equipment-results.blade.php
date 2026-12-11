@@ -42,6 +42,33 @@
                         ]));
                     $rentalDueAt = $rentalBooking->ends_at->copy()->addMinutes(\App\Models\Rental::RETURN_GRACE_MINUTES);
                     $rentalLate = $rentalDueAt->lt(now());
+                    $rentalDetailItems = $bookingRentals->map(fn ($rental) => [
+                        'name' => $rental->equipment->name,
+                        'quantity' => $rental->quantity,
+                        'unitPrice' => number_format($rental->unitPrice(), 2),
+                        'lineTotal' => number_format($rental->unitPrice() * $rental->quantity, 2),
+                        'status' => $rental->return_status ? ucfirst($rental->return_status) : ($rental->collected_at ? 'Current holding' : 'Waiting'),
+                        'returnedAt' => $rental->return_status ? $rental->updated_at?->format('d M Y, H:i') : null,
+                        'deposit' => number_format((float) $rental->deposit, 2),
+                        'paymentId' => $rental->payment_id,
+                        'paymentStatus' => $rental->payment?->status ? str_replace('_', ' ', ucfirst($rental->payment->status)) : '—',
+                        'paymentAmount' => $rental->payment ? number_format((float) $rental->payment->amount, 2) : null,
+                        'paymentMethod' => $rental->payment?->method,
+                        'receipt' => $rental->payment?->receipt_no,
+                        'paidAt' => $rental->payment?->paid_at?->format('d M Y, H:i'),
+                        'refunds' => $rental->payment?->refunds->map(fn ($refund) => [
+                            'amount' => number_format((float) $refund->amount, 2),
+                            'status' => ucfirst($refund->status),
+                            'reason' => $refund->reason,
+                            'requestedAt' => $refund->requested_at?->format('d M Y, H:i'),
+                        ])->values() ?? [],
+                        'penalty' => $rental->penalty ? [
+                            'amount' => number_format((float) $rental->penalty->amount, 2),
+                            'reason' => $rental->penalty->reason,
+                            'status' => ucfirst($rental->penalty->status),
+                            'endsAt' => $rental->penalty->ends_at?->format('d M Y, H:i'),
+                        ] : null,
+                    ])->values();
                 @endphp
                 <tr>
                     <th scope="row" class="fw-medium">BK-{{ str_pad($rentalBooking->id, 5, '0', STR_PAD_LEFT) }}</th>
@@ -75,12 +102,21 @@
                                 Confirm collected
                             </button>
                         @elseif ($hasPickup)
-                            <span class="small text-body-secondary d-block mb-1">Collect after check-in and start time</span>
+                            <span class="small text-body-secondary d-block mb-1">Waiting for collection</span>
                         @endif
                         @if ($hasHolding)
                             <a href="{{ route('facility.admin.equipment', array_filter(['view' => 'rentals', 'rental_status' => 'current', 'return_booking' => $rentalBooking->id, 'page' => $rentals->currentPage(), 'search' => $search, 'building' => $selectedBuilding])) }}" class="btn btn-sm btn-secondary">Record return</a>
                         @endif
-                        @if (! $hasPickup && ! $hasHolding)<span class="text-body-secondary">—</span>@endif
+                        @if ($hasPast)
+                            <button type="button" class="btn btn-sm btn-secondary" data-bs-toggle="modal" data-bs-target="#rental-details-modal"
+                                    data-rental-booking="BK-{{ str_pad($rentalBooking->id, 5, '0', STR_PAD_LEFT) }}"
+                                    data-rental-member="{{ $rentalBooking->member->user->name }}"
+                                    data-rental-facility-unit="{{ $rentalBooking->unit->facility->name }} · {{ $rentalBooking->unit->name }}"
+                                    data-rental-period="{{ $rentalBooking->starts_at->format('d M Y, H:i') }} – {{ $rentalBooking->ends_at->format('d M Y, H:i') }}"
+                                    data-rental-booking-status="{{ str_replace('_', ' ', ucfirst($rentalBooking->status)) }}"
+                                    data-rental-items="{{ $rentalDetailItems->toJson() }}">View</button>
+                        @endif
+                        @if (! $hasPickup && ! $hasHolding && ! $hasPast)<span class="text-body-secondary">—</span>@endif
                     </td>
                 </tr>
             @empty

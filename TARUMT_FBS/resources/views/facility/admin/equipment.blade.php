@@ -120,10 +120,6 @@
                     </div>
                 </form>
             </div>
-            @if ($view === 'rentals')
-                <p class="small text-body-secondary mb-3">Filter by rental status or search by booking, item, venue, unit, or member. Confirm collection after check-in; only collected items are current holdings.</p>
-            @endif
-
             <div id="equipment-results">
                 @include('facility.admin.partials.equipment-results')
             </div>
@@ -153,6 +149,32 @@
                                     <button type="submit" class="btn btn-primary">Confirm collection</button>
                                 </div>
                             </form>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal fade" id="rental-details-modal" tabindex="-1" aria-labelledby="rental-details-title" aria-hidden="true">
+                    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+                        <div class="modal-content">
+                            <div class="modal-header px-4">
+                                <div>
+                                    <h2 class="modal-title fs-4" id="rental-details-title">Rental details</h2>
+                                    <p class="small text-body-secondary mb-0" id="rental-details-subtitle"></p>
+                                </div>
+                                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                            </div>
+                            <div class="modal-body p-4">
+                                <dl class="row mb-4">
+                                    <dt class="col-sm-3">Member</dt><dd class="col-sm-9" id="rental-details-member"></dd>
+                                    <dt class="col-sm-3">Facility / unit</dt><dd class="col-sm-9" id="rental-details-facility"></dd>
+                                    <dt class="col-sm-3">Booking time</dt><dd class="col-sm-9" id="rental-details-period"></dd>
+                                    <dt class="col-sm-3">Booking status</dt><dd class="col-sm-9" id="rental-details-booking-status"></dd>
+                                </dl>
+                                <h3 class="h5 mb-3">Rented equipment</h3>
+                                <div id="rental-details-items" class="d-grid gap-3"></div>
+                            </div>
+                            <div class="modal-footer px-4">
+                                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -232,13 +254,12 @@
                             @enderror
                         </div>
                         <div class="col-sm-6">
-                            <x-dropdown label="Facility" name="facility_id" id="item-facility" :options="$facilityOptions" :selected="$fromNew ? old('facility_id') : null"
-                                        placeholder="Pick a facility" :error="$errors->newItem->first('facility_id')" />
+                            <x-facility-picker id="item-facility" name="facility_id" :facilities="$facilityOptions" :selected="$fromNew ? old('facility_id') : null"
+                                               :error="$errors->newItem->first('facility_id')" />
                         </div>
                         <div class="col-sm-6">
                             <label for="item-stock" class="form-label">Rentable stock</label>
                             <input type="number" id="item-stock" name="stock" class="form-control @error('stock', 'newItem') is-invalid @enderror" value="{{ $fromNew ? old('stock') : 10 }}" min="0" max="999" @error('stock', 'newItem') aria-invalid="true" aria-describedby="item-stock-error" @enderror>
-                            <div class="form-text">Damaged items are deducted after a return. Add the quantity back here if repaired.</div>
                             @error('stock', 'newItem')
                                 <div id="item-stock-error" class="invalid-feedback">{{ $message }}</div>
                             @enderror
@@ -290,6 +311,94 @@
                             quantity.textContent = '× ' + item.quantity;
                             row.append(name, quantity);
                             itemsList.append(row);
+                        });
+                    });
+
+                    const rentalDetailsModal = document.getElementById('rental-details-modal');
+                    rentalDetailsModal?.addEventListener('show.bs.modal', function (event) {
+                        const trigger = event.relatedTarget;
+                        if (!trigger) return;
+
+                        document.getElementById('rental-details-subtitle').textContent = trigger.dataset.rentalBooking;
+                        document.getElementById('rental-details-member').textContent = trigger.dataset.rentalMember;
+                        document.getElementById('rental-details-facility').textContent = trigger.dataset.rentalFacilityUnit;
+                        document.getElementById('rental-details-period').textContent = trigger.dataset.rentalPeriod;
+                        document.getElementById('rental-details-booking-status').textContent = trigger.dataset.rentalBookingStatus;
+
+                        const itemsContainer = document.getElementById('rental-details-items');
+                        itemsContainer.replaceChildren();
+
+                        function addDetail(list, label, value) {
+                            const term = document.createElement('dt');
+                            const description = document.createElement('dd');
+                            term.className = 'col-sm-4 text-body-secondary';
+                            description.className = 'col-sm-8 mb-2';
+                            term.textContent = label;
+                            description.textContent = value || '—';
+                            list.append(term, description);
+                        }
+
+                        const invoiceGroups = new Map();
+                        JSON.parse(trigger.dataset.rentalItems || '[]').forEach(function (item, index) {
+                            const key = item.paymentId ? 'payment-' + item.paymentId : 'rental-' + index;
+                            if (!invoiceGroups.has(key)) invoiceGroups.set(key, { ...item, items: [] });
+                            invoiceGroups.get(key).items.push(item);
+                        });
+
+                        invoiceGroups.forEach(function (invoice) {
+                            const card = document.createElement('article');
+                            const header = document.createElement('div');
+                            const title = document.createElement('h4');
+                            const badge = document.createElement('span');
+                            const equipmentList = document.createElement('div');
+                            const paymentDetails = document.createElement('dl');
+                            const refunds = (invoice.refunds || []).map(function (refund) {
+                                return 'RM' + refund.amount + ' · ' + refund.status + (refund.reason ? ' · ' + refund.reason : '') + (refund.requestedAt ? ' · ' + refund.requestedAt : '');
+                            }).join('; ') || 'None';
+
+                            card.className = 'border rounded-3 p-3';
+                            header.className = 'd-flex align-items-start justify-content-between gap-3 mb-3';
+                            title.className = 'h5 mb-0';
+                            title.textContent = 'Invoice · ' + (invoice.receipt || ('Payment #' + invoice.paymentId));
+                            badge.className = 'badge text-bg-' + (invoice.paymentStatus === 'Partially refunded' ? 'warning' : (invoice.paymentStatus === 'Paid' ? 'success' : 'secondary'));
+                            badge.textContent = invoice.paymentStatus;
+                            equipmentList.className = 'list-group list-group-flush mb-3';
+                            paymentDetails.className = 'row small mb-0';
+                            header.append(title, badge);
+                            card.append(header, equipmentList, paymentDetails);
+
+                            invoice.items.forEach(function (item) {
+                                const line = document.createElement('div');
+                                const lineHeader = document.createElement('div');
+                                const name = document.createElement('span');
+                                const itemBadge = document.createElement('span');
+                                const summary = document.createElement('p');
+                                const statusTone = item.status === 'Returned' ? 'success' : (item.status === 'Late' ? 'warning' : (item.status === 'Damaged' ? 'danger' : 'info'));
+                                const penalty = item.penalty
+                                    ? 'RM' + item.penalty.amount + ' · ' + item.penalty.reason + ' · ' + item.penalty.status + (item.penalty.endsAt ? ' · Ends ' + item.penalty.endsAt : '')
+                                    : 'None';
+                                const itemDetails = document.createElement('p');
+
+                                line.className = 'list-group-item px-0';
+                                lineHeader.className = 'd-flex align-items-start justify-content-between gap-3';
+                                name.className = 'fw-semibold';
+                                name.textContent = item.name;
+                                itemBadge.className = 'badge text-bg-' + statusTone;
+                                itemBadge.textContent = item.status;
+                                summary.className = 'small text-body-secondary mb-1';
+                                summary.textContent = item.quantity + ' × RM' + item.unitPrice + ' each · Item total RM' + item.lineTotal;
+                                itemDetails.className = 'small text-body-secondary mb-0';
+                                itemDetails.textContent = 'Returned: ' + (item.returnedAt || '—') + ' · Deposit: RM' + item.deposit + ' · Penalty: ' + penalty;
+                                lineHeader.append(name, itemBadge);
+                                line.append(lineHeader, summary, itemDetails);
+                                equipmentList.append(line);
+                            });
+
+                            addDetail(paymentDetails, 'Payment amount', invoice.paymentAmount ? 'RM' + invoice.paymentAmount : null);
+                            addDetail(paymentDetails, 'Payment method', invoice.paymentMethod);
+                            addDetail(paymentDetails, 'Paid at', invoice.paidAt);
+                            addDetail(paymentDetails, 'Refunds', refunds);
+                            itemsContainer.append(card);
                         });
                     });
                 @endif

@@ -1,5 +1,5 @@
 {{-- Author: TAR UMT FBS team (M1-M4) --}}
-@props(['name', 'label', 'id' => null, 'value' => '', 'mode' => 'venue', 'opens' => '09:00', 'closes' => '21:00', 'end' => false, 'step' => 5, 'required' => false, 'error' => null])
+@props(['name', 'label', 'id' => null, 'value' => '', 'mode' => 'venue', 'opens' => '09:00', 'closes' => '21:00', 'end' => false, 'step' => 5, 'required' => false, 'error' => null, 'inline' => false])
 @php
     $id = $id ?? $name;
     $value = (string) $value;
@@ -22,10 +22,11 @@
     $pickedMinute = substr($value, 3, 2);
     $shown = $value === '' ? '' : ($isVenue ? ($hours[$value] ?? $value) : $value);
 @endphp
-<div {{ $attributes->merge(['class' => 'dropdown picker time-picker']) }} data-time-picker data-mode="{{ $mode }}" @if ($isVenue) data-opens="{{ $opens }}" data-closes="{{ $closes }}" @if ($end) data-end @endif @endif>
-    <label id="{{ $id }}-label" for="{{ $id }}-toggle" class="form-label">{{ $label }}</label>
-    <button type="button" id="{{ $id }}-toggle" @class(['form-select form-dropdown-toggle text-start', 'is-invalid' => $hasError]) data-bs-toggle="dropdown" @unless ($isVenue) data-bs-auto-close="outside" @endunless aria-expanded="false"
+<div {{ $attributes->merge(['class' => 'dropdown picker time-picker']) }} data-time-picker data-mode="{{ $mode }}" @if ($inline) data-inline @endif @if ($isVenue) data-opens="{{ $opens }}" data-closes="{{ $closes }}" @if ($end) data-end @endif @endif>
+    <label id="{{ $id }}-label" for="{{ $id }}-toggle" @class(['form-label', 'visually-hidden' => $inline])>{{ $label }}</label>
+    <button type="button" id="{{ $id }}-toggle" @class(['form-select form-dropdown-toggle text-start', 'picker-inline-toggle' => $inline, 'is-invalid' => $hasError]) data-bs-toggle="dropdown" @unless ($isVenue) data-bs-auto-close="outside" @endunless aria-expanded="false"
             aria-labelledby="{{ $id }}-label {{ $id }}-toggle" @if ($hasError) aria-invalid="true" aria-describedby="{{ $id }}-error" @endif>
+        @if ($inline)<span class="form-dropdown-label" aria-hidden="true">{{ $label }}</span>@endif
         <span @class(['form-dropdown-text', 'text-body-secondary' => $shown === ''])>{{ $shown === '' ? 'Pick a time' : $shown }}</span>
     </button>
     <div class="dropdown-menu form-dropdown-menu picker-menu" aria-label="Choose {{ strtolower($label) }}">
