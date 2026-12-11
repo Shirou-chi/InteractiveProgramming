@@ -9,6 +9,7 @@ use App\Models\Equipment;
 use App\Models\Facility;
 use App\Models\Member;
 use App\Models\Notification;
+use App\Models\Payment;
 use App\Models\Penalty;
 use App\Models\Rental;
 use App\Models\User;
@@ -17,6 +18,7 @@ use Database\Seeders\DemoSeeder;
 use Database\Seeders\FacilitySeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use Tests\TestCase;
 
@@ -89,6 +91,128 @@ class EquipmentRentalTest extends TestCase
     private function rental(Booking $booking, int $quantity): Rental
     {
         return Rental::create(['booking_id' => $booking->id, 'equipment_id' => $this->racket->id, 'quantity' => $quantity]);
+    }
+
+    private function paidRental(Booking $booking, string $paymentStatus = 'paid', ?Payment $payment = null, bool $collected = true): Rental
+    {
+        $payment ??= Payment::create([
+            'booking_id' => $booking->id,
+            'type' => 'equipment',
+            'status' => $paymentStatus,
+            'subtotal' => 17.00,
+            'discount' => 0,
+            'sst' => 0,
+            'fee' => 0,
+            'amount' => 17.00,
+        ]);
+
+        return Rental::create([
+            'booking_id' => $booking->id,
+            'equipment_id' => $this->racket->id,
+            'payment_id' => $payment->id,
+            'quantity' => 1,
+            'unit_price' => 7.00,
+            'deposit' => $payment->rentalItems()->exists() ? 0 : 10.00,
+            'collected_at' => $collected ? now() : null,
+        ]);
+    }
+
+    private function returnBooking(Rental $rental, array $damagedQuantities)
+    {
+        $items = [];
+        foreach ($damagedQuantities as $rentalId => $damaged) {
+            $items[$rentalId] = ['damaged_quantity' => $damaged];
+        }
+
+        return $this->actingAs($this->admin)->put('/admin/bookings/' . $rental->booking_id . '/rentals/return', ['items' => $items]);
+    }
+
+    private function depositRetainedNotices(): int
+    {
+        return Notification::where('message', 'like', '%deposit for that invoice has been retained%')->count();
+    }
+
+    public function test_deposit_is_refunded_when_the_payment_is_partially_refunded(): void
+    {
+        Http::fake(['*/api/refunds' => Http::response(['data' => [
+            'paymentID' => 1,
+            'refundID' => 1,
+            'refundedAmount' => '10.00',
+            'remainingAmount' => '7.00',
+            'paymentStatus' => 'partially_refunded',
+        ]])]);
+        $booking = $this->start($this->booking($this->student->member, 'Court 1', 10, 'checked_in'));
+        $rental = $this->paidRental($booking, 'partially_refunded');
+
+        $this->returnBooking($rental, [$rental->id => 0])->assertSessionMissing('warning');
+
+        Http::assertSentCount(1);
+        Http::assertSent(fn ($request) => $request['paymentID'] == $rental->payment_id && $request['amount'] === '10.00');
+    }
+
+    public function test_past_rental_count_ignores_returned_lines_of_unpaid_payments(): void
+    {
+        $booking = $this->start($this->booking($this->student->member, 'Court 1', 10, 'checked_in'));
+        $paid = $this->paidRental($booking);
+        $unpaid = $this->paidRental($booking, 'pending');
+        $paid->update(['return_status' => 'returned']);
+        $unpaid->update(['return_status' => 'returned']);
+
+        $this->actingAs($this->admin)->get('/admin/equipment?view=rentals&rental_status=past')
+            ->assertOk()
+            ->assertViewHas('pastRentalCount', 1);
+    }
+
+    public function test_deposit_retained_email_is_sent_once_across_partial_returns(): void
+    {
+        Http::fake();
+        $booking = $this->start($this->booking($this->student->member, 'Court 1', 10, 'checked_in'));
+        $first = $this->paidRental($booking);
+        $second = $this->paidRental($booking, payment: $first->payment, collected: false);
+
+        $this->returnBooking($first, [$first->id => 1])->assertSessionHasNoErrors();
+        $this->assertSame(1, $this->depositRetainedNotices());
+
+        $second->update(['collected_at' => now()]);
+        $this->returnBooking($second, [$second->id => 0])->assertSessionHasNoErrors();
+
+        $this->assertSame('returned', $second->fresh()->return_status);
+        $this->assertSame(1, $this->depositRetainedNotices());
+        Http::assertNothingSent();
+    }
+
+    public function test_old_current_and_past_links_open_the_rentals_tab(): void
+    {
+        $this->actingAs($this->admin);
+
+        $this->get('/admin/equipment?view=past')->assertOk()->assertViewHas('view', 'rentals')->assertViewHas('rentalStatus', 'past');
+        $this->get('/admin/equipment?view=current')->assertOk()->assertViewHas('view', 'rentals')->assertViewHas('rentalStatus', 'current');
+        $this->get('/admin/equipment?view=past&rental_status=waiting')->assertViewHas('rentalStatus', 'waiting');
+        $this->get('/admin/equipment?view=nonsense')->assertViewHas('view', 'inventory')->assertViewHas('rentalStatus', 'all');
+    }
+
+    public function test_backfill_marks_only_paid_rentals_on_checked_in_bookings_as_collected(): void
+    {
+        $checkedInAt = now()->subHour()->startOfSecond();
+        $checkedIn = $this->booking($this->student->member, 'Court 1', 10, 'checked_in');
+        $checkedIn->update(['checked_in_at' => $checkedInAt]);
+        $confirmed = $this->booking($this->student->member, 'Court 2', 10, 'confirmed');
+        $alreadyCollectedAt = now()->subDay()->startOfSecond();
+
+        $handedOut = $this->paidRental($checkedIn, collected: false);
+        $unpaid = $this->paidRental($checkedIn, 'pending', collected: false);
+        $notYet = $this->paidRental($confirmed, collected: false);
+        $collected = $this->paidRental($checkedIn, collected: false);
+        $collected->update(['collected_at' => $alreadyCollectedAt]);
+
+        $migration = require base_path('database/migrations/2026_12_12_000001_backfill_rentals_collected_at.php');
+        $migration->up();
+        $migration->up();
+
+        $this->assertEquals($checkedInAt, $handedOut->fresh()->collected_at);
+        $this->assertNull($unpaid->fresh()->collected_at);
+        $this->assertNull($notYet->fresh()->collected_at);
+        $this->assertEquals($alreadyCollectedAt, $collected->fresh()->collected_at);
     }
 
     public function test_admin_can_add_edit_and_delete_equipment_with_validation(): void

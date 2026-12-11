@@ -22,11 +22,12 @@ class EquipmentController extends Controller
 {
     public function index(Request $request)
     {
-        $view = in_array($request->query('view'), ['inventory', 'rentals'], true)
-            ? $request->query('view')
-            : 'inventory';
-        $rentalStatus = in_array($request->query('rental_status'), ['all', 'waiting', 'pickup', 'current', 'past'], true)
-            ? $request->query('rental_status')
+        $requestedView = $request->query('view');
+        $legacyStatus = in_array($requestedView, ['current', 'past'], true) ? $requestedView : null;
+        $view = $legacyStatus || $requestedView === 'rentals' ? 'rentals' : 'inventory';
+        $requestedStatus = $request->query('rental_status', $legacyStatus);
+        $rentalStatus = in_array($requestedStatus, ['all', 'waiting', 'pickup', 'current', 'past'], true)
+            ? $requestedStatus
             : 'all';
         $rentalStatus = $rentalStatus === 'pickup' ? 'waiting' : $rentalStatus;
         $search = trim((string) $request->query('search', ''));
@@ -119,7 +120,7 @@ class EquipmentController extends Controller
             });
         }
 
-        $rentals = $rentalsQuery->latest('starts_at')->paginate(10)->withQueryString();
+        $rentals = $rentalsQuery->latest('starts_at')->latest('id')->paginate(10)->withQueryString();
         $returnBooking = null;
 
         if ($view === 'rentals' && $request->filled('return_booking')) {
@@ -164,7 +165,7 @@ class EquipmentController extends Controller
                 ->where('starts_at', '<=', now())
                 ->whereHas('rentals', fn ($query) => $query->whereNull('return_status')->whereNotNull('collected_at')->whereNotNull('payment_id')->whereHas('payment', fn ($payment) => $payment->whereIn('status', ['paid', 'partially_refunded'])))
                 ->count(),
-            'pastRentalCount' => Rental::whereIn('return_status', Rental::RETURN_STATUSES)->whereHas('booking', fn ($booking) => $booking->whereNotIn('status', AvailabilityService::NOT_TAKEN_STATUSES))->count(),
+            'pastRentalCount' => Rental::where($pastRentalLines)->whereHas('booking', fn ($booking) => $booking->whereNotIn('status', AvailabilityService::NOT_TAKEN_STATUSES))->count(),
         ];
 
         if ($request->ajax()) {
@@ -373,6 +374,7 @@ class EquipmentController extends Controller
 
             $lateRentalId = null;
             $returnSummary = [];
+            $damagedNowPaymentIds = [];
 
             foreach ($rentals as $rental) {
                 if (! array_key_exists($rental->id, $data['items'])) {
@@ -398,6 +400,7 @@ class EquipmentController extends Controller
 
                 foreach ($segments as $status => $quantity) {
                     if ($status === 'damaged') {
+                        $damagedNowPaymentIds[$rental->payment_id] = true;
                         $equipment = Equipment::query()->lockForUpdate()->findOrFail($rental->equipment_id);
                         if ($equipment->stock < $quantity) {
                             throw \Illuminate\Validation\ValidationException::withMessages([
@@ -444,7 +447,7 @@ class EquipmentController extends Controller
                     ->orderBy('id')
                     ->first();
 
-                if (! $payment || ! $depositRental || $payment->status !== 'paid') {
+                if (! $payment || ! $depositRental || ! in_array($payment->status, ['paid', 'partially_refunded'], true)) {
                     continue;
                 }
 
@@ -452,10 +455,12 @@ class EquipmentController extends Controller
                 $hasDamage = $payment->rentalItems()->where('return_status', 'damaged')->exists();
 
                 if ($hasDamage) {
-                    $damagedDepositPaymentIds[] = [
-                        'payment_id' => $payment->id,
-                        'amount' => (float) $depositRental->deposit,
-                    ];
+                    if (isset($damagedNowPaymentIds[$payment->id])) {
+                        $damagedDepositPaymentIds[] = [
+                            'payment_id' => $payment->id,
+                            'amount' => (float) $depositRental->deposit,
+                        ];
+                    }
                 } elseif ($allItemsReturned) {
                     $depositRefundRentalIds[] = $depositRental->id;
                 }
