@@ -1,3 +1,4 @@
+{{-- Author: Pee Yong Qin (M1 Member & Access) --}}
 @props(['id', 'input'])
 
 <div id="{{ $id }}" class="password-requirements mt-2" data-password-requirements data-password-input="{{ $input }}">

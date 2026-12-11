@@ -1,3 +1,4 @@
+{{-- Author: Pee Yong Qin (M1 Member & Access) --}}
 @php
     $steps = [1 => 'Account type', 2 => 'Verify email', 3 => 'Your details'];
 @endphp

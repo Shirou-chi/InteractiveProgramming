@@ -1,3 +1,4 @@
+// Author: TAR UMT FBS team (M1-M4)
 export function live(url, ms, onData) {
     let timer = null;
 

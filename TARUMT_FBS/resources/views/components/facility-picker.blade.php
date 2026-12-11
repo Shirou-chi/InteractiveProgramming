@@ -1,3 +1,4 @@
+{{-- Author: Ching Yong Le (M2 Facility & Schedule) --}}
 @props(['id', 'facilities', 'selected' => null, 'error' => null, 'name' => 'facility_id'])
 
 @php

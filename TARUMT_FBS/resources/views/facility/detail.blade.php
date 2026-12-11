@@ -1,3 +1,4 @@
+{{-- Author: Ching Yong Le (M2 Facility & Schedule) --}}
 @extends('layouts.member')
 
 @section('title', $facility->name)

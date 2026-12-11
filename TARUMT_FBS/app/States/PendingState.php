@@ -1,5 +1,7 @@
 <?php
 
+/** Author: Low Jwen Siong (M3 Booking & Queue) */
+
 namespace App\States;
 
 class PendingState implements BookingState

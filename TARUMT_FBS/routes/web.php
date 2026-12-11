@@ -1,5 +1,7 @@
 <?php
 
+/** Author: TAR UMT FBS team (M1-M4) */
+
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\PasswordResetController;
 use App\Http\Controllers\Auth\RegistrationController;

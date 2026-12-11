@@ -1,3 +1,4 @@
+{{-- Author: Pee Yong Qin (M1 Member & Access) --}}
 @extends('layouts.member')
 
 @section('title', 'Notifications')

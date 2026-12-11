@@ -1,3 +1,4 @@
+// Author: TAR UMT FBS team (M1-M4)
 document.querySelectorAll('form[data-live-list]').forEach((form) => {
     const results = document.querySelector(form.dataset.liveList);
     const search = form.querySelector('input[type="search"]');

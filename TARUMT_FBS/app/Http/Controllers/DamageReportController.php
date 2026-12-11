@@ -1,5 +1,7 @@
 <?php
 
+/** Author: Ching Yong Le (M2 Facility & Schedule) */
+
 namespace App\Http\Controllers;
 
 use App\Models\Booking;
@@ -82,7 +84,7 @@ class DamageReportController extends Controller
             'photo' => $photo,
         ]);
 
-        return redirect()->route('facility.report-damage')->with('status', 'Report sent. The unit is blocked until the Sports Office marks it fixed.');
+        return redirect()->route('facility.report-damage')->with('status', 'Report submitted. It is pending admin review. The unit remains bookable until the report is confirmed.');
     }
 
     private function recentBookings(Member $member)

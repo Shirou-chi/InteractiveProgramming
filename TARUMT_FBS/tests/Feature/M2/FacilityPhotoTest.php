@@ -1,5 +1,7 @@
 <?php
 
+/** Author: Ching Yong Le (M2 Facility & Schedule) */
+
 namespace Tests\Feature\M2;
 
 use App\Models\Facility;

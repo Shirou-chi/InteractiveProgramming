@@ -1,3 +1,4 @@
+// Author: TAR UMT FBS team (M1-M4)
 import { Dropdown } from 'bootstrap';
 
 const monthNames = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];

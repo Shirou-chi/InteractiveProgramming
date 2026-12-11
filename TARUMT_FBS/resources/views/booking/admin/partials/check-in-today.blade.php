@@ -1,3 +1,4 @@
+{{-- Author: Low Jwen Siong (M3 Booking & Queue) --}}
 <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
     <h2 id="today-title" class="h3 mb-0">Today · {{ today()->format('D j M') }}</h2>
     @if ($lateCount)

@@ -1,3 +1,4 @@
+{{-- Author: Ching Yong Le (M2 Facility & Schedule) --}}
 @extends('layouts.admin')
 
 @section('title', 'Damage reports')
@@ -92,7 +93,7 @@
                         @if (in_array($selected->status, ['open', 'assigned'], true))
                             <section class="mt-4" aria-labelledby="maintenance-window-title">
                                 <h3 id="maintenance-window-title" class="h5 mb-1">Maintenance window</h3>
-                                <p class="small text-body-secondary mb-3">Choose when the unit will be under repair. New bookings are blocked during this range. Existing bookings that overlap it will be cancelled when you save, and affected users will be notified.</p>
+                                <p class="small text-body-secondary mb-3">Choose when the unit will be under repair. New bookings are blocked during this range. Overlapping upcoming bookings will be cancelled when you save. Any paid amount will be sent for refund or queued for refund review if automatic processing is unavailable, and affected users will be notified.</p>
                                 @if ($olderMaintenanceWindows)
                                     <p class="small text-warning-emphasis">This report has older booking-specific closures. Saving a range here replaces them with one maintenance closure.</p>
                                 @endif
@@ -119,7 +120,7 @@
                                 <div class="alert alert-warning mt-3 mb-0 d-none" role="status" aria-live="polite" data-maintenance-conflicts
                                      data-url="{{ route('facility.admin.damage-reports.conflicts', $selected) }}">
                                     <strong>Bookings overlap this maintenance window.</strong>
-                                    <span class="d-block small mt-1" data-maintenance-conflict-note>Overlapping upcoming bookings will be cancelled when you save this range.</span>
+                                    <span class="d-block small mt-1" data-maintenance-conflict-note>Overlapping upcoming bookings will be cancelled when you save. Any paid amount will be refunded or queued for refund review.</span>
                                     <ul class="mb-0 mt-2" data-maintenance-booking-list></ul>
                                 </div>
                                 <div class="alert alert-success mt-3 mb-0 d-none" role="status" aria-live="polite" data-maintenance-no-conflicts>No existing bookings overlap this maintenance window.</div>
@@ -215,7 +216,7 @@
                         ? 'A booking has already checked in. Choose a time range that does not overlap it.'
                         : hasInProgress
                             ? 'A booking is already in progress. Choose a maintenance start after it ends before saving.'
-                            : 'Overlapping upcoming bookings will be cancelled when you save this range.';
+                            : 'Overlapping upcoming bookings will be cancelled when you save. Any paid amount will be refunded or queued for refund review.';
                     preview.classList.remove('d-none');
                 } catch (exception) {
                     if (exception.name === 'AbortError') return;

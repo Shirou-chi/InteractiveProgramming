@@ -1,3 +1,4 @@
+{{-- Author: Ching Yong Le (M2 Facility & Schedule) --}}
 @if ($items->hasPages())
     <nav class="d-flex align-items-center gap-2 {{ $class ?? 'mt-3' }}" aria-label="{{ $label }}">
         <span class="small text-body-secondary me-auto">{{ $items->firstItem() }}–{{ $items->lastItem() }} of {{ $items->total() }}</span>
