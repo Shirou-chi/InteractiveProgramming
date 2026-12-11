@@ -25,6 +25,7 @@ class M1MemberServiceTest extends TestCase
         parent::setUp();
 
         $this->withoutVite();
+        $this->withHeaders(['X-Module-Key' => 'test-module-key']);
         Mail::fake();
         $this->seed(DemoSeeder::class);
     }

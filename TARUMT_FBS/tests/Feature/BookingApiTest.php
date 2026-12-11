@@ -24,6 +24,7 @@ class BookingApiTest extends TestCase
         parent::setUp();
 
         $this->withoutVite();
+        $this->withHeaders(['X-Module-Key' => 'test-module-key']);
         $this->travelTo('2026-12-07 10:00:00');
         $this->seed(DemoSeeder::class);
     }

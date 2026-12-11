@@ -173,7 +173,7 @@ class PaymentApiTest extends TestCase
     {
         $booking = Booking::with('unit.facility')->first();
 
-        $this->getJson('/api/booking-details?requestID=M4-1&timeStamp=2026-12-07 10:00:00&bookingID=' . $booking->id)
+        $this->withHeaders(['X-Module-Key' => 'test-module-key'])->getJson('/api/booking-details?requestID=M4-1&timeStamp=2026-12-07 10:00:00&bookingID=' . $booking->id)
             ->assertOk()
             ->assertJsonPath('status_message', 'Booking Found')
             ->assertJsonPath('requestID', 'M4-1')

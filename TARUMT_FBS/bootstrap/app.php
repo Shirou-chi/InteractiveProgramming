@@ -8,6 +8,7 @@ use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
 use Illuminate\Session\Middleware\AuthenticateSession;
 use App\Http\Middleware\RequireAdminPasswordChange;
+use App\Http\Middleware\RequireModuleKey;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -20,6 +21,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->trustHosts();
         $middleware->redirectGuestsTo(fn (Request $request) => $request->is('admin*') ? route('admin-login') : route('login'));
         $middleware->validateCsrfTokens(except: ['api/refunds']);
+        $middleware->alias(['module.key' => RequireModuleKey::class]);
         $middleware->web(append: [AuthenticateSession::class, RequireAdminPasswordChange::class]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
