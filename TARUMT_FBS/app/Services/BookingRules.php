@@ -176,7 +176,8 @@ class BookingRules
                     ->orWhereNotNull('approved_by')
                     ->orWhereNotNull('purpose')
                     ->orWhere('created_at', '>', now()->subMinutes(self::PENDING_HOLD_MINUTES))
-                    ->orWhere(fn ($query) => $query->heldOpenMatch());
+                    ->orWhere(fn ($query) => $query->heldOpenMatch())
+                    ->orWhere(fn ($query) => $query->heldSplit());
             });
     }
 

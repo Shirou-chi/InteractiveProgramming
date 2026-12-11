@@ -74,6 +74,11 @@ class Payment extends Model
         return $this->hasMany(Refund::class);
     }
 
+    public function isPartlyPaid()
+    {
+        return $this->status === 'pending' && $this->shares()->where('status', 'paid')->exists();
+    }
+
     public function hasRejectedRequest()
     {
         return $this->refunds->where('status', 'rejected')->contains(fn ($refund) => ! str_starts_with($refund->reason, 'Automatic:'));

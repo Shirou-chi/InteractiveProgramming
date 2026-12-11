@@ -53,7 +53,7 @@ class PaymentApiController extends Controller
 
         $data = [
             'bookingID' => $payment->booking_id,
-            'paymentStatus' => $payment->status,
+            'paymentStatus' => $payment->isPartlyPaid() ? 'partially_paid' : $payment->status,
             'amount' => number_format($payment->amount, 2, '.', ''),
             'receiptNo' => $payment->receipt_no,
             'paidAt' => $payment->paid_at?->format('Y-m-d H:i:s'),
