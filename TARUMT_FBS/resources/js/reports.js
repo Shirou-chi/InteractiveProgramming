@@ -1,127 +1,113 @@
 import Chart from 'chart.js/auto';
 
+Chart.defaults.font.family = 'Geist';
+Chart.defaults.font.size = 13;
+
 function themeColours() {
     const styles = getComputedStyle(document.documentElement);
     const read = (name) => styles.getPropertyValue(name).trim();
 
     return {
         accent: read('--fbs-accent'),
+        danger: read('--fbs-danger'),
         border: read('--fbs-border'),
         muted: read('--fbs-muted'),
-        accentFill: 'rgba(' + read('--bs-primary-rgb') + ', 0.08)',
-        otherBars: 'rgba(' + read('--bs-body-color-rgb') + ', 0.25)',
     };
 }
 
-const canvas = document.getElementById('revenue-chart');
-
-function drawRevenueChart(colours) {
-    const days = JSON.parse(canvas.dataset.labels);
-    const revenue = JSON.parse(canvas.dataset.values);
-
-    return new Chart(canvas, {
-        type: 'line',
-        data: {
-            labels: days.map((day) => day + ' Nov'),
-            datasets: [{
-                label: 'Revenue (RM)',
-                data: revenue,
-                borderColor: colours.accent,
-                borderWidth: 2,
-                backgroundColor: colours.accentFill,
-                fill: true,
-                pointRadius: 0,
-                pointHoverRadius: 4,
-                tension: 0,
-            }],
-        },
-        options: {
-            maintainAspectRatio: false,
-            plugins: {
-                legend: { display: false },
-                tooltip: {
-                    callbacks: { label: (item) => 'RM' + item.parsed.y.toFixed(2) },
-                },
-            },
-            scales: {
-                x: {
-                    grid: { display: false },
-                    border: { color: colours.border },
-                    ticks: {
-                        color: colours.muted,
-                        font: { family: 'Geist Mono' },
-                        maxRotation: 0,
-                        autoSkip: false,
-                        align: 'inner',
-                        callback: (value, index) => ([0, 7, 14, days.length - 1].includes(index) ? days[index] + ' Nov' : ''),
-                    },
-                },
-                y: {
-                    beginAtZero: true,
-                    grid: { color: colours.border },
-                    border: { display: false },
-                    ticks: { display: false, maxTicksLimit: 4 },
-                },
-            },
-        },
-    });
+function byDescending(values) {
+    return values.map((value, index) => index).sort((a, b) => values[b] - values[a]);
 }
 
-const categoryCanvas = document.getElementById('category-chart');
+function pick(list, order) {
+    return order.map((index) => list[index]);
+}
 
-function drawCategoryChart(colours) {
-    const categories = JSON.parse(categoryCanvas.dataset.labels);
-    const amounts = JSON.parse(categoryCanvas.dataset.values);
+const specs = {
+    category(data, colours) {
+        return {
+            labels: data.labels,
+            datasets: [{ label: 'Net revenue (RM)', data: data.values, backgroundColor: colours.accent }],
+            axisTitle: 'Net revenue (RM)',
+            tick: (value) => value,
+            tooltip: (item) => 'RM' + item.parsed.x.toFixed(2),
+        };
+    },
+    usage(data, colours) {
+        const order = byDescending(data.hours);
 
-    return new Chart(categoryCanvas, {
+        return {
+            labels: pick(data.labels, order),
+            datasets: [
+                { label: 'Bookings', data: pick(data.bookings, order), backgroundColor: colours.accent },
+                { label: 'Booked hours', data: pick(data.hours, order), backgroundColor: colours.muted },
+            ],
+            axisTitle: 'Bookings and booked hours',
+            tick: (value) => value,
+            tooltip: (item) => item.dataset.label + ': ' + item.parsed.x,
+        };
+    },
+    noshow(data, colours) {
+        const order = byDescending(data.rates);
+
+        return {
+            labels: pick(data.labels, order),
+            datasets: [{ label: 'No-show rate (%)', data: pick(data.rates, order), backgroundColor: colours.danger }],
+            axisTitle: 'No-show rate (%)',
+            tick: (value) => value + '%',
+            tooltip: (item) => item.parsed.x.toFixed(1) + '%',
+        };
+    },
+};
+
+function draw(canvas, colours) {
+    const spec = specs[canvas.dataset.reportChart](JSON.parse(canvas.dataset.chart), colours);
+    const text = { color: colours.muted };
+
+    return new Chart(canvas, {
         type: 'bar',
-        data: {
-            labels: categories,
-            datasets: [{
-                label: 'Revenue (RM)',
-                data: amounts,
-                backgroundColor: amounts.map((amount, index) => (index === 0 ? colours.accent : colours.otherBars)),
-                borderRadius: 4,
-                barThickness: 20,
-            }],
-        },
+        data: { labels: spec.labels, datasets: spec.datasets },
         options: {
             indexAxis: 'y',
             maintainAspectRatio: false,
+            datasets: { bar: { borderRadius: 4, maxBarThickness: 22 } },
             plugins: {
-                legend: { display: false },
-                tooltip: {
-                    callbacks: { label: (item) => 'RM' + item.parsed.x.toFixed(2) },
+                legend: {
+                    display: spec.datasets.length > 1,
+                    align: 'start',
+                    labels: { ...text, boxWidth: 10, boxHeight: 10, useBorderRadius: true, borderRadius: 2 },
                 },
+                tooltip: { callbacks: { label: spec.tooltip } },
             },
             scales: {
                 x: {
                     beginAtZero: true,
+                    title: { display: true, text: spec.axisTitle, ...text },
                     grid: { color: colours.border },
                     border: { display: false },
-                    ticks: { display: false, maxTicksLimit: 4 },
+                    ticks: { ...text, maxTicksLimit: 6, callback: spec.tick },
                 },
                 y: {
                     grid: { display: false },
                     border: { color: colours.border },
-                    ticks: { color: colours.muted, font: { family: 'Geist', size: 13 } },
+                    ticks: { ...text, autoSkip: false },
                 },
             },
         },
     });
 }
 
-let revenueChart = null;
-let categoryChart = null;
+const canvases = document.querySelectorAll('canvas[data-report-chart]');
+let charts = [];
 
-if (canvas) {
-    revenueChart = drawRevenueChart(themeColours());
+function drawAll() {
+    const colours = themeColours();
+    charts.forEach((chart) => chart.destroy());
+    charts = Array.from(canvases, (canvas) => draw(canvas, colours));
 }
 
-if (categoryCanvas) {
-    document.fonts.ready.then(() => {
-        categoryChart = drawCategoryChart(themeColours());
-    });
+if (canvases.length) {
+    document.fonts.ready.then(drawAll);
 }
 
 let drawnTheme = document.documentElement.getAttribute('data-bs-theme');
@@ -132,13 +118,7 @@ new MutationObserver(() => {
         return;
     }
     drawnTheme = theme;
-    const colours = themeColours();
-    if (revenueChart) {
-        revenueChart.destroy();
-        revenueChart = drawRevenueChart(colours);
-    }
-    if (categoryChart) {
-        categoryChart.destroy();
-        categoryChart = drawCategoryChart(colours);
+    if (charts.length) {
+        drawAll();
     }
 }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-bs-theme'] });

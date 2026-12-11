@@ -438,6 +438,7 @@ class BulkTestSeederExtra extends Seeder
             'member_id' => $memberId,
             'amount' => $amountSen / 100,
             'status' => 'paid',
+            'paid_at' => $paidAt,
             'reference' => 'bulk_'.Str::random(20),
         ]), $paidAt);
     }

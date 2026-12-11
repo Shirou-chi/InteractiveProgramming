@@ -675,7 +675,7 @@ class CheckoutController extends Controller
                 return false;
             }
 
-            $fresh->update(['status' => 'paid', 'reference' => $session->payment_intent->id]);
+            $fresh->update(['status' => 'paid', 'paid_at' => now(), 'reference' => $session->payment_intent->id]);
 
             return true;
         });

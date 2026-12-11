@@ -7,6 +7,8 @@ use App\Models\Booking;
 use App\Models\Category;
 use App\Models\Facility;
 use App\Models\Payment;
+use App\Models\PaymentShare;
+use App\Models\Refund;
 use App\Support\ListTools;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -14,6 +16,8 @@ use Illuminate\Support\Facades\Validator;
 
 class ReportController extends Controller
 {
+    private $options;
+
     public function index(Request $request)
     {
         abort_unless(Admin::current(), 403);
@@ -27,37 +31,52 @@ class ReportController extends Controller
         $filters = $this->filters($request);
 
         if ($validator->fails()) {
-            return view('payment.admin.reports', ['range' => $range, 'from' => null, 'filters' => $filters])->withErrors($validator);
+            return view('payment.admin.reports', ['range' => $range, 'from' => null, 'filters' => $filters, 'options' => $this->options()])->withErrors($validator);
         }
 
         $from = Carbon::parse($request->input('from'))->startOfDay();
         $to = Carbon::parse($request->input('to'))->endOfDay();
 
+        $options = $this->options();
         $categories = $this->revenue($from, $to, $filters);
         $bookings = $this->bookings($from, $to, $filters);
-        $facilities = $this->facilities($bookings, $filters);
-        $peak = $this->peak($bookings);
-        $week = $this->week($bookings);
+        $list = $this->facilityList($filters);
+        $facilities = $this->facilities($bookings, $list);
+        $week = $this->week($bookings, $list);
+        $peak = $this->peak($week);
 
-        $total = array_sum(array_column($categories, 'revenue'));
+        $paidTotal = round(array_sum(array_column($categories, 'paid')), 2);
+        $refundedTotal = round(array_sum(array_column($categories, 'refunded')), 2);
+        $netTotal = round($paidTotal - $refundedTotal, 2);
         $sstTotal = round(array_sum(array_column($categories, 'sst')), 2);
         $feeTotal = round(array_sum(array_column($categories, 'fee')), 2);
-        $refundedTotal = array_sum(array_column($categories, 'refunded'));
+        $discountTotal = round(array_sum(array_column($categories, 'discount')), 2);
         $hoursTotal = array_sum(array_column($facilities, 'hours'));
         $pastTotal = array_sum(array_column($facilities, 'past'));
         $noShowCount = array_sum(array_column($facilities, 'noShows'));
         $noShowRate = $this->rate($noShowCount, $pastTotal);
         $busiestHour = null;
 
-        if (max($peak) > 0) {
+        if ($peak !== [] && max($peak) > 0) {
             $busiestHour = array_search(max($peak), $peak);
         }
 
-        $empty = $bookings->isEmpty() && array_sum(array_column($categories, 'paid')) == 0;
+        $usageChart = [
+            'labels' => array_column($facilities, 'name'),
+            'bookings' => array_column($facilities, 'bookings'),
+            'hours' => array_map(fn ($hours) => round($hours, 1), array_column($facilities, 'hours')),
+        ];
+        $noShowChart = [
+            'labels' => array_column($facilities, 'name'),
+            'rates' => array_column($facilities, 'rate'),
+        ];
+
+        $empty = $bookings->isEmpty() && $paidTotal == 0 && $refundedTotal == 0;
 
         return view('payment.admin.reports', compact(
-            'range', 'filters', 'from', 'to', 'categories', 'bookings', 'facilities', 'peak', 'week',
-            'total', 'sstTotal', 'feeTotal', 'refundedTotal', 'hoursTotal', 'noShowCount', 'noShowRate', 'busiestHour', 'empty'
+            'range', 'filters', 'options', 'from', 'to', 'categories', 'bookings', 'facilities', 'peak', 'week',
+            'paidTotal', 'refundedTotal', 'netTotal', 'sstTotal', 'feeTotal', 'discountTotal', 'hoursTotal',
+            'noShowCount', 'noShowRate', 'busiestHour', 'usageChart', 'noShowChart', 'empty'
         ));
     }
 
@@ -134,14 +153,30 @@ class ReportController extends Controller
         return ['' => 'All categories'] + Category::orderBy('name')->pluck('name', 'id')->all();
     }
 
+    private function options()
+    {
+        if (! $this->options) {
+            $this->options = [
+                'venue' => ListTools::venueOptions(),
+                'facility' => ListTools::facilityOptions(),
+                'category' => self::categoryOptions(),
+                'facilityVenues' => Facility::pluck('building', 'id')->all(),
+            ];
+        }
+
+        return $this->options;
+    }
+
     private function filters(Request $request)
     {
+        $options = $this->options();
+
         return [
             'hour_from' => is_string($request->input('hour_from')) ? $request->input('hour_from') : '',
             'hour_to' => is_string($request->input('hour_to')) ? $request->input('hour_to') : '',
-            'venue' => ListTools::pick($request->input('venue'), ListTools::venueOptions(), ''),
-            'facility' => ListTools::pick($request->input('facility'), ListTools::facilityOptions(), ''),
-            'category' => ListTools::pick($request->input('category'), self::categoryOptions(), ''),
+            'venue' => ListTools::pick($request->input('venue'), $options['venue'], ''),
+            'facility' => ListTools::pick($request->input('facility'), $options['facility'], ''),
+            'category' => ListTools::pick($request->input('category'), $options['category'], ''),
         ];
     }
 
@@ -166,28 +201,30 @@ class ReportController extends Controller
             $rows = [];
 
             foreach ($categories as $row) {
-                $rows[] = [$row['name'], $this->money($row['paid']), $this->money($row['refunded']), $this->money($row['revenue']), $this->money($row['sst']), $this->money($row['fee']), $this->money($row['net'])];
+                $rows[] = [$row['name'], $this->money($row['paid']), $this->money($row['refunded']), $this->money($row['net']), $this->money($row['sst']), $this->money($row['fee']), $this->money($row['discount'])];
             }
 
             $rows[] = [
                 'Total',
                 $this->money(array_sum(array_column($categories, 'paid'))),
                 $this->money(array_sum(array_column($categories, 'refunded'))),
-                $this->money(array_sum(array_column($categories, 'revenue'))),
+                $this->money(array_sum(array_column($categories, 'net'))),
                 $this->money(array_sum(array_column($categories, 'sst'))),
                 $this->money(array_sum(array_column($categories, 'fee'))),
-                $this->money(array_sum(array_column($categories, 'net'))),
+                $this->money(array_sum(array_column($categories, 'discount'))),
             ];
 
-            $tables[] = ['title' => 'Revenue per category', 'headings' => ['Category', 'Paid (RM)', 'Refunded (RM)', 'Gross (RM)', 'SST (RM)', 'Fee (RM)', 'Net (RM)'], 'rows' => $rows];
+            $tables[] = ['title' => 'Revenue per category', 'headings' => ['Category', 'Paid (RM)', 'Refunded (RM)', 'Net (RM)', 'SST (RM)', 'Platform fee (RM)', 'Promo discounts (RM)'], 'rows' => $rows];
         }
 
         $bookings = $this->bookings($from, $to, $filters);
+        $list = $this->facilityList($filters);
+        $facilities = $this->facilities($bookings, $list);
 
         if ($type === 'usage' || $type === 'all') {
             $rows = [];
 
-            foreach ($this->facilities($bookings, $filters) as $row) {
+            foreach ($facilities as $row) {
                 $rows[] = [$row['name'], $row['bookings'], number_format($row['hours'], 1, '.', '')];
             }
 
@@ -195,17 +232,22 @@ class ReportController extends Controller
         }
 
         if ($type === 'peak' || $type === 'all') {
+            $week = $this->week($bookings, $list);
+            $headings = ['Day'];
             $rows = [];
 
-            foreach ($this->peak($bookings) as $hour => $count) {
-                $rows[] = [sprintf('%02d:00', $hour), $count];
+            foreach (array_keys($this->peak($week)) as $hour) {
+                $headings[] = sprintf('%02d:00', $hour);
             }
 
-            $tables[] = ['title' => 'Busiest hours', 'headings' => ['Start hour', 'Bookings'], 'rows' => $rows];
+            foreach ($week as $day => $counts) {
+                $rows[] = array_merge([$day], array_values($counts));
+            }
+
+            $tables[] = ['title' => 'Busiest hours', 'headings' => $headings, 'rows' => $rows];
         }
 
         if ($type === 'noshow' || $type === 'all') {
-            $facilities = $this->facilities($bookings, $filters);
             $rows = [];
 
             foreach ($facilities as $row) {
@@ -297,11 +339,12 @@ class ReportController extends Controller
         }
 
         foreach ($categories->get() as $category) {
-            $rows[$category->id] = ['name' => $category->name, 'paid' => 0, 'refunded' => 0, 'revenue' => 0, 'sst' => 0, 'fee' => 0, 'net' => 0];
+            $rows[$category->id] = ['name' => $category->name, 'paid' => 0, 'refunded' => 0, 'net' => 0, 'sst' => 0, 'fee' => 0, 'discount' => 0];
         }
 
-        $payments = Payment::with('booking.unit.facility', 'refunds')
+        $payments = Payment::with('booking.unit.facility')
             ->whereIn('status', ['paid', 'refunded'])
+            ->doesntHave('shares')
             ->whereBetween('paid_at', [$from, $to])
             ->whereHas('booking.unit.facility', function ($facility) use ($filters) {
                 $this->limitFacilities($facility, $filters);
@@ -310,34 +353,59 @@ class ReportController extends Controller
             ->filter(fn ($payment) => $this->inHours($payment->booking->starts_at, $filters));
 
         foreach ($payments as $payment) {
-            $id = $payment->booking->unit->facility->category_id;
-            $rows[$id]['paid'] += (float) $payment->amount;
-            $refunded = (float) $payment->refunds->where('status', 'approved')->sum('amount');
-            $rows[$id]['refunded'] += $refunded;
+            $this->addPaid($rows[$payment->booking->unit->facility->category_id], $payment, 1);
+        }
 
-            if ($payment->amount > 0) {
-                $kept = ((float) $payment->amount - $refunded) / (float) $payment->amount;
-                $rows[$id]['sst'] += (float) $payment->sst * $kept;
-                $rows[$id]['fee'] += (float) $payment->fee * $kept;
-            }
+        $shares = PaymentShare::with('payment.booking.unit.facility')
+            ->whereIn('status', ['paid', 'refunded'])
+            ->whereBetween('paid_at', [$from, $to])
+            ->whereHas('payment.booking.unit.facility', function ($facility) use ($filters) {
+                $this->limitFacilities($facility, $filters);
+            })
+            ->get()
+            ->filter(fn ($share) => $this->inHours($share->payment->booking->starts_at, $filters));
+
+        foreach ($shares as $share) {
+            $this->addPaid($rows[$share->payment->booking->unit->facility->category_id], $share->payment, (float) $share->amount / (float) $share->payment->amount);
+        }
+
+        $refunds = Refund::with('payment.booking.unit.facility')
+            ->where('status', 'approved')
+            ->whereBetween('updated_at', [$from, $to])
+            ->whereHas('payment.booking.unit.facility', function ($facility) use ($filters) {
+                $this->limitFacilities($facility, $filters);
+            })
+            ->get()
+            ->filter(fn ($refund) => $this->inHours($refund->payment->booking->starts_at, $filters));
+
+        foreach ($refunds as $refund) {
+            $rows[$refund->payment->booking->unit->facility->category_id]['refunded'] += (float) $refund->amount;
         }
 
         foreach ($rows as $id => $row) {
             $rows[$id]['paid'] = round($row['paid'], 2);
             $rows[$id]['refunded'] = round($row['refunded'], 2);
-            $rows[$id]['revenue'] = round($row['paid'] - $row['refunded'], 2);
+            $rows[$id]['net'] = round($rows[$id]['paid'] - $rows[$id]['refunded'], 2);
             $rows[$id]['sst'] = round($row['sst'], 2);
             $rows[$id]['fee'] = round($row['fee'], 2);
-            $rows[$id]['net'] = round($rows[$id]['revenue'] - $rows[$id]['sst'] - $rows[$id]['fee'], 2);
+            $rows[$id]['discount'] = round($row['discount'], 2);
         }
 
         return $rows;
     }
 
+    private function addPaid(array &$row, $payment, $part)
+    {
+        $row['paid'] += (float) $payment->amount * $part;
+        $row['sst'] += (float) $payment->sst * $part;
+        $row['fee'] += (float) $payment->fee * $part;
+        $row['discount'] += (float) $payment->discount * $part;
+    }
+
     private function bookings($from, $to, array $filters)
     {
         return Booking::with('unit')
-            ->where('status', '!=', 'cancelled')
+            ->whereIn('status', ['confirmed', 'checked_in', 'no_show'])
             ->whereBetween('starts_at', [$from, $to])
             ->whereHas('unit.facility', function ($facility) use ($filters) {
                 $this->limitFacilities($facility, $filters);
@@ -347,16 +415,21 @@ class ReportController extends Controller
             ->values();
     }
 
-    private function facilities($bookings, array $filters)
+    private function facilityList(array $filters)
+    {
+        $facilities = Facility::orderBy('name');
+        $this->limitFacilities($facilities, $filters);
+
+        return $facilities->get();
+    }
+
+    private function facilities($bookings, $list)
     {
         $rows = [];
 
         $names = [];
 
-        $facilities = Facility::orderBy('name');
-        $this->limitFacilities($facilities, $filters);
-
-        foreach ($facilities->get() as $facility) {
+        foreach ($list as $facility) {
             $names[$facility->id] = $facility->name;
             $rows[$facility->name] = ['name' => $facility->name, 'bookings' => 0, 'hours' => 0, 'past' => 0, 'noShows' => 0, 'rate' => 0];
         }
@@ -364,9 +437,9 @@ class ReportController extends Controller
         foreach ($bookings as $booking) {
             $id = $names[$booking->unit->facility_id];
             $rows[$id]['bookings']++;
-            $rows[$id]['hours'] += $booking->starts_at->diffInMinutes($booking->ends_at) / 60;
+            $rows[$id]['hours'] += $booking->totalHours();
 
-            if ($booking->starts_at->isPast()) {
+            if ($booking->purpose === null && $booking->starts_at->isPast()) {
                 $rows[$id]['past']++;
 
                 if ($booking->status === 'no_show') {
@@ -382,41 +455,47 @@ class ReportController extends Controller
         return $rows;
     }
 
-    private function peak($bookings)
+    private function week($bookings, $list)
     {
-        $peak = [];
         $first = 8;
         $last = 21;
 
-        if (Facility::exists()) {
-            $first = (int) substr(Facility::min('opens_at'), 0, 2);
-            $last = (int) substr(Facility::max('closes_at'), 0, 2) - 1;
+        if ($list->isNotEmpty()) {
+            $first = (int) substr($list->min('opens_at'), 0, 2);
+            $last = (int) substr($list->max('closes_at'), 0, 2) - 1;
         }
 
-        for ($hour = $first; $hour <= $last; $hour++) {
-            $peak[$hour] = 0;
+        $week = [];
+
+        foreach (['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] as $day) {
+            for ($hour = $first; $hour <= $last; $hour++) {
+                $week[$day][$hour] = 0;
+            }
         }
 
         foreach ($bookings as $booking) {
+            $day = $booking->starts_at->format('D');
             $hour = $booking->starts_at->hour;
 
-            if (isset($peak[$hour])) {
-                $peak[$hour]++;
+            if (isset($week[$day][$hour])) {
+                $week[$day][$hour]++;
+            }
+        }
+
+        return $week;
+    }
+
+    private function peak($week)
+    {
+        $peak = [];
+
+        foreach ($week as $counts) {
+            foreach ($counts as $hour => $count) {
+                $peak[$hour] = ($peak[$hour] ?? 0) + $count;
             }
         }
 
         return $peak;
-    }
-
-    private function week($bookings)
-    {
-        $week = [];
-
-        foreach (['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] as $day) {
-            $week[$day] = $this->peak($bookings->filter(fn ($booking) => $booking->starts_at->format('D') === $day));
-        }
-
-        return $week;
     }
 
     private function rate($count, $total)

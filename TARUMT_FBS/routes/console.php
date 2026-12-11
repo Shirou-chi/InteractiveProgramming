@@ -110,6 +110,10 @@ Artisan::command('payments:remind', function () {
         ->get();
 
     foreach ($parts as $payment) {
+        if ($payment->type === 'balance' && $payment->booking->payments()->where('type', 'deposit')->where('status', '!=', 'paid')->exists()) {
+            continue;
+        }
+
         $dueTomorrow = $payment->due_at->lte(now()->addDay())
             && (! $payment->last_reminded_at || $payment->last_reminded_at->lt($payment->due_at->copy()->subDay()));
         $dueIn3Days = $payment->due_at->lte(now()->addDays(3)) && ! $payment->last_reminded_at;
