@@ -51,7 +51,7 @@ class RefundService
 
                     if ($session->status === 'complete' && $session->payment_status === 'paid') {
                         $stripe->refunds->create(['payment_intent' => $session->payment_intent]);
-                        $share->update(['status' => 'refunded', 'reference' => $session->payment_intent]);
+                        $share->update(['status' => 'refunded', 'reference' => $session->payment_intent, 'paid_at' => now()]);
                         $refundedShares[] = $share;
                     } elseif ($session->status === 'open') {
                         $stripe->checkout->sessions->expire($share->reference);
@@ -111,7 +111,7 @@ class RefundService
             ->get();
 
         foreach ($payments as $payment) {
-            if (self::hasOpenRefund($payment)) {
+            if ($payment->refunds()->whereNull('payment_share_id')->where('status', 'approved')->exists()) {
                 continue;
             }
 
@@ -155,6 +155,14 @@ class RefundService
 
     private static function createRefund(Payment $payment, $amount, $reason, $status, $shareId = null)
     {
+        $request = $shareId ? null : $payment->refunds()->whereNull('payment_share_id')->where('status', 'pending')->first();
+
+        if ($request) {
+            $request->update(['amount' => $amount, 'status' => $status]);
+
+            return;
+        }
+
         Refund::create([
             'payment_id' => $payment->id,
             'payment_share_id' => $shareId,

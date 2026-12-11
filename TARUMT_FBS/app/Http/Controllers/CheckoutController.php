@@ -77,6 +77,12 @@ class CheckoutController extends Controller
             return redirect()->route('payment.checkout')->with('status', 'That booking is already paid.');
         }
 
+        $split = $this->splitRedirect($booking);
+
+        if ($split) {
+            return $split;
+        }
+
         $service = BookingServiceClient::details($booking->id);
         $refused = $this->refusal($service);
 
@@ -181,6 +187,17 @@ class CheckoutController extends Controller
         return redirect()->to($this->payUrl($payment));
     }
 
+    private function splitRedirect(Booking $booking)
+    {
+        $split = $booking->payments()->where('status', 'pending')->has('shares')->first();
+
+        if ($split && (! $booking->openMatch || $booking->isHeldOpenMatch())) {
+            return redirect()->route('payment.split-status', ['payment' => $split->id]);
+        }
+
+        return null;
+    }
+
     private function preparePayment($data)
     {
         $booking = $this->findBooking($data['booking_id']);
@@ -207,10 +224,10 @@ class CheckoutController extends Controller
             }
         }
 
-        $split = $booking->payments()->where('status', 'pending')->has('shares')->first();
+        $split = $this->splitRedirect($booking);
 
-        if ($split && (! $booking->openMatch || $booking->isHeldOpenMatch())) {
-            return redirect()->route('payment.split-status', ['payment' => $split->id]);
+        if ($split) {
+            return $split;
         }
 
         $breakdown = $this->breakdown($booking, $promo);
@@ -235,6 +252,15 @@ class CheckoutController extends Controller
 
         if ($stop) {
             return $stop;
+        }
+
+        if ($old && ! $seatMode) {
+            $oldSeat = $old->shares()->where('member_id', $booking->member_id)->where('status', 'pending')->first();
+            $stop = $this->expireSession($oldSeat?->reference);
+
+            if ($stop) {
+                return $stop;
+            }
         }
 
         $payment = DB::transaction(function () use ($booking, $breakdown, $promo, $seatMode) {
@@ -349,6 +375,12 @@ class CheckoutController extends Controller
         $mySeat = $payment->booking->openMatch ? $payment->shares()->where('member_id', $payment->booking->member_id)->where('status', 'pending')->first() : null;
 
         if ($mySeat && ! OpenMatchSeats::applies($payment->booking, $payment->amount) && $payment->shares()->where('status', 'paid')->doesntExist()) {
+            $stop = $this->expireSession($mySeat->reference);
+
+            if ($stop) {
+                return $stop;
+            }
+
             $mySeat->delete();
             $mySeat = null;
         }
