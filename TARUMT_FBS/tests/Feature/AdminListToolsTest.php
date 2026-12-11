@@ -224,8 +224,8 @@ class AdminListToolsTest extends TestCase
         $this->assertStringNotContainsString('Badminton', $usage);
 
         $peak = $this->reportCsv('peak', '&hour_from=9&hour_to=12');
-        $this->assertStringContainsString("10:00,1\n", $peak);
-        $this->assertStringContainsString("20:00,0\n", $peak);
+        $this->assertStringContainsString('Wed,0,0,0,1,0,', $peak);
+        $this->assertStringContainsString('Mon,0,0,0,0,0,', $peak);
     }
 
     public function test_report_page_applies_the_filters_to_every_section(): void
@@ -246,7 +246,7 @@ class AdminListToolsTest extends TestCase
             ->assertSee('RM20.00')
             ->assertDontSee('RM100.00')
             ->assertSee('Study Room')
-            ->assertDontSee('Badminton</dt>', false);
+            ->assertDontSee('Badminton</th>', false);
     }
 
     public function test_report_rejects_an_end_time_before_the_start_time(): void
