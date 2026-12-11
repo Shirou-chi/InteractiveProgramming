@@ -100,8 +100,9 @@ class ReportTest extends TestCase
         $this->get('/admin/reports?' . $this->range)
             ->assertOk()
             ->assertSee('1 Nov 2026 to 7 Dec 2026')
+            ->assertSee('RM100.00')
+            ->assertSee('RM30.00')
             ->assertSee('RM70.00')
-            ->assertSee('RM30.00 refunded')
             ->assertSee('33.3%')
             ->assertSee('20:00')
             ->assertSee('type=revenue', false);
@@ -128,10 +129,11 @@ class ReportTest extends TestCase
 
         $this->get('/admin/reports?' . $this->range)
             ->assertSee('Net revenue')
-            ->assertSee('Bookings by booking date')
+            ->assertSee('by booking date')
             ->assertSee('SST (6%) included in paid')
             ->assertSee('Promo discounts given')
-            ->assertSee('RM110.60 paid, RM30.00 refunded')
+            ->assertSee('RM110.60')
+            ->assertSee('incl. RM0.60 SST')
             ->assertViewHas('paidTotal', 110.60)
             ->assertViewHas('netTotal', 80.60)
             ->assertViewHas('discountTotal', 2.50);
@@ -336,7 +338,7 @@ class ReportTest extends TestCase
             ->assertSee('value="2026-12-07"', false)
             ->assertSee('value="2026-11-01"', false)
             ->assertSee('aria-invalid="true" aria-describedby="report-dates-error"', false)
-            ->assertDontSee('Revenue per category')
+            ->assertDontSee('Revenue by category')
             ->assertDontSee('category-chart');
     }
 
@@ -365,6 +367,7 @@ class ReportTest extends TestCase
             ->assertSee('Download usage CSV')
             ->assertSee('Download busiest hours CSV')
             ->assertSee('Download no-shows CSV')
+            ->assertSeeInOrder(['>02</span>Summary', '>03</span>Revenue by category', '>04</span>Usage per facility', '>05</span>No-show rate', '>06</span>Busiest hours'], false)
             ->assertDontSee('>Download CSV<', false);
     }
 
@@ -373,6 +376,27 @@ class ReportTest extends TestCase
         $this->get('/admin/reports?' . $this->range)
             ->assertSee('<caption>Bookings by day and start hour, 07:00 to 22:00</caption>', false)
             ->assertSee('Mon 20:00: 1 booking"', false);
+    }
+
+    public function test_each_section_draws_a_chart_from_its_own_data(): void
+    {
+        $this->get('/admin/reports?' . $this->range)
+            ->assertSee('id="category-chart"', false)
+            ->assertSee('id="usage-chart"', false)
+            ->assertSee('id="noshow-chart"', false)
+            ->assertSee('Total (RM)')
+            ->assertSee('Past bookings');
+    }
+
+    public function test_revenue_section_says_so_when_nothing_was_paid(): void
+    {
+        $this->booking(Unit::where('name', 'Court 1')->first(), '2026-11-20 10:00:00', '2026-11-20 11:00:00', 'confirmed');
+
+        $this->get('/admin/reports?from=2026-11-20&to=2026-11-20')
+            ->assertOk()
+            ->assertSee('No payments or refunds in this range.')
+            ->assertDontSee('id="category-chart"', false)
+            ->assertSee('id="usage-chart"', false);
     }
 
     public function test_default_range_is_the_last_30_days(): void

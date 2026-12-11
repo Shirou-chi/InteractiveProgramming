@@ -246,7 +246,7 @@ class AdminListToolsTest extends TestCase
             ->assertSee('RM20.00')
             ->assertDontSee('RM100.00')
             ->assertSee('Study Room')
-            ->assertDontSee('Badminton</dt>', false);
+            ->assertDontSee('Badminton</th>', false);
     }
 
     public function test_report_rejects_an_end_time_before_the_start_time(): void
