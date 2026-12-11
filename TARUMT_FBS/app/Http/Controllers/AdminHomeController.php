@@ -46,7 +46,7 @@ class AdminHomeController extends Controller
             [
                 'what' => 'Penalty appeals to review',
                 'module' => 'Appeals',
-                'count' => PenaltyAppeal::where('status', 'pending')->count(),
+                'count' => PenaltyAppeal::waiting()->count(),
                 'url' => route('member.admin.appeals'),
             ],
             [

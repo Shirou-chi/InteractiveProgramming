@@ -13,6 +13,7 @@ use App\Services\ClosureConflictProcessor;
 use App\Services\EmailService;
 use App\Services\NoShowProcessor;
 use App\Services\OpenMatchSeats;
+use App\Services\PenaltyService;
 use App\Support\PasswordPolicy;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
@@ -285,6 +286,14 @@ Artisan::command('bookings:process-no-shows', function (): void {
 })->purpose('Mark missed check-ins and create booking bans');
 
 Schedule::command('bookings:process-no-shows')->everyMinute();
+
+Artisan::command('penalties:expire-bans', function (): void {
+    $count = PenaltyService::expireBans();
+
+    $this->info('Ended '.$count.' expired booking ban(s) and closed their pending appeals.');
+})->purpose('End booking bans and close pending appeals when the ban period is over');
+
+Schedule::command('penalties:expire-bans')->everyMinute();
 
 Artisan::command('closures:process-conflicts', function (): void {
     $result = app(ClosureConflictProcessor::class)->processDueClosures();

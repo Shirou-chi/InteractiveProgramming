@@ -4,6 +4,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -15,6 +16,17 @@ class PenaltyAppeal extends Model
         'status',
         'reviewed_by',
     ];
+
+    public function scopeWaiting(Builder $query): Builder
+    {
+        return $query->where('status', 'pending')->whereHas('penalty', function (Builder $penalty): void {
+            $penalty->where(function (Builder $penalty): void {
+                $penalty->where('type', '!=', 'ban')
+                    ->orWhereNull('ends_at')
+                    ->orWhere('ends_at', '>', now());
+            });
+        });
+    }
 
     public function penalty(): BelongsTo
     {

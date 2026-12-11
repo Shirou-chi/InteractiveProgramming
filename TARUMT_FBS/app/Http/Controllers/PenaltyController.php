@@ -27,7 +27,7 @@ class PenaltyController extends Controller
             'penalties' => $penalties,
             'appealable' => $appealable,
             'selected' => $selected,
-            'waitingAppeal' => $allPenalties->contains('status', 'appealed'),
+            'waitingAppeal' => $allPenalties->contains(fn ($penalty) => $penalty->status === 'appealed' && ! $penalty->isOver()),
         ]);
     }
 

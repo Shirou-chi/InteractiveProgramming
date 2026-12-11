@@ -33,12 +33,12 @@
                 </div>
             </form>
 
-            @foreach (['Waiting' => $pending, 'Decided' => $decided] as $group => $items)
+            @foreach (['Waiting' => $pending, 'Closed' => $decided] as $group => $items)
                 <section class="card" aria-labelledby="{{ Str::lower($group) }}-title">
                     <div class="card-body">
                         <h2 id="{{ Str::lower($group) }}-title" class="h3 mb-3">{{ $group }}</h2>
                         @if ($items->isEmpty())
-                            <p class="text-body-secondary mb-0">{{ $group === 'Waiting' ? 'No appeals waiting.' : 'No decided appeals yet.' }}</p>
+                            <p class="text-body-secondary mb-0">{{ $group === 'Waiting' ? 'No appeals waiting.' : 'No closed appeals yet.' }}</p>
                         @else
                             <nav class="d-flex flex-column gap-1" aria-label="{{ $group }} appeals">
                                 @foreach ($items as $item)
@@ -57,7 +57,7 @@
                                         @if ($group === 'Waiting')
                                             <span class="small text-body-secondary text-nowrap">{{ $item->created_at->shortAbsoluteDiffForHumans() }}</span>
                                         @else
-                                            <x-status-badge :type="$item->status === 'approved' ? 'confirmed' : 'cancelled'" :label="Str::ucfirst($item->status)" />
+                                            <x-status-badge :type="$item->status === 'approved' ? 'confirmed' : ($item->status === 'expired' ? 'neutral' : 'cancelled')" :label="Str::ucfirst($item->status)" />
                                         @endif
                                     </a>
                                 @endforeach
@@ -119,9 +119,12 @@
                             <input type="text" id="appeal-reply" name="reply" class="form-control" maxlength="255" value="{{ old('reply') }}">
                         @else
                             <p class="mb-0">
-                                <x-status-badge :type="$selected->status === 'approved' ? 'confirmed' : 'cancelled'" :label="Str::ucfirst($selected->status)" />
+                                <x-status-badge :type="$selected->status === 'approved' ? 'confirmed' : ($selected->status === 'expired' ? 'neutral' : 'cancelled')" :label="Str::ucfirst($selected->status)" />
                                 <span class="small text-body-secondary ms-2">{{ $selected->reviewer ? 'by ' . $selected->reviewer->user->name . ' · ' : '' }}{{ $selected->updated_at->format('j M Y, H:i') }}</span>
                             </p>
+                            @if ($selected->status === 'expired')
+                                <p class="small text-body-secondary mt-2 mb-0">The booking ban ended before this appeal was reviewed, so it closed automatically.</p>
+                            @endif
                         @endif
                     </div>
                     @if ($selected->status === 'pending')
