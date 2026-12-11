@@ -5,7 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\AlumniProfile;
 use App\Models\AuditLog;
 use App\Models\User;
-use App\Services\EmailService;
+use App\Observers\NotificationCenter;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -54,16 +54,18 @@ class AdminAlumniReviewController extends Controller
             : 'Your Alumni ID was rejected. Reason: '.trim($data['reason']).' You can submit it again from your profile.';
 
         try {
-            EmailService::send(
-                $user->email,
-                $approve ? 'TAR UMT FBS: Alumni ID approved' : 'TAR UMT FBS: Alumni ID rejected',
+            NotificationCenter::send(
+                $user,
+                'account',
                 $message,
-                'View your profile',
                 route('member.profile'),
                 [
+                    'forceEmail' => true,
+                    'emailSubject' => $approve ? 'TAR UMT FBS: Alumni ID approved' : 'TAR UMT FBS: Alumni ID rejected',
                     'heading' => $approve ? 'Alumni ID approved' : 'Alumni ID rejected',
                     'badge' => $approve ? 'Approved' : 'Action needed',
                     'badgeTone' => $approve ? 'success' : 'warning',
+                    'buttonText' => 'View your profile',
                     'details' => ['Alumni ID' => $user->member->alumniProfile->alumni_id]
                         + ($approve ? [] : ['Reason' => trim($data['reason'])]),
                 ]

@@ -3,7 +3,6 @@
 namespace App\Http\Controllers;
 
 use App\Models\Booking;
-use App\Models\NotificationPreference;
 use App\Models\Unit;
 use App\Observers\NotificationCenter;
 use App\Services\BookingRules;
@@ -483,13 +482,10 @@ class EventRequestController extends Controller
     {
         $user = $booking->member->user;
 
-        NotificationCenter::send($user, 'event_decision', $message, $link, $options + ['buttonText' => $button]);
-
-        $emailed = NotificationPreference::where('user_id', $user->id)->where('type', 'event_decision')->value('send_email');
-
-        if (! $emailed) {
-            EmailService::send($user->email, $subject, $message, $button, $link, $options);
-        }
+        NotificationCenter::send($user, 'event_decision', $message, $link, $options + [
+            'buttonText' => $button,
+            'emailSubject' => $subject,
+        ]);
     }
 
     private function depositFor(Booking $booking)
