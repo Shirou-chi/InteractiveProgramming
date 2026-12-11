@@ -236,7 +236,7 @@ class EventRequestTest extends TestCase
         $event->payments()->create($parts + ['type' => 'balance', 'status' => 'pending', 'due_at' => now()->addDays(10)]);
 
         $this->get('/events')->assertOk()->assertSee('Pay deposit')->assertSee('Deposit due Sat 12 Dec 2026, 10:00');
-        $this->get('/bookings')->assertSee('class="btn btn-primary btn-sm mt-2" data-confirm-title="Pay the deposit for', false);
+        $this->get('/bookings')->assertSee('class="btn btn-primary btn-sm" data-confirm-title="Pay the deposit for', false);
         $this->assertSame('pending', $event->fresh()->status);
 
         $deposit->update(['status' => 'paid', 'receipt_no' => 'RCP-20261207-00009', 'paid_at' => now()]);
@@ -482,7 +482,8 @@ class EventRequestTest extends TestCase
         $event->update(['approved_by' => $this->demoAdmin()->user_id, 'status' => 'cancelled']);
         $deposit = route('payment.event-deposit', ['booking' => $event->id]);
 
-        $this->get('/bookings')->assertOk()->assertSee('Club welcome day')->assertDontSee('Rejected')->assertDontSee($deposit, false);
+        $this->get('/bookings')->assertOk()->assertDontSee('Club welcome day');
+        $this->get('/bookings?filter=cancelled')->assertOk()->assertSee('Club welcome day')->assertDontSee('Rejected')->assertDontSee($deposit, false);
         $this->get('/events?filter=cancelled')->assertOk()->assertSee('Club welcome day')->assertDontSee('Rejected')->assertDontSee($deposit, false);
     }
 

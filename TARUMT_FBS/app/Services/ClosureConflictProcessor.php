@@ -139,7 +139,7 @@ class ClosureConflictProcessor
         return $totals;
     }
 
-    private static function closeCheckout(Booking $booking): void
+    public static function closeCheckout(Booking $booking): void
     {
         foreach ($booking->payments()->where('status', 'pending')->with('shares')->get() as $payment) {
             $session = self::closeSession($payment->reference);
