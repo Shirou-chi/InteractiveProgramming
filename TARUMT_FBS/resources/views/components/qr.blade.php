@@ -1,3 +1,4 @@
+{{-- Author: TAR UMT FBS team (M1-M4) --}}
 @props(['value', 'size' => 160])
 <div {{ $attributes->merge(['class' => 'ticket-qr']) }} data-qr="{{ $value }}" data-qr-size="{{ $size }}"></div>
 @once

@@ -1,3 +1,4 @@
+{{-- Author: Ching Yong Le (M2 Facility & Schedule) --}}
 <dialog class="facility-photo-dialog rounded-4 border shadow bg-body text-body p-3" aria-label="Photo preview" data-facility-photo-viewer>
     <div class="d-flex justify-content-between align-items-center gap-3 mb-3">
         <p class="fw-semibold mb-0" data-facility-photo-label></p>

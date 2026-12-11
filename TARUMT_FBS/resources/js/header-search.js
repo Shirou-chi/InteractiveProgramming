@@ -1,3 +1,4 @@
+// Author: TAR UMT FBS team (M1-M4)
 const form = document.querySelector('[data-search]');
 
 if (form) {

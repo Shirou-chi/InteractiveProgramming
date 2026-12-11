@@ -1,5 +1,7 @@
 <?php
 
+/** Author: Ching Yong Le (M2 Facility & Schedule) */
+
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;

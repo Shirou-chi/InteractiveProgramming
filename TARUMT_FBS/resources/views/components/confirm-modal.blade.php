@@ -1,3 +1,4 @@
+{{-- Author: TAR UMT FBS team (M1-M4) --}}
 <div class="modal fade" id="confirm-modal" tabindex="-1" aria-labelledby="confirm-modal-title" aria-describedby="confirm-modal-text" aria-hidden="true" data-confirm-modal>
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content">

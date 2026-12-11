@@ -1,3 +1,4 @@
+{{-- Author: Ching Yong Le (M2 Facility & Schedule) --}}
 @php $day = date('D j M', strtotime($grid['date'])); @endphp
 @if (empty($grid['rows']))
     <p class="text-body-secondary mb-0" role="status">{{ $facility->units->where('is_active', true)->isEmpty() ? 'This facility has no units to book right now.' : 'No times left on this day, or the facility is closed. Pick another day.' }}</p>

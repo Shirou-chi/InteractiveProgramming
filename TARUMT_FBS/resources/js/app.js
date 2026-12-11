@@ -1,3 +1,4 @@
+// Author: TAR UMT FBS team (M1-M4)
 import 'bootstrap-icons/font/bootstrap-icons.css';
 import * as bootstrap from 'bootstrap';
 import './live-validate';

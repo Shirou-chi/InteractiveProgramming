@@ -1,3 +1,4 @@
+{{-- Author: Koh Kai Minn (M4 Payment & Reporting) --}}
 @if ($codes->isEmpty())
     <p class="text-body-secondary mb-0">{{ $hasFilters ? 'No promo codes match these filters.' : 'No promo codes yet. Create one with the form.' }}</p>
 @endif

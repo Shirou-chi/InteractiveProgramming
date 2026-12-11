@@ -1,5 +1,7 @@
 <?php
 
+/** Author: TAR UMT FBS team (M1-M4) */
+
 namespace App\Mail;
 
 use Illuminate\Mail\Mailable;

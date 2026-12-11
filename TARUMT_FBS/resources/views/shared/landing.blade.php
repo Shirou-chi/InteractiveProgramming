@@ -1,3 +1,4 @@
+{{-- Author: TAR UMT FBS team (M1-M4) --}}
 @php
     $slots = [['booked', '17:00'], ['free', '18:00'], ['free', '19:00'], ['closed', '20:00']];
 

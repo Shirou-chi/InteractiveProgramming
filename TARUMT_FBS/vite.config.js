@@ -1,3 +1,4 @@
+// Author: TAR UMT FBS team (M1-M4)
 import { defineConfig } from 'vite';
 import laravel from 'laravel-vite-plugin';
 

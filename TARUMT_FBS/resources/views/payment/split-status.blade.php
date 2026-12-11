@@ -1,3 +1,4 @@
+{{-- Author: Koh Kai Minn (M4 Payment & Reporting) --}}
 @extends('layouts.member')
 
 @section('title', 'Your share')

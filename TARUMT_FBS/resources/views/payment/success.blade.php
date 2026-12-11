@@ -1,3 +1,4 @@
+{{-- Author: Koh Kai Minn (M4 Payment & Reporting) --}}
 @extends(request()->boolean('print') ? 'payment.receipt-print' : 'layouts.member')
 
 @if (! empty($receiptMode))

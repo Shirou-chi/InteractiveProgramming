@@ -1,3 +1,4 @@
+{{-- Author: Low Jwen Siong (M3 Booking & Queue) --}}
 @props(['id', 'action', 'title', 'text', 'keep' => 'Keep booking', 'confirm' => 'Cancel booking'])
 <div class="modal fade" id="{{ $id }}" tabindex="-1" aria-labelledby="{{ $id }}-title" aria-describedby="{{ $id }}-text" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
