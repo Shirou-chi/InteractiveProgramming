@@ -130,11 +130,11 @@
                     @if (in_array($selected->status, ['open', 'assigned']))
                         <div class="card-footer d-flex flex-wrap gap-2 px-4 py-3">
                             @if ($selected->status === 'open')
-                                <button type="submit" class="btn btn-primary" aria-label="Assign repair and schedule maintenance">Assign &amp; schedule maintenance</button>
+                                <button type="submit" class="btn btn-primary" aria-label="Assign repair and schedule maintenance" data-maintenance-submit>Assign &amp; schedule maintenance</button>
                                 <button type="button" class="btn btn-secondary" disabled>Mark resolved</button>
                                 <button type="submit" class="btn btn-secondary" formaction="{{ route('facility.admin.damage-reports.dismiss', $selected) }}" formnovalidate>Dismiss report</button>
                             @else
-                                <button type="submit" class="btn btn-primary">Save maintenance window</button>
+                                <button type="submit" class="btn btn-primary" data-maintenance-submit>Save maintenance window</button>
                                 <button type="submit" class="btn btn-primary" formaction="{{ route('facility.admin.damage-reports.resolve', $selected) }}" formnovalidate>Mark resolved</button>
                             @endif
                         </div>
@@ -157,6 +157,7 @@
             const list = document.querySelector('[data-maintenance-booking-list]');
             const start = document.querySelector('#maintenance-start');
             const end = document.querySelector('#maintenance-end');
+            const submit = document.querySelector('[data-maintenance-submit]');
 
             if (!preview || !start || !end || !list) return;
 
@@ -167,6 +168,7 @@
                 empty?.classList.add('d-none');
                 error?.classList.add('d-none');
                 list.replaceChildren();
+                if (submit) submit.disabled = false;
             };
 
             const refresh = async () => {
@@ -198,13 +200,22 @@
 
                     for (const booking of data.bookings) {
                         const item = document.createElement('li');
-                        item.textContent = `${booking.code} · ${booking.startsAt}–${booking.endsAt} · ${booking.inProgress ? 'In progress — choose a later start' : booking.status}`;
+                        const state = booking.checkedIn
+                            ? 'Already checked in — closure cannot overlap this booking'
+                            : booking.inProgress
+                                ? 'In progress — choose a later start'
+                                : booking.status;
+                        item.textContent = `${booking.code} · ${booking.startsAt}–${booking.endsAt} · ${state}`;
                         list.append(item);
                     }
-                    const hasInProgress = data.bookings.some((booking) => booking.inProgress);
-                    preview.querySelector('[data-maintenance-conflict-note]').textContent = hasInProgress
-                        ? 'A booking is already in progress. Choose a maintenance start after it ends before saving.'
-                        : 'Overlapping upcoming bookings will be cancelled when you save this range.';
+                    const hasCheckedIn = data.bookings.some((booking) => booking.checkedIn);
+                    const hasInProgress = data.bookings.some((booking) => booking.inProgress && !booking.checkedIn);
+                    if (submit) submit.disabled = hasCheckedIn || hasInProgress;
+                    preview.querySelector('[data-maintenance-conflict-note]').textContent = hasCheckedIn
+                        ? 'A booking has already checked in. Choose a time range that does not overlap it.'
+                        : hasInProgress
+                            ? 'A booking is already in progress. Choose a maintenance start after it ends before saving.'
+                            : 'Overlapping upcoming bookings will be cancelled when you save this range.';
                     preview.classList.remove('d-none');
                 } catch (exception) {
                     if (exception.name === 'AbortError') return;
