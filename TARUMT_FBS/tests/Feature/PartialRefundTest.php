@@ -201,6 +201,52 @@ class PartialRefundTest extends TestCase
         $this->assertSame($first->json('data'), $second->json('data'));
     }
 
+    public function test_a_used_request_id_cannot_be_replayed_with_other_details(): void
+    {
+        $payment = $this->paidPayment();
+        $other = $payment->replicate();
+        $other->receipt_no = 'RCP-20261207-00002';
+        $other->save();
+
+        $first = $this->refundCall($payment, 5.00, 'M2-same')->assertOk();
+
+        $this->refundCall($payment, 6.00, 'M2-same')->assertStatus(409)->assertJsonPath('status_message', 'Request ID Already Used');
+        $this->refundCall($other, 5.00, 'M2-same')->assertStatus(409)->assertJsonPath('status_message', 'Request ID Already Used');
+        $this->refundCall($payment, 5.00, 'M2-same')->assertOk()->assertJsonPath('data.refundID', $first->json('data.refundID'));
+
+        $this->assertSame(1, Refund::count());
+        $this->assertCount(1, $this->client->calls);
+        $this->assertSame('paid', $other->fresh()->status);
+    }
+
+    public function test_approving_a_pending_request_after_a_partial_refund_only_refunds_the_rest(): void
+    {
+        $payment = $this->paidPayment();
+        $request = Refund::create(['payment_id' => $payment->id, 'amount' => 17.90, 'reason' => 'Cannot play', 'status' => 'pending', 'requested_at' => now()]);
+        $this->refundCall($payment, 5.00, 'M2-a')->assertOk();
+
+        $this->actingAs($this->demoAdmin()->user);
+        $this->post('/admin/refunds/' . $request->id . '/approve')->assertRedirect();
+
+        $this->assertSame('approved', $request->fresh()->status);
+        $this->assertSame('12.90', $request->fresh()->amount);
+        $this->assertSame('refunded', $payment->fresh()->status);
+        $this->assertCount(2, $this->client->calls);
+        $this->assertArrayNotHasKey('amount', $this->client->calls[1][2]);
+        $this->assertSame(17.90, (float) Refund::where('status', 'approved')->sum('amount'));
+    }
+
+    public function test_a_partly_refunded_booking_cannot_be_paid_again(): void
+    {
+        $payment = $this->paidPayment();
+        $this->refundCall($payment, 5.00, 'M2-a')->assertOk();
+
+        $this->actingAs($this->demoMember()->user);
+        $this->get('/checkout?booking=' . $payment->booking_id)
+            ->assertRedirect(route('payment.checkout'))
+            ->assertSessionHas('status', 'That booking is already paid.');
+    }
+
     public function test_split_payments_cannot_be_partly_refunded(): void
     {
         $payment = $this->paidPayment();
