@@ -143,29 +143,63 @@ class ClosureConflictProcessor
 
     public static function closeCheckout(Booking $booking): void
     {
-        foreach ($booking->payments()->whereIn('status', ['pending', 'expired'])->with('shares')->get() as $payment) {
-            $session = self::closeSession($payment->reference);
+        $recent = now()->subDay();
 
-            if ($session?->status === 'complete' && $session->payment_status === 'paid') {
-                $payment->update(['status' => 'paid', 'reference' => $session->payment_intent, 'paid_at' => now()]);
+        $payments = $booking->payments()
+            ->where(function ($query) use ($recent) {
+                $query->where('status', 'pending')
+                    ->orWhere(fn ($query) => $query->where('status', 'expired')->where('updated_at', '>', $recent));
+            })
+            ->with('shares')
+            ->get();
 
-                continue;
-            }
-
-            foreach ($payment->shares->where('status', 'pending') as $share) {
-                $session = self::closeSession($share->reference);
+        foreach ($payments as $payment) {
+            try {
+                $session = self::closeSession($payment->reference);
 
                 if ($session?->status === 'complete' && $session->payment_status === 'paid') {
-                    $share->update(['status' => 'paid', 'paid_at' => now(), 'reference' => $session->payment_intent]);
-                } else {
-                    $share->update(['status' => 'expired']);
-                }
-            }
+                    if ($payment->status === 'expired' && self::refunded($session->payment_intent)) {
+                        continue;
+                    }
 
-            if (! $payment->shares()->where('status', 'paid')->exists()) {
-                $payment->update(['status' => 'cancelled']);
+                    $payment->update(['status' => 'paid', 'reference' => $session->payment_intent, 'paid_at' => now()]);
+
+                    continue;
+                }
+
+                $shares = $payment->shares->filter(fn ($share) => $share->status === 'pending'
+                    || ($share->status === 'expired' && $share->updated_at->gt($recent)));
+
+                foreach ($shares as $share) {
+                    $session = self::closeSession($share->reference);
+
+                    if ($session?->status === 'complete' && $session->payment_status === 'paid') {
+                        if ($share->status === 'expired' && self::refunded($session->payment_intent)) {
+                            continue;
+                        }
+
+                        $share->update(['status' => 'paid', 'paid_at' => now(), 'reference' => $session->payment_intent]);
+                    } elseif ($share->status === 'pending') {
+                        $share->update(['status' => 'expired']);
+                    }
+                }
+
+                if (! $payment->shares()->where('status', 'paid')->exists()) {
+                    $payment->update(['status' => 'cancelled']);
+                } elseif ($payment->status === 'expired') {
+                    $payment->update(['status' => 'pending']);
+                }
+            } catch (\Throwable $exception) {
+                report($exception);
             }
         }
+    }
+
+    private static function refunded($paymentIntent): bool
+    {
+        $stripe = new StripeClient(config('services.stripe.secret'));
+
+        return count($stripe->refunds->all(['payment_intent' => $paymentIntent, 'limit' => 1])->data) > 0;
     }
 
     private static function closeSession(?string $reference)

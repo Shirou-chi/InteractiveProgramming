@@ -5,6 +5,7 @@
 namespace App\States;
 
 use App\Models\Booking;
+use App\Models\Payment;
 
 class BookingContext
 {
@@ -74,9 +75,12 @@ class BookingContext
             ->get();
 
         foreach ($payments as $payment) {
+            if (Payment::whereKey($payment->id)->where('status', 'pending')->update(['status' => 'expired']) === 0) {
+                continue;
+            }
+
             $payment->shares()->where('status', 'pending')->update(['status' => 'expired']);
             $payment->rentalItems()->whereNull('return_status')->update(['return_status' => 'expired']);
-            $payment->update(['status' => 'expired']);
         }
     }
 
