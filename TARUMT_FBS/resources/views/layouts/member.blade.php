@@ -29,8 +29,8 @@
 <body>
     <a class="visually-hidden-focusable btn btn-primary position-absolute m-2" href="#main">Skip to content</a>
 
-    <div class="d-md-flex">
-    <div class="app-rail-col d-none d-md-block">
+    <div class="d-xl-flex">
+    <div class="app-rail-col d-none d-xl-block">
     <nav class="app-rail" aria-label="Main">
         <a href="{{ route('home') }}" class="brand-mark mb-4" aria-label="TAR UMT Facility Booking home">T</a>
         @foreach ($railLinks as $link)
@@ -112,7 +112,7 @@
     </div>
     </div>
 
-    <nav class="bottom-nav d-md-none" aria-label="Main">
+    <nav class="bottom-nav d-xl-none" aria-label="Main">
         @foreach ($bottomLinks as $link)
             @php
                 $active = false;

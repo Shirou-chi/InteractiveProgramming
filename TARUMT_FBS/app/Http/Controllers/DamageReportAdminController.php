@@ -84,12 +84,12 @@ class DamageReportAdminController extends Controller
         }
 
         $data = $request->validate($this->maintenanceRules());
-        $bookings = AvailabilityService::closureConflictBookings($damageReport->unit->bookings())
+        $bookings = $this->maintenanceConflictBookings($damageReport)
             ->where('starts_at', '<', $data['maintenance_ends_at'])
             ->where('ends_at', '>', $data['maintenance_starts_at'])
             ->where('ends_at', '>', now())
             ->orderBy('starts_at')
-            ->get(['id', 'starts_at', 'ends_at', 'status']);
+            ->get(['id', 'starts_at', 'ends_at', 'status', 'checked_in_at']);
 
         return response()->json([
             'bookings' => $bookings->map(fn ($booking) => [
@@ -97,9 +97,22 @@ class DamageReportAdminController extends Controller
                 'startsAt' => $booking->starts_at->format('d M Y, H:i'),
                 'endsAt' => $booking->ends_at->format('H:i'),
                 'status' => ucfirst($booking->status),
+                'checkedIn' => $booking->status === 'checked_in' && $booking->checked_in_at !== null,
                 'inProgress' => $booking->starts_at->lte(now()),
             ])->values(),
         ]);
+    }
+
+    private function maintenanceConflictBookings(DamageReport $damageReport)
+    {
+        return $damageReport->unit->bookings()->where(function ($query) {
+            $query->where(function ($activeBooking) {
+                AvailabilityService::closureConflictBookings($activeBooking);
+            })->orWhere(function ($checkedInBooking) {
+                $checkedInBooking->where('status', 'checked_in')
+                    ->whereNotNull('checked_in_at');
+            });
+        });
     }
 
     private function maintenanceRules(): array
@@ -120,6 +133,17 @@ class DamageReportAdminController extends Controller
             $expectedStatus = $assign ? DamageReport::OPEN : DamageReport::ASSIGNED;
             if ($report->status !== $expectedStatus) {
                 return ['error' => $report->code() . ' status changed. Refresh the page and try again.'];
+            }
+
+            $checkedInConflict = $report->unit->bookings()
+                ->where('status', 'checked_in')
+                ->whereNotNull('checked_in_at')
+                ->where('starts_at', '<', $data['maintenance_ends_at'])
+                ->where('ends_at', '>', $data['maintenance_starts_at'])
+                ->exists();
+
+            if ($checkedInConflict) {
+                return ['error' => 'A booking has already checked in during that maintenance window. Choose a time range that does not overlap it.'];
             }
 
             $inProgressConflict = AvailabilityService::closureConflictBookings($report->unit->bookings())
