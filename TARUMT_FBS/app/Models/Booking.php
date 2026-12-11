@@ -128,6 +128,19 @@ class Booking extends Model
             });
     }
 
+    public function scopeHeldSplit($query)
+    {
+        return $query->where('status', 'pending')
+            ->whereHas('payments', function ($query) {
+                $query->where('status', 'pending')
+                    ->whereHas('shares')
+                    ->where(function ($query) {
+                        $query->where('due_at', '>', now())
+                            ->orWhereHas('shares', fn ($query) => $query->where('status', 'paid'));
+                    });
+            });
+    }
+
     public function isHeldOpenMatch(): bool
     {
         return static::heldOpenMatch()->whereKey($this->id)->exists();

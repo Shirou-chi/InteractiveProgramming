@@ -530,7 +530,7 @@ class OpenMatchSeatsTest extends TestCase
         $this->travelTo('2026-12-07 11:00:00');
 
         $this->assertFalse($booking->isHeldOpenMatch());
-        $this->assertFalse(BookingRules::activeBookings()->whereKey($booking->id)->exists());
+        $this->assertTrue(BookingRules::activeBookings()->whereKey($booking->id)->exists());
         $this->post('/split', ['payment_id' => $payment->id])->assertSessionHas('warning', 'This bill is already split.');
     }
 

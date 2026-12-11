@@ -11,6 +11,7 @@ use App\Models\Payment;
 use App\Models\PaymentShare;
 use App\Models\Refund;
 use App\Models\User;
+use App\Services\BookingRules;
 use App\Services\RefundService;
 use Database\Seeders\DemoSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -317,5 +318,60 @@ class M4LeftoverStateTest extends TestCase
         $this->travelTo('2026-12-07 10:20:00');
 
         $this->get('/split/status?payment=' . $payment->id)->assertOk()->assertDontSee('Pay my share');
+    }
+
+    private function splitBookingFromHalfAnHourAgo($dueAt, string $hostShare): Booking
+    {
+        $host = $this->member('Chong Mei Ling', 'chong@student.tarc.edu.my', 'M0002');
+        $booking = Booking::create([
+            'member_id' => $host->user_id,
+            'unit_id' => $this->demoMember()->bookings()->first()->unit_id,
+            'booking_as' => 'alumni',
+            'starts_at' => '2026-12-08 11:00:00',
+            'ends_at' => '2026-12-08 12:00:00',
+            'status' => 'pending',
+            'qr_token' => Str::random(32),
+        ]);
+        $booking->forceFill(['created_at' => now()->subMinutes(30)])->save();
+        $payment = Payment::create([
+            'booking_id' => $booking->id,
+            'type' => 'booking',
+            'status' => 'pending',
+            'subtotal' => 15.00,
+            'discount' => 0,
+            'sst' => 0.90,
+            'fee' => 2.00,
+            'amount' => 17.90,
+            'due_at' => $dueAt,
+        ]);
+        $this->share($payment, $host, 8.95, $hostShare)->update(['paid_at' => $hostShare === 'paid' ? now() : null]);
+        $this->share($payment, $this->demoMember(), 8.95);
+
+        return $booking;
+    }
+
+    private function bookSameSlot()
+    {
+        return $this->post('/book', ['unit_id' => $this->demoMember()->bookings()->first()->unit_id, 'starts_at' => '2026-12-08 11:00', 'hours' => 1]);
+    }
+
+    public function test_a_split_booking_with_a_paid_share_keeps_holding_its_slot_after_15_minutes(): void
+    {
+        $this->travelTo('2026-12-07 10:00:00');
+        $booking = $this->splitBookingFromHalfAnHourAgo(now()->addHours(5), 'paid');
+
+        $this->assertTrue(BookingRules::activeBookings()->whereKey($booking->id)->exists());
+        $this->bookSameSlot()->assertRedirectContains('/book/full');
+        $this->assertSame(1, Booking::where('unit_id', $booking->unit_id)->where('starts_at', '2026-12-08 11:00:00')->count());
+    }
+
+    public function test_a_split_booking_with_no_paid_share_and_a_past_deadline_releases_its_slot(): void
+    {
+        $this->travelTo('2026-12-07 10:00:00');
+        $booking = $this->splitBookingFromHalfAnHourAgo(now()->subMinute(), 'pending');
+
+        $this->assertFalse(BookingRules::activeBookings()->whereKey($booking->id)->exists());
+        $this->bookSameSlot();
+        $this->assertSame(2, Booking::where('unit_id', $booking->unit_id)->where('starts_at', '2026-12-08 11:00:00')->count());
     }
 }
