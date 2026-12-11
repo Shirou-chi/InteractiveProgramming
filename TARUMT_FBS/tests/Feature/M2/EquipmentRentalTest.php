@@ -132,22 +132,15 @@ class EquipmentRentalTest extends TestCase
         return Notification::where('message', 'like', '%deposit for that invoice has been retained%')->count();
     }
 
-    public function test_deposit_is_refunded_when_the_payment_is_partially_refunded(): void
+    public function test_no_second_deposit_refund_on_a_partially_refunded_payment(): void
     {
-        Http::fake(['*/api/refunds' => Http::response(['data' => [
-            'paymentID' => 1,
-            'refundID' => 1,
-            'refundedAmount' => '10.00',
-            'remainingAmount' => '7.00',
-            'paymentStatus' => 'partially_refunded',
-        ]])]);
+        Http::fake();
         $booking = $this->start($this->booking($this->student->member, 'Court 1', 10, 'checked_in'));
         $rental = $this->paidRental($booking, 'partially_refunded');
 
-        $this->returnBooking($rental, [$rental->id => 0])->assertSessionMissing('warning');
+        $this->returnBooking($rental, [$rental->id => 0])->assertSessionHasNoErrors();
 
-        Http::assertSentCount(1);
-        Http::assertSent(fn ($request) => $request['paymentID'] == $rental->payment_id && $request['amount'] === '10.00');
+        Http::assertNothingSent();
     }
 
     public function test_past_rental_count_ignores_returned_lines_of_unpaid_payments(): void

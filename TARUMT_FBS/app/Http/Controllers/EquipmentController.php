@@ -447,7 +447,7 @@ class EquipmentController extends Controller
                     ->orderBy('id')
                     ->first();
 
-                if (! $payment || ! $depositRental || ! in_array($payment->status, ['paid', 'partially_refunded'], true)) {
+                if (! $payment || ! $depositRental || $payment->status !== 'paid') {
                     continue;
                 }
 
