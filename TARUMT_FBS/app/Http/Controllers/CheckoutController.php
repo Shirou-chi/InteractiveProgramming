@@ -576,7 +576,7 @@ class CheckoutController extends Controller
             return ['mismatch', null];
         }
 
-        if ($payment->type === 'equipment' && $payment->status === 'expired') {
+        if ($payment->status === 'expired') {
             return ['refund', null];
         }
 
@@ -629,7 +629,7 @@ class CheckoutController extends Controller
 
         $payment->refresh();
 
-        if ($payment->type === 'equipment' && $payment->status === 'expired') {
+        if ($payment->status === 'expired') {
             return ['refund', null];
         }
 
