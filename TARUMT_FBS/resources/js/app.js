@@ -16,7 +16,9 @@ initDatePickers();
 initDateRanges();
 initTimePickers();
 
-document.querySelectorAll('input[type="password"]').forEach((input) => {
+function initPasswordFields(root = document) {
+root.querySelectorAll('input[type="password"]:not([data-password-initialized])').forEach((input) => {
+    input.dataset.passwordInitialized = 'true';
     const field = document.createElement('div');
     field.className = 'password-field';
     input.before(field);
@@ -56,8 +58,11 @@ document.querySelectorAll('input[type="password"]').forEach((input) => {
         if (feedback?.classList.contains('invalid-feedback')) feedback.classList.add('d-block');
     }
 });
+}
 
-document.querySelectorAll('[data-password-requirements]').forEach((list) => {
+function initPasswordRequirements(root = document) {
+root.querySelectorAll('[data-password-requirements]:not([data-password-initialized])').forEach((list) => {
+    list.dataset.passwordInitialized = 'true';
     const input = document.getElementById(list.dataset.passwordInput);
     if (!input) return;
 
@@ -95,6 +100,14 @@ document.querySelectorAll('[data-password-requirements]').forEach((list) => {
     input.addEventListener('input', updateRequirements);
     input.addEventListener('change', updateRequirements);
     updateRequirements();
+});
+}
+
+initPasswordFields();
+initPasswordRequirements();
+document.addEventListener('fbs:content-updated', (event) => {
+    initPasswordFields(event.target);
+    initPasswordRequirements(event.target);
 });
 
 document.querySelector('.admin-nav [aria-current="page"]')?.scrollIntoView({ block: 'nearest' });

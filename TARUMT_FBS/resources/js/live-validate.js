@@ -114,6 +114,12 @@ document.querySelectorAll('form').forEach((form) => {
     form.noValidate = true;
 });
 
+document.addEventListener('fbs:content-updated', (event) => {
+    event.target.querySelectorAll('form').forEach((form) => {
+        form.noValidate = true;
+    });
+});
+
 ['input', 'change'].forEach((type) => {
     document.addEventListener(type, (event) => {
         const field = event.target;

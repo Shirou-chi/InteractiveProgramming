@@ -44,7 +44,19 @@ document.querySelectorAll('form[data-live-list]').forEach((form) => {
                 return;
             }
 
-            results.innerHTML = await response.text();
+            const html = await response.text();
+            if (form.hasAttribute('data-live-full-page')) {
+                const page = new DOMParser().parseFromString(html, 'text/html');
+                const nextResults = page.querySelector(form.dataset.liveList);
+                if (!nextResults) {
+                    window.location.href = url;
+                    return;
+                }
+                results.innerHTML = nextResults.innerHTML;
+            } else {
+                results.innerHTML = html;
+            }
+            results.dispatchEvent(new Event('fbs:content-updated', { bubbles: true }));
             history.replaceState(null, '', response.url);
             updateExports(new URL(response.url).searchParams.toString());
         } catch (error) {
@@ -111,7 +123,7 @@ document.querySelectorAll('form[data-live-list]').forEach((form) => {
     });
 
     form.addEventListener('change', (event) => {
-        if (event.target.matches('.picker-value')) {
+        if (event.target.matches('.picker-value') || (form.hasAttribute('data-live-selects') && event.target.matches('select'))) {
             reload();
         }
     });
