@@ -143,7 +143,7 @@ class ClosureConflictProcessor
 
     public static function closeCheckout(Booking $booking): void
     {
-        foreach ($booking->payments()->where('status', 'pending')->with('shares')->get() as $payment) {
+        foreach ($booking->payments()->whereIn('status', ['pending', 'expired'])->with('shares')->get() as $payment) {
             $session = self::closeSession($payment->reference);
 
             if ($session?->status === 'complete' && $session->payment_status === 'paid') {

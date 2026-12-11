@@ -23,6 +23,10 @@ class BookingContext
         $this->state = $state;
         $this->booking->status = $state->status();
         $this->booking->save();
+
+        if ($state->status() === 'cancelled') {
+            $this->expirePendingPayments();
+        }
     }
 
     public function getBooking()
@@ -58,6 +62,22 @@ class BookingContext
     public function reschedule($startsAt, $endsAt)
     {
         $this->state->reschedule($this, $startsAt, $endsAt);
+    }
+
+    private function expirePendingPayments()
+    {
+        $payments = $this->booking->payments()
+            ->where('status', 'pending')
+            ->whereDoesntHave('shares', function ($query) {
+                $query->where('status', 'paid');
+            })
+            ->get();
+
+        foreach ($payments as $payment) {
+            $payment->shares()->where('status', 'pending')->update(['status' => 'expired']);
+            $payment->rentalItems()->whereNull('return_status')->update(['return_status' => 'expired']);
+            $payment->update(['status' => 'expired']);
+        }
     }
 
     private function stateFor($status)
