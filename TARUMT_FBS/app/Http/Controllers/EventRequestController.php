@@ -15,6 +15,7 @@ use App\States\BookingContext;
 use App\States\BookingStateException;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\Request;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -22,6 +23,8 @@ use Illuminate\Validation\Rule;
 
 class EventRequestController extends Controller
 {
+    const PENDING_PER_PAGE = 8;
+
     private const MAX_DAYS = 7;
 
     public function create(Request $request)
@@ -292,12 +295,13 @@ class EventRequestController extends Controller
     public function pending(Request $request)
     {
         $this->admin();
-        $request->validate(['booking' => ['nullable', 'integer']]);
+        $request->validate(['booking' => ['nullable', 'integer'], 'page' => ['nullable', 'integer', 'min:1']]);
 
         BookingRules::expireOverdueEvents();
 
-        $requests = $this->pendingEvents()->get();
-        $picked = $requests->firstWhere('id', $request->integer('booking')) ?? $requests->first();
+        $all = $this->pendingEvents()->get();
+        $requests = $this->pendingPage($all, $request);
+        $picked = $all->firstWhere('id', $request->integer('booking')) ?? $requests->first();
 
         return view('booking.admin.event-approval', compact('requests', 'picked'));
     }
@@ -305,16 +309,39 @@ class EventRequestController extends Controller
     public function pendingList(Request $request)
     {
         $this->admin();
-        $request->validate(['booking' => ['nullable', 'integer']]);
+        $request->validate(['booking' => ['nullable', 'integer'], 'page' => ['nullable', 'integer', 'min:1']]);
 
         BookingRules::expireOverdueEvents();
 
-        $requests = $this->pendingEvents()->get();
-        $picked = $requests->firstWhere('id', $request->integer('booking'));
+        $all = $this->pendingEvents()->get();
+        $requests = $this->pendingPage($all, $request);
+        $picked = $all->firstWhere('id', $request->integer('booking'));
 
         return response()->json([
             'html' => view('booking.admin.partials.event-pending', compact('requests', 'picked'))->render(),
-            'count' => $requests->count(),
+            'count' => $all->count(),
+        ]);
+    }
+
+    // Splits the pending list into pages. Without a page number it opens the
+    // page that holds the picked request, so the highlighted row stays visible.
+    private function pendingPage($all, Request $request)
+    {
+        $perPage = self::PENDING_PER_PAGE;
+        $lastPage = max(1, (int) ceil($all->count() / $perPage));
+
+        if ($request->filled('page')) {
+            $page = $request->integer('page');
+        } else {
+            $index = $all->search(fn ($event) => $event->id === $request->integer('booking'));
+            $page = $index === false ? 1 : intdiv($index, $perPage) + 1;
+        }
+
+        $page = max(1, min($page, $lastPage));
+
+        return new LengthAwarePaginator($all->forPage($page, $perPage)->values(), $all->count(), $perPage, $page, [
+            'path' => route('booking.admin.event-approval'),
+            'pageName' => 'page',
         ]);
     }
 
