@@ -1,3 +1,4 @@
+{{-- Author: Low Jwen Siong (M3 Booking & Queue) --}}
 @extends('layouts.admin')
 
 @section('title', 'Event approvals')
@@ -16,7 +17,7 @@
     <header class="d-flex flex-wrap align-items-end justify-content-between gap-3 mb-4 mb-md-5">
         <div>
             <h1 class="mb-2">Event requests</h1>
-            <p class="text-body-secondary mb-0"><span data-pending-count>{{ $requests->count() }}</span> waiting for a decision. The member pays a 50% deposit after you approve.</p>
+            <p class="text-body-secondary mb-0"><span data-pending-count>{{ $requests->total() }}</span> waiting for a decision. The member pays a 50% deposit after you approve.</p>
         </div>
         <a href="{{ route('booking.admin.event-history') }}" class="btn btn-secondary"><i class="bi bi-clock-history me-1" aria-hidden="true"></i>History</a>
     </header>
@@ -32,7 +33,7 @@
     <div class="row g-4 g-xl-5">
         <div class="col-xl-4">
             <section class="card h-100" aria-labelledby="pending-title">
-                <div class="card-body" data-live-pending="{{ route('booking.admin.event-pending', ['booking' => $picked?->id], false) }}">
+                <div class="card-body" data-live-pending="{{ route('booking.admin.event-pending', ['booking' => $picked?->id, 'page' => $requests->currentPage()], false) }}">
                     @include('booking.admin.partials.event-pending')
                 </div>
             </section>

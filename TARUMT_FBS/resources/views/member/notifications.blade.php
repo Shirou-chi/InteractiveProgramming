@@ -1,3 +1,4 @@
+{{-- Author: Pee Yong Qin (M1 Member & Access) --}}
 @extends('layouts.member')
 
 @section('title', 'Notifications')
@@ -63,7 +64,7 @@
                                 <div class="flex-grow-1">
                                     <div class="{{ $unread ? 'fw-medium' : '' }}">
                                         @if ($link)
-                                            <a href="{{ $link }}" class="link-body-emphasis">{{ $item->message }}</a>
+                                            <a href="{{ route('member.notifications.open', $item->id) }}" class="link-body-emphasis">{{ $item->message }}</a>
                                         @else
                                             {{ $item->message }}
                                         @endif
@@ -109,7 +110,7 @@
                     <div class="card-body">
                         <h2 id="email-title" class="h3 mb-1">Email me about</h2>
                         <p class="small text-body-secondary mb-2">Everything shows here. Pick what also goes to your inbox.</p>
-                        <p class="small text-body-secondary mb-2">Important account decisions and booking changes are always emailed.</p>
+                        <p class="small text-body-secondary mb-2">Alumni and account decisions, changes to bookings you joined, and ban notices are always emailed.</p>
                         @foreach ($emailTypes as $type => $label)
                             <div class="d-flex align-items-center justify-content-between py-3 border-bottom">
                                 <label for="pref-{{ $type }}">{{ $label }}</label>

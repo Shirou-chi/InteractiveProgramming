@@ -1,3 +1,4 @@
+{{-- Author: TAR UMT FBS team (M1-M4) --}}
 @extends('layouts.member')
 
 @section('title', 'Home')
@@ -188,7 +189,7 @@
                                 <span class="col-auto"><span class="dot text-primary" aria-hidden="true"></span></span>
                                 <span class="col">
                                     @if ($notification->link())
-                                        <a href="{{ $notification->link() }}" class="d-block fw-medium link-body-emphasis">{{ $notification->message }}</a>
+                                        <a href="{{ route('member.notifications.open', $notification->id) }}" class="d-block fw-medium link-body-emphasis">{{ $notification->message }}</a>
                                     @else
                                         <span class="d-block fw-medium">{{ $notification->message }}</span>
                                     @endif

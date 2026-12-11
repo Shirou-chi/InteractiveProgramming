@@ -1,3 +1,4 @@
+{{-- Author: TAR UMT FBS team (M1-M4) --}}
 @php
     $railLinks = [
         ['route' => 'home', 'icon' => 'bi-house', 'label' => 'Home', 'patterns' => ['home']],

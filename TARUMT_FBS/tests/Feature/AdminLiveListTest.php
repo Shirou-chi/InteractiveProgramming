@@ -1,5 +1,7 @@
 <?php
 
+/** Author: Low Jwen Siong (M3 Booking & Queue) */
+
 namespace Tests\Feature;
 
 use App\Models\Booking;
@@ -54,12 +56,39 @@ class AdminLiveListTest extends TestCase
         $event = Booking::whereNotNull('purpose')->where('status', 'pending')->whereNull('approved_by')->firstOrFail();
         $event->update(['purpose' => '<b>Club night</b>']);
 
-        $this->get('/admin/events')->assertOk()->assertSee('data-live-pending="/admin/events/pending?booking=' . $event->id . '"', false);
+        $this->get('/admin/events')->assertOk()->assertSee('data-live-pending="/admin/events/pending?booking=' . $event->id . '&amp;page=1"', false);
 
         $response = $this->getJson('/admin/events/pending?booking=' . $event->id)->assertOk()->assertJson(['count' => 1]);
         $this->assertStringContainsString('Pending · 1', $response->json('html'));
         $this->assertStringContainsString('&lt;b&gt;Club night&lt;/b&gt;', $response->json('html'));
         $this->assertStringContainsString('aria-current="true"', $response->json('html'));
+    }
+
+    public function test_pending_events_are_split_into_pages_of_eight(): void
+    {
+        $template = Booking::whereNotNull('purpose')->where('status', 'pending')->whereNull('approved_by')->firstOrFail();
+
+        foreach (range(1, 9) as $day) {
+            $template->replicate()->fill([
+                'purpose' => 'Extra event ' . $day,
+                'starts_at' => $template->starts_at->copy()->addDays($day),
+                'ends_at' => $template->ends_at->copy()->addDays($day),
+            ])->save();
+        }
+
+        $this->get('/admin/events')->assertOk()
+            ->assertSee('Pending · 10')
+            ->assertSee('1–8 of 10')
+            ->assertDontSee('Extra event 9');
+
+        $last = Booking::where('purpose', 'Extra event 9')->firstOrFail();
+        $this->get('/admin/events?booking=' . $last->id)->assertOk()
+            ->assertSee('9–10 of 10')
+            ->assertSee('Extra event 9')
+            ->assertSee('aria-current="true"', false);
+
+        $page = $this->getJson('/admin/events/pending?page=2')->assertOk()->assertJson(['count' => 10]);
+        $this->assertStringContainsString('9–10 of 10', $page->json('html'));
     }
 
     public function test_member_cannot_read_the_live_lists(): void

@@ -1,5 +1,7 @@
 <?php
 
+/** Author: Ching Yong Le (M2 Facility & Schedule) */
+
 namespace Database\Seeders;
 
 use App\Models\Category;

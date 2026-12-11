@@ -1,5 +1,7 @@
 <?php
 
+/** Author: Koh Kai Minn (M4 Payment & Reporting) */
+
 namespace Tests\Feature;
 
 use App\Models\Member;
@@ -400,7 +402,7 @@ class HistoryRefundTest extends TestCase
         $this->get('/payments')
             ->assertOk()
             ->assertSee('View booking')
-            ->assertSee(route('booking.manage', ['booking' => $payment->booking_id]))
+            ->assertSee(route('booking.show-ticket', ['booking' => $payment->booking_id]))
             ->assertSee('Look up a booking')
             ->assertSee(route('payment.booking-lookup'));
     }

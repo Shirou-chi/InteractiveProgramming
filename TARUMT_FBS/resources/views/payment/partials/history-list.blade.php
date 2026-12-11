@@ -1,3 +1,4 @@
+{{-- Author: Koh Kai Minn (M4 Payment & Reporting) --}}
 @if ($payments->total() === 0 && $friendShares->isEmpty())
     @if ($hasFilters)
         <p class="text-body-secondary mb-3">No payments match these filters. Try clearing some of them.</p>
@@ -51,7 +52,7 @@
                             <small class="text-body-secondary">
                                 {{ $type }} · <span class="font-monospace">{{ $payment->booking->starts_at->format('D j M, H:i') }}-{{ $payment->booking->ends_at->format('H:i') }}</span> · {{ $payment->methodLabel() }}
                                 @unless ($payment->booking->purpose)
-                                    · <a href="{{ route($payment->booking->status === 'cancelled' ? 'booking.show-ticket' : 'booking.manage', ['booking' => $payment->booking_id]) }}" class="fw-medium text-body">View booking</a>
+                                    · <a href="{{ route('booking.show-ticket', ['booking' => $payment->booking_id]) }}" class="fw-medium text-body">View booking</a>
                                 @endunless
                                 @if (in_array($payment->status, ['paid', 'partially_refunded'], true))
                                     · <a href="{{ route('payment.receipt', $payment) }}" class="fw-medium text-body">Receipt</a>
@@ -64,6 +65,9 @@
                                     @elseif ($payment->amount > 0)
                                         · <a href="{{ route('payment.refund-request', ['payment' => $payment->id]) }}" class="fw-medium text-body">Ask for a refund</a>
                                     @endif
+                                @elseif ($payment->status === 'partially_refunded')
+                                    · <a href="{{ route('payment.receipt', $payment) }}" class="fw-medium text-body">Receipt</a>
+                                    · RM{{ number_format($payment->refunds->where('status', 'approved')->sum('amount'), 2) }} refunded
                                 @elseif ($payment->status === 'pending')
                                     @if ($payment->shares->isNotEmpty())
                                         · RM{{ number_format($payment->shares->where('status', 'paid')->sum('amount'), 2) }} of RM{{ number_format($payment->amount, 2) }} paid

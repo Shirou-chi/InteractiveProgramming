@@ -1,9 +1,10 @@
 <?php
 
+/** Author: Low Jwen Siong (M3 Booking & Queue) */
+
 namespace App\Http\Controllers;
 
 use App\Models\Booking;
-use App\Models\NotificationPreference;
 use App\Models\Unit;
 use App\Observers\NotificationCenter;
 use App\Services\BookingRules;
@@ -14,6 +15,7 @@ use App\States\BookingContext;
 use App\States\BookingStateException;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\Request;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -21,6 +23,8 @@ use Illuminate\Validation\Rule;
 
 class EventRequestController extends Controller
 {
+    const PENDING_PER_PAGE = 8;
+
     private const MAX_DAYS = 7;
 
     public function create(Request $request)
@@ -291,12 +295,13 @@ class EventRequestController extends Controller
     public function pending(Request $request)
     {
         $this->admin();
-        $request->validate(['booking' => ['nullable', 'integer']]);
+        $request->validate(['booking' => ['nullable', 'integer'], 'page' => ['nullable', 'integer', 'min:1']]);
 
         BookingRules::expireOverdueEvents();
 
-        $requests = $this->pendingEvents()->get();
-        $picked = $requests->firstWhere('id', $request->integer('booking')) ?? $requests->first();
+        $all = $this->pendingEvents()->get();
+        $requests = $this->pendingPage($all, $request);
+        $picked = $all->firstWhere('id', $request->integer('booking')) ?? $requests->first();
 
         return view('booking.admin.event-approval', compact('requests', 'picked'));
     }
@@ -304,16 +309,39 @@ class EventRequestController extends Controller
     public function pendingList(Request $request)
     {
         $this->admin();
-        $request->validate(['booking' => ['nullable', 'integer']]);
+        $request->validate(['booking' => ['nullable', 'integer'], 'page' => ['nullable', 'integer', 'min:1']]);
 
         BookingRules::expireOverdueEvents();
 
-        $requests = $this->pendingEvents()->get();
-        $picked = $requests->firstWhere('id', $request->integer('booking'));
+        $all = $this->pendingEvents()->get();
+        $requests = $this->pendingPage($all, $request);
+        $picked = $all->firstWhere('id', $request->integer('booking'));
 
         return response()->json([
             'html' => view('booking.admin.partials.event-pending', compact('requests', 'picked'))->render(),
-            'count' => $requests->count(),
+            'count' => $all->count(),
+        ]);
+    }
+
+    // Splits the pending list into pages. Without a page number it opens the
+    // page that holds the picked request, so the highlighted row stays visible.
+    private function pendingPage($all, Request $request)
+    {
+        $perPage = self::PENDING_PER_PAGE;
+        $lastPage = max(1, (int) ceil($all->count() / $perPage));
+
+        if ($request->filled('page')) {
+            $page = $request->integer('page');
+        } else {
+            $index = $all->search(fn ($event) => $event->id === $request->integer('booking'));
+            $page = $index === false ? 1 : intdiv($index, $perPage) + 1;
+        }
+
+        $page = max(1, min($page, $lastPage));
+
+        return new LengthAwarePaginator($all->forPage($page, $perPage)->values(), $all->count(), $perPage, $page, [
+            'path' => route('booking.admin.event-approval'),
+            'pageName' => 'page',
         ]);
     }
 
@@ -483,13 +511,10 @@ class EventRequestController extends Controller
     {
         $user = $booking->member->user;
 
-        NotificationCenter::send($user, 'event_decision', $message, $link, $options + ['buttonText' => $button]);
-
-        $emailed = NotificationPreference::where('user_id', $user->id)->where('type', 'event_decision')->value('send_email');
-
-        if (! $emailed) {
-            EmailService::send($user->email, $subject, $message, $button, $link, $options);
-        }
+        NotificationCenter::send($user, 'event_decision', $message, $link, $options + [
+            'buttonText' => $button,
+            'emailSubject' => $subject,
+        ]);
     }
 
     private function depositFor(Booking $booking)
@@ -571,7 +596,7 @@ class EventRequestController extends Controller
     {
         $paid = $event->payments()
             ->where(function ($query) {
-                $query->where('status', 'paid')->orWhereHas('shares', function ($query) {
+                $query->whereIn('status', ['paid', 'partially_refunded'])->orWhereHas('shares', function ($query) {
                     $query->where('status', 'paid');
                 });
             })
@@ -602,7 +627,7 @@ class EventRequestController extends Controller
     {
         $paid = $event->payments()
             ->where(function ($query) {
-                $query->where('status', 'paid')->orWhereHas('shares', function ($query) {
+                $query->whereIn('status', ['paid', 'partially_refunded'])->orWhereHas('shares', function ($query) {
                     $query->where('status', 'paid');
                 });
             })

@@ -1,5 +1,7 @@
 <?php
 
+/** Author: Ching Yong Le (M2 Facility & Schedule) */
+
 namespace App\Services;
 
 use App\Models\Booking;
@@ -108,7 +110,8 @@ class AvailabilityService
                     ->orWhereNotNull('approved_by')
                     ->orWhereNotNull('purpose')
                     ->orWhere('created_at', '>', now()->subMinutes(self::PENDING_HOLD_MINUTES))
-                    ->orWhere(fn ($query) => $query->heldOpenMatch());
+                    ->orWhere(fn ($query) => $query->heldOpenMatch())
+                    ->orWhere(fn ($query) => $query->heldSplit());
             });
     }
 

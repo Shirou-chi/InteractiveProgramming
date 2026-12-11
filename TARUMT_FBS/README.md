@@ -13,7 +13,7 @@ cd TARUMT_FBS
 composer install
 cp .env.example .env
 php artisan key:generate
-php artisan migrate    # after starting MySQL and creating tarumt_fbs
+php artisan migrate --seed    # after starting MySQL and creating tarumt_fbs (or load database/sql/fbs.sql instead, see below)
 npm ci
 npm run build        # or keep `npm run dev` running in a second terminal while you edit
 php artisan serve
@@ -22,6 +22,17 @@ php artisan serve
 Then open http://localhost:8000.
 
 `.env.example` has the team MySQL settings (`DB_CONNECTION=mysql`, database `tarumt_fbs`, user `root`, empty password). Start MySQL and create that database before running registration or login. The default `MAIL_MAILER=log` writes registration codes to `storage/logs/laravel.log` for local development. Public signup never creates admin accounts; an existing admin record is required for admin login.
+
+Two `.env` lines must stay set (both are already in `.env.example`):
+
+- `MODULE_API_KEY=local-dev-key` (any non-empty value): the modules call each other's web services on the same app, and the payment status service rejects calls without this key.
+- `PHP_CLI_SERVER_WORKERS=4`: the app calls its own `/api` routes, so a single-worker `php artisan serve` waits on itself and the page hangs.
+
+The seed creates demo logins `demo@student.tarc.edu.my` (member) and `admin@tarc.edu.my` (admin), both with password `password`.
+
+### Load the database from the SQL script
+
+`database/sql/fbs.sql` creates the `tarumt_fbs` database, all tables and the same seed data as `php artisan migrate --seed`. Load it with `mysql -u root < database/sql/fbs.sql` (it drops and recreates each table, so only run it on a database you can wipe).
 
 ### Send verification codes with Resend
 
@@ -79,7 +90,7 @@ Other shared files:
 - `resources/js/app.js`: Bootstrap JS, the countdown chip, the `<x-dropdown>` picker and the slot picker (put `data-slot-grid` on the box around a slot grid). Page-only JS goes in a small `@push('scripts')` block.
 - `routes/web.php`: one `Route::view()` per screen. Route name = view name.
 
-Every file starts with a header comment naming the module, owner and screen ID.
+Every file we wrote starts with an author comment naming the owner and module, for example `{{-- Author: Low Jwen Siong (M3 Booking & Queue) --}}` in Blade or `/** Author: Koh Kai Minn (M4 Payment & Reporting) */` after `<?php`. Shared files (layouts, components, routes, theme) say `TAR UMT FBS team (M1-M4)`. Untouched Laravel defaults (most of `config/`, `public/index.php`) have no header.
 
 ### Components (`resources/views/components/`)
 
@@ -102,7 +113,7 @@ The member layout shows the signed-in user's name and initials. Guests see no av
 2. Create `resources/views/booking/history.blade.php`:
 
 ```blade
-{{-- Module: M3 Booking & Queue | Owner: Low Jwen Siong | Screen 3.15 Booking history --}}
+{{-- Author: Low Jwen Siong (M3 Booking & Queue) --}}
 @extends('layouts.member')
 
 @section('title', 'Booking history')

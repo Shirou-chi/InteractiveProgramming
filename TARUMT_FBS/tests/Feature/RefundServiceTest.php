@@ -1,5 +1,7 @@
 <?php
 
+/** Author: Koh Kai Minn (M4 Payment & Reporting) */
+
 namespace Tests\Feature;
 
 use App\Mail\BasicMail;
@@ -140,10 +142,10 @@ class RefundServiceTest extends TestCase
         Mail::assertNothingSent();
     }
 
-    public function test_payment_with_an_open_refund_is_skipped(): void
+    public function test_payment_with_an_approved_refund_is_skipped(): void
     {
         $payment = $this->paidPayment();
-        Refund::create(['payment_id' => $payment->id, 'amount' => 17.90, 'reason' => 'Court was flooded', 'status' => 'pending', 'requested_at' => now()]);
+        Refund::create(['payment_id' => $payment->id, 'amount' => 17.90, 'reason' => 'Court was flooded', 'status' => 'approved', 'requested_at' => now()]);
 
         $this->assertSame(0, RefundService::refundBooking($payment->booking, 'Booking cancelled before cut-off'));
 

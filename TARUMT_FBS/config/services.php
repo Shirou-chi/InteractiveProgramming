@@ -1,5 +1,7 @@
 <?php
 
+/** Author: TAR UMT FBS team (M1-M4) */
+
 return [
 
     /*
@@ -46,7 +48,7 @@ return [
     ],
 
     'refund_service' => [
-        'url' => env('REFUND_API_URL'),
+        'url' => env('REFUND_SERVICE_URL'),
     ],
 
     'booking_service' => [

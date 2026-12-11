@@ -1,5 +1,7 @@
 <?php
 
+/** Author: Koh Kai Minn (M4 Payment & Reporting) */
+
 namespace App\Services;
 
 use Illuminate\Http\Client\ConnectionException;

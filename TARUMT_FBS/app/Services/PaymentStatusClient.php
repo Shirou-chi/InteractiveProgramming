@@ -1,5 +1,7 @@
 <?php
 
+/** Author: Low Jwen Siong (M3 Booking & Queue) */
+
 namespace App\Services;
 
 use Illuminate\Http\Client\ConnectionException;

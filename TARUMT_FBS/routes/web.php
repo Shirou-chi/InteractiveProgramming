@@ -1,5 +1,7 @@
 <?php
 
+/** Author: TAR UMT FBS team (M1-M4) */
+
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\PasswordResetController;
 use App\Http\Controllers\Auth\RegistrationController;
@@ -64,6 +66,7 @@ Route::middleware(['auth', 'can:access-member'])->group(function (): void {
     Route::post('/penalties/{id}/appeal', [PenaltyController::class, 'appeal'])->whereNumber('id')->name('member.penalty.appeal');
     Route::get('/notifications', [NotificationController::class, 'index'])->name('member.notifications');
     Route::get('/notifications/unread-count', [NotificationController::class, 'unreadCount'])->name('member.notifications.unread');
+    Route::get('/notifications/{id}/open', [NotificationController::class, 'open'])->whereNumber('id')->name('member.notifications.open');
     Route::post('/notifications/read-all', [NotificationController::class, 'markAllRead'])->name('member.notifications.read-all');
     Route::post('/notifications/preferences', [NotificationController::class, 'savePreferences'])->name('member.notifications.preferences');
     Route::post('/notifications/{id}/read', [NotificationController::class, 'markRead'])->whereNumber('id')->name('member.notifications.read');
@@ -229,4 +232,5 @@ Route::middleware(['auth', 'can:access-admin'])->group(function (): void {
 });
 
 Route::get('/api/payment-status', [PaymentApiController::class, 'status'])->middleware('throttle:60,1')->name('payment.api.status');
+Route::post('/api/refunds', [PaymentApiController::class, 'refund'])->middleware('throttle:30,1')->name('payment.api.refund');
 Route::get('/api/member/eligibility', [MemberApiController::class, 'eligibility'])->middleware('throttle:eligibility')->name('member.api.eligibility');

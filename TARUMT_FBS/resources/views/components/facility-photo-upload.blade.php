@@ -1,3 +1,4 @@
+{{-- Author: Ching Yong Le (M2 Facility & Schedule) --}}
 @props(['id', 'label', 'error' => null, 'firstPhotoCover' => false, 'maxPhotos' => \App\Models\Facility::MAX_PHOTOS])
 
 <label for="{{ $id }}" class="form-label">{{ $label }}</label>

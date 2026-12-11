@@ -1,3 +1,4 @@
+// Author: TAR UMT FBS team (M1-M4)
 $bg:            #0B0D10;
 $surface:       #15181D;
 $surface-2:     #1D2127;
@@ -797,6 +798,10 @@ a:focus-visible,
 @include media-breakpoint-up(md) { .m3-sticky-bar { bottom: 0; } }
 .m3-match { display: grid; grid-template-columns: 5.5rem minmax(0, 1fr); align-items: center; gap: 1rem; }
 .m3-match-players { grid-column: 1 / -1; }
+// Picked row in the admin pending-events list: Bootstrap drops the top border on
+// every list item after the first, so pull the row up 1px and draw all four sides.
+.list-group-item.m3-picked { position: relative; z-index: 2; border-color: var(--fbs-lime); }
+.list-group-item.m3-picked:not(:first-child) { margin-top: calc(-1 * var(--bs-list-group-border-width)); border-top-width: var(--bs-list-group-border-width); }
 .m3-match > :last-child { justify-self: end; }
 @include media-breakpoint-up(xl) {
     .m3-match { grid-template-columns: 7rem 15rem minmax(0, 1fr) 6rem 8.5rem; column-gap: 1.5rem; }

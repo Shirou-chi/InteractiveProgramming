@@ -1,3 +1,4 @@
+{{-- Author: Ching Yong Le (M2 Facility & Schedule) --}}
 @php
     $descriptionError = $showErrors ? $errors->first('description') : '';
     $photoError = $showErrors ? $errors->first('photo') : '';

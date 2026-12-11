@@ -1,5 +1,7 @@
 <?php
 
+/** Author: Koh Kai Minn (M4 Payment & Reporting) */
+
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
@@ -70,6 +72,11 @@ class Payment extends Model
     public function refunds(): HasMany
     {
         return $this->hasMany(Refund::class);
+    }
+
+    public function isPartlyPaid()
+    {
+        return $this->status === 'pending' && $this->shares()->where('status', 'paid')->exists();
     }
 
     public function hasRejectedRequest()

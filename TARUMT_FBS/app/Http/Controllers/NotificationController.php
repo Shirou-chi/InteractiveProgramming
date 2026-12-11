@@ -1,5 +1,7 @@
 <?php
 
+/** Author: Pee Yong Qin (M1 Member & Access) */
+
 namespace App\Http\Controllers;
 
 use App\Models\Notification;
@@ -55,6 +57,17 @@ class NotificationController extends Controller
         }
 
         return redirect(url()->previous(route('member.notifications')) . '#n' . $notification->id);
+    }
+
+    public function open($id)
+    {
+        $notification = Notification::where('user_id', Auth::id())->findOrFail($id);
+
+        if ($notification->read_at === null) {
+            $notification->update(['read_at' => now()]);
+        }
+
+        return redirect()->to($notification->link() ?? route('member.notifications'));
     }
 
     public function markAllRead()

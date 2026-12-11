@@ -1,5 +1,7 @@
 <?php
 
+/** Author: Koh Kai Minn (M4 Payment & Reporting) */
+
 namespace App\Http\Controllers;
 
 use App\Models\Member;
@@ -148,6 +150,8 @@ class SplitPaymentController extends CheckoutController
 
     public function status(Request $request)
     {
+        OpenMatchSeats::releaseUnpaid();
+
         $memberId = Member::current()?->user_id;
 
         $payment = Payment::with('booking.unit.facility', 'booking.member.user', 'shares.member.user')

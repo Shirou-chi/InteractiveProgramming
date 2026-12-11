@@ -1,5 +1,7 @@
 <?php
 
+/** Author: Low Jwen Siong (M3 Booking & Queue) */
+
 namespace App\Http\Controllers;
 
 use App\Models\Booking;
@@ -8,6 +10,7 @@ use App\Models\Facility;
 use App\Models\Member;
 use App\Models\OpenMatch;
 use App\Models\PaymentShare;
+use App\Models\Refund;
 use App\Models\Unit;
 use App\Observers\NotificationCenter;
 use App\Services\BookingChangeNotifier;
@@ -415,7 +418,9 @@ class BookingController extends Controller
             $amount = 0;
 
             foreach ($booking->payments as $payment) {
-                if ($payment->amount <= 0 || $payment->refunds->whereIn('status', ['pending', 'approved'])->isNotEmpty()) {
+                $partlyRefunded = $payment->status === 'partially_refunded';
+
+                if ($payment->amount <= 0 || (! $partlyRefunded && $payment->refunds->whereIn('status', ['pending', 'approved'])->isNotEmpty())) {
                     continue;
                 }
 
@@ -424,6 +429,8 @@ class BookingController extends Controller
                     if (in_array($payment->status, ['paid', 'pending'])) {
                         $amount += $payment->shares->where('status', 'paid')->where('member_id', $booking->member_id)->sum('amount');
                     }
+                } elseif ($partlyRefunded) {
+                    $amount += $payment->amount - $payment->refunds->where('status', 'approved')->sum('amount');
                 } elseif ($payment->status === 'paid') {
                     $amount += $payment->amount;
                 }
@@ -540,7 +547,10 @@ class BookingController extends Controller
         }
 
         $isOwner = $booking->member_id == $this->member()->user_id;
-        $paid = (float) $booking->payments()->where('status', 'paid')->sum('amount');
+        $paid = (float) $booking->payments()->whereIn('status', ['paid', 'partially_refunded'])->sum('amount');
+        $paid = $paid - (float) Refund::where('status', 'approved')
+            ->whereIn('payment_id', $booking->payments()->where('status', 'partially_refunded')->select('id'))
+            ->sum('amount');
         $paid = $paid + (float) PaymentShare::where('status', 'paid')
             ->whereHas('payment', fn ($query) => $query->where('booking_id', $booking->id)->where('status', 'pending'))
             ->sum('amount');
@@ -728,7 +738,7 @@ class BookingController extends Controller
     {
         $paid = $booking->payments()
             ->where(function ($query) {
-                $query->where('status', 'paid')->orWhereHas('shares', function ($query) {
+                $query->whereIn('status', ['paid', 'partially_refunded'])->orWhereHas('shares', function ($query) {
                     $query->where('status', 'paid');
                 });
             })
@@ -761,7 +771,7 @@ class BookingController extends Controller
             return PaymentStatusClient::$message;
         }
 
-        if (! $payment || ! in_array($payment['paymentStatus'] ?? null, ['paid', 'free'])) {
+        if (! $payment || ! in_array($payment['paymentStatus'] ?? null, ['paid', 'partially_refunded', 'free'])) {
             return null;
         }
 

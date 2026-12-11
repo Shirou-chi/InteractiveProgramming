@@ -1,5 +1,7 @@
 <?php
 
+/** Author: Koh Kai Minn (M4 Payment & Reporting) */
+
 namespace App\Http\Controllers;
 
 use App\Models\Admin;
@@ -363,22 +365,12 @@ class RefundController extends Controller
             abort(403);
         }
 
-        $unfinishedSplit = $refund->payment->status === 'pending'
-            && $refund->payment->shares()->where('status', 'paid')->exists();
-
-        if ($refund->payment->status !== 'paid' && ! $unfinishedSplit) {
-            return redirect()->route('payment.admin.refunds', $this->adminBack($request, $refund))
-                ->withErrors(['refund' => 'This payment is no longer paid, so it cannot be refunded.']);
-        }
-
-        $result = RefundService::refundPayment($refund->payment);
+        $result = RefundService::approveRequest($refund, $admin->user_id);
 
         if (! $result['ok']) {
             return redirect()->route('payment.admin.refunds', $this->adminBack($request, $refund))
-                ->withErrors(['stripe' => $result['message']]);
+                ->withErrors([$result['code'] === 'not_refundable' ? 'refund' : 'stripe' => $result['message']]);
         }
-
-        $refund->update(['status' => 'approved', 'reviewed_by' => $admin->user_id]);
 
         $cancelled = DB::transaction(function () use ($refund) {
             if ($refund->payment->type === 'equipment') {

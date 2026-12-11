@@ -1,5 +1,7 @@
 <?php
 
+/** Author: TAR UMT FBS team (M1-M4) */
+
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -17,6 +19,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->trustProxies(at: env('TRUSTED_PROXIES', '127.0.0.1,::1'), headers: Request::HEADER_X_FORWARDED_FOR | Request::HEADER_X_FORWARDED_PORT | Request::HEADER_X_FORWARDED_PROTO);
         $middleware->trustHosts();
         $middleware->redirectGuestsTo(fn (Request $request) => $request->is('admin*') ? route('admin-login') : route('login'));
+        $middleware->validateCsrfTokens(except: ['api/refunds']);
         $middleware->web(append: [AuthenticateSession::class, RequireAdminPasswordChange::class]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

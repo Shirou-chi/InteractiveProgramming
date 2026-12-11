@@ -1,5 +1,7 @@
 <?php
 
+/** Author: Koh Kai Minn (M4 Payment & Reporting) */
+
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
@@ -10,6 +12,7 @@ class Refund extends Model
     protected $fillable = [
         'payment_id',
         'payment_share_id',
+        'request_id',
         'amount',
         'reason',
         'status',

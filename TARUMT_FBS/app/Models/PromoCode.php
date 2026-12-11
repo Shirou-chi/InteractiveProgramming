@@ -1,5 +1,7 @@
 <?php
 
+/** Author: Koh Kai Minn (M4 Payment & Reporting) */
+
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
@@ -38,7 +40,7 @@ class PromoCode extends Model
     private static function countsAsUse($payments)
     {
         return $payments->where(function ($query) {
-            $query->where('status', 'paid')
+            $query->whereIn('status', ['paid', 'partially_refunded'])
                 ->orWhere(function ($query) {
                     $query->where('status', 'pending')->where('due_at', '>', now());
                 });

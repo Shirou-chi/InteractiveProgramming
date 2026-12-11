@@ -1,11 +1,13 @@
 <?php
 
+/** Author: Pee Yong Qin (M1 Member & Access) */
+
 namespace App\Http\Controllers;
 
 use App\Models\AlumniProfile;
 use App\Models\AuditLog;
 use App\Models\User;
-use App\Services\EmailService;
+use App\Observers\NotificationCenter;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -104,13 +106,14 @@ class AdminUserController extends Controller
         });
 
         try {
-            EmailService::send(
-                $user->email,
-                'TAR UMT FBS: Account suspended',
+            NotificationCenter::send(
+                $user,
+                'account',
                 'Your TAR UMT FBS account has been suspended. Reason: '.trim($data['reason']),
                 null,
-                null,
                 [
+                    'forceEmail' => true,
+                    'emailSubject' => 'TAR UMT FBS: Account suspended',
                     'heading' => 'Your account has been suspended',
                     'badge' => 'Suspended',
                     'badgeTone' => 'danger',
@@ -143,16 +146,18 @@ class AdminUserController extends Controller
         });
 
         try {
-            EmailService::send(
-                $user->email,
-                'TAR UMT FBS: Account restored',
+            NotificationCenter::send(
+                $user,
+                'account',
                 'Your TAR UMT FBS account has been restored. You can sign in again.',
-                'Sign in',
                 route('login'),
                 [
+                    'forceEmail' => true,
+                    'emailSubject' => 'TAR UMT FBS: Account restored',
                     'heading' => 'Your account is active again',
                     'badge' => 'Restored',
                     'badgeTone' => 'success',
+                    'buttonText' => 'Sign in',
                 ]
             );
         } catch (\Throwable $e) {

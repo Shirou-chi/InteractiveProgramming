@@ -1,5 +1,7 @@
 <?php
 
+/** Author: Low Jwen Siong (M3 Booking & Queue) */
+
 namespace App\Models;
 
 use App\Services\BookingRules;
@@ -122,6 +124,19 @@ class Booking extends Model
                     ->where('due_at', '>', now()->subHours(OpenMatchSeats::REST_HOURS))
                     ->whereHas('shares', function ($query) {
                         $query->where('status', 'paid')->whereColumn('payment_shares.member_id', 'bookings.member_id');
+                    });
+            });
+    }
+
+    public function scopeHeldSplit($query)
+    {
+        return $query->where('status', 'pending')
+            ->whereHas('payments', function ($query) {
+                $query->where('status', 'pending')
+                    ->whereHas('shares')
+                    ->where(function ($query) {
+                        $query->where('due_at', '>', now())
+                            ->orWhereHas('shares', fn ($query) => $query->where('status', 'paid'));
                     });
             });
     }
