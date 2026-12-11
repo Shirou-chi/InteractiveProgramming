@@ -14,7 +14,6 @@ use App\Http\Controllers\AdminPasswordController;
 use App\Http\Controllers\MemberProfileController;
 use App\Http\Controllers\BookingApiController;
 use App\Http\Controllers\BookingController;
-use App\Http\Controllers\BookingLookupController;
 use App\Http\Controllers\CheckInController;
 use App\Http\Controllers\CheckoutController;
 use App\Http\Controllers\EventPaymentController;
@@ -211,7 +210,6 @@ Route::middleware(['auth', 'can:access-member'])->group(function (): void {
     Route::get('/payments/shares/{share}/receipt', [PaymentHistoryController::class, 'shareReceipt'])->whereNumber('share')->name('payment.share-receipt');
     Route::get('/payments/{payment}/receipt', [PaymentHistoryController::class, 'receipt'])->name('payment.receipt');
     Route::get('/payments/{payment}/calendar.ics', [PaymentHistoryController::class, 'calendar'])->name('payment.calendar');
-    Route::get('/payments/booking-lookup', [BookingLookupController::class, 'show'])->name('payment.booking-lookup');
 });
 Route::middleware(['auth', 'can:access-admin'])->group(function (): void {
     Route::get('/admin/promo-codes', [PromoCodeController::class, 'index'])->name('payment.admin.promo-codes');

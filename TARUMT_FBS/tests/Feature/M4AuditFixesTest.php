@@ -5,7 +5,6 @@
 namespace Tests\Feature;
 
 use App\Models\Booking;
-use App\Models\BookingParticipant;
 use App\Models\Member;
 use App\Models\Payment;
 use App\Models\PromoCode;
@@ -371,41 +370,6 @@ class M4AuditFixesTest extends TestCase
         Http::assertSent(function ($request) {
             return str_contains($request->url(), 'payments.test') && $request->hasHeader('X-Module-Key', 'shared-secret');
         });
-    }
-
-    public function test_lookup_shows_own_and_joined_bookings_but_not_other_members_bookings(): void
-    {
-        $this->asMember();
-        $own = $this->demoMember()->bookings()->first();
-        $other = Booking::where('member_id', '!=', $this->demoMember()->user_id)->firstOrFail();
-
-        $this->get('/payments/booking-lookup?bookingID=' . $other->id)
-            ->assertOk()
-            ->assertSee('No booking found');
-
-        Http::assertNotSent(fn ($request) => str_contains($request->url(), '/api/booking-details'));
-
-        BookingParticipant::create(['booking_id' => $other->id, 'member_id' => $this->demoMember()->user_id]);
-
-        foreach ([$own, $other] as $booking) {
-            $this->get('/payments/booking-lookup?bookingID=' . $booking->id)
-                ->assertOk()
-                ->assertDontSee('No booking found');
-        }
-
-        Http::assertSent(fn ($request) => str_contains($request->url(), '/api/booking-details') && $request['bookingID'] == $other->id);
-    }
-
-    public function test_lookup_shows_an_admin_any_booking(): void
-    {
-        $admin = User::where('email', 'admin@tarc.edu.my')->firstOrFail();
-        Member::create(['user_id' => $admin->id, 'member_no' => 'M0099', 'joined_at' => now(), 'email' => $admin->email]);
-        $this->actingAs($admin);
-        $other = Booking::where('member_id', '!=', $admin->id)->firstOrFail();
-
-        $this->get('/payments/booking-lookup?bookingID=' . $other->id)
-            ->assertOk()
-            ->assertDontSee('No booking found');
     }
 
     public function test_split_is_refused_when_a_share_would_be_under_two_ringgit(): void
