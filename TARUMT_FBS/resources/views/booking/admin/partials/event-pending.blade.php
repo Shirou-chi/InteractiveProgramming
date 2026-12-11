@@ -4,7 +4,7 @@
     @forelse ($requests as $item)
         @php $isPicked = $item->id === $picked?->id; @endphp
         <a href="{{ route('booking.admin.event-approval', ['booking' => $item->id, 'page' => $requests->currentPage()]) }}"
-           class="list-group-item list-group-item-action bg-transparent py-3 {{ $isPicked ? 'border-primary' : '' }}"
+           class="list-group-item list-group-item-action bg-transparent py-3 {{ $isPicked ? 'm3-picked' : '' }}"
            @if ($isPicked) aria-current="true" @endif>
             <span class="d-block fw-medium">{{ $item->purpose }}</span>
             <small class="text-body-secondary">{{ $item->starts_at->format('D j M') }} · {{ $item->unit->facility->name }}</small>
