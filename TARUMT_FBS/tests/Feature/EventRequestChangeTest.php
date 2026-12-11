@@ -69,6 +69,10 @@ class EventRequestChangeTest extends TestCase
                     return [json_encode($session), 200, []];
                 }
 
+                if ($method === 'get' && $path === '/v1/refunds') {
+                    return [json_encode(['object' => 'list', 'data' => [], 'has_more' => false, 'url' => '/v1/refunds']), 200, []];
+                }
+
                 return [json_encode(['id' => 're_' . count($this->calls), 'object' => 'refund', 'status' => 'succeeded']), 200, []];
             }
         };
@@ -406,7 +410,7 @@ class EventRequestChangeTest extends TestCase
         $posts = collect($stripe->calls)->where(0, 'post')->pluck(1)->all();
         $this->assertContains('/v1/checkout/sessions/cs_open/expire', $posts);
         $this->assertNotContains('/v1/checkout/sessions/cs_paid/expire', $posts);
-        $this->assertSame(['pi_paid'], collect($stripe->calls)->where(1, '/v1/refunds')->pluck('2.payment_intent')->all());
+        $this->assertSame(['pi_paid'], collect($stripe->calls)->where(0, 'post')->where(1, '/v1/refunds')->pluck('2.payment_intent')->all());
         $this->assertSame('cancelled', $event->fresh()->status);
         $this->assertSame('refunded', $deposit->fresh()->status);
         $this->assertSame('cancelled', $balance->fresh()->status);
