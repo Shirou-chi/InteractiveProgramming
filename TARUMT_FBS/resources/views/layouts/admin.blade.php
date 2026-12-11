@@ -43,16 +43,16 @@
 <body>
     <a class="visually-hidden-focusable btn btn-primary position-absolute m-2" href="#main">Skip to content</a>
 
-    <div class="d-lg-flex">
+    <div class="d-xl-flex">
     <aside class="admin-sidebar">
-        <div class="offcanvas-lg offcanvas-start" tabindex="-1" id="adminNav" aria-labelledby="adminNavLabel">
+        <div class="offcanvas-xl offcanvas-start" tabindex="-1" id="adminNav" aria-labelledby="adminNavLabel">
             <div class="offcanvas-body d-flex flex-column h-100 p-3">
                 <div class="d-flex align-items-center mb-3 px-1">
                     <a href="{{ route('admin-home') }}" class="d-flex align-items-center gap-2 text-body text-decoration-none">
                         <span class="brand-mark">T</span>
                         <span class="lh-sm" id="adminNavLabel"><strong class="d-block">TAR UMT</strong><small class="text-body-secondary">Facility Booking</small></span>
                     </a>
-                    <button type="button" class="btn-close d-lg-none ms-auto" data-bs-dismiss="offcanvas" data-bs-target="#adminNav" aria-label="Close menu"></button>
+                    <button type="button" class="btn-close d-xl-none ms-auto" data-bs-dismiss="offcanvas" data-bs-target="#adminNav" aria-label="Close menu"></button>
                 </div>
 
                 <nav class="admin-nav flex-grow-1 overflow-y-auto mb-3" aria-label="Admin">
@@ -100,7 +100,7 @@
 
     <div class="admin-main">
         <header class="status-strip d-flex align-items-center gap-3">
-            <button class="btn btn-secondary btn-sm icon-btn d-lg-none" type="button" data-bs-toggle="offcanvas" data-bs-target="#adminNav" aria-controls="adminNav" aria-label="Open menu">
+            <button class="btn btn-secondary btn-sm icon-btn d-xl-none" type="button" data-bs-toggle="offcanvas" data-bs-target="#adminNav" aria-controls="adminNav" aria-label="Open menu">
                 <i class="bi bi-list" aria-hidden="true"></i>
             </button>
             <span class="text-body">Sports Office</span>
