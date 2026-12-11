@@ -103,6 +103,12 @@ class ClosureConflictProcessor
                 $totals['refund_failures']++;
             }
 
+            try {
+                BookingChangeNotifier::facilityClosed($booking, $closure->reason);
+            } catch (\Throwable $exception) {
+                report($exception);
+            }
+
             NotificationCenter::send(
                 $booking->member->user,
                 'booking_reminder',

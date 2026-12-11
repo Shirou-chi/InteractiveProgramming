@@ -10,6 +10,7 @@ use App\Models\OpenMatch;
 use App\Models\PaymentShare;
 use App\Models\Unit;
 use App\Observers\NotificationCenter;
+use App\Services\BookingChangeNotifier;
 use App\Services\BookingPlayers;
 use App\Services\BookingRules;
 use App\Services\EmailService;
@@ -571,6 +572,12 @@ class BookingController extends Controller
 
         $booking->refresh();
 
+        try {
+            BookingChangeNotifier::cancelled($booking);
+        } catch (\Throwable $e) {
+            report($e);
+        }
+
         return redirect()->route('booking.my-bookings')
             ->with('status', 'Booking cancelled. ' . $booking->unit->name . ' is free for others now.' . $this->refund($booking));
     }
@@ -643,6 +650,7 @@ class BookingController extends Controller
         }
 
         $dayBooking = null;
+        $previousStart = $booking->starts_at->copy();
 
         try {
             BookingRules::hallFacilities();
@@ -687,6 +695,13 @@ class BookingController extends Controller
 
         if ($error) {
             return back()->withErrors($error);
+        }
+
+        $booking->refresh();
+        try {
+            BookingChangeNotifier::rescheduled($booking, $previousStart);
+        } catch (\Throwable $e) {
+            report($e);
         }
 
         return redirect()->route('booking.show-ticket', ['booking' => $booking->id])

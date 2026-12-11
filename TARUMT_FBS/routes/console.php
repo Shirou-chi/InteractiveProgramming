@@ -6,8 +6,9 @@ use App\Http\Controllers\CheckoutController;
 use App\Models\Payment;
 use App\Models\PaymentShare;
 use App\Models\User;
-use App\Services\EmailService;
+use App\Services\BookingReminderService;
 use App\Services\ClosureConflictProcessor;
+use App\Services\EmailService;
 use App\Services\NoShowProcessor;
 use App\Services\OpenMatchSeats;
 use App\Support\PasswordPolicy;
@@ -229,6 +230,14 @@ Artisan::command('payments:sync-stripe', function () {
 })->purpose('Record Stripe payments that were paid but never reached the success page');
 
 Schedule::command('payments:sync-stripe')->everyFiveMinutes();
+
+Artisan::command('bookings:remind', function (): void {
+    $count = BookingReminderService::run();
+
+    $this->info('Created '.$count.' upcoming booking reminder(s).');
+})->purpose('Remind members during the hour before a confirmed booking begins');
+
+Schedule::command('bookings:remind')->everyMinute();
 
 Artisan::command('bookings:process-no-shows', function (): void {
     $result = NoShowProcessor::run();
