@@ -105,6 +105,7 @@ class ServiceClientTest extends TestCase
         Http::assertSent(function ($request) {
             return str_starts_with($request->url(), 'http://localhost:8000/api/member/eligibility?')
                 && $request['userID'] == 5
+                && $request->header('X-Module-Key') === ['test-module-key']
                 && str_starts_with($request['requestID'], 'M4-');
         });
     }
@@ -125,7 +126,7 @@ class ServiceClientTest extends TestCase
     {
         $member = User::where('email', 'demo@student.tarc.edu.my')->firstOrFail()->member;
 
-        $result = $this->getJson('/api/member/eligibility?requestID=M4-1&timeStamp=2026-12-08 10:00:00&userID=' . $member->user_id)
+        $result = $this->withHeaders(['X-Module-Key' => 'test-module-key'])->getJson('/api/member/eligibility?requestID=M4-1&timeStamp=2026-12-08 10:00:00&userID=' . $member->user_id)
             ->assertOk()
             ->json();
 
@@ -143,7 +144,7 @@ class ServiceClientTest extends TestCase
         Member::create(['user_id' => $friend->id, 'member_no' => 'M0002', 'joined_at' => now(), 'email' => $friend->email]);
         $booking->bookingParticipants()->create(['member_id' => $friend->id]);
 
-        $this->getJson('/api/booking-details?requestID=M4-1&timeStamp=2026-12-07 10:00:00&bookingID=' . $booking->id)
+        $this->withHeaders(['X-Module-Key' => 'test-module-key'])->getJson('/api/booking-details?requestID=M4-1&timeStamp=2026-12-07 10:00:00&bookingID=' . $booking->id)
             ->assertOk()
             ->assertJsonPath('status_message', 'Booking Found')
             ->assertJsonPath('requestID', 'M4-1')
@@ -164,7 +165,7 @@ class ServiceClientTest extends TestCase
         Penalty::create(['member_id' => $member->user_id, 'amount' => 0, 'reason' => 'No-show', 'type' => 'ban', 'ends_at' => '2099-01-03 10:00:00', 'status' => 'active']);
         Penalty::create(['member_id' => $member->user_id, 'amount' => 0, 'reason' => 'Old no-show', 'type' => 'ban', 'ends_at' => '2020-01-01 10:00:00', 'status' => 'active']);
 
-        $this->getJson('/api/member/eligibility?requestID=M4-1&timeStamp=2026-12-07 10:00:00&userID=' . $member->user_id)
+        $this->withHeaders(['X-Module-Key' => 'test-module-key'])->getJson('/api/member/eligibility?requestID=M4-1&timeStamp=2026-12-07 10:00:00&userID=' . $member->user_id)
             ->assertOk()
             ->assertJsonPath('data.banned', true)
             ->assertJsonPath('data.banUntil', '2099-01-03 10:00:00');

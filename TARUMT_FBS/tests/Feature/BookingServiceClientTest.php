@@ -81,7 +81,7 @@ class BookingServiceClientTest extends TestCase
     {
         Http::fake(function ($request) {
             $url = parse_url($request->url());
-            $response = $this->getJson($url['path'] . '?' . $url['query']);
+            $response = $this->withHeaders(['X-Module-Key' => $request->header('X-Module-Key')[0] ?? ''])->getJson($url['path'] . '?' . $url['query']);
 
             return Http::response($response->json(), $response->status());
         });

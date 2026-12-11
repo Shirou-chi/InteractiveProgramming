@@ -191,7 +191,7 @@ class ScheduleGridTest extends TestCase
             ->assertOk()
             ->assertSee('data-hour="12:00" class="m2-cell m2-cell-taken" title="Booked">Taken', false);
 
-        $slot = collect($this->getJson('/api/facility/availability?' . http_build_query([
+        $slot = collect($this->withHeaders(['X-Module-Key' => 'test-module-key'])->getJson('/api/facility/availability?' . http_build_query([
             'requestID' => 'hall-1', 'timeStamp' => '2027-01-04 10:30:00', 'facilityID' => $badminton->id, 'date' => '2027-01-05', 'role' => 'student',
         ]))->assertOk()->json('data.slots'))->where('unit', 'Court 1')->firstWhere('startsAt', '2027-01-05 12:00:00');
         $this->assertFalse($slot['available']);

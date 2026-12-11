@@ -48,7 +48,7 @@ class AvailabilityApiTest extends TestCase
             'role' => 'student',
         ], $fields);
 
-        return $this->getJson('/api/facility/availability?' . http_build_query($query));
+        return $this->withHeaders(['X-Module-Key' => 'test-module-key'])->getJson('/api/facility/availability?' . http_build_query($query));
     }
 
     private function slot($response, string $unit, string $time): array
@@ -272,7 +272,7 @@ class AvailabilityApiTest extends TestCase
     public function test_detail_page_reads_m1_eligibility_response(): void
     {
         $ban = PenaltyService::create($this->member->member, 'ban', 'No-show at Tennis Court 1', 0, 3);
-        $real = $this->getJson('/api/member/eligibility?requestID=M2-1&timeStamp=2027-01-04 09:00:00&userID=' . $this->member->id)
+        $real = $this->withHeaders(['X-Module-Key' => 'test-module-key'])->getJson('/api/member/eligibility?requestID=M2-1&timeStamp=2027-01-04 09:00:00&userID=' . $this->member->id)
             ->assertJsonPath('data.role', 'student')
             ->assertJsonPath('data.banned', true)
             ->json();

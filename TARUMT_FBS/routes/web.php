@@ -108,7 +108,7 @@ Route::middleware(['auth', 'can:access-member'])->group(function () {
 Route::get('/facilities/{facility}/schedule', [\App\Http\Controllers\FacilityController::class, 'schedule'])->whereNumber('facility')->middleware('throttle:60,1')->name('facility.schedule');
 Route::get('/facilities/{facility?}', [\App\Http\Controllers\FacilityController::class, 'show'])->whereNumber('facility')->name('facility.detail');
 Route::get('/facility-photos/{facility}', [\App\Http\Controllers\FacilityController::class, 'photo'])->name('facility.photo');
-Route::get('/api/facility/availability', [\App\Http\Controllers\FacilityApiController::class, 'getAvailability'])->middleware('throttle:60,1')->name('facility.api.availability');
+Route::get('/api/facility/availability', [\App\Http\Controllers\FacilityApiController::class, 'getAvailability'])->middleware(['module.key', 'throttle:60,1'])->name('facility.api.availability');
 Route::middleware(['auth', 'can:access-admin'])->group(function () {
     Route::get('/admin/facilities', [\App\Http\Controllers\FacilityAdminController::class, 'index'])->name('facility.admin.facilities');
     Route::post('/admin/facilities', [\App\Http\Controllers\FacilityAdminController::class, 'store'])->name('facility.admin.facilities.store');
@@ -184,8 +184,8 @@ Route::middleware(['auth', 'can:access-admin'])->group(function (): void {
     Route::post('/admin/events/{booking}/approve', [EventRequestController::class, 'approve'])->whereNumber('booking')->name('booking.admin.event-approve');
     Route::post('/admin/events/{booking}/reject', [EventRequestController::class, 'reject'])->whereNumber('booking')->name('booking.admin.event-reject');
 });
-Route::get('/api/booking-details', [BookingApiController::class, 'details'])->name('booking.api.details');
-Route::get('/api/no-shows', [BookingApiController::class, 'noShows'])->name('booking.api.no-shows');
+Route::get('/api/booking-details', [BookingApiController::class, 'details'])->middleware(['module.key', 'throttle:60,1'])->name('booking.api.details');
+Route::get('/api/no-shows', [BookingApiController::class, 'noShows'])->middleware(['module.key', 'throttle:60,1'])->name('booking.api.no-shows');
 
 Route::middleware(['auth', 'can:access-member'])->group(function (): void {
     Route::get('/checkout', [CheckoutController::class, 'show'])->name('payment.checkout');
@@ -233,4 +233,4 @@ Route::middleware(['auth', 'can:access-admin'])->group(function (): void {
 
 Route::get('/api/payment-status', [PaymentApiController::class, 'status'])->middleware('throttle:60,1')->name('payment.api.status');
 Route::post('/api/refunds', [PaymentApiController::class, 'refund'])->middleware('throttle:30,1')->name('payment.api.refund');
-Route::get('/api/member/eligibility', [MemberApiController::class, 'eligibility'])->middleware('throttle:eligibility')->name('member.api.eligibility');
+Route::get('/api/member/eligibility', [MemberApiController::class, 'eligibility'])->middleware(['module.key', 'throttle:eligibility'])->name('member.api.eligibility');

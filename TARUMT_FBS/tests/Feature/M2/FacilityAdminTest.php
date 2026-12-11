@@ -334,7 +334,7 @@ class FacilityAdminTest extends TestCase
         $this->post(route('booking.store'), $booking)->assertNotFound();
         $this->get(route('booking.grid', $tennis))->assertNotFound();
         $this->get(route('facility.detail', $tennis))->assertNotFound();
-        $this->get(route('facility.api.availability', [
+        $this->withHeaders(['X-Module-Key' => 'test-module-key'])->get(route('facility.api.availability', [
             'requestID' => 'inactive-test',
             'timeStamp' => now()->toIso8601String(),
             'facilityID' => $tennis->id,
