@@ -12,6 +12,7 @@
         'partly-paid' => ['warning', 'Partly paid', true],
         'unpaid'      => ['neutral', 'Unpaid', true],
         'refunded'    => ['info', 'Refunded', true],
+        'partially_refunded' => ['info', 'Partly refunded', true],
         'approved'    => ['success', 'Approved', true],
         'rejected'    => ['danger', 'Rejected', true],
         'failed'      => ['danger', 'Failed', true],
