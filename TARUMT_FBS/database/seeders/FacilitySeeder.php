@@ -39,6 +39,7 @@ class FacilitySeeder extends Seeder
                 'allow_alumni' => $data['alumni'],
                 'allow_public' => $data['public'],
                 'photo' => $data['photo'],
+                'gallery_photos' => Facility::STOCK_GALLERY[$data['photo']] ?? null,
             ]
         );
 
@@ -100,7 +101,7 @@ class FacilitySeeder extends Seeder
             ['name' => 'Snooker', 'category' => 'Recreation', 'building' => 'Club House', 'floor' => 'GF', 'mode' => 'unit', 'opens' => '10:00', 'closes' => '22:00', 'alumni' => false, 'public' => false, 'photo' => 'snooker1.jpg', 'units' => ['Table', 4, 2, 4], 'prices' => ['student' => 0]],
             ['name' => 'Martial Art Foyer', 'category' => 'Sports', 'building' => 'Club House', 'floor' => 'GF', 'mode' => 'unit', 'opens' => '08:00', 'closes' => '22:00', 'alumni' => false, 'public' => false, 'photo' => 'martialartfoyer1.jpg', 'units' => ['Foyer', 1, 2, 30], 'prices' => ['student' => 0]],
             ['name' => 'Gymnasium', 'category' => 'Fitness', 'building' => 'Club House', 'floor' => 'GF & 1F', 'mode' => 'shared', 'opens' => '07:00', 'closes' => '23:00', 'alumni' => true, 'public' => false, 'photo' => 'gym1.jpg', 'units' => ['Gym floor', 1, 1, 30], 'prices' => ['alumni' => 0]],
-            ['name' => 'Karaoke Room', 'category' => 'Recreation', 'building' => 'Club House', 'floor' => '1F', 'mode' => 'unit', 'opens' => '10:00', 'closes' => '22:00', 'alumni' => false, 'public' => false, 'photo' => null, 'units' => ['Room', 3, 1, 8], 'prices' => ['student' => 0]],
+            ['name' => 'Karaoke Room', 'category' => 'Recreation', 'building' => 'Club House', 'floor' => '1F', 'mode' => 'unit', 'opens' => '10:00', 'closes' => '22:00', 'alumni' => false, 'public' => false, 'photo' => 'karaoke.jpeg', 'units' => ['Room', 3, 1, 8], 'prices' => ['student' => 0]],
             ['name' => 'Basketball 3x3', 'category' => 'Sports', 'building' => 'Outdoor Facilities', 'floor' => 'GF', 'mode' => 'unit', 'opens' => '08:00', 'closes' => '22:00', 'alumni' => true, 'public' => true, 'photo' => 'basketball3x31.jpg', 'units' => ['Court', 2, 4, 8], 'prices' => ['alumni' => 50, 'public' => 60], 'equipment' => [['Basketball', 6, 2]]],
             ['name' => 'Basketball full court', 'category' => 'Sports', 'building' => 'Outdoor Facilities', 'floor' => 'GF', 'mode' => 'unit', 'opens' => '08:00', 'closes' => '22:00', 'alumni' => true, 'public' => false, 'photo' => 'basketballfull1.jpg', 'units' => ['Court', 1, 10, 20], 'prices' => []],
         ];

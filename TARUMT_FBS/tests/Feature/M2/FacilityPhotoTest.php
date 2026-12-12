@@ -31,7 +31,22 @@ class FacilityPhotoTest extends TestCase
         Storage::fake('local');
 
         $this->tennis = Facility::where('name', 'Tennis')->firstOrFail();
+        $this->tennis->update(['gallery_photos' => null]);
         $this->actingAs(User::where('email', 'admin@tarc.edu.my')->firstOrFail());
+    }
+
+    private function facilityWithGallery(?array $gallery): Facility
+    {
+        return Facility::create([
+            'category_id' => $this->tennis->category_id,
+            'name' => 'Gallery Test Court',
+            'building' => 'Sports Complex',
+            'booking_mode' => 'unit',
+            'opens_at' => '09:00',
+            'closes_at' => '21:00',
+            'photo' => 'badminton1.jpg',
+            'gallery_photos' => $gallery,
+        ]);
     }
 
     private function upload(UploadedFile $photo)
@@ -201,5 +216,39 @@ class FacilityPhotoTest extends TestCase
         $this->upload(UploadedFile::fake()->create('big.jpg', 3000, 'image/jpeg'))->assertSessionHasErrors('photo');
 
         $this->assertEmpty(Storage::disk('local')->allFiles());
+    }
+
+    public function test_gallery_urls_skip_the_cover_and_keep_the_saved_indexes(): void
+    {
+        $facility = $this->facilityWithGallery(['badminton1.jpg', 'badminton2.jpg', 'facility-photos/x.jpg']);
+
+        $this->assertSame([
+            1 => asset('images/facilities/badminton2.jpg'),
+            2 => route('facility.photo', ['facility' => $facility, 'photoIndex' => 2]),
+        ], $facility->galleryPhotoUrls());
+    }
+
+    public function test_migration_fills_empty_stock_galleries_only(): void
+    {
+        $empty = $this->facilityWithGallery(null);
+        $emptyList = $this->facilityWithGallery([]);
+        $uploaded = $this->facilityWithGallery(['facility-photos/keep.jpg']);
+        $migration = require database_path('migrations/2026_12_12_100000_fill_stock_facility_gallery_photos.php');
+
+        $karaoke = Facility::where('name', 'Karaoke Room')->firstOrFail();
+        $karaoke->update(['photo' => null]);
+
+        $migration->up();
+
+        $this->assertSame('karaoke.jpeg', $karaoke->fresh()->photo);
+
+        $this->assertSame(['badminton2.jpg', 'badminton3.jpg'], $empty->fresh()->gallery_photos);
+        $this->assertSame(['badminton2.jpg', 'badminton3.jpg'], $emptyList->fresh()->gallery_photos);
+        $this->assertSame(['facility-photos/keep.jpg'], $uploaded->fresh()->gallery_photos);
+
+        $migration->down();
+
+        $this->assertNull($empty->fresh()->gallery_photos);
+        $this->assertSame(['facility-photos/keep.jpg'], $uploaded->fresh()->gallery_photos);
     }
 }
