@@ -55,6 +55,7 @@ class TarumtFacilitySeeder extends Seeder
                 'allow_alumni' => isset($data['prices']['alumni']),
                 'allow_public' => isset($data['prices']['public']),
                 'photo' => $data['photo'],
+                'gallery_photos' => Facility::STOCK_GALLERY[$data['photo']] ?? null,
             ]
         );
 

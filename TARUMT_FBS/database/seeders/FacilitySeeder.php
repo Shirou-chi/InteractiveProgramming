@@ -39,6 +39,7 @@ class FacilitySeeder extends Seeder
                 'allow_alumni' => $data['alumni'],
                 'allow_public' => $data['public'],
                 'photo' => $data['photo'],
+                'gallery_photos' => Facility::STOCK_GALLERY[$data['photo']] ?? null,
             ]
         );
 
