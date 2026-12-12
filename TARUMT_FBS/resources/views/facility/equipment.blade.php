@@ -137,7 +137,16 @@
                                 <p class="small text-warning mt-3 mb-0">Pay by {{ $nextHoldExpiry->format('j M, H:i') }}. Unpaid equipment holds expire after 15 minutes and release the stock.</p>
                             @endif
                             <p class="small text-warning mt-3 mb-0" id="equipment-unsaved" role="status" hidden></p>
-                            <p class="small text-body-secondary mt-3 mb-0">Each rental invoice includes one refundable RM100 deposit. It is refunded when all items are returned without damage. Late returns still receive the deposit refund, but pause booking for 3 days. Any damage keeps the deposit.</p>
+                            <section class="border rounded-3 p-3 mt-4" aria-labelledby="rental-policy-title">
+                                <h3 id="rental-policy-title" class="h5 mb-2">Rental and return rules</h3>
+                                <ul class="small text-body-secondary mb-0 ps-3">
+                                    <li>Collect items after checking in and when your booking starts.</li>
+                                    <li>Return items by your booking end time. A 15-minute grace period applies.</li>
+                                    <li>Undamaged late returns still receive the deposit refund, but pause booking for 3 days.</li>
+                                    <li>Each invoice has one refundable RM100 deposit. It is refunded after all items on that invoice are returned undamaged; damage keeps the deposit.</li>
+                                    <li>Unpaid rental stock is held for 15 minutes, then released if the invoice is not paid.</li>
+                                </ul>
+                            </section>
                         </div>
                         <div class="card-footer d-flex flex-wrap gap-2 px-4 py-3">
                             <button type="submit" class="btn btn-primary" id="equipment-checkout" data-existing-href="{{ $existingCheckoutUrl }}" @disabled($existingCheckoutUrl === '')>Go to checkout</button>
