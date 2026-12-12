@@ -235,7 +235,12 @@ class FacilityPhotoTest extends TestCase
         $uploaded = $this->facilityWithGallery(['facility-photos/keep.jpg']);
         $migration = require database_path('migrations/2026_12_12_100000_fill_stock_facility_gallery_photos.php');
 
+        $karaoke = Facility::where('name', 'Karaoke Room')->firstOrFail();
+        $karaoke->update(['photo' => null]);
+
         $migration->up();
+
+        $this->assertSame('karaoke.jpeg', $karaoke->fresh()->photo);
 
         $this->assertSame(['badminton2.jpg', 'badminton3.jpg'], $empty->fresh()->gallery_photos);
         $this->assertSame(['badminton2.jpg', 'badminton3.jpg'], $emptyList->fresh()->gallery_photos);

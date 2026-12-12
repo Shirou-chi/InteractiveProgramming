@@ -27,6 +27,8 @@ return new class extends Migration
 
     public function up(): void
     {
+        DB::table('facilities')->where('name', 'Karaoke Room')->whereNull('photo')->update(['photo' => 'karaoke.jpeg']);
+
         foreach (self::STOCK_GALLERY as $cover => $list) {
             DB::table('facilities')
                 ->where('photo', $cover)
@@ -37,6 +39,8 @@ return new class extends Migration
 
     public function down(): void
     {
+        DB::table('facilities')->where('name', 'Karaoke Room')->where('photo', 'karaoke.jpeg')->update(['photo' => null]);
+
         foreach (self::STOCK_GALLERY as $cover => $list) {
             $facilities = DB::table('facilities')->where('photo', $cover)->get(['id', 'gallery_photos']);
 
