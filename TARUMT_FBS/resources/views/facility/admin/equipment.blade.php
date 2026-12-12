@@ -360,7 +360,7 @@
                             header.className = 'd-flex align-items-start justify-content-between gap-3 mb-3';
                             title.className = 'h5 mb-0';
                             title.textContent = 'Invoice · ' + (invoice.receipt || ('Payment #' + invoice.paymentId));
-                            badge.className = 'badge text-bg-' + (invoice.paymentStatus === 'Partially refunded' ? 'warning' : (invoice.paymentStatus === 'Paid' ? 'success' : 'secondary'));
+                            badge.className = 'badge rental-status-badge text-bg-' + (invoice.paymentStatus === 'Partially refunded' ? 'warning' : (invoice.paymentStatus === 'Paid' ? 'success' : 'secondary'));
                             badge.textContent = invoice.paymentStatus;
                             equipmentList.className = 'list-group list-group-flush mb-3';
                             paymentDetails.className = 'row small mb-0';
@@ -383,7 +383,7 @@
                                 lineHeader.className = 'd-flex align-items-start justify-content-between gap-3';
                                 name.className = 'fw-semibold';
                                 name.textContent = item.name;
-                                itemBadge.className = 'badge text-bg-' + statusTone;
+                                itemBadge.className = 'badge rental-status-badge text-bg-' + statusTone;
                                 itemBadge.textContent = item.status;
                                 summary.className = 'small text-body-secondary mb-1';
                                 summary.textContent = item.quantity + ' × RM' + item.unitPrice + ' each · Item total RM' + item.lineTotal;

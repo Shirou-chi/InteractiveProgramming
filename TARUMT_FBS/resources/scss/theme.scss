@@ -265,6 +265,23 @@ $progress-bg:                 var(--fbs-surface-2);
     .m4-heatmap-cell.bg-opacity-50 { --bs-bg-opacity: .6; }
     .m4-heatmap-cell.bg-opacity-75 { --bs-bg-opacity: .8; }
     .receipt { background-color: var(--fbs-surface) !important; border: 1px solid var(--fbs-border) !important; box-shadow: var(--bs-box-shadow); }
+
+    .rental-status-badge {
+        @each $tone in success, warning, danger, info {
+            &.text-bg-#{$tone} {
+                background-color: var(--fbs-#{$tone}-soft) !important;
+                color: var(--fbs-#{$tone}) !important;
+            }
+        }
+        &.text-bg-primary {
+            background-color: var(--fbs-accent-soft) !important;
+            color: var(--fbs-accent) !important;
+        }
+        &.text-bg-secondary {
+            background-color: var(--fbs-surface-2) !important;
+            color: var(--fbs-muted) !important;
+        }
+    }
 }
 
 .font-heading { font-family: $headings-font-family; }

@@ -82,7 +82,7 @@
                     <td class="text-end">{{ $bookingRentals->sum('quantity') }}</td>
                     <td class="text-nowrap">
                         @foreach ($bookingStatuses as $bookingStatus)
-                            <span class="badge text-bg-{{ $bookingStatus['tone'] }} d-block mb-1">{{ $bookingStatus['label'] }}</span>
+                            <span class="badge rental-status-badge text-bg-{{ $bookingStatus['tone'] }} d-block mb-1">{{ $bookingStatus['label'] }}</span>
                         @endforeach
                     </td>
                     <td class="small">

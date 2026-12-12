@@ -53,10 +53,14 @@
                                     @elseif ($view === 'past')
                                         <a class="btn btn-sm btn-secondary" href="{{ route('facility.admin.closures', ['view' => 'past', 'edit' => $closure->id]) }}">Edit</a>
                                     @else
-                                        <form class="d-inline" action="{{ route('facility.admin.closures.destroy', $closure) }}" method="post" onsubmit="return confirm('Reopen now and remove this closure?')">
-                                            @csrf @method('DELETE')
-                                            <button type="submit" class="btn btn-sm btn-outline-danger">Reopen now</button>
-                                        </form>
+                                        <button type="button" class="btn btn-sm btn-outline-danger"
+                                                data-bs-toggle="modal" data-bs-target="#reopen-closure-modal"
+                                                data-reopen-url="{{ route('facility.admin.closures.destroy', $closure) }}"
+                                                data-reopen-unit="{{ $closure->facility->name }} · {{ $closure->unit?->name ?? 'All units' }}"
+                                                data-reopen-venue="{{ $closure->facility->building }}"
+                                                data-reopen-start="{{ $closure->starts_at->format('d M Y, H:i') }}"
+                                                data-reopen-end="{{ $closure->ends_at->format('d M Y, H:i') }}"
+                                                data-reopen-reason="{{ $closure->reason }}">Reopen now</button>
                                     @endif
                                 </td>
                             </tr>
@@ -144,10 +148,56 @@
             @endif
         </div>
     </div>
+
+    <div class="modal fade" id="reopen-closure-modal" tabindex="-1" aria-labelledby="reopen-closure-title" aria-describedby="reopen-closure-description" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <form id="reopen-closure-form" method="post">
+                    @csrf @method('DELETE')
+                    <div class="modal-header">
+                        <h2 id="reopen-closure-title" class="modal-title fs-4">Reopen this unit?</h2>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                    </div>
+                    <div class="modal-body">
+                        <p id="reopen-closure-description">This removes the selected closure. These slots can be booked again if no other restrictions apply. Cancelled bookings will not be restored.</p>
+                        <dl class="row mb-0">
+                            <dt class="col-sm-4">Facility / unit</dt><dd class="col-sm-8" data-reopen-detail="unit"></dd>
+                            <dt class="col-sm-4">Venue</dt><dd class="col-sm-8" data-reopen-detail="venue"></dd>
+                            <dt class="col-sm-4">Start</dt><dd class="col-sm-8" data-reopen-detail="start"></dd>
+                            <dt class="col-sm-4">End</dt><dd class="col-sm-8" data-reopen-detail="end"></dd>
+                            <dt class="col-sm-4">Reason</dt><dd class="col-sm-8 text-break" data-reopen-detail="reason"></dd>
+                        </dl>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Keep closure</button>
+                        <button type="submit" class="btn btn-primary" data-reopen-confirm disabled>Confirm reopen</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
 @endsection
 
 @push('scripts')
     <script>
+        const reopenModal = document.querySelector('#reopen-closure-modal');
+        const reopenForm = document.querySelector('#reopen-closure-form');
+        const reopenConfirm = reopenModal?.querySelector('[data-reopen-confirm]');
+        reopenModal?.addEventListener('show.bs.modal', (event) => {
+            const trigger = event.relatedTarget;
+            if (!trigger?.dataset.reopenUrl) return;
+            reopenForm.action = trigger.dataset.reopenUrl;
+            for (const field of ['unit', 'venue', 'start', 'end', 'reason']) {
+                const key = 'reopen' + field[0].toUpperCase() + field.slice(1);
+                reopenModal.querySelector('[data-reopen-detail="' + field + '"]').textContent = trigger.dataset[key] || '—';
+            }
+            reopenConfirm.disabled = false;
+        });
+        reopenModal?.addEventListener('hidden.bs.modal', () => {
+            reopenForm.removeAttribute('action');
+            reopenConfirm.disabled = true;
+        });
+
         const facilityInput = document.querySelector('#closure-facility');
         const unitScope = document.querySelector('#closure-unit-scope');
         const unitPicker = document.querySelector('[data-closure-unit-picker]');
