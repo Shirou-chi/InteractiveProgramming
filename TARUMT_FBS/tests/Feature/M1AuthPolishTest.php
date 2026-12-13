@@ -88,6 +88,46 @@ class M1AuthPolishTest extends TestCase
         $this->assertGuest();
     }
 
+    public function test_suspended_member_sees_the_account_status_only_after_entering_the_correct_password(): void
+    {
+        $member = $this->member('member@example.com');
+        $member->update(['status' => 'suspended']);
+
+        $this->post(route('login.submit'), ['email' => $member->email, 'password' => 'wrong'])
+            ->assertSessionHasErrors(['email' => 'Email or password is wrong. Check both and try again.'])
+            ->assertSessionDoesntHaveErrors('access');
+
+        $this->from(route('login'))->followingRedirects()
+            ->post(route('login.submit'), ['email' => $member->email, 'password' => 'Password1234'])
+            ->assertOk()
+            ->assertSee('Your account has been suspended. Contact an administrator for help.');
+        $this->assertGuest();
+
+        $member->update(['status' => 'active']);
+        $this->post(route('login.submit'), ['email' => $member->email, 'password' => 'Password1234'])
+            ->assertRedirect(route('home'));
+    }
+
+    public function test_revoked_admin_sees_an_access_message_only_after_entering_the_correct_password(): void
+    {
+        $user = User::factory()->create(['email' => 'admin@tarc.edu.my', 'password' => 'Password1234']);
+        $admin = Admin::create(['user_id' => $user->id, 'granted_at' => now(), 'revoked_at' => now()]);
+
+        $this->post(route('admin-login.submit'), ['email' => $user->email, 'password' => 'wrong'])
+            ->assertSessionHasErrors(['email' => 'Email or password is wrong. Check both and try again.'])
+            ->assertSessionDoesntHaveErrors('access');
+
+        $this->from(route('admin-login'))->followingRedirects()
+            ->post(route('admin-login.submit'), ['email' => $user->email, 'password' => 'Password1234'])
+            ->assertOk()
+            ->assertSee('Your admin access has been revoked. Contact a super admin for help.');
+        $this->assertGuest();
+
+        $admin->update(['revoked_at' => null]);
+        $this->post(route('admin-login.submit'), ['email' => $user->email, 'password' => 'Password1234'])
+            ->assertRedirect(route('admin-home'));
+    }
+
     public function test_admin_login_with_a_member_account_points_to_member_sign_in(): void
     {
         $this->member('member@example.com');

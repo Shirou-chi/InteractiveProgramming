@@ -372,15 +372,16 @@ class M1PenaltyTest extends TestCase
         $this->actingAs($admin)->get('/admin/appeals')
             ->assertOk()
             ->assertSee('21 waiting')
-            ->assertSee('Show older')
+            ->assertSee('Next')
             ->assertViewHas('pending', fn ($pending) => $pending->count() === 20)
-            ->assertDontSee('order-first order-xl-0');
+            ->assertSee('id="appeals-results"', false);
 
         $this->actingAs($admin)->get('/admin/appeals?page=2')
             ->assertViewHas('pending', fn ($pending) => $pending->count() === 1);
 
-        $this->actingAs($admin)->get('/admin/appeals?appeal=' . PenaltyAppeal::first()->id)
-            ->assertSee('col-xl-8 card-stack order-first order-xl-0', false);
+        $response = $this->actingAs($admin)->get('/admin/appeals?appeal=' . PenaltyAppeal::first()->id)
+            ->assertSee('id="appeal-detail"', false);
+        $this->assertTrue(strpos($response->getContent(), 'id="appeal-detail"') < strpos($response->getContent(), 'id="waiting-title"'));
     }
 
     public function test_penalty_list_is_paged_and_keeps_the_picked_appeal(): void

@@ -49,13 +49,22 @@ class LoginController extends Controller
             'email' => 'Email or password is wrong. Check both and try again.',
         ]);
 
-        if (! Auth::attempt(['email' => $data['email'], 'password' => $data['password'], 'status' => 'active'], $request->boolean('remember'))) {
+        if (! Auth::attempt(['email' => $data['email'], 'password' => $data['password']], $request->boolean('remember'))) {
             throw $invalid();
         }
 
         /** @var User $user */
         $user = Auth::user();
-        $allowed = $user->email_verified_at !== null && ($admin
+        $accessMessage = null;
+        if ($user->status === 'suspended') {
+            $accessMessage = 'Your account has been suspended. Contact an administrator for help.';
+        } elseif ($user->status !== 'active') {
+            $accessMessage = 'Your account is not active. Contact an administrator for help.';
+        } elseif ($user->admin?->revoked_at !== null && ($admin || ! $user->member()->exists())) {
+            $accessMessage = 'Your admin access has been revoked. Contact a super admin for help.';
+        }
+
+        $allowed = $accessMessage === null && $user->email_verified_at !== null && ($admin
             ? $user->admin()->whereNull('revoked_at')->exists()
             : $user->member()->exists());
 
@@ -70,6 +79,10 @@ class LoginController extends Controller
             Auth::logout();
             $request->session()->invalidate();
             $request->session()->regenerateToken();
+
+            if ($accessMessage !== null) {
+                throw ValidationException::withMessages(['access' => $accessMessage]);
+            }
 
             if ($wrongPage !== null) {
                 throw ValidationException::withMessages(['account' => $wrongPage]);

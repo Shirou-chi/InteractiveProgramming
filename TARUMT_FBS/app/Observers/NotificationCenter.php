@@ -18,7 +18,7 @@ class NotificationCenter
         'account' => 'Account updates',
     ];
 
-    public static function send(User $user, string $type, string $message, ?string $link = null, array $emailOptions = [])
+    public static function send(User $user, string $type, string $message, ?string $link = null, array $emailOptions = [], bool $recordNotificationAudit = true)
     {
         if (! array_key_exists($type, self::TYPES)) {
             throw new InvalidArgumentException('Unknown notification type: ' . $type);
@@ -27,7 +27,9 @@ class NotificationCenter
         $event = new NotificationEvent($user, $type, $message, $link, $emailOptions);
         $event->attach(new InAppNotificationObserver());
         $event->attach(new EmailNotificationObserver());
-        $event->attach(new AuditLogObserver());
+        if ($recordNotificationAudit) {
+            $event->attach(new AuditLogObserver());
+        }
         $event->notifyObservers();
     }
 }

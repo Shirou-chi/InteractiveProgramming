@@ -9,10 +9,10 @@
         <p class="text-body-secondary mb-0">Recorded account and Alumni ID review actions with their reasons.</p>
     </header>
 
-    <form class="row g-2 align-items-end mb-4" action="{{ route('member.admin.audit-log') }}" method="get" role="search">
+    <form class="row g-2 align-items-end mb-4" action="{{ route('member.admin.audit-log') }}" method="get" role="search" data-live-list="#audit-results" data-live-full-page data-live-selects>
         <div class="col-md-6">
             <label for="log-search" class="form-label">Search records</label>
-            <input type="search" id="log-search" name="q" class="form-control" value="{{ $filters['q'] ?? '' }}" placeholder="Admin, action, member or reason">
+            <input type="search" id="log-search" name="q" class="form-control" value="{{ $filters['q'] ?? '' }}" maxlength="100" placeholder="Admin, action, member or reason">
         </div>
         <div class="col-md-3">
             <label for="action-filter" class="form-label">Action</label>
@@ -24,11 +24,12 @@
             </select>
         </div>
         <div class="col-md-3 d-flex gap-2">
-            <button type="submit" class="btn btn-primary">Apply</button>
+            <noscript><button type="submit" class="btn btn-primary">Apply</button></noscript>
             <a href="{{ route('member.admin.audit-log') }}" class="btn btn-secondary">Clear</a>
         </div>
     </form>
 
+    <div id="audit-results" aria-live="polite">
     <div class="card mb-4"><div class="table-responsive">
         <table class="table align-middle small mb-0">
             <thead><tr>
@@ -67,4 +68,5 @@
             <span class="btn btn-secondary btn-sm disabled">Next</span>
         @endif
     </nav>
+    </div>
 @endsection

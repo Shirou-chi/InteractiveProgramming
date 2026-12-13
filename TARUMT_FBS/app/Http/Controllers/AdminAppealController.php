@@ -21,15 +21,39 @@ class AdminAppealController extends Controller
     {
         PenaltyService::expireBans();
 
-        $pending = PenaltyAppeal::with('penalty.member.user')->waiting()->latest()->latest('id')->paginate(20)->withQueryString();
-        $decided = PenaltyAppeal::with('penalty.member.user')->where('status', '!=', 'pending')->latest('updated_at')->latest('id')->paginate(10, ['*'], 'decided_page')->withQueryString();
-        $selected = $pending->first();
+        $filters = $request->validate(['q' => ['nullable', 'string', 'max:100']]);
+        $search = trim($filters['q'] ?? '');
+
+        $pendingQuery = PenaltyAppeal::with('penalty.member.user')->waiting();
+        $decidedQuery = PenaltyAppeal::with('penalty.member.user')->where('status', '!=', 'pending');
+
+        if ($search !== '') {
+            foreach ([$pendingQuery, $decidedQuery] as $query) {
+                $query->where(function ($query) use ($search): void {
+                    $like = '%'.$search.'%';
+                    $query->where('explanation', 'like', $like)
+                        ->orWhereHas('penalty', fn ($penalty) => $penalty->where('reason', 'like', $like))
+                        ->orWhereHas('penalty.member.user', fn ($user) => $user->where('name', 'like', $like)->orWhere('email', 'like', $like));
+                });
+            }
+        }
+
+        $pending = $pendingQuery->latest()->latest('id')->paginate(20)->withQueryString();
+        $decided = $decidedQuery->latest('updated_at')->latest('id')->paginate(10, ['*'], 'decided_page')->withQueryString();
+        $selected = $pending->first() ?? $decided->first();
 
         if ($request->filled('appeal')) {
             $selected = PenaltyAppeal::with('penalty.member.user', 'reviewer.user')->findOrFail($request->integer('appeal'));
         }
 
-        return view('member.admin.appeals', compact('pending', 'decided', 'selected'));
+        return view('member.admin.appeals', [
+            'pending' => $pending,
+            'decided' => $decided,
+            'selected' => $selected,
+            'filters' => $filters,
+            'waitingTotal' => PenaltyAppeal::waiting()->count(),
+            'closedTotal' => PenaltyAppeal::where('status', '!=', 'pending')->count(),
+        ]);
     }
 
     public function approve(Request $request, PenaltyAppeal $appeal)

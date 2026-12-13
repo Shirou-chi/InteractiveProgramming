@@ -18,6 +18,10 @@
         <div class="alert alert-warning" role="alert">{{ $message }} <a href="{{ route('login') }}">Member sign in</a></div>
     @enderror
 
+    @error('access')
+        <div class="alert alert-danger" role="alert">{{ $message }}</div>
+    @enderror
+
     <form action="{{ route('admin-login.submit') }}" method="post">
         @csrf
         <div class="mb-3">

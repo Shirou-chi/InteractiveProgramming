@@ -39,6 +39,7 @@ class AlumniReviewTest extends TestCase
             'action' => 'Approved Alumni ID',
             'reason' => 'ID matched the campus alumni record',
         ]);
+        $this->assertDatabaseHas('notifications', ['user_id' => $alumni->id, 'type' => 'account']);
         $this->get(route('member.admin.users', ['status' => 'pending-alumni']))->assertDontSee('A24-00001');
         $this->get(route('member.admin.users', ['status' => 'verified-alumni']))->assertSee('A24-00001');
         $this->get(route('member.admin.user-detail', $alumni))->assertSee('ID matched the campus alumni record')->assertDontSee('Approve Alumni ID');
@@ -66,6 +67,7 @@ class AlumniReviewTest extends TestCase
             'action' => 'Rejected Alumni ID',
             'reason' => 'No matching record was found',
         ]);
+        $this->assertDatabaseHas('notifications', ['user_id' => $alumni->id, 'type' => 'account']);
         $this->get(route('member.admin.user-detail', $alumni))->assertSee('No matching record was found')->assertDontSee('Approve Alumni ID');
         $this->get(route('member.admin.users', ['status' => 'pending-alumni']))->assertDontSee('A24-00002');
         $this->get(route('member.admin.users', ['status' => 'rejected-alumni']))->assertSee('A24-00002');

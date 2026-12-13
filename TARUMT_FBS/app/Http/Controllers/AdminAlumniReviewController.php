@@ -70,7 +70,8 @@ class AdminAlumniReviewController extends Controller
                     'buttonText' => 'View your profile',
                     'details' => ['Alumni ID' => $user->member->alumniProfile->alumni_id]
                         + ($approve ? [] : ['Reason' => trim($data['reason'])]),
-                ]
+                ],
+                recordNotificationAudit: false
             );
         } catch (\Throwable $e) {
             report($e);
