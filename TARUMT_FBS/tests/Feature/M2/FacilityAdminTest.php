@@ -144,6 +144,13 @@ class FacilityAdminTest extends TestCase
         $facility = Facility::where('name', 'Table Tennis')->firstOrFail();
         $this->assertTrue($facility->allow_alumni);
         $this->assertFalse($facility->allow_public);
+
+        foreach (['student', 'staff'] as $role) {
+            foreach (['weekday', 'weekend'] as $dayType) {
+                $this->assertSame('Free', $facility->fresh('prices')->priceLabel($role, $dayType));
+            }
+        }
+        $this->assertSame(4, $facility->prices()->count());
     }
 
     public function test_facility_create_rejects_bad_input(): void

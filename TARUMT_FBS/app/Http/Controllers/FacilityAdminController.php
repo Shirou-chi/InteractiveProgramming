@@ -89,7 +89,18 @@ class FacilityAdminController extends Controller
         ];
 
         $data = $request->validateWithBag('newFacility', $rules, $this->messages(), $this->attributes());
-        $facility = Facility::create($this->facilityData($request, $data));
+        // Student and staff book for free, so seed their prices with the facility.
+        // Without price rows the member view has no bookable slots, only events.
+        $facility = DB::transaction(function () use ($request, $data) {
+            $facility = Facility::create($this->facilityData($request, $data));
+            foreach (['student', 'staff'] as $role) {
+                foreach (['weekday', 'weekend'] as $dayType) {
+                    $facility->prices()->firstOrCreate(['role' => $role, 'day_type' => $dayType], ['amount' => 0]);
+                }
+            }
+
+            return $facility;
+        });
         $this->appendPhotos($facility, $request->file('photos', []));
 
         return redirect()->route('facility.admin.facilities', ['facility' => $facility->id])
