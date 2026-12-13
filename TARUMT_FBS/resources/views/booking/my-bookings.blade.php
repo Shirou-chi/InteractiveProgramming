@@ -13,13 +13,14 @@
     $cards = [];
     foreach ($shown as $booking) {
         $isOwner = $booking->member_id == $member->user_id;
-        $canChange = $isOwner && in_array($booking->status, ['pending', 'confirmed']) && $booking->starts_at->copy()->subHours(2)->isFuture();
+        $cutOff = \App\Http\Controllers\BookingController::CUT_OFF_HOURS;
+        $changeable = $isOwner && in_array($booking->status, ['pending', 'confirmed']) && $booking->starts_at->isFuture();
+        $canChange = $changeable && $booking->starts_at->copy()->subHours($cutOff)->isFuture();
         $canRent = $isOwner
             && $booking->status === 'confirmed'
             && $booking->starts_at->isFuture()
             && $booking->unit->facility->equipment->isNotEmpty();
 
-        $cutOff = \App\Http\Controllers\BookingController::CUT_OFF_HOURS;
         $leave = null;
 
         if (! $isOwner && $booking->status === 'confirmed' && $booking->starts_at->isFuture()) {
@@ -71,6 +72,8 @@
             'confirm' => $confirm,
             'refund' => $refundAmounts[$booking->id] ?? 0,
             'canChange' => $canChange,
+            'changeLocked' => $changeable && ! $canChange,
+            'changeHint' => "You can't cancel or reschedule within {$cutOff} hours of the start.",
             'canRent' => $canRent,
             'leave' => $leave,
             'reschedule' => route('booking.manage', ['booking' => $booking->id]),
@@ -146,6 +149,11 @@
                             @if ($card['canChange'])
                                 <a href="{{ $card['reschedule'] }}" class="btn btn-secondary">Reschedule</a>
                                 <button type="button" class="btn btn-outline-danger" data-bs-toggle="modal" data-bs-target="#cancel-{{ $card['booking']->id }}">{{ $card['refund'] > 0 ? 'Cancel and refund' : 'Cancel' }}</button>
+                            @elseif ($card['changeLocked'])
+                                <span class="d-inline-flex gap-2" tabindex="0" data-bs-toggle="tooltip" data-bs-title="{{ $card['changeHint'] }}">
+                                    <button type="button" class="btn btn-secondary" disabled>Reschedule</button>
+                                    <button type="button" class="btn btn-outline-danger" disabled>Cancel</button>
+                                </span>
                             @endif
                             @if ($card['leave'])
                                 <form action="{{ $card['leave']['action'] }}" method="post" data-confirm-title="Leave {{ $card['name'] }}, {{ $card['booking']->starts_at->format('D j M H:i') }}?" data-confirm="Your place opens for others." data-confirm-ok="Leave match">
@@ -179,7 +187,7 @@
                 @if ($cards[0]['canRent'])
                     <a href="{{ route('facility.equipment', ['booking' => $cards[0]['booking']->id]) }}" class="btn btn-secondary">Rent equipment</a>
                 @endif
-                @if ($cards[0]['canChange'] || $cards[0]['leave'])
+                @if ($cards[0]['canChange'] || $cards[0]['changeLocked'] || $cards[0]['leave'])
                     <x-booking-menu :card="$cards[0]" />
                 @endif
             </div>
@@ -208,7 +216,7 @@
                         @if ($card['canRent'])
                             <a href="{{ route('facility.equipment', ['booking' => $card['booking']->id]) }}" class="btn btn-secondary btn-sm">Rent equipment</a>
                         @endif
-                        @if ($card['canChange'] || $card['leave'])
+                        @if ($card['canChange'] || $card['changeLocked'] || $card['leave'])
                             <x-booking-menu :card="$card" class="btn-sm" />
                         @endif
                     </div>

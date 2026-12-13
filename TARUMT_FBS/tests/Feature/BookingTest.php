@@ -845,7 +845,9 @@ class BookingTest extends TestCase
         $this->assertSame(3, preg_match_all('/class="modal fade" id="cancel-\d+"/', $html));
 
         $booking->update(['starts_at' => '2026-12-07 11:00:00', 'ends_at' => '2026-12-07 12:00:00']);
-        $this->get('/bookings')->assertOk()->assertDontSee('data-bs-target="#cancel-' . $booking->id . '"', false);
+        $this->get('/bookings')->assertOk()
+            ->assertDontSee('data-bs-target="#cancel-' . $booking->id . '"', false)
+            ->assertSee("You can't cancel or reschedule within 2 hours of the start.");
         $this->from('/bookings')->post('/bookings/' . $booking->id . '/cancel')->assertRedirect('/bookings');
         $this->get('/bookings')->assertSee('Changes close 2 hours before the start time.');
     }

@@ -11,6 +11,7 @@ import { live } from './live';
 window.bootstrap = bootstrap;
 
 document.querySelectorAll('[data-bs-toggle="popover"]').forEach((trigger) => new bootstrap.Popover(trigger));
+document.querySelectorAll('[data-bs-toggle="tooltip"]').forEach((trigger) => new bootstrap.Tooltip(trigger));
 
 initDatePickers();
 initDateRanges();

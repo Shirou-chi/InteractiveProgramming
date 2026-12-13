@@ -13,6 +13,10 @@
         @if ($card['canChange'])
             <li><a class="dropdown-item" href="{{ $card['reschedule'] }}">Reschedule</a></li>
             <li><button type="button" class="dropdown-item text-danger" data-bs-toggle="modal" data-bs-target="#cancel-{{ $id }}">{{ $card['refund'] > 0 ? 'Cancel and refund' : 'Cancel' }}</button></li>
+        @elseif ($card['changeLocked'])
+            <li><button type="button" class="dropdown-item" disabled>Reschedule</button></li>
+            <li><button type="button" class="dropdown-item text-danger" disabled>Cancel</button></li>
+            <li><span class="dropdown-item-text small text-body-secondary">{{ $card['changeHint'] }}</span></li>
         @endif
         @if ($card['leave'])
             <li>
