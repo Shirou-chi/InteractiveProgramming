@@ -1,3 +1,4 @@
+{{-- Author: Ching Yong Le (M2 Facility & Schedule) --}}
 @if ($facility)
     @php
         $per = $facility->booking_mode === 'shared' ? 'session' : 'hour';

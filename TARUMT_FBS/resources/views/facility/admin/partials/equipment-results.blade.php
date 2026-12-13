@@ -1,3 +1,4 @@
+{{-- Author: Ching Yong Le (M2 Facility & Schedule) --}}
 @if ($view === 'inventory')
     <div class="table-responsive">
         <table class="table align-middle mb-0">
