@@ -1,3 +1,4 @@
+{{-- Author: Ching Yong Le (M2 Facility & Schedule) --}}
 @php
     $badges = \App\Models\DamageReport::BADGES;
 @endphp

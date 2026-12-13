@@ -1,3 +1,4 @@
+{{-- Author: Ching Yong Le (M2 Facility & Schedule) --}}
 <div class="row g-4">
     <div class="col-xl-5">
         <form id="schedule-form" class="card h-100" data-focus-error method="post" action="{{ route('facility.admin.schedule.update', $facility) }}" aria-labelledby="hours-title">
